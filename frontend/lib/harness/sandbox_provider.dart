@@ -34,7 +34,10 @@ enum SandboxProviderKind {
 
 /// 一次沙箱执行的结果。`status` 取值：
 /// `ok` / `error` / `timeout` / `takeover-active` / `not-installed` / `denied`
-///（`denied` = 安全策略 deny 预检拒绝，未执行命令）。
+///（`denied` = 安全策略 deny 预检拒绝，未执行命令）/
+/// `unavailable`（round20：后端在当前环境下无法执行，不是命令失败——无可用
+/// shell、工作区不可用、cwd 解析失败或目录不存在、启动失败；调用方应回退
+/// 内置解释器，与 `_realShellExec` 返回 null 同款）。
 class SandboxExecResult {
   const SandboxExecResult({
     required this.ok,
@@ -795,11 +798,164 @@ abstract class SandboxProvider {
     if (resolved != ws && !resolved.startsWith('$ws/')) return null;
     return resolved;
   }
+
+  /// 宿主 shell 选择（round20，G1/G4/D2）：与 `EmbeddedBackend._pickShell`
+  /// 同款逻辑抽出，Local 与 backend 共用，防两处实现再漂移。
+  /// Windows → 固定 cmd.exe（不探测）；Android → /system/bin/sh；
+  /// POSIX → /bin/bash 优先、/bin/sh 回落；皆无 → null（调用方报
+  /// `'unavailable'`，由上层回退内置解释器）。
+  static String? pickHostShell({
+    required bool isWindows,
+    required bool isAndroid,
+    required bool bashExists,
+    required bool shExists,
+    required bool systemShExists,
+  }) {
+    if (isWindows) return r'C:\Windows\System32\cmd.exe';
+    if (isAndroid) return systemShExists ? '/system/bin/sh' : null;
+    if (bashExists) return '/bin/bash';
+    if (shExists) return '/bin/sh';
+    return null;
+  }
+
+  /// 宿主 shell 实时探测（round20）：`File.existsSync` 探测后调
+  /// [pickHostShell]。每次 exec 都探测，不缓存（与 `_realShellExec`
+  /// 每次都 `File().existsSync()` 同款；shell 可能在运行中被安装/删除）。
+  static String? hostShell() {
+    if (Platform.isWindows) {
+      return pickHostShell(
+        isWindows: true,
+        isAndroid: false,
+        bashExists: false,
+        shExists: false,
+        systemShExists: false,
+      );
+    }
+    if (Platform.isAndroid) {
+      return pickHostShell(
+        isWindows: false,
+        isAndroid: true,
+        bashExists: false,
+        shExists: false,
+        systemShExists: File('/system/bin/sh').existsSync(),
+      );
+    }
+    return pickHostShell(
+      isWindows: false,
+      isAndroid: false,
+      bashExists: File('/bin/bash').existsSync(),
+      shExists: File('/bin/sh').existsSync(),
+      systemShExists: false,
+    );
+  }
+
+  /// shell 单引号引用（round20，D3）：与 `EmbeddedBackend._shellQuote`
+  /// 逐字一致，Local 的 marker 脚本与 backend 共用。
+  static String shellQuote(String s) => "'${s.replaceAll("'", r"'\''")}'";
+
+  /// cwd 追踪 marker 生成（round20，G2）：与 `_realShellExec` 同款微秒
+  /// 时间戳，调用间唯一；命令输出命中 marker 的概率可忽略（与 proot 同款假设）。
+  static String newCwdMarker() =>
+      '__TGA_END_${DateTime.now().microsecondsSinceEpoch}__';
+
+  /// POSIX cwd 追踪脚本（round20，G2）：与 `_realShellExec` 同形。
+  static String buildCwdTrackingScript({
+    required String command,
+    required String dir,
+    required String marker,
+  }) =>
+      'cd ${shellQuote(dir)} 2>/dev/null; $command; __rc=\$?; '
+      'printf "\\n$marker%s$marker\$__rc\\n" "\$(pwd -P 2>/dev/null)"; '
+      'exit \$__rc';
+
+  /// POSIX cwd 追踪解析（round20，G2）：与 `_realShellExec` 同形。
+  /// marker 缺失 → 原样返回（`out` = `stdoutAll`，`newCwd` 为 `''`，
+  /// 调用方保留原值；`exitCode` 回落 `fallbackExitCode`）。
+  /// `newCwd` 的相对化由调用方做（需 workspace root）。
+  static ({String out, String newCwd, int exitCode}) parseCwdTracking(
+    String stdoutAll,
+    String marker, {
+    required int fallbackExitCode,
+  }) {
+    final int first = stdoutAll.indexOf(marker);
+    final int last = stdoutAll.lastIndexOf(marker);
+    if (first < 0 || last <= first) {
+      return (out: stdoutAll, newCwd: '', exitCode: fallbackExitCode);
+    }
+    final String out = stdoutAll.substring(0, first);
+    final String tail = stdoutAll.substring(last + marker.length).trim();
+    final String mid = stdoutAll.substring(first + marker.length, last);
+    return (
+      out: out,
+      newCwd: mid.trim(),
+      exitCode: int.tryParse(tail) ?? fallbackExitCode,
+    );
+  }
+
+  /// Windows cwd 追踪脚本（round20，§2.5 候选 A）：`call` 的参数在 call
+  /// 执行时重解析，取命令执行后的当前目录与退出码。本轮只落实现，阶段 1
+  /// 不切换 Windows（须在真实 Windows 宿主或 CI `windows-latest` 上实测
+  /// 三条——`cd 子目录` 后 `%CD%` 为新目录、`exit 3` 后 `%ERRORLEVEL%` 为 3、
+  /// 命令输出含 `%` 不被破坏——后才切阶段 2）。候选 B（`/V:ON` 延迟展开）
+  /// 会改写 raw 里的 `!` 字符，不采用。
+  static String buildWindowsTrackingScript({
+    required String command,
+    required String dir,
+    required String marker,
+  }) =>
+      'cd /d "$dir" && $command & call echo $marker%CD%$marker%ERRORLEVEL%';
+
+  /// Local 后端 guest 路径统一解析（round20，D1/§2.8）。
+  ///
+  /// 规范形 `'/workspace/<rel>'`（与 proot `resolveGuestPath` 的文档一致）：
+  /// `'/workspace/...'` 去前缀 → 工作区内；相对路径 → 工作区内（既有行为
+  /// 不变）；绝对路径在工作区内 → 通过。
+  /// * `allowOutside: false`（文件操作）：工作区外绝对路径 → null（保持
+  ///   文件操作禁闭）；`'..'` 穿越边界 → null。
+  /// * `allowOutside: true`（exec cwd）：工作区外绝对路径 → 通过（与
+  ///   `_realShellExec` 对齐；cwd 只是进程工作目录，不是持久化写）。
+  /// 相对路径的两后端分歧（proot → `/root`，Local → 工作区）保留现状、
+  /// 文档明示，调用方不得依赖相对路径。
+  static String? resolveLocalPath({
+    required String workspacePath,
+    required String guestPath,
+    required bool allowOutside,
+  }) {
+    final String ws = workspacePath.replaceAll(RegExp(r'/+$'), '');
+    final String g = guestPath.trim();
+    if (g.isEmpty) return null;
+    final bool absolute = g.startsWith('/');
+    final String joined = absolute ? g : '$ws/$g';
+    // 先归一化（空段、`'.'` 略去；`'..'` 回退，越过根返回 null），再认
+    // 规范形：绝对路径归一化后首段为 `workspace` 即工作区映射（`'/workspace//a.txt'`
+    // 这类双斜杠同样归一化）。相对路径不认前缀（`workspace/a.txt` 是工作区
+    // 内的子目录，与既有行为一致）。
+    final List<String> segs = <String>[];
+    for (final String s in joined.split('/')) {
+      if (s.isEmpty || s == '.') continue;
+      if (s == '..') {
+        if (segs.isEmpty) return null;
+        segs.removeLast();
+        continue;
+      }
+      segs.add(s);
+    }
+    if (absolute && segs.isNotEmpty && segs.first == 'workspace') {
+      if (segs.length == 1) return ws;
+      return '$ws/${segs.sublist(1).join('/')}';
+    }
+    final String resolved = '/${segs.join('/')}';
+    if (!allowOutside) {
+      if (resolved != ws && !resolved.startsWith('$ws/')) return null;
+    }
+    return resolved;
+  }
 }
 
 /// 本机宿主 shell 后端：桌面 bash / 安卓 toybox 回落。
 /// 无用户态隔离（与 proot 不同），只在 proot 不可用时作执行回落；
-/// 命令经 `/bin/sh -c` 真实执行，超时强杀、输出上限截断。
+/// 命令经 picked shell（bash 优先）+ marker 脚本真实执行，cwd 追踪、
+/// 环境注入、超时强杀、输出上限截断（round20 与 `_realShellExec` 等价）。
 class LocalSandboxProvider extends SandboxProvider {
   LocalSandboxProvider(this.workspace, {SandboxTakeover? takeover}) {
     this.takeover = takeover;
@@ -844,12 +1000,14 @@ class LocalSandboxProvider extends SandboxProvider {
   @override
   Future<Map<String, dynamic>> status() async {
     final Map<String, dynamic> check = await selfCheck();
+    // round20：报告 picked shell（hostShell() 实时值；无可用 shell 时 'none'）。
+    final String? shell = SandboxProvider.hostShell();
     return <String, dynamic>{
       'ok': true,
       'kind': kind.name,
       'running': check['ok'] == true,
       'workspace': workspace.path,
-      'shell': '/bin/sh',
+      'shell': shell ?? 'none',
       if (check['ok'] != true) 'error': check['error'],
     };
   }
@@ -883,6 +1041,10 @@ class LocalSandboxProvider extends SandboxProvider {
     // round18：执行错误分支审计（与生产 `_shellExec` 同款：执行体启动
     // 失败 / 环境不可用记 failed、exit -1）。接管拒绝与 deny/ask 拒绝各
     // 有自己的审计语义（接管不记执行审计，deny/ask 记 denied），不走这里。
+    // round20：环境不可用一律返回 status `'unavailable'`（不是 `'error'`；
+    // `_shellExec` 据此回退内置解释器，与 `_realShellExec` 返回 null 同款）。
+    // 命令本身执行失败（exit != 0）仍为 status `'error'`（结果构造处，
+    // 不走 `execFailed`）。
     SandboxExecResult execFailed(String error) {
       fireAudit(SandboxAuditEvent.fromCommand(
         tool: 'shell',
@@ -896,13 +1058,15 @@ class LocalSandboxProvider extends SandboxProvider {
       return SandboxExecResult(
         ok: false,
         kind: kind,
-        status: 'error',
+        status: 'unavailable',
         error: error,
         cwd: cwd,
       );
     }
-    if (Platform.isWindows) {
-      return execFailed('本机沙箱 exec 仅支持 POSIX shell，Windows 请用远端沙箱。');
+    // round20（G1）：shell 选择——bash 优先、sh 回落；皆无 → 'unavailable'。
+    final String? shell = SandboxProvider.hostShell();
+    if (shell == null) {
+      return execFailed('宿主 shell 不可用');
     }
     // exec 前确保工作区存在（start 的同款幂等创建；未 start 就 exec
     // 也不应报「目录不存在」，否则切换自检通过后首次执行仍会失败）。
@@ -913,20 +1077,63 @@ class LocalSandboxProvider extends SandboxProvider {
     } on Object catch (e) {
       return execFailed('工作区不可用：$e');
     }
-    final String? dir = SandboxProvider.resolveWorkspacePath(
-      workspacePath: workspace.path,
-      path: cwd,
-    );
+    // round20（G2/G8）：cwd 解析。exec 的 cwd 允许绝对路径在工作区之外
+    // （与 `_realShellExec` 对齐；cwd 只是进程工作目录，不是持久化写；
+    // 文件操作仍保持禁闭，见 `resolveLocalPath` 的 `allowOutside: false`）。
+    // 解析失败（`..` 穿越工作区边界）或目录不存在 → `'unavailable'`。
+    String? dir;
+    if (Platform.isWindows) {
+      // Windows：平台无关绝对路径判断沿用 `_realShellExec` 同款正则
+      //（`^[A-Za-z]:[\\/]` 或 UNC `\\`）；相对拼工作区。阶段 1 只落实现、
+      // 不切换（见设计 §2.5）。
+      final bool cwdIsAbsolute =
+          RegExp(r'^[A-Za-z]:[\\/]').hasMatch(cwd) || cwd.startsWith(r'\\');
+      dir = cwdIsAbsolute ? cwd : '${workspace.path}/$cwd';
+    } else {
+      dir = SandboxProvider.resolveLocalPath(
+        workspacePath: workspace.path,
+        guestPath: cwd,
+        allowOutside: true,
+      );
+    }
     if (dir == null) {
       return execFailed('工作目录越出沙箱工作区：$cwd');
     }
+    if (!await Directory(dir).exists()) {
+      return execFailed('工作目录不存在：$cwd');
+    }
+    // round20（G2/G3）：marker cwd 追踪 + 环境注入（与 `_realShellExec`
+    // 同款：HOME=工作区、TERM、LANG、PS1 + 继承父环境）。命令串里的
+    // `export K='v'; ` 前缀（`shellEnvPrefix`）照常随命令进入，POSIX 下
+    // shell 原生处理，不另做。
+    final String marker = SandboxProvider.newCwdMarker();
+    final String script = Platform.isWindows
+        ? SandboxProvider.buildWindowsTrackingScript(
+            command: command,
+            dir: dir,
+            marker: marker,
+          )
+        : SandboxProvider.buildCwdTrackingScript(
+            command: command,
+            dir: dir,
+            marker: marker,
+          );
     Process proc;
     try {
       proc = await Process.start(
-        '/bin/sh',
-        <String>['-c', command],
+        shell,
+        Platform.isWindows
+            ? <String>['/c', script]
+            : <String>['-c', script],
         workingDirectory: dir,
         runInShell: false,
+        includeParentEnvironment: true,
+        environment: <String, String>{
+          'HOME': workspace.path,
+          'TERM': 'xterm-256color',
+          'LANG': 'C.UTF-8',
+          'PS1': r'tga@sandbox:\w$ ',
+        },
       );
     } on Object catch (e) {
       return execFailed('宿主 shell 无法启动：$e');
@@ -948,17 +1155,58 @@ class LocalSandboxProvider extends SandboxProvider {
         await outF.timeout(const Duration(seconds: 3), onTimeout: () => '');
     final String stderrAll =
         await errF.timeout(const Duration(seconds: 3), onTimeout: () => '');
-    final String out = SandboxProvider.capOutput(stdoutAll, maxOutputChars);
+    // round20（G2）：解析 marker 得真实输出、新 cwd 与真实退出码；marker
+    // 缺失（超时强杀等）时原样返回、cwd 不变、退出码回落 proc.exitCode。
+    // 新 cwd 相对化到工作区（与 `_realShellExec` 同款；沙箱外保留绝对路径）。
+    String out = stdoutAll;
+    String newCwd = cwd;
+    if (Platform.isWindows) {
+      // Windows marker 解析（阶段 2 才启用切换；本轮只落实现）：
+      // 尾部形如 <marker>%CD%<marker>%ERRORLEVEL%。
+      final int first = stdoutAll.indexOf(marker);
+      final int last = stdoutAll.lastIndexOf(marker);
+      if (first >= 0 && last > first) {
+        out = stdoutAll.substring(0, first);
+        final String tail =
+            stdoutAll.substring(last + marker.length).trim();
+        final String mid =
+            stdoutAll.substring(first + marker.length, last);
+        exitCode = int.tryParse(tail) ?? exitCode;
+        final String cd = mid.trim();
+        if (cd.isNotEmpty) newCwd = cd;
+      }
+    } else {
+      final ({String out, String newCwd, int exitCode}) parsed =
+          SandboxProvider.parseCwdTracking(
+        stdoutAll,
+        marker,
+        fallbackExitCode: exitCode,
+      );
+      out = parsed.out;
+      exitCode = parsed.exitCode;
+      if (parsed.newCwd.isNotEmpty) {
+        final String pwd = parsed.newCwd;
+        newCwd = pwd.startsWith('${workspace.path}/') ||
+                pwd == workspace.path
+            ? (pwd == workspace.path
+                ? '.'
+                : pwd.substring(workspace.path.length + 1))
+            : pwd;
+      }
+    }
+    // round20（G6）：截断按解析后的可见输出计（marker 尾部不计入长度，
+    // 否则恰好 65536 字符的输出会被 marker 撑过上限而误截断）。
+    final String cappedOut = SandboxProvider.capOutput(out, maxOutputChars);
     final String err = SandboxProvider.capOutput(stderrAll, maxOutputChars);
     final bool truncated =
-        stdoutAll.length > maxOutputChars || stderrAll.length > maxOutputChars;
+        out.length > maxOutputChars || stderrAll.length > maxOutputChars;
     // round14：执行收尾审计（只记元数据；deny 由 checkDeny 代发、ask 被拒
     // 由 checkAsk 代发、执行错误分支由 execFailed 代发，均不重复记；
     // 接管拒绝在 exec 入口处直接返回，不记执行审计）。
     final SandboxExecResult result = SandboxExecResult(
       ok: !timedOut && exitCode == 0,
       kind: kind,
-      stdout: out,
+      stdout: cappedOut,
       stderr: err,
       exitCode: exitCode,
       timedOut: timedOut,
@@ -967,7 +1215,7 @@ class LocalSandboxProvider extends SandboxProvider {
       error: timedOut
           ? '命令超时 ${timeout.inSeconds}s 已强杀'
           : (exitCode == 0 ? '' : 'exit $exitCode'),
-      cwd: cwd,
+      cwd: newCwd,
     );
     fireAudit(SandboxAuditEvent.fromCommand(
       tool: 'shell',
@@ -986,9 +1234,12 @@ class LocalSandboxProvider extends SandboxProvider {
     String guestPath, {
     int maxBytes = 1024 * 1024,
   }) async {
-    final String? path = SandboxProvider.resolveWorkspacePath(
+    // round20（§2.8）：guest 路径统一解析；文件操作保持禁闭
+    //（allowOutside: false），规范形 '/workspace/<rel>' 去前缀。
+    final String? path = SandboxProvider.resolveLocalPath(
       workspacePath: workspace.path,
-      path: guestPath,
+      guestPath: guestPath,
+      allowOutside: false,
     );
     if (path == null) {
       return <String, dynamic>{
@@ -1044,9 +1295,12 @@ class LocalSandboxProvider extends SandboxProvider {
           provider: kind.name,
           decision: decision,
         );
-    final String? path = SandboxProvider.resolveWorkspacePath(
+    // round20（§2.8）：guest 路径统一解析；文件操作保持禁闭
+    //（allowOutside: false），规范形 '/workspace/<rel>' 去前缀。
+    final String? path = SandboxProvider.resolveLocalPath(
       workspacePath: workspace.path,
-      path: guestPath,
+      guestPath: guestPath,
+      allowOutside: false,
     );
     if (path == null) {
       fireAudit(writeEvent('failed', -1));
@@ -1073,9 +1327,12 @@ class LocalSandboxProvider extends SandboxProvider {
 
   @override
   Future<Map<String, dynamic>> listDir(String guestPath) async {
-    final String? path = SandboxProvider.resolveWorkspacePath(
+    // round20（§2.8）：guest 路径统一解析；文件操作保持禁闭
+    //（allowOutside: false），规范形 '/workspace/<rel>' 去前缀。
+    final String? path = SandboxProvider.resolveLocalPath(
       workspacePath: workspace.path,
-      path: guestPath,
+      guestPath: guestPath,
+      allowOutside: false,
     );
     if (path == null) {
       return <String, dynamic>{
@@ -1128,14 +1385,20 @@ class LocalSandboxProvider extends SandboxProvider {
 
   @override
   Future<Map<String, dynamic>> selfCheck() async {
-    if (Platform.isWindows) {
+    // round20：Android 恒 ok:false——宿主 toybox 永不参与执行（与「安卓只
+    // 注册 proot」呼应；hostShell() 在 Android 上会返回 /system/bin/sh，
+    // 但 selfCheck 必须先拦 Android，不得只凭 shell 存在性放行）。
+    if (Platform.isAndroid) {
       return <String, dynamic>{
         'ok': false,
         'kind': kind.name,
-        'error': '本机沙箱 exec 仅支持 POSIX shell。',
+        'error': '安卓宿主 shell 不参与命令执行，请用 proot 后端。',
       };
     }
-    final bool shellOk = await File('/bin/sh').exists();
+    // round20：查 picked shell 存在（Windows 上 hostShell() 返回固定
+    // cmd.exe 路径，即查 cmd.exe 存在；POSIX 上为 /bin/bash 或 /bin/sh）。
+    final String? shell = SandboxProvider.hostShell();
+    final bool shellOk = shell != null && await File(shell).exists();
     // 工作区尚未创建也算通过：start()/exec() 会幂等创建；只有父目录
     // 也不存在（无法创建）时才算自检失败。
     bool wsOk = await workspace.exists();
@@ -1151,7 +1414,7 @@ class LocalSandboxProvider extends SandboxProvider {
       'kind': kind.name,
       'shell': shellOk,
       'workspace': wsOk,
-      if (!shellOk) 'error': '宿主 /bin/sh 不存在',
+      if (!shellOk) 'error': '宿主 shell 不存在',
       if (shellOk && !wsOk) 'error': '工作区不存在且无法创建：${workspace.path}',
     };
   }
