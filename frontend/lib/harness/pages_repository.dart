@@ -381,6 +381,9 @@ class PagesRepository {
 
   /// 审批钉选：把指定版本钉选为分享与默认读取的版本。
   /// 只有用户明确批准的版本才能钉选；新保存不改动钉选版本。
+  /// 批准只钉选版本，不动页面置顶（`pinned`）；列表置顶是独立开关。
+  /// （round20 语义锁定：`pinned` 与 `pinnedVersion` 是两个正交标志；
+  /// 若用户另有产品意图——批准同时置顶列表——那是产品决策，留待他定夺。）
   Future<Map<String, dynamic>> approve(String id, int version) {
     return _guard(() async {
       final List<TgaPageRecord> pages = await _readIndex();

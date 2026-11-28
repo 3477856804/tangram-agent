@@ -31,13 +31,18 @@ enum PluginTier {
   /// 接受线上写法（T0–T3）、枚举名（system/official/user/thirdParty），
   /// 以及下划线别名 third_party / thirdparty（与 Python 侧
   /// _TIER_ALIASES 对齐，清单里最常见的第三方写法）。
+  /// round20：比较前统一大小写（与 Python 侧 `_normalize_tier` 的
+  /// 大小写不敏感口径对齐；`'t0'` / `'SYSTEM'` 等变体不再误落 official）。
   static PluginTier parse(Object? raw) {
     if (raw is PluginTier) return raw;
     final String s = (raw ?? '').toString().trim();
+    final String lower = s.toLowerCase();
     for (final PluginTier t in PluginTier.values) {
-      if (t.wire == s || t.name == s) return t;
+      if (t.wire.toLowerCase() == lower || t.name.toLowerCase() == lower) {
+        return t;
+      }
     }
-    if (s == 'third_party' || s == 'thirdparty') {
+    if (lower == 'third_party' || lower == 'thirdparty') {
       return PluginTier.thirdParty;
     }
     return PluginTier.official;

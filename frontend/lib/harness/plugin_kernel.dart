@@ -1201,6 +1201,10 @@ class PluginKernel {
         <Map<String, dynamic>>[];
     if (reset) {
       for (final String id in List<String>.of(_nodes.keys)) {
+        // round20：父节点卸载会递归连带卸载子节点，随后轮到子节点时
+        // unmount 返回 ok:false「插件 X 未挂载」并记入 failedUnmounts，
+        // 误报启动/模式切换卸载失败——照抄 restoreSnapshot 阶段一的同款跳过。
+        if (!_nodes.containsKey(id)) continue;
         final Map<String, dynamic> r = await unmount(id, reason: 'reset');
         if (r['ok'] != true) {
           failedUnmounts.add(
@@ -1228,6 +1232,8 @@ class PluginKernel {
     if (allowed != null) {
       for (final String id in List<String>.of(_nodes.keys)) {
         if (!allowed.contains(id)) {
+          // round20：同上，父节点卸载连带卸载的子节点跳过（否则误报）。
+          if (!_nodes.containsKey(id)) continue;
           final Map<String, dynamic> r =
               await unmount(id, reason: 'mode:${_profile.mode.label}');
           if (r['ok'] != true) {

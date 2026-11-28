@@ -5209,6 +5209,7 @@ class EmbeddedBackend implements QqShellRunner {
         final Map<String, dynamic> viaLinux = _providerExecToLegacy(
           viaRegistry,
           cwd: cwd,
+          debian: true,
         );
         _auditShellExec(
           raw: raw,
@@ -5220,17 +5221,45 @@ class EmbeddedBackend implements QqShellRunner {
         );
         return viaLinux;
       }
-      final real = await _realShellExec(raw, root, cwd);
-      if (real != null) {
-        _auditShellExec(
-          raw: raw,
+      // round20（阶段 1）：POSIX 桌面改走 provider 注册表（Local 后端已与
+      // _realShellExec 等价：bash 优先、marker cwd 追踪、环境注入、
+      // 'unavailable' 回退内置解释器，见设计 §2.4）；Windows 桌面仍走
+      // _realShellExec（cmd marker 待真实 Windows 宿主/CI 验证，阶段 2 再切）。
+      // 审计 provider 仍记 'real-shell'（与今天一致，避免审计口径漂移）。
+      if (Platform.isWindows) {
+        final real = await _realShellExec(raw, root, cwd);
+        if (real != null) {
+          _auditShellExec(
+            raw: raw,
+            cwd: cwd,
+            result: real,
+            provider: 'real-shell',
+            ms: auditSw.elapsedMilliseconds,
+            rule: ruleId,
+          );
+          return real;
+        }
+      } else {
+        final SandboxExecResult viaRegistry = await registry.exec(
+          raw,
           cwd: cwd,
-          result: real,
-          provider: 'real-shell',
-          ms: auditSw.elapsedMilliseconds,
-          rule: ruleId,
         );
-        return real;
+        if (viaRegistry.status == 'unavailable') {
+          // 环境不可用：落到内置解释器（与 _realShellExec 返回 null 同款；
+          // 不调转换、不以 local/provider 记审计，审计 provider 记 'builtin'）。
+        } else {
+          final Map<String, dynamic> viaLocal =
+              _providerExecToLegacy(viaRegistry, cwd: cwd);
+          _auditShellExec(
+            raw: raw,
+            cwd: cwd,
+            result: viaLocal,
+            provider: 'real-shell',
+            ms: auditSw.elapsedMilliseconds,
+            rule: ruleId,
+          );
+          return viaLocal;
+        }
       }
     }
 
@@ -5547,6 +5576,11 @@ class EmbeddedBackend implements QqShellRunner {
   /// round19：`SandboxExecResult` → `_shellExec` 沿用的 legacy map。
   /// 键集合与旧 `proot.run` 返回一致（`cube` / `real` / `debian` 保留，
   /// 终端页读 `real` 判是否回退内置解释器；见设计 §2.3）。
+  /// round20：新增可选参数 `debian`（默认 false；安卓调用点传 true，
+  /// 桌面调用点不传——否则桌面结果会多一个今天没有的 `debian: true` 键）。
+  /// status `'unavailable'` 不新增 case，走 `default` 分支（ok:false、
+  /// exit -1、error 原文）：该 status 只应出现在桌面分支的前置判断里，
+  /// 其他调用方走 `default` 是防御。
   /// stdout/stderr 合并：`proot.run` 返回的是合并文本（`stdout` 已含
   /// stderr，见 proot_sandbox.dart:904）；provider 把两者分开返回，
   /// 这里按同款拼法（stderr 为空时不补空行）合并，否则终端会丢 stderr。
@@ -5556,6 +5590,7 @@ class EmbeddedBackend implements QqShellRunner {
   Map<String, dynamic> _providerExecToLegacy(
     SandboxExecResult result, {
     required String cwd,
+    bool debian = false,
   }) {
     final String stdout = result.stdout;
     final String stderr = result.stderr;
@@ -5571,7 +5606,7 @@ class EmbeddedBackend implements QqShellRunner {
           'cwd': cwd,
           'cube': 'shell',
           'real': true,
-          'debian': true,
+          'debian': debian,
           'linux': true,
         };
       case 'not-installed':
@@ -5585,7 +5620,7 @@ class EmbeddedBackend implements QqShellRunner {
           'cwd': cwd,
           'cube': 'shell',
           'real': true,
-          'debian': true,
+          'debian': debian,
           'linux': true,
           'installing': false,
         };
@@ -5593,6 +5628,8 @@ class EmbeddedBackend implements QqShellRunner {
         // status 'error' + exit -1 只发生在 proot.run 返回 null 时
         // （见 ProotSandboxProvider.exec 的 execFailed 分支）：保留旧
         // 「启动失败」分支的完整文案（含重装指引）。
+        // status 'unavailable'（Local 环境不可用）也走这里：桌面分支已在
+        // 调用前拦截并回退内置解释器，其他调用方走到 default 是防御。
         final String error = result.status == 'error' && result.exitCode == -1
             ? '${result.error}请到「沙箱」页重新安装 Linux 环境后再试。'
             : result.error;
@@ -5604,7 +5641,7 @@ class EmbeddedBackend implements QqShellRunner {
           'cwd': result.cwd,
           'cube': 'shell',
           'real': true,
-          'debian': true,
+          'debian': debian,
           if (result.timedOut) 'timed_out': true,
           if (result.truncated) 'truncated': true,
         };
@@ -6177,15 +6214,15 @@ class EmbeddedBackend implements QqShellRunner {
   // dsh 会阻塞等待扫码，必须用托管长驻进程，不能用一次性 60s 命令模型。
 
   /// 当前平台下用于执行命令的 shell；无可用 shell 返回 null（如实降级）。
-  String? _pickShell() {
-    if (Platform.isWindows) return r'C:\Windows\System32\cmd.exe';
-    if (Platform.isAndroid) {
-      return File('/system/bin/sh').existsSync() ? '/system/bin/sh' : null;
-    }
-    if (File('/bin/bash').existsSync()) return '/bin/bash';
-    if (File('/bin/sh').existsSync()) return '/bin/sh';
-    return null;
-  }
+  /// round20：委托 `SandboxProvider.pickHostShell`（行为不变；与 Local
+  /// 后端共用同一选择逻辑，`startDaemon` 的 shell 选择随之统一）。
+  String? _pickShell() => SandboxProvider.pickHostShell(
+        isWindows: Platform.isWindows,
+        isAndroid: Platform.isAndroid,
+        bashExists: File('/bin/bash').existsSync(),
+        shExists: File('/bin/sh').existsSync(),
+        systemShExists: File('/system/bin/sh').existsSync(),
+      );
 
   final Map<String, _ManagedProc> _qqProcs = <String, _ManagedProc>{};
 
@@ -6322,7 +6359,8 @@ class EmbeddedBackend implements QqShellRunner {
     return mp;
   }
 
-  static String _shellQuote(String s) => "'${s.replaceAll("'", r"'\''")}'";
+  /// round20：委托 `SandboxProvider.shellQuote`（逐字一致）。
+  static String _shellQuote(String s) => SandboxProvider.shellQuote(s);
 
   /// MCP 真实同步：断开重连 mcp_servers.json 里的全部服务，
   /// HTTP/SSE 传输 → initialize + tools/list，工具注册进 AgentLoop 的
@@ -7615,9 +7653,23 @@ class EmbeddedBackend implements QqShellRunner {
             'content': await f.readAsString(),
           };
         case 'write':
+          // round20：写动作接 sandboxWrite（设计 §3.2）——新增策略门禁
+          // （deny 路径拒绝、ask 路径建审批单）与写审计；门禁恰好一处
+          // （provider checkWritePolicy），本 case 此前无任何门禁。
+          // guestPath 由 host 路径去 '$root/' 前缀推导（规范形
+          // '/workspace/<rel>'）；成功返回保持原形（path 为 host 绝对路径，
+          // written 为字节数，不用 sandboxWrite 返回的字符数 size）。
           final f = File(resolve((args['path'] ?? '').toString()));
-          await f.parent.create(recursive: true);
-          await f.writeAsString((args['content'] ?? '').toString());
+          final String rel = f.path == root
+              ? ''
+              : (f.path.startsWith('$root/')
+                  ? f.path.substring(root.length + 1)
+                  : f.path.replaceFirst(RegExp(r'^/+'), ''));
+          final String guestPath =
+              rel.isEmpty ? '/workspace' : '/workspace/$rel';
+          final Map<String, dynamic> w = await sandboxWrite(
+              guestPath, (args['content'] ?? '').toString());
+          if (w['ok'] != true) return _err('${w['error']}');
           data = <String, dynamic>{'path': f.path, 'written': f.lengthSync()};
         case 'mkdir':
           final d = Directory(resolve((args['path'] ?? '').toString()));

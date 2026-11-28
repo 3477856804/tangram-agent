@@ -542,7 +542,7 @@ security_policy,approval_gate,audit_log}.dart`、`im/{approval,audit}.py`
 1. ~~**生产接线缺口**：provider 层的策略/审计 choke 点已补齐，但 `EmbeddedBackend` 尚未实例化 `SandboxProviderRegistry`、未注入 denyCheck/askCheck/onAskApproval/writeDenyCheck/writeAskCheck/onWriteAskApproval/onAudit——生产 exec 仍走 `_shellExec` 直调 SshSandbox/ProotSandbox/`_realShellExec`/内置解释器，provider 后端在生产上不可达。接线须另改 `embedded_backend.dart`（构造时建注册表、注册 local/proot 后端、注入与 cube 同款的策略回调与 `_auditShellExec`/`_auditCubeEvent` 同款的审计回调），并补 flutter 侧测试；本轮只证明 provider 层本身已就绪。~~已由 round19 实现（见 §15：构造时建注册表、安卓 exec 改走 `registry.exec`、写三钩子与审计过滤回调已注入；exec 三钩子按设计 §2.1 方案 A 保持 null，见 15.3 第 2 条）。
 2. allow 抽样事件在 `execute` 之前发出（round17 既有语义）；provider 的 ask 获批后尾部审计仍按 ok 记 allowed/failed，不另记一条 ask_approved 事件——ask 获批在 provider/cube 层不留独立事件，与 cube 同款；五态区分只在 ToolRegistry 层。
 3. 写审计的 `chars` 为待写内容长度（UTF-16 代码单元数），`first` 为文件名——内容本身绝不进审计；大文件写仍只记一条元数据事件。
-4. （接续 12.4）Pages 审批卡仍待“批准是否等于置顶”语义；`PluginTier.parse` 未知值兜底 T1 未动；~~脏标志跨重启持久化仍未做（11.4 第 2 条）；~~已由 round18 实现（见 §14）；`_applyProfile` 卸载循环潜伏问题仍未修（11.4 第 5 条）。
+4. （接续 12.4）~~Pages 审批卡仍待“批准是否等于置顶”语义；~~已由 round20 语义锁定并关闭（见 §16：批准只钉选版本，不动页面置顶；若用户另有产品意图，那是产品决策，留待他定夺）；~~`PluginTier.parse` 未知值兜底 T1 未动；~~已由 round20 修（见 §16：比较前统一大小写，与 Python 侧口径对齐）；~~脏标志跨重启持久化仍未做（11.4 第 2 条）；~~已由 round18 实现（见 §14）；~~`_applyProfile` 卸载循环潜伏问题仍未修（11.4 第 5 条）。~~已由 round20 修（见 §16：两处卸载循环加 `containsKey` 跳过，照抄 `restoreSnapshot` 阶段一同款）。
 
 ## 14. round18 修复（2026-11-28 05:00 轮次，基线 f1e5f6a6）
 
@@ -654,3 +654,70 @@ security_policy,approval_gate,audit_log}.dart`、`im/{approval,audit}.py`
 4. 超 64K 输出截断是已知行为变化（见 15.1）；实现轮次已确认无既有测试与终端用例依赖超 64K 的 proot 输出（conformance 与既有脚本无相关引用；终端用例未经真机核对）。
 5. 方案 B（门禁迁入 provider）与 `SshSandboxProvider`、`sandboxWrite` 第一个真实调用方、`tga_glass.dart` 接线均不属于本轮（设计 §7）。
 6. 接管期间的 exec 拒绝是设计目的（租约只在用户主动发起的 QR 登录 / 2FA / 手动调试期间生效）；不需要 exec 的入站回复照常发送，审批只覆盖主动外发（round8 教训的边界未动）。
+
+## 16. round20 修复（2026-11-29 05:00 轮次，基线 b3fb896e）
+
+本轮主项：LocalSandboxProvider 与 `_realShellExec` 的等价性补齐 + 桌面 exec 阶段 1 切换 + `sandboxWrite` 第一个真实调用方 + 顺带小项 A/B/C（设计见 `hidden_files/round20_local_provider_design.md`）。HEAD 在轮内未变（仍为 b3fb896e；round19 内容已由 cosmo 的分支守卫工作流以两提交形式入 main，见设计 §0.1）。本轮只改 5 个源码文件 + 本文档一节，未动 `sandbox_proot_provider.dart`、`sandboxed_shell.dart`、`core.dart`、`security_policy.dart`、`proot_sandbox.dart`、`im_service.dart` 与 Python 侧；不新增任何操作页面。
+
+### 16.0 设计与实现对照（缺口 G1–G15 的落点）
+
+| 缺口 | 本轮落点 |
+|---|---|
+| G1 bash 优先 | `SandboxProvider.pickHostShell`（纯静态：Windows 恒 cmd.exe、Android `/system/bin/sh`、POSIX bash→sh→null）+ `hostShell()` 薄包装（每次 exec 实时探测）；`EmbeddedBackend._pickShell` 改为委托（行为不变，`startDaemon` 的 shell 选择随之统一） |
+| G2 cwd 追踪 | `buildCwdTrackingScript` / `parseCwdTracking`（与 `_realShellExec` 同形）+ `newCwdMarker()`；Local exec 用 marker 脚本执行、解析得新 cwd（相对化到工作区，沙箱外保留绝对路径） |
+| G3 环境注入 | `Process.start(environment: {HOME: 工作区, TERM: xterm-256color, LANG: C.UTF-8, PS1: 'tga@sandbox:\w$ '}, includeParentEnvironment: true)`，与 `_realShellExec` 逐字一致 |
+| G4 Windows 支持 | `buildWindowsTrackingScript`（候选 A：`call` 重解析）+ Local exec Windows 分支 + `selfCheck`/`status` 改报 picked shell；**只落实现，阶段 1 不切换**（Windows 桌面仍走 `_realShellExec`，阶段 2 条件见 16.4） |
+| G5/G9 不可用状态 | 新 status `'unavailable'`（无 shell / 工作区不可用 / cwd 解析失败或不存在 / 启动失败）；`_shellExec` 桌面分支见 `'unavailable'` 即回退内置解释器（与 `_realShellExec` 返回 null 同款）；`_providerExecToLegacy` 不新增 case，走 `default` 分支 |
+| G6 64K 截断 | 已知行为变化（同 round19 安卓分支）：桌面 exec 改走注册表后超 64K 输出会被截断；已 grep 确认无桌面测试/终端用例依赖 >64K 输出（见 16.2） |
+| G7 输出合并 | `SandboxExecResult` 仍分离返回 stdout/stderr；`_providerExecToLegacy` 按同款拼法合并，终端无感；新脚本 §5 断言合并一致性 |
+| G8 cwd 工作区外 | exec 的 cwd 允许绝对路径在工作区之外（`resolveLocalPath(allowOutside: true)`）；文件操作仍保持禁闭（`allowOutside: false`）。**行为变化**：旧回归脚本 `check_sandbox_provider_round10(_r12).dart` 与 `check_sandbox_audit_backends_round18.dart` 的“cwd `../` 拒绝”断言已按新契约更新（见 16.2） |
+| G10/G11 超时/退出码/编码 | 不变（60 秒 / sigkill / 124；marker rc；allowMalformed；排空各 3 秒），锁定回归 |
+| G12 状态报告 | `status()` 的 `'shell'` 改为 `hostShell()` 实时值（无 shell 时 `'none'`）；`selfCheck()` 先拦 Android（恒 ok:false），再查 picked shell 存在 |
+| G13 export 前缀 | 不动：随命令串进入，POSIX 下 shell 原生处理；cmd 下失效是既有行为，不修 |
+| G14/G15 审计/门禁 | 不变：exec 审计仍归 `_shellExec`（provider 的 shell 事件由 `_auditProviderEvent` 丢弃）；exec 三钩子保持 null（方案 A），门禁仍在 `_shellExec` 顶部 |
+| D1 guest 路径统一 | `resolveLocalPath`（规范形 `'/workspace/<rel>'` 去前缀；相对路径 → 工作区内；`'..'` 穿越 → null）；Local 的 `readFile`/`writeFile`/`listDir` 改用它（`allowOutside: false`）；相对路径的两后端分歧保留现状、文档明示 |
+| D2/D3 重复实现去重 | `_pickShell` / `_shellQuote` 委托 `SandboxProvider.pickHostShell` / `SandboxProvider.shellQuote`（逐字一致） |
+
+### 16.1 修复（新行为）
+
+| 项 | 新行为 | 旧行为对照 |
+|---|---|---|
+| 桌面 exec 阶段 1 切换 | POSIX 桌面（Linux/macOS）改走 `registry.exec`；Windows 桌面仍走 `_realShellExec`；`'unavailable'` 回退内置解释器；审计 provider 仍记 `'real-shell'` | 桌面 exec 全走 `_realShellExec` |
+| `_providerExecToLegacy` 的 `debian` 参数 | 新增可选参数 `bool debian = false`；安卓调用点传 `true`，桌面调用点不传 | 三处分支硬编码 `'debian': true` |
+| `sandboxWrite` 第一个真实调用方 | `_deviceFile` 的 `write` 动作接 `sandboxWrite`（guestPath 由 host 路径去 `'$root/'` 前缀推导，规范形 `'/workspace/<rel>'`；grantKey `'workspace\|write\|/workspace/<rel>'`；成功返回保持 `{'path': host 绝对路径, 'written': 字节数}`）。**行为变化**：新增策略门禁（写 `.ssh/`、`.env`、`.pem` 等 deny 路径将被拒绝，今天直接写成功；ask 路径建审批单、批准后重试成功）与写审计（每次写恰一条 `workspace.write` 事件）。**诚实限定**：round19 设计 §2.6 的“批准一次互认”只在调用方传同一 guest 路径时成立——`_workspaceGuard` 的调用方传 host 路径，key 形不同，两者不互认是已知现状，本轮不动（改 `WorkspaceMappingService` 的传参是另一轮次的决定） | 写动作无任何门禁、无审计，直接 `writeAsString` |
+| 小项 A：`_applyProfile` 卸载循环 | reset 循环与 mode-trim 循环在 `unmount` 前加 `if (!_nodes.containsKey(id)) continue;`（照抄 `restoreSnapshot` 阶段一同款跳过）：父节点卸载递归连带卸载子节点后，轮到子节点时不再误报“插件 X 未挂载”进 `failedUnmounts` | 首轮启动 `_nodes` 为空故潜伏；模式切换卸载父子插件时误报失败 |
+| 小项 B：`PluginTier.parse` | 比较前统一大小写（wire 大写比对、枚举名小写比对），保留 `third_party` 别名；Python 侧不动（`'t0'`/`'SYSTEM'` 等变体不再误落 official，与 Python 侧 `_normalize_tier` 口径对齐） | 大小写敏感：`'t0'` 误落 official（降级、fail-closed，但与 Python 行为不一致） |
+| 小项 C：Pages 审批卡语义锁定 | **零行为变化**：`approve()` 注释补一句“批准只钉选版本，不动页面置顶（`pinned`）；列表置顶是独立开关”；语义锁定——`pinned`（列表置顶）与 `pinnedVersion`（分享/默认读版本）是两个正交标志，批准 = 钉选版本是既定语义；§13.4 #4 的此条划线关闭。若用户另有产品意图（批准同时置顶列表），那是产品决策，留待他定夺 | 注释未写明；三轮遗留问题未划线 |
+
+### 16.2 本轮验证结果
+
+| 验证 | 结果 |
+|---|---|
+| 新 Dart VM 断言脚本 `~/workspace/tangram-agent-work/check_local_provider_round20.dart` | ✅ **302 passed / 0 failed / 5 skipped**（§0 前置 10；§1 shell 选择 22；§2 cwd 追踪 40；§3 环境注入 25；§4 Windows 18；§5 输出/超时/退出码 30；§6 不可用状态 22；§7 guest 路径统一 30；§8 切换与接线 35；§9 默认策略求值 18；§10 小项 35；§11 脚本内回归 17；定稿 302 项 vs 设计约 293 项，+9 为新增的锁定断言——marker 存在性与含引号目录 2 项、§3 环境 1 项、§8 的 `'unavailable'` 独立存在断言 1 项、§10 的 null 允许集对照与 Pages 否定用例 5 项） |
+| 预跑（实现落地前） | ✅ **167 passed / 136 failed / 5 skipped**，失败集中在 §1 部分（17）、§2（28）、§3（13）、§4 结构（17）、§6（11）、§7 部分（23）、§8（17）、§10（9：trim 循环误报 + tier 大小写 + Pages 注释）、§11（1：`/workspace/...` 写）；§0、§5、§9 通过。设计称 §2“全部失败”、§10“全部失败”是约数：§2 里 echo/exit 码等既有行为仍通过，§10 里 Pages 锁定行为预跑即通过（行为本就如此，改动只有注释） |
+| 预跑后修正的脚本问题（非生产问题） | ① 设计称 trim 断言用 `handle('mount')` 挂 parent+child——实核 `handle('mount')` 不转发 `parentId`，脚本改用 `kernel.mount(..., parentId: ...)` 直接挂载，行为等价；`handle('set_mode')` 须传 `trustedRoot: true`（改动类动作须由 UI 发起），否则门禁先拒、trim 缺陷测不到。② 新 helper 在实现前不存在，直接引用会在预跑时编译失败，故脚本对 8 个新静态方法经 `dart:mirrors` 反射调用，缺失时记为失败断言（实现后同一调用走通） |
+| pytest 全套（树根） | ✅ **269 passed / 8 skipped**（与基线持平） |
+| `flutter analyze` | ⚠️ **lib 0 issues；frontend 全量 2 issues，均为 main 上已有的远程测试文件过期**：`test/plugin_kernel_test.dart:32` 与 `test/plugin_kernel_hotswap_test.dart:29` 仍写 `final CapabilitySeam s = ctx.seam(...)`，而 round13 已把 `ctx.seam()` 改为只返回只读 `SeamView`（`plugin_kernel.dart:337-340`）；566d255c 树里的本地改版测试文件已修过这两处，故上轮全量 0 issues；新树保留的是远程 pristine 版。本轮未动 `seam()` 与这两个测试文件（测试文件不进源码-only 补丁，修复归属由主 agent 定夺）；本轮改的 5 个源码文件 0 issues |
+| conformance（本地新版 53 项） | ✅ **53 passed / 0 failed**（566d255c 树里的本地新版脚本，root 指向新树；临时拷入新树 `tests/` 跑完即删，未写入树内） |
+| conformance（远程版 30 项） | ⚠️ **28 passed / 2 failed**，失败的 2 条是远程脚本的过时断言（非回归，见 round20 下载核查）：`handle 透传 caller` 仍期望 `kRootCaller`（现行代码用 `kUntrustedCaller` + `trustedRoot`）、`装插件前自动快照已接线` 仍期望 `snapshots.create`（现行代码用 `onBeforeMount` + `snapshots.handle('create')`） |
+| Dart VM 回归 sweep（31 个脚本，真实退出码） | ✅ **全部 rc=0**：新脚本 302/0；round19 接线 289/0；dirty-persist 98/0；backends 210/0（原 205 + 新增 5：root 越界 unavailable 断言，见下）；boot 脏 95/0；Kokoro 55；restore 脏 95/0；审计 round14 118/0；phase2 80/0；轮转 178/0；dispatch round17 143/0；auditlog round17 63/0；kernel guard round13 110/0、round12 46/0；sandbox_provider round10 78/0（+ r12 版 78/0）；round2–11 回归 17 个 `_r12` 脚本全部 rc=0 |
+| 既有回归脚本同步修正（G8 契约变更） | ✅ **3 个本地脚本按新契约更新**（生产行为是设计定稿的 G8 修复，不是回归）：`check_sandbox_provider_round10(_r12).dart` 与 `check_sandbox_audit_backends_round18.dart` 的“exec cwd `../` 拒绝”断言改为“`../` 解析到工作区父目录、存在即执行、记 allowed 审计”，并新增“`..` 越过文件系统根 → `'unavailable'` + 恰一条 failed 审计”断言。文件操作（writeFile/readFile/listDir）的 `..` 穿越拒绝断言未动、仍通过 |
+| G6（64K 截断）确认 | ✅ **无桌面测试/终端用例依赖 >64K 输出**：grep `65536`/`maxOutputChars`/`truncated` 覆盖 `frontend/lib`、`frontend/test`、`backend/`、`tests/`——相关引用只在 provider/测试与既有上限逻辑（artifacts 列表上限、MCP 分页、local_search limit），无终端用例取 >64K 的 shell 输出；`sandbox_provider_round10` 的 100000 字符截断断言仍通过 |
+
+### 16.3 本轮实测纠正（设计基线漂移，均已核实）
+
+1. **marker 脚本的尾换行**：`buildCwdTrackingScript` 与 `_realShellExec` 同形的 `printf "\n<marker>..."` 会在可见输出后多一个尾换行（`echo hello` → `'hello\n\n'`）——两条路径共有、既有表现，不是 round20 回归；新脚本 §2/§5 按此真实语义断言。后轮若改须两处同改，本轮保持等价。
+2. **PS1 注入不可观测**：非交互 bash 启动时会主动 unset PS1（`printenv PS1` 不存在、Python `os.environ` 取不到；dash 可见），故 `echo $PS1` 永远测不到注入值——与 `_realShellExec` 同款不可观测，不是注入缺失；注入本身以源码断言覆盖（环境表与 `_realShellExec` 逐字一致）。
+3. **`'..'` 的语义**：`allowOutside: true` 下 `'../'` 只出工作区一级是合法 cwd（与 `cd /tmp` 同款，G8 修复）；解析失败只发生在 `'..'` 越过文件系统根时。设计 §2.2 的“`..` 穿越工作区边界 → `'unavailable'`”按此理解：越界指越过文件系统根，不是越过工作区边界。
+4. **`resolveLocalPath` 的实现修正**：初版先剥 `'/workspace/'` 前缀再归一化，`'/workspace//a.txt'`（双斜杠）会误判为宿主绝对路径而返回 null；已改为先归一化、再认规范形（绝对路径归一化后首段为 `workspace` 即工作区映射），新脚本 §7 覆盖。
+5. **Windows 分支的 `_deviceFile` 锚定**：全文件第一个 `"case 'write':"` 不一定是 `_deviceFile` 的，§8 断言改为先锚定 `_deviceFile` 方法再取 write case；`'/workspace/'` 字面串断言改为 `'/workspace'`（实现写 `'/workspace/$rel'`，其后无闭合引号）。
+
+### 16.4 仍然保留的诚实边界与已知局限
+
+1. 未编译、未真机运行（同往轮）；Dart VM 断言只覆盖 `sandbox_provider.dart`、`plugin_kernel.dart`、`plugin_tier.dart`、`pages_repository.dart` 可加载的部分；`EmbeddedBackend` 本身的行为（桌面切换、`'unavailable'` 回退、`_deviceFile` 接线）由 §8 源码结构断言 + analyze + 代码复核覆盖，未在真机上跑过。
+2. **Windows 阶段 2 未切**：cmd marker 语法（`buildWindowsTrackingScript`，候选 A）未经任何 Windows 宿主验证；阶段 2 须在真实 Windows 宿主或 CI `windows-latest` runner 上实测三条（`cd 子目录` 后 `%CD%` 为新目录；`exit 3` 后 `%ERRORLEVEL%` 为 3；命令输出含 `%` 不被破坏），任一失败 → 阶段 2 推迟，Windows 继续 `_realShellExec`。新脚本 §4 的 5 项 Windows 行为断言记为 skip，不计入通过。
+3. 64K 截断是桌面已知行为变化（见 16.0 G6）；终端用例未经真机核对。
+4. `flutter analyze` 全量 2 issues（远程测试文件过期，见 16.2）与 conformance 远程版 2 条过时断言（见 16.2）均是 main 上已有的 stale 状态，不是本轮回归；修复归属由主 agent 定夺（测试文件不进源码-only 补丁）。
+5. export 前缀在 cmd 下的既有失效（`_realShellExec` 今天亦然），本轮不修。
+6. 推送路径：本轮只实现、不写远程（不建分支、不建 PR、不 push、不调合并 API）；cosmo 的 CI 分支守卫（`.github/workflows/auto-merge-branches.yml`）会把非 main 分支自动 squash 合并进 main 并删除分支，推送方式与“提交信息 20 字以内”规则在新路径下的适用性须主 agent 复核（合并提交文案是 CI 固定文案，不由我方控制）。
+7. 本轮不做（设计 §4 D–K，同样是审计结论，写在这里免得后轮重复扫）：D allow 抽样口径已定（round17 只在 `ToolRegistry.run()` 层，provider/cube/shell 逐条审计是 round14 契约；统一三层口径会改 `audit.jsonl` 事件口径，须另议）；E `_setMode` 赋值顺序（改顺序需失败回滚语义设计）；F 快照落盘（大项）；G deny 收敛三处同步（跨语言常量同步，需人工三处同改）；H 导入溯源 `originHash` 不含 prevHash/来源、Python/Dart ts 不一致（已文档写明，未强行统一）；I 方案 B / `SshSandboxProvider` / `tga_glass` 接线（方案 B 仅当出现第二个绕过 `_shellExec` 的 `registry.exec` 调用方时再评估）；J sidebar 死映射（已由 round18 清理）；K error 审计 `CancelToken` 记 error（已定行为）。
