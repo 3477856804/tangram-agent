@@ -776,3 +776,58 @@ security_policy,approval_gate,audit_log}.dart`、`im/{approval,audit}.py`
 6. **磁盘占用**：快照上限 20 份、单份约 ≤1KB，增量约 ≤20KB；`kernel_config.json` 其余内容不变。无大文件风险。
 7. **推送路径**：本轮只实现、不写远程（不建分支、不建 PR、不 push、不调合并 API、不生成补丁）；cosmo 的 CI 分支守卫会把非 main 分支自动 squash 合并进 main 并删除分支，推送方式与“提交信息 20 字以内”规则在新路径下的适用性须主 agent 复核（合并提交文案是 CI 固定文案，不由我方控制）。
 8. **次选方向**：`_setMode` 失败回滚（设计 §2.4）留待 round22：须预快照 + 递归防护，与 restore 阶段四交互，依赖本轮的落盘能力。
+
+## 18. round22 修复（2026-11-30 05:00 轮次，基线 649e61814512）
+
+本轮主项：`_setMode` 失败回滚（17.4 第 8 条遗留；设计见 `~/workspace/goals/tangram-agent-optimization-and-testing/hidden_files/round22_setmode_rollback_design.md`）。HEAD 未变（仍为 649e61814512，round21 已完整入 main），在新树 `~/workspace/tangram-agent-649e6181/` 上做。本轮只改 `frontend/lib/harness/plugin_kernel.dart`（唯一生产文件）+ 本文档一节（+ 本地断言脚本一处），未动 `kernel_guard.dart` / `security_policy.dart` / `sandbox_provider.dart` / `embedded_backend.dart` / Python 侧，未新增任何操作页面（万物皆插件 / Super agent 等核心功能无操作页），未碰任何测试文件。
+
+### 18.0 审计结论（实证，旧行为——设计逐条重核到新树）
+
+| 断言 | 新树核实结果 |
+|---|---|
+| `_setMode` 先赋值、后应用 | 属实：`plugin_kernel.dart:2645–2680`，`_profile.mode = next`（`:2647`）并发 `mode_changed`（`:2648`）在前，`_applyProfile(reset: false)`（`:2656`）在后 |
+| 应用失败时三处状态错位 | 属实：`_applyProfile` 返回 `ok:false` 时直接返回（`:2657–2666`），内存 mode 标签已是新模式、实际挂载集合仍是旧模式（甚至新旧混杂的半应用态）；`_applyProfile` 末尾（`:1330`）无条件调 `_persistConfig`，失败的新模式标签已被写进 `kernel_config.json`，重启后 boot 会按新模式装配——一次失败的切换在落盘层面被当成了成功；`mode_changed` 事件已发出，监听方看到的模式与真实装配不符 |
+| `_persistConfig` 抛错同样错位 | 属实：`on Object catch`（`:2667–2673`）只收集为结构化返回，mode 标签与落盘配置均未复位 |
+| 现有兜底只记录、不恢复 | 属实：round14 注释“脏标志与 journal 负责记录，由三条出路恢复”——只记录“出过错”，没有把 mode 标签、落盘配置、挂载集合三者恢复一致 |
+| `restoreSnapshot` 阶段四同样受影响 | 属实：阶段四（`:2611`）调 `_setMode` 失败时 `_failRestore(phase: 'mode')`，回退本身会留下一个错位的 mode 标签 |
+| 不改赋值顺序的替代方案不可行 | 属实：`_applyProfile` 按 `_profile.mode` 的当前值决定目标集合（`:1299`），必须先赋值再应用，回滚是唯一正确形态（§4 E 所说的“需失败回滚语义设计”） |
+
+### 18.1 修复（新行为，全部在 `plugin_kernel.dart` 内，只改 `_setMode` 一个函数）
+
+| 项 | 新行为 | 旧行为对照 |
+|---|---|---|
+| 入口保存旧值 | `final RunMode prev = _profile.mode;` 再赋值并发 `mode_changed`（保持现有事件时序不变，审计可看到切换尝试） | 不保存旧值，失败后无从复位 |
+| 应用失败（挂载/卸载失败被收集） | mode 标签复位为 `prev`；尽力重跑一次 `_applyProfile(reset: false)`，把挂载集合收敛回旧模式的允许集（挂回被误卸的旧模式插件、卸掉已挂上的新模式插件；`reset: false`，不做全量卸载）；该次重跑末尾的 `_persistConfig` 把复位后的 mode 写盘，使磁盘配置与内存、挂载集合三者重新一致 | 直接返回 `ok:false`，三处状态错位，只留脏标志记录 |
+| 应用抛错（`_persistConfig` 写盘失败等） | 同上走回滚分支；`error` 取抛错原文；`failed_mounts` / `failed_unmounts` 以空列表返回（旧行为该分支无这两键，现补齐为空列表，形状更一致） | 只收集 `error` / `mode`，无 `failed_*` 键 |
+| 回滚事件 | 发 `kernel.mode_rollback` 事件 `{attempted: next.label, restored: prev.label, failed_mounts, failed_unmounts, rollback_ok}`，并重发一次 `mode_changed`（label 为旧模式），使只监听 `mode_changed` 的一方也能自我纠正 | 无 `mode_rollback` 事件；`mode_changed` 只发一次（尝试的目标） |
+| 返回形状 | 保留现有 `ok:false` / `error` / `mode`（尝试的目标 label）/ `failed_mounts` / `failed_unmounts` 字段，新增 `restored_mode: prev.label` 与 `rollback: {ok: true}`；调用方可区分“失败但已回滚干净”与“失败且回滚也不干净” | 无 `restored_mode` / `rollback` 字段 |
+| 回滚重跑本身失败 | try/catch 包住回滚分支，不向外抛：置 `_restoreDirty = true`（reason 记 `set_mode rollback failed：…`，phase 记 `mode`，journal 的 `phase` / `failed_phase` 同记 `mode`），调 `_persistDirtyState()` 尽力落盘，返回里 `rollback: {ok: false, error: ...}`；由现有脏恢复三条出路处理（与 `_failRestore` 同款，不引入新机制） | 无此分支；回滚概念本身不存在 |
+| 成功路径 | 零变化：`_applyProfile` 返回 `ok:true` 时仍返回现有 `{ok: true, mode, mounted}`，不发 `mode_rollback`，不重发 `mode_changed` | 同 |
+| 事件语义（文档约定） | `mode_changed` 记录“尝试 + 最终状态”，`mode_rollback` 是补偿事件；回滚后的最终状态以最后一次 `mode_changed` 的 label 为准。审计/UI 侧若按 `mode_changed` 计数切换次数会多计一次——这是有意的纠正，不是重复计数 | `mode_changed` 只发一次，失败时其 label 与真实装配不符 |
+
+**刻意不做的事**：不在 `_setMode` 内拍切换前预快照——成功切换也会长一张快照、污染快照列表（上限 20 会挤掉用户快照）；预快照仍走显式 `snapshot` / `restoreSnapshot` 预备份路径（round21 落盘能力已在）。不改 `restoreSnapshot`、`boot`、`_applyProfile`、`_persistConfig` 本身；不碰 `sandbox_provider.dart` / `embedded_backend.dart` / 策略文件；回滚分支只调 `_applyProfile`，不调 `_setMode`、不拍快照，故无递归（`restoreSnapshot` 阶段四调 `_setMode` 时同理，回滚重跑与原调用处于同一 `_restoring` 上下文，无新交互）。
+
+### 18.2 本轮验证结果
+
+- 新脚本 `~/workspace/tangram-agent-work/check_setmode_rollback_round22.dart`：**91 passed / 0 failed**（§0 6、§1 13、§2 21、§3 13、§4 15、§5 14、§6 9；设计约 55–70 项，实为 91 项——+21 项来自 fixture 搭建步骤计为断言、事件字段逐项断言与恢复路径断言）。预跑（实现落地前，在 e4a84723 树上）：57 passed / 34 failed，失败全部集中在 §2–§5 的回滚新断言（`restored_mode`、`rollback`、`mode_rollback` 事件、mode 标签复位、落盘 mode、脏收口），§0/§1/§6 回归项全过——与设计 §4 的预跑预期一致。
+- 全量 VM 回归（`run_vm_regression_r22.sh`，31 脚本）：**全部 rc=0**。其中 round22 新脚本 91/0、round21 新脚本 92/0、round20 新脚本 302/0/5 skip、round19 接线 289/0、round18 脏持久化 98/0、round18 后端审计 210/0、round16 启动脏 95/0、round14 回滚脏 95/0、round14 审计 118/0、round13 110/0、round12 46/0——均与基线一致，无回归。
+- pytest 全套（`~/workspace/tangram-agent-work/venv/bin/python -m pytest tests/`）：**269 passed / 8 skipped**，与基线一致。
+- `flutter analyze` 全量：**2 issues**，均为已知的过期测试文件问题（`test/plugin_kernel_test.dart:32`、`test/plugin_kernel_hotswap_test.dart:29`，仍写 `ctx.seam(...)`），与基线一致；改动的 `plugin_kernel.dart` 0 issues，无新增。
+- conformance：本地版 **53 passed / 0 failed**；远程版 28 passed / 2 failed（2 条已知过时断言，非回归），与基线一致。
+- grep 核查：diff 内无 `registerPage` / `addPage` 改动（命中均为既有注册表代码，未动），无新增操作页面；无新增 `unawaited(_persistConfig` / `unawaited(_persistSnapshots` / `unawaited(_persistDirtyState`。
+
+### 18.3 本轮实测纠正（设计基线漂移，均已核实）
+
+1. **设计 §4 §3 的“卸载失败回滚”在现有代码中几乎不可达**：`unmount` 对已挂载节点恒返回 `ok:true`（`dispose` 异常与 effects 撤销异常均被吞掉；父子级联有 round20 跳过保护），故 `failed_unmounts` 非空无法通过真实行为触发。脚本 §3 改为覆盖可达的等价行为——裁剪卸载 + 回滚重挂（切 minimal 时新模式插件挂载失败，但裁剪已先卸掉旧模式的 flaky；回滚重跑把它挂回来，节点集与落盘 mode 均回到旧模式）。回滚分支本身对 `failed_mounts` / `failed_unmounts` 一律原样收集并上报，不假装干净。
+2. **设计 §4 §4 的“恢复写盘后重切成功”须先过脏门禁**：回滚失败置脏后，`handle()` 入口的脏门禁拦截 `set_mode`（`set_mode` 是改动类动作，仅 `rollback` / `resolve_dirty` 豁免）；脚本按此真实语义走 `resolve_dirty` 显式确认后再重切，不是直接重切。
+3. **设计 §4 §5 的失败路径是写盘失败，不是挂载失败**：快照模式为 standard、节点集已在阶段二完整重挂后，阶段四 `_setMode` 只能因 `_persistConfig` 抛错失败（挂载失败会在阶段二先以 `remount` 失败）；脚本 §5 按此真实语义用 `failWrites` 触发阶段四失败，`failed_phase` 仍为 `mode`，`mode_result` 含 `restored_mode` 与 `rollback:{ok:false}`。
+4. **脚本定稿 91 项，非设计约 55–70 项**：分节数 §0 6、§1 13、§2 21、§3 13、§4 15、§5 14、§6 9；多出部分为事件字段逐项断言（§2 10 项、`§3` 4 项）、磁盘 mode 逐项断言与恢复路径断言（§4/§5 各 2 项出路断言），非放水。
+5. **事件信封**：`onHotEvent` 收到的是 `KernelEvent.toJson()` 信封，真实 payload 在 `['data']['data']` 里（round18 脚本只读 `topic`，未触及此层）；新脚本的 `topicData` 按此真实结构解包。
+
+### 18.4 仍然保留的诚实边界与已知局限
+
+1. 未编译、未真机运行（同往轮）；Dart VM 断言只覆盖 `plugin_kernel.dart` 可加载的部分；`flutter analyze` + pytest + 全量 sweep 由本轮跑过（见 18.2）。
+2. **原子写窗口**：失败路径下 `_applyProfile` 末尾的 `_persistConfig` 先把错误的新模式写盘一次，回滚重跑再写回旧模式；两次写盘之间若进程崩溃，磁盘仍是错误的新模式。这是原子写（tmp+rename）下的单点窗口，无法在本轮消除——窗口极小且重启后 boot 会按新模式重装配（自洽，只是与用户意图不符）；如实说明，不粉饰。
+3. **回滚重跑的二次失败**：若 `_applyProfile` 在回滚时再次部分失败，挂载集合可能仍与旧模式有差。设计以“脏标志 + journal”收口（与 `restoreSnapshot` 同款），并在返回里明示 `rollback.ok == false`，不假装干净；脚本 §4/§5 断言覆盖该分支。
+4. **切换前不拍预快照**：失败切换后只能回到旧模式的“允许集收敛态”，不能回到切换前那一刻的精确节点集（例如切换前手动挂载的、旧模式集之外的插件不会被回滚重挂——它本就不在旧模式允许集内）。这是有意取舍（见 18.1“刻意不做的事”），不是遗漏。
+5. **次选方向**：工作区外写纳入 provider（先定命名空间决策，再单切技能文本保存）；`tga_glass` 死代码（删或接线）；Windows 阶段 2（须 CI `windows-latest` 或真实 Windows 宿主实测 cmd marker 三条）；远程两个过期测试文件与远程 conformance 2 条过时断言（测试文件，不进源码补丁）；方案 B（触发条件未满足时不做）；⑦a grantKey 互认、⑦b marker 尾换行三处同修、PLY binary 支持（见 round22 设计 §6）。

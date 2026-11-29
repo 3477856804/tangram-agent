@@ -2644,35 +2644,98 @@ class PluginKernel {
 
   Future<Map<String, dynamic>> _setMode(String mode) async {
     final RunMode next = RunModeX.parse(mode);
+    final RunMode prev = _profile.mode;
     _profile.mode = next;
     emit('kernel.mode_changed', 'kernel', <String, dynamic>{'mode': next.label});
     // round14：失败不再以异常穿出——_persistConfig 抛错与 _applyProfile
     // 丢弃的挂载/卸载结果都收集为结构化 {ok:false} 返回；调用方
     // （restoreSnapshot 阶段四）据此置脏。注意模式是先赋值、后应用：
-    // _applyProfile 失败时 mode 标签已改，脏标志与 journal 负责记录，
-    // 由三条出路恢复——本轮不改赋值顺序（boot 不走 _setMode，语义不变）。
+    // _applyProfile 按 _profile.mode 的当前值决定目标集合，必须先赋值
+    // 再应用，事后调换顺序不可行（CODE-AUDIT §4 E）。
+    // round22：失败时回滚——只留脏标志记录不够，须把三处状态（内存 mode
+    // 标签、落盘配置、挂载集合）恢复一致：先把 mode 标签复位为 prev，再
+    // 尽力重跑一次 _applyProfile（reset:false），把挂载集合收敛回旧模式
+    // 的允许集（挂回被误卸的旧模式插件、卸掉已挂上的新模式插件）；该次重跑
+    // 末尾的 _persistConfig 会把复位后的 mode 写盘，使磁盘配置与内存、
+    // 挂载集合三者重新一致。成功路径零变化。回滚重跑本身也可能失败（例如
+    // 磁盘写持续失败）：此时不向外抛，改走现有脏标志/journal 收口（与
+    // _failRestore 同款），返回里明示 rollback.ok == false，不假装干净。
+    // 本轮不在 _setMode 内拍切换前预快照：成功切换也会长一张快照、污染
+    // 快照列表（上限 20 会挤掉用户快照）；预快照仍走显式 snapshot /
+    // restoreSnapshot 预备份路径。回滚不递归：回滚分支只调 _applyProfile，
+    // 不调 _setMode、不拍快照，restoreSnapshot 阶段四调 _setMode 时同理。
+    Map<String, dynamic>? applied;
+    Object? applyError;
     try {
-      final Map<String, dynamic> applied = await _applyProfile(reset: false);
-      if (applied['ok'] != true) {
-        return <String, dynamic>{
+      applied = await _applyProfile(reset: false);
+    } on Object catch (e) {
+      applyError = e;
+    }
+    if (applyError == null && applied != null && applied['ok'] == true) {
+      return <String, dynamic>{
+        'ok': true,
+        'mode': next.label,
+        'mounted': mountedCount,
+      };
+    }
+    // —— 失败分支：回滚 ——
+    final List<dynamic> failedMounts = applied == null
+        ? <dynamic>[]
+        : (applied['failed_mounts'] as List?) ?? <dynamic>[];
+    final List<dynamic> failedUnmounts = applied == null
+        ? <dynamic>[]
+        : (applied['failed_unmounts'] as List?) ?? <dynamic>[];
+    final String error = applyError != null
+        ? '切换模式失败：$applyError'
+        : '切换模式 ${next.label} 未完全应用';
+    Map<String, dynamic> rollback = <String, dynamic>{'ok': false};
+    try {
+      _profile.mode = prev;
+      final Map<String, dynamic> reapplied =
+          await _applyProfile(reset: false);
+      if (reapplied['ok'] == true) {
+        rollback = <String, dynamic>{'ok': true};
+      } else {
+        rollback = <String, dynamic>{
           'ok': false,
-          'error': '切换模式 ${next.label} 未完全应用',
-          'mode': next.label,
-          'failed_mounts': applied['failed_mounts'],
-          'failed_unmounts': applied['failed_unmounts'],
+          'error': '回滚重应用未完全收敛',
+          'failed_mounts': reapplied['failed_mounts'],
+          'failed_unmounts': reapplied['failed_unmounts'],
         };
       }
     } on Object catch (e) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '切换模式失败：$e',
-        'mode': next.label,
-      };
+      rollback = <String, dynamic>{'ok': false, 'error': '$e'};
     }
+    if (rollback['ok'] != true) {
+      // 回滚本身也不干净：置脏 + journal（phase 'mode'），尽力落盘；
+      // 由现有脏恢复三条出路处理（rollback 重试 / resolve_dirty）。
+      _restoreDirty = true;
+      _restoreDirtyAt = DateTime.now().toIso8601String();
+      _restoreDirtyReason =
+          'set_mode rollback failed：模式切换 ${next.label} 失败后回滚到 ${prev.label} 未完全收敛';
+      _restoreDirtyPhase = 'mode';
+      _restoreJournal['phase'] = 'mode';
+      _restoreJournal['failed_phase'] = 'mode';
+      await _persistDirtyState();
+    }
+    emit('kernel.mode_rollback', 'kernel', <String, dynamic>{
+      'attempted': next.label,
+      'restored': prev.label,
+      'failed_mounts': failedMounts,
+      'failed_unmounts': failedUnmounts,
+      'rollback_ok': rollback['ok'] == true,
+    });
+    // 重发一次 mode_changed（label 为旧模式）：只监听 mode_changed 的
+    // 一方也能自我纠正；回滚后的最终状态以最后一次 mode_changed 为准。
+    emit('kernel.mode_changed', 'kernel', <String, dynamic>{'mode': prev.label});
     return <String, dynamic>{
-      'ok': true,
+      'ok': false,
+      'error': error,
       'mode': next.label,
-      'mounted': mountedCount,
+      'failed_mounts': failedMounts,
+      'failed_unmounts': failedUnmounts,
+      'restored_mode': prev.label,
+      'rollback': rollback,
     };
   }
 
