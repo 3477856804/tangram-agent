@@ -588,12 +588,12 @@ security_policy,approval_gate,audit_log}.dart`、`im/{approval,audit}.py`
 3. **清脏收口**：三条出路共用同一约定——内存清脏 + `await _persistDirtyState()`，磁盘键随即消失；任一出路清脏后，再启动的新实例必干净（断言 §3 末条）。`resolve_dirty` 仍须 `trustedRoot` + 显式 `accept: true`；脏门禁仍只拦 `handle()` 改动类动作，宿主直调不受限（round14 §9 第 6 条口径不变）。
 4. **损坏处理**：脏记录损坏（非 Map / `dirty` 非 true / `reason` 非字符串）→ 按干净处理 + `kernel.dirty_record_ignored` 审计事件，不抛错、不挡启动；`dirty==false` 显式干净，不发事件；整文件 JSON 损坏 → `readConfig` 回退空态，干净启动（旧行为）。写盘失败（磁盘满、权限等）→ 只记 `kernel.dirty_persist_failed` 审计事件，内存脏态照常切换，旧文件完好（tmp+rename 原子写）；恢复写能力后一次普通写盘即同步。
 5. **恢复顺序**：`boot()` 必须在首个 `_persistConfig` 之前恢复脏态，否则装配落盘会把磁盘上的旧脏键冲掉（`_applyProfile` 写盘时内存脏态仍为 false）。恢复后若本次启动又标脏，新 reason/at/phase 覆盖旧值并落盘；本次启动干净时旧脏态原样保留，仍须出路清脏。
-6. **不做**：快照仍只在内存（不落盘）；`restoreSnapshot` 变异开始时的瞬时置脏（“正在回退到快照 …”）不落盘——进程崩溃时它随进程消失，磁盘保留此前已落盘的脏态；不新增操作页面、不新增持久化文件、不新增类型。
+6. **不做**：~~快照仍只在内存（不落盘）；~~已由 round21 实现落盘（见 §17）；`restoreSnapshot` 变异开始时的瞬时置脏（“正在回退到快照 …”）不落盘——进程崩溃时它随进程消失，磁盘保留此前已落盘的脏态；不新增操作页面、不新增持久化文件、不新增类型。
 7. **实现约束**：`_markBootDirtyIfNeeded` 保持同步 `void` 签名——conformance G5d 按字面 `'void _markBootDirtyIfNeeded('` 切片，改成 `Future<void>` 会使 4 条关卡的切片落到错误位置而失败（本轮实测）；落盘收口放 `boot()` 里 `if (_restoreDirty) await _persistDirtyState()`。`_failRestore` 改为 async 是安全的（无 conformance 切片命中它，调用点 4 处均已 `return await`）。
 
 ### 14.4 仍然保留的诚实边界与已知局限
 
-1. 快照仍只在内存：重启后磁盘上没有可恢复的快照，恢复的脏态指向的目标快照 id 在新进程里不存在——重启后 `rollback` 不是出路，`resolve_dirty` 才是（与 11.4 第 7 条同理：回滚出路只对同进程内的 `boot_apply` 脏态有效；跨重启恢复的脏态，其 journal 只有最小骨架）。
+1. ~~快照仍只在内存：重启后磁盘上没有可恢复的快照，恢复的脏态指向的目标快照 id 在新进程里不存在——重启后 `rollback` 不是出路，`resolve_dirty` 才是（与 11.4 第 7 条同理：回滚出路只对同进程内的 `boot_apply` 脏态有效；跨重启恢复的脏态，其 journal 只有最小骨架）。~~已由 round21 实现（见 §17：快照随 `_persistConfig` 落盘、启动时恢复，脏态 resume 的目标/预备份快照 id 一并落盘；重启后 `rollback` 回到出路，journal 恢复完整两 id）。
 2. `restoreSnapshot` 变异开始时的瞬时置脏不落盘：进程恰在回退中途崩溃时，磁盘保留此前已落盘的脏态（此前干净则仍干净）；半回退的节点态随进程消失，重启后按磁盘 profile 重新装配——这是快照内存化的既有限制，不是本轮引入的新缺口。
 3. 恢复的脏态不重放事件：上轮的 `kernel.boot_dirty` / `kernel.rollback_failed` 事件只在旧进程的事件流里（`kernel_events.jsonl` 会随 `readEvents` 回放进 `_seq`，但事件内容不重放为热事件）；新进程只恢复脏态本身，不补发旧事件。
 4. `_applyProfile` 卸载循环潜伏问题仍未修（11.4 第 5 条）；`_setMode` 先赋值模式、后 `_applyProfile` 的顺序未动（9.4 第 4 条）。
@@ -720,4 +720,59 @@ security_policy,approval_gate,audit_log}.dart`、`im/{approval,audit}.py`
 4. `flutter analyze` 全量 2 issues（远程测试文件过期，见 16.2）与 conformance 远程版 2 条过时断言（见 16.2）均是 main 上已有的 stale 状态，不是本轮回归；修复归属由主 agent 定夺（测试文件不进源码-only 补丁）。
 5. export 前缀在 cmd 下的既有失效（`_realShellExec` 今天亦然），本轮不修。
 6. 推送路径：本轮只实现、不写远程（不建分支、不建 PR、不 push、不调合并 API）；cosmo 的 CI 分支守卫（`.github/workflows/auto-merge-branches.yml`）会把非 main 分支自动 squash 合并进 main 并删除分支，推送方式与“提交信息 20 字以内”规则在新路径下的适用性须主 agent 复核（合并提交文案是 CI 固定文案，不由我方控制）。
-7. 本轮不做（设计 §4 D–K，同样是审计结论，写在这里免得后轮重复扫）：D allow 抽样口径已定（round17 只在 `ToolRegistry.run()` 层，provider/cube/shell 逐条审计是 round14 契约；统一三层口径会改 `audit.jsonl` 事件口径，须另议）；E `_setMode` 赋值顺序（改顺序需失败回滚语义设计）；F 快照落盘（大项）；G deny 收敛三处同步（跨语言常量同步，需人工三处同改）；H 导入溯源 `originHash` 不含 prevHash/来源、Python/Dart ts 不一致（已文档写明，未强行统一）；I 方案 B / `SshSandboxProvider` / `tga_glass` 接线（方案 B 仅当出现第二个绕过 `_shellExec` 的 `registry.exec` 调用方时再评估）；J sidebar 死映射（已由 round18 清理）；K error 审计 `CancelToken` 记 error（已定行为）。
+7. 本轮不做（设计 §4 D–K，同样是审计结论，写在这里免得后轮重复扫）：D allow 抽样口径已定（round17 只在 `ToolRegistry.run()` 层，provider/cube/shell 逐条审计是 round14 契约；统一三层口径会改 `audit.jsonl` 事件口径，须另议）；E `_setMode` 赋值顺序（改顺序需失败回滚语义设计）；F ~~快照落盘（大项）；~~已由 round21 实现（见 §17）；G deny 收敛三处同步（跨语言常量同步，需人工三处同改）；H 导入溯源 `originHash` 不含 prevHash/来源、Python/Dart ts 不一致（已文档写明，未强行统一）；I 方案 B / `SshSandboxProvider` / `tga_glass` 接线（方案 B 仅当出现第二个绕过 `_shellExec` 的 `registry.exec` 调用方时再评估）；J sidebar 死映射（已由 round18 清理）；K error 审计 `CancelToken` 记 error（已定行为）。
+
+## 17. round21 修复（2026-11-29 19:00 轮次，基线 e4a84723dcb1）
+
+本轮主项：内核快照落盘（14.4 第 1 条遗留；设计见 `~/workspace/goals/tangram-agent-optimization-and-testing/hidden_files/round21_audit_design.md`）。HEAD 未变（仍为 e4a84723dcb1，round20 已完整入 main），在树 `~/workspace/tangram-agent-e4a84723/` 上做。本轮只改 `frontend/lib/harness/plugin_kernel.dart`（唯一生产文件）+ 本文档一节（+ 本地断言脚本一处），未动 `kernel_guard.dart` / `security_policy.dart` / `sandbox_provider.dart` / `embedded_backend.dart` / Python 侧，未新增任何操作页面（万物皆插件 / Super agent 等核心功能无操作页），未碰任何测试文件。
+
+### 17.0 审计结论（实证，旧行为——设计 §2.2 逐条重核到新树）
+
+| 断言 | 新树核实结果 |
+|---|---|
+| `_kernelSnapshots` 纯内存 | 属实：`plugin_kernel.dart:848`，上限 20（`:849`，`snapshotLimit = 20`），`captureSnapshot`（`:2190`）只 `add` 进内存 + 发事件，不写盘 |
+| `_persistConfig` 无快照键 | 属实：`:1270–1290` 只写 `profile` / `home_patch` / `updated_at` / 有脏时 `restore_dirty` |
+| boot 注释自认快照只在内存 | 属实：`:991`“快照本身仍只在内存” |
+| `_snapshotSeq` 重启归零 | 属实：`:857` 进程内计数器，注释自认“快照只在内存”；`'ksnap-${++seq}-${ms}'` 在时钟回拨 + 同毫秒时理论可撞已落盘 id |
+| 脏态 resume 的 journal 两 id 不落盘 | 属实：`_restorePersistedDirty`（`:1020` 起）把 `target_snapshot` / `pre_restore_snapshot` 置 `''`；`_persistConfig` 的脏记录只存 dirty/reason/at/phase |
+| `KernelSnapshot` 序列化已够用 | 属实：`kernel_guard.dart:30–96`，`toJson()` / `fromJson()` 完备（容错解析：缺字段补空值），落盘无需新类型；`handle('snapshots')`（`:2128`）直接返回内存列表，恢复后自动可见 |
+
+### 17.1 修复（新行为，全部在 `plugin_kernel.dart` 内）
+
+| 项 | 新行为 | 旧行为对照 |
+|---|---|---|
+| `_persistConfig` 写快照 | 始终写 `snapshots`（`toJson` 数组）+ `snapshot_seq` 两键；脏记录内另含 `target_snapshot` / `pre_restore_snapshot` 两 id（取自 `_restoreJournal`） | 只写 profile/home_patch/updated_at/脏时 restore_dirty；快照与 seq 不落盘，journal 两 id 重启后为空串 |
+| `_restorePersistedSnapshots`（新方法） | boot 内 `_restorePersistedDirty(saved)` 之后、`_profileFromConfig` 之前调用；整键非 List → 按空处理 + `kernel.snapshot_record_ignored` 事件；单条损坏（非 Map / fromJson 抛错 / 无 id）跳过、其余恢复；去重保第一份、按 `snapshotLimit` 截断保最新 20 份；`snapshot_seq` 取落盘值、只增不减；旧文件无两键 → 空列表、seq 为 0，不发事件 | 无此方法；重启后只剩本次 boot 新拍的启动快照 |
+| 落盘触发点（3 处，均异步既有 `await` 点） | `handle('snapshot')`：capture 后 `await _persistConfig()`；`boot()`：启动快照后补一次；`restoreSnapshot`：预备份 capture 后、变异开始前补一次 | 三处均不落盘 |
+| 落盘失败语义 | 三处共用 `_persistSnapshotsBestEffort()`：写失败只发 `kernel.snapshot_persist_failed` 审计事件、返回 false，不挡主流程；`handle('snapshot')` 落盘失败时返回加 `persisted:false` 字段、仍 `ok:true`（成功时 `persisted:true`）；`_persistConfig` 本身保持“写盘失败抛错”签名，不内藏 try/catch | 无落盘、无此事件 |
+| `_restorePersistedDirty` 恢复 journal 两 id | 脏记录的 `target_snapshot` / `pre_restore_snapshot` 为字符串时恢复进 journal；缺失/空串时为空（旧文件兼容）；非字符串时按 `''` 处理并记一条 `kernel.dirty_record_ignored` 审计事件，脏态本身仍恢复（id 只是寻址信息，丢 id 不等于丢脏态——与 reason 损坏整条丢弃不同） | 两 id 恒置 `''`，重启后脏态 resume 的回滚目标悬空 |
+
+**刻意不做的事**：不在同步 `captureSnapshot` 内写盘（`FileKernelPersistence.writeConfig` 用固定 `${config}.tmp` 路径，并发 `unawaited(_persistConfig())` 会交错写同一 tmp 文件、先构造的旧列表可能后 rename 覆盖新列表；全部落盘点均为既有 `await` 点，不新增并发写者）；不改 `KernelSnapshot` 结构、不改 `snapshotLimit`（20）、不改 `SnapshotService`（数据快照早已落盘）、不改脏态机三条出路语义、不持久化 `_restoreJournal` 全量（`done_unmounts`/`done_mounts` 等过程量仍只在内存）；恢复的快照不重新预检（预检只在 `restoreSnapshot` 执行时跑；引用已卸载/未注册插件的快照执行回滚时仍诚实失败，不静默丢弃）。
+
+### 17.2 本轮验证结果
+
+- 新脚本 `~/workspace/tangram-agent-work/check_kernel_snapshot_persist_round21.dart`：**92 passed / 0 failed**（§0 8、§1 14、§2 14、§3 9、§4 14、§5 13、§6 8、§7 12）。预跑（实现落地前）：51 passed / 41 failed，失败集中在 §1–§6 的验收项 + §7 幽灵快照预检 1 项（依赖快照恢复）；§0 全过、§7 其余 11 项全过——与设计 §4.1 的预跑预期一致。
+- 全量 VM 回归（`run_vm_regression_r21.sh`，31 脚本）：**全部 rc=0**。其中 round20 新脚本 302/0/5 skip、round19 接线 289/0、round18 脏持久化 98/0、round18 后端审计 210/0、round16 启动脏 95/0、round14 回滚脏 95/0、round14 审计 118/0、round13 110/0、round12 46/0——均与基线一致，无回归。
+- pytest 全套（`~/workspace/tangram-agent-work/venv/bin/python -m pytest tests/`）：**269 passed / 8 skipped**，与基线一致。注：工作树内无 venv（`venv` / `venv-fresh` 不在 e4a84723 树内），用的是 tangram-agent-work 下的 venv。
+- `flutter analyze` 全量：**2 issues**，均为已知的过期测试文件问题（`test/plugin_kernel_test.dart:32`、`test/plugin_kernel_hotswap_test.dart:29`，仍写 `ctx.seam(...)`），与基线一致；改动的 `plugin_kernel.dart` 0 issues，无新增。
+- grep 核查：无 `unawaited(_persistConfig` / `unawaited(_persistSnapshots` / `unawaited(_persistDirtyState`（同步路径无写盘）；同步 `captureSnapshot` 函数体内无 `persist` / `writeConfig` 调用；`Page` 命中只有既有的 `KernelPage` 注册表（`registerPage` / `addPage`，未动），无新增操作页面。
+
+### 17.3 本轮实测纠正（设计基线漂移，均已核实）
+
+1. **设计 §4.1 §5 的“nodes 非 List → 跳过该条”不成立**：`KernelSnapshot.fromJson` 对 nodes 非 List 容错为 `[]`（`kernel_guard.dart` 的既有约定“缺字段补空值”），不抛错，故 §3.5 的恢复循环不会跳过此类条目——它恢复为空 nodes 快照。实现按 §3.5 代码（规范）执行，脚本 §5b 改为断言该真实语义（条目恢复、nodes 为空），缺 id / 非 Map 条目仍跳过。不是实现偏离设计，是设计 §4.1 的 parenthetical 与 §3.5 的 fromJson 口径不一致，以 §3.5 为准。
+2. **§3b 截断语义**：手写 25 条去重后恢复截断为 20 份（h5..h24），但 boot 随后拍启动快照又触发 `captureSnapshot` 内的截断、挤掉最旧 1 份——终态为 20 份（h6..h24 + 启动快照），不是设计表写的“恢复 20 份 + 启动快照 = 21”。脚本按此真实语义断言（首条 h6）。
+3. **§1 的“同步 capture 不写盘”断言须计入 boot 落盘**：boot 在启动快照后新增一次落盘，故直接 capture 2 份后磁盘已有启动快照 1 条——断言改为“磁盘仍只有启动快照 1 条”，而非设计表字面的“磁盘无 snapshots 键”。
+4. **脚本定稿 92 项，非设计约 78 项**：+14 项来自 fixture 搭建步骤计为断言（§4 的挂载/卸载 4 项、§7 的挂载/卸载/不存在快照 4 项、§6 的干净前置与 set_patch 同步 2 项）、防崩溃 guard 断言（§2“找得到快照乙”、§5b“损坏条目仍在列表中”2 项）与 §3a 循环汇总断言（1 项）及 §2 新实例干净断言（1 项）。分节数：§0 8、§1 14、§2 14、§3 9、§4 14、§5 13、§6 8、§7 12。
+5. **设计行号漂移 ≤3 行**：`handle 'snapshot'` 实际在 `:2125–2128`（设计称 :2123–2126）、`captureSnapshot` 在 `:2189`（设计称 :2190）、`restoreSnapshot` 预备份在 `:2396–2397`（设计称 :2400 附近）；其余关键行号（`_kernelSnapshots` :848、`_snapshotSeq` :854–860、`boot()` :951、`_restorePersistedDirty` :1020、`_persistConfig` :1270–1290）与设计一致，未漂移。
+6. **设计 §3.3 的脏 id 容错口径有自相矛盾处**：§3.3 既写“非字符串按 `''` 处理，不发事件”，又写“仍按干净处理并记 `kernel.dirty_record_ignored`”。按任务书明确的口径执行：非字符串 id 按 `''` 处理**并记** `kernel.dirty_record_ignored` 事件，脏态本身仍恢复（id 只是寻址信息）；reason 损坏整条丢弃的既有口径不变。
+
+### 17.4 仍然保留的诚实边界与已知局限
+
+1. 未编译、未真机运行（同往轮）；Dart VM 断言只覆盖 `plugin_kernel.dart` 可加载的部分；`flutter analyze` + pytest + 全量 sweep 由本轮跑过（见 17.2）。
+2. **干净启动多一次写盘**：`boot()` 在启动快照后新增 `await _persistConfig()`，干净启动也会写 `kernel_config.json`（内容变化仅为新增启动快照与 seq）。旧行为“干净启动不留脏痕”不受影响（`restore_dirty` 键仍只在脏时写，脚本 §1/§2 断言），但“干净启动不写盘”不再成立。
+3. **快照恢复不预检**：恢复的快照可能引用已卸载/未注册插件——执行回滚时预检仍诚实失败，不静默丢弃；调用方须自行处理（重新挂载或手动清理）。此为有意设计，不是遗漏。
+4. **`_snapshotSeq` 的时钟回拨残余风险**：seq 已持久化且只增不减；id 另含毫秒时间戳；两者叠加后碰撞须“时钟大幅回拨 + 同毫秒 + 同 seq”，可忽略，不另做处理。
+5. **固定 tmp 路径的并发写**：`FileKernelPersistence.writeConfig` 用固定 `${config}.tmp`；本轮刻意不新增并发写者（§3.4），全部落盘点均为既有 `await` 点。若后轮在同步路径加 `unawaited` 写盘，须先给 `_persistConfig` 加串行化链。
+6. **磁盘占用**：快照上限 20 份、单份约 ≤1KB，增量约 ≤20KB；`kernel_config.json` 其余内容不变。无大文件风险。
+7. **推送路径**：本轮只实现、不写远程（不建分支、不建 PR、不 push、不调合并 API、不生成补丁）；cosmo 的 CI 分支守卫会把非 main 分支自动 squash 合并进 main 并删除分支，推送方式与“提交信息 20 字以内”规则在新路径下的适用性须主 agent 复核（合并提交文案是 CI 固定文案，不由我方控制）。
+8. **次选方向**：`_setMode` 失败回滚（设计 §2.4）留待 round22：须预快照 + 递归防护，与 restore 阶段四交互，依赖本轮的落盘能力。

@@ -853,7 +853,8 @@ class PluginKernel {
 
   /// 快照 id 单调递增计数器（round14）：旧 id 用 `_kernelSnapshots.length + 1`
   /// + 毫秒戳，上限淘汰（20 份删最旧）后长度回落，同一毫秒内两次 capture 会
-  /// 撞 id；计数器只增不减，彻底消除碰撞（进程内唯一；快照只在内存）。
+  /// 撞 id；计数器只增不减，彻底消除碰撞（round21：计数器随快照落盘，
+  /// 重启后不回退，见 _restorePersistedSnapshots）。
   int _snapshotSeq = 0;
 
   /// 回退脏标志（round14）：restoreSnapshot 任一变异阶段失败即置真，直到
@@ -863,6 +864,9 @@ class PluginKernel {
   /// 跨重启持久化——置脏/清脏时随 _persistConfig 一起写入 kernel_config.json
   /// 的 restore_dirty 键（dirty/reason/at/phase），启动时先恢复（见
   /// _restorePersistedDirty）；脏记录损坏按干净处理并记审计事件，不挡启动。
+  /// round21：restore_dirty 记录内另含 journal 的目标/预备份快照 id
+  /// （target_snapshot/pre_restore_snapshot），脏态 resume 跨重启仍找得到
+  /// 快照；快照本身随同一文件落盘（见 _restorePersistedSnapshots）。
   /// 内存语义不变。唯一例外：restoreSnapshot 变异开始时的瞬时置脏
   /// （“正在回退到快照 …”）不落盘——进程崩溃时它随进程消失，磁盘保留此前
   /// 已落盘的脏态（失败由 _failRestore 落盘，成功由成功路径清盘）。
@@ -960,6 +964,9 @@ class PluginKernel {
     // 必须在首个 _persistConfig（_applyProfile 内）之前，否则装配落盘会
     // 把磁盘上的旧脏键冲掉。脏记录损坏按干净处理（见 _restorePersistedDirty）。
     _restorePersistedDirty(saved);
+    // round21：再恢复上轮落盘的快照（与脏态同款时序：必须在首个
+    // _persistConfig 之前，否则装配落盘会把磁盘上的旧快照冲掉）。
+    _restorePersistedSnapshots(saved);
     _profile = _profileFromConfig(saved, defaultProfile);
     _homePatch = saved['home_patch'] is Map
         ? Map<String, dynamic>.from(saved['home_patch'] as Map)
@@ -980,18 +987,21 @@ class PluginKernel {
     });
     // round16：启动标脏（脏标志启动缓解，见 docs/CODE-AUDIT-0.0.41.md §11）。
     //
-    // 快照只在内存，重启后磁盘上没有可恢复的“最新快照”——boot 的“最新快照”
-    // 就是本次装配结果本身：_applyProfile 之后立即 captureSnapshot('启动快照')，
-    // 再对它跑 verifyDependencies（活态依赖核查）+ _preflightSnapshot（闭包预检，
-    // 复用 round14 判定口径）。任一失败都标脏，但首轮挂载不阻塞：预检
-    // 在 _applyProfile 之后跑，脏门禁又只在 handle() 入口，boot 直调
-    // _applyProfile 不走 handle()，故脏态不可能卡住启动流程、不会死锁。
-    // 出路复用既有 rollback（回滚到启动快照）/ resolve_dirty。round18：
-    // _persistConfig 除 profile/home_patch 外还存 restore_dirty 脏态，启动时
-    // 先恢复旧脏态（见 _restorePersistedDirty）；快照本身仍只在内存。
+    // boot 的“最新快照”就是本次装配结果本身：_applyProfile 之后立即
+    // captureSnapshot('启动快照')，再对它跑 verifyDependencies（活态依赖核查）
+    // + _preflightSnapshot（闭包预检，复用 round14 判定口径）。任一失败都标脏，
+    // 但首轮挂载不阻塞：预检在 _applyProfile 之后跑，脏门禁又只在 handle() 入口，
+    // boot 直调 _applyProfile 不走 handle()，故脏态不可能卡住启动流程、不会死锁。
+    // 出路复用既有 rollback（回滚到启动快照）/ resolve_dirty。round21：
+    // 快照随 _persistConfig 落盘，启动时先恢复旧快照（见
+    // _restorePersistedSnapshots），启动快照追加在其后、随后落盘。
     final Map<String, dynamic> applied = await _applyProfile(reset: true);
     final Map<String, dynamic> bootSnapJson = captureSnapshot('启动快照');
     final String bootSnapId = (bootSnapJson['id'] ?? '').toString();
+    // round21：启动快照落盘（尽力而为；写失败只记审计事件，不挡启动——
+    // _applyProfile 内的落盘发生在启动快照之前，须补这一次；干净启动
+    // 因此会写一次盘，内容变化仅为新增快照，restore_dirty 键仍只在脏时写）。
+    await _persistSnapshotsBestEffort();
     final Map<String, dynamic> deps = verifyDependencies();
     final Map<String, dynamic> preflight = _preflightSnapshot(
         KernelSnapshot.fromJson(bootSnapJson));
@@ -1017,6 +1027,11 @@ class PluginKernel {
   /// 其余形态一律按“干净”处理并记一条 kernel.dirty_record_ignored 审计
   /// 事件，不抛错、不挡启动。dirty==false 或无该键时静默干净（不留脏痕，
   /// 也不发事件）。整文件 JSON 损坏时 readConfig 已回退空态，本处不再处理。
+  /// round21：restore_dirty 记录内另含 target_snapshot /
+  /// pre_restore_snapshot 两 id（journal 的目标/预备份快照）；缺失或空串
+  /// 时恢复为空（旧文件无此键），非字符串时按 '' 处理并记一条
+  /// kernel.dirty_record_ignored 审计事件——id 只是 journal 的寻址信息，
+  /// 丢 id 不等于丢脏态，故脏态本身仍恢复（与 reason 损坏整条丢弃不同）。
   void _restorePersistedDirty(Map<String, dynamic> saved) {
     final Object? raw = saved['restore_dirty'];
     if (raw == null) return;
@@ -1040,9 +1055,30 @@ class PluginKernel {
     _restoreDirtyReason = (reason as String?) ?? '';
     _restoreDirtyAt = (rec['at'] as String?) ?? '';
     _restoreDirtyPhase = (rec['phase'] as String?) ?? 'restore';
+    // round21：journal 的目标/预备份快照 id 一并恢复（见本方法头注释）。
+    String targetSnapshot = '';
+    String preRestoreSnapshot = '';
+    bool idsDamaged = false;
+    final Object? targetRaw = rec['target_snapshot'];
+    if (targetRaw is String) {
+      targetSnapshot = targetRaw;
+    } else if (targetRaw != null) {
+      idsDamaged = true;
+    }
+    final Object? preRaw = rec['pre_restore_snapshot'];
+    if (preRaw is String) {
+      preRestoreSnapshot = preRaw;
+    } else if (preRaw != null) {
+      idsDamaged = true;
+    }
+    if (idsDamaged) {
+      emit('kernel.dirty_record_ignored', 'kernel', <String, dynamic>{
+        'detail': 'restore_dirty 的 target_snapshot/pre_restore_snapshot 非字符串，按空处理',
+      });
+    }
     _restoreJournal = <String, dynamic>{
-      'target_snapshot': '',
-      'pre_restore_snapshot': '',
+      'target_snapshot': targetSnapshot,
+      'pre_restore_snapshot': preRestoreSnapshot,
       'phase': 'restored_dirty',
       'failed_phase': _restoreDirtyPhase,
       'failed_plugin': '',
@@ -1053,6 +1089,54 @@ class PluginKernel {
       'boot_errors': <String>[],
       'at': _restoreDirtyAt,
     };
+  }
+
+  /// round21：启动时恢复上轮落盘的内核快照（跨重启持久化，仿
+  /// [_restorePersistedDirty] 的容错口径）。
+  ///
+  /// 约定（见 docs/CODE-AUDIT-0.0.41.md §17）：kernel_config.json 的
+  /// snapshots 键为快照 toJson 数组（上限 snapshotLimit 份），snapshot_seq
+  /// 为计数器。旧文件无此两键 → 空列表、seq 为 0，不发事件。整键非 List →
+  /// 整批按空处理 + 一条 kernel.snapshot_record_ignored 审计事件；单条
+  /// 损坏（非 Map / fromJson 抛错 / 无 id）→ 跳过该条、其余照常恢复，不发
+  /// 事件（fromJson 本身容错：缺字段补空值，如 nodes 非 List 补 []——此类
+  /// 条目恢复为空 nodes 快照，不视为损坏跳过）。去重保第一份，再按
+  /// snapshotLimit 截断保最新份；seq 只增不减。恢复的快照不重新预检
+  /// （预检只在 restoreSnapshot 执行时跑；引用了已卸载/未注册插件的快照
+  /// 执行回滚时仍诚实失败，不静默丢弃）。
+  void _restorePersistedSnapshots(Map<String, dynamic> saved) {
+    final Object? raw = saved['snapshots'];
+    if (raw == null) return; // 旧文件无此键：空列表，不发事件。
+    if (raw is! List) {
+      emit('kernel.snapshot_record_ignored', 'kernel', <String, dynamic>{
+        'detail': 'snapshots 不是 List，按空处理',
+      });
+      return;
+    }
+    final List<KernelSnapshot> restored = <KernelSnapshot>[];
+    for (final Object? item in raw) {
+      if (item is! Map) continue; // 单条损坏跳过，不整批丢弃。
+      try {
+        final KernelSnapshot snap = KernelSnapshot.fromJson(
+            Map<String, dynamic>.from(item));
+        if (snap.id.isEmpty) continue; // 无 id 的快照不可寻址，跳过。
+        restored.add(snap);
+      } on Object {
+        continue; // fromJson 本身容错，此处为防御。
+      }
+    }
+    // 去重（保第一份）+ 按 snapshotLimit 截断（保最新 20 份）。
+    final Set<String> seen = <String>{};
+    _kernelSnapshots
+      ..clear()
+      ..addAll(restored.where((KernelSnapshot s) => seen.add(s.id)));
+    while (_kernelSnapshots.length > snapshotLimit) {
+      _kernelSnapshots.removeAt(0);
+    }
+    // seq 恢复：取落盘值，只增不减。
+    final Object? seqRaw = saved['snapshot_seq'];
+    final int savedSeq = seqRaw is num ? seqRaw.toInt() : 0;
+    if (savedSeq > _snapshotSeq) _snapshotSeq = savedSeq;
   }
 
   /// round16：启动标脏收口。_applyProfile 的失败挂载/卸载与启动快照的
@@ -1267,21 +1351,52 @@ class PluginKernel {
     }
   }
 
+  /// round21：快照落盘收口（尽力而为）。三个显式落盘点（handle 'snapshot' /
+  /// boot 启动快照 / restoreSnapshot 预备份）共用：写盘失败只发
+  /// kernel.snapshot_persist_failed 审计事件，返回 false，不抛错、不挡
+  /// 主流程——内存快照照常可用；落盘是尽力而为，不是快照本身。_persistConfig
+  /// 本身保持“写盘失败抛错、由调用方决定”的既有签名（_applyProfile 依赖
+  /// 它抛错来收集失败），不得把 try/catch 塞进 _persistConfig 内。
+  Future<bool> _persistSnapshotsBestEffort() async {
+    try {
+      await _persistConfig();
+      return true;
+    } on Object catch (e) {
+      emit('kernel.snapshot_persist_failed', 'kernel', <String, dynamic>{
+        'error': '$e',
+      });
+      return false;
+    }
+  }
+
   Future<void> _persistConfig() async {
     final Map<String, dynamic> config = <String, dynamic>{
       'profile': _profile.toJson(),
       'home_patch': _homePatch,
       'updated_at': DateTime.now().toIso8601String(),
+      // round21：快照与 seq 随配置落盘（始终写，干净启动也不留脏痕、
+      // 只留快照）。_kernelSnapshots 本身已在 captureSnapshot 内按
+      // snapshotLimit 截断，落盘列表天然 ≤20 份。
+      'snapshots': _kernelSnapshots
+          .map((KernelSnapshot s) => s.toJson())
+          .toList(),
+      'snapshot_seq': _snapshotSeq,
     };
     // round18：脏态随同一文件落盘（脏时写 restore_dirty 键：dirty/reason/
     // at/phase；干净时不写该键——干净启动不留脏痕，清脏时同一收口把键清掉）。
     // 原子 tmp+rename 写：失败时旧文件完好，profile/home_patch 不受损。
+    // round21：脏记录内另含 journal 的目标/预备份快照 id，使脏态 resume
+    // 跨重启仍找得到快照（旧文件无此键时恢复为空，见 _restorePersistedDirty）。
     if (_restoreDirty) {
       config['restore_dirty'] = <String, dynamic>{
         'dirty': true,
         'reason': _restoreDirtyReason,
         'at': _restoreDirtyAt,
         'phase': _restoreDirtyPhase,
+        'target_snapshot':
+            (_restoreJournal['target_snapshot'] ?? '').toString(),
+        'pre_restore_snapshot':
+            (_restoreJournal['pre_restore_snapshot'] ?? '').toString(),
       };
     }
     await persistence.writeConfig(config);
@@ -2121,9 +2236,15 @@ class PluginKernel {
       case 'unmount':
         return await unmount((p['plugin'] ?? '').toString());
       case 'snapshot':
+        final Map<String, dynamic> snapJson =
+            captureSnapshot((p['label'] ?? '').toString());
+        // round21：显式落盘（尽力而为；写失败返回 persisted:false 但仍
+        // ok:true——落盘失败不是快照失败，内存快照照常可用）。
+        final bool persisted = await _persistSnapshotsBestEffort();
         return <String, dynamic>{
           'ok': true,
-          'snapshot': captureSnapshot((p['label'] ?? '').toString()),
+          'snapshot': snapJson,
+          'persisted': persisted,
         };
       case 'snapshots':
         return <String, dynamic>{
@@ -2396,6 +2517,11 @@ class PluginKernel {
     final Map<String, dynamic> preSnap =
         captureSnapshot('回退前自动备份');
     final String preSnapId = (preSnap['id'] ?? '').toString();
+    // round21：预备份必须在卸载任何插件之前落盘（尽力而为；写失败只记
+    // 审计事件，不挡回退——否则崩溃中途丢失回滚目标）。注意落盘点在
+    // _restoreDirty = true 之前：变异开始时的瞬时置脏有意不落盘（D6，
+    // 沿用 round18 既有决策），此处只写快照本身。
+    await _persistSnapshotsBestEffort();
     final List<String> doneUnmounts = <String>[];
     final List<String> doneMounts = <String>[];
     _restoring = true;
