@@ -60,6 +60,7 @@ flutter:
     - assets/logo/
     - assets/schema/
     - assets/icons/
+    - assets/backgrounds/
 
 # Dart native-assets 构建钩子：把 llama.cpp 运行时（预置在 tool/native/llamadart，
 # 官方 v0.9.0 release，SHA256 已校验）真实打进 APK，实现端侧 GGUF 推理。

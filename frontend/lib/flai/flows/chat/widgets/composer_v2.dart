@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../design/dsh_motion.dart';
 import '../../../../design/dsh_tokens.dart';
 import '../../../../design/dsh_widgets.dart';
+import '../../../../design/tga_glass.dart';
 import '../../../../services/model_registry.dart';
 import '../../../../services/persona_store.dart';
 import '../../../../services/audio_transcribe_service.dart';
@@ -419,53 +420,66 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       },
       child: Transform.translate(
         offset: const Offset(0, DshComposerSpec.translateY),
-        child: AnimatedContainer(
-          duration: DshMotion.reduced(context) ? Duration.zero : DshMotion.fast,
-          curve: DshMotion.standard,
-          decoration: BoxDecoration(
-            color: c.isDark
-                ? c.inputMajor.withValues(alpha: 0.82)
-                : c.inputMajor.withValues(alpha: 0.86),
-            borderRadius: BorderRadius.circular(DshComposerSpec.radius),
-            // 聚焦时描边点亮、投影略抬升，明确告诉用户「现在在输入」。
-            border: Border.all(
-              color: _focused ? c.business.withValues(alpha: 0.45) : c.borderL2,
-              width: _focused ? 1.2 : DshComposerSpec.borderWidth,
-            ),
-            boxShadow: dshLayeredShadow(
-              c,
-              blur: DshComposerSpec.shadowBlur,
-              lift: DshComposerSpec.shadowLift,
-              alpha: _focused
-                  ? DshComposerSpec.shadowAlpha * 1.6
-                  : DshComposerSpec.shadowAlpha,
-            ),
-          ),
-          padding: const EdgeInsets.fromLTRB(
-            DshSpace.x12,
-            DshSpace.x10,
-            DshSpace.x12,
-            DshSpace.x10,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (_pendingAttachments.isNotEmpty)
-                _AttachmentPreviewRow(
-                  attachments: _pendingAttachments,
-                  onRemove: (int index) {
-                    setState(() => _pendingAttachments.removeAt(index));
-                  },
+        // 液态玻璃输入卡：背景图经高斯模糊后透出，真实复刻
+        // CSS `backdrop-filter: blur(...) saturate(...)` 的观感。
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(DshComposerSpec.radius),
+          child: BackdropFilter(
+            filter: TgaGlass.blurFilter(16),
+            child: AnimatedContainer(
+              duration: DshMotion.reduced(context)
+                  ? Duration.zero
+                  : DshMotion.fast,
+              curve: DshMotion.standard,
+              decoration: BoxDecoration(
+                // 降低填充不透明度，让模糊后的背景纹理透出（玻璃质感）。
+                color: c.isDark
+                    ? c.inputMajor.withValues(alpha: 0.52)
+                    : c.inputMajor.withValues(alpha: 0.58),
+                borderRadius: BorderRadius.circular(DshComposerSpec.radius),
+                // 聚焦时描边点亮、投影略抬升，明确告诉用户「现在在输入」。
+                border: Border.all(
+                  color: _focused
+                      ? c.business.withValues(alpha: 0.45)
+                      : c.borderL2,
+                  width: _focused ? 1.2 : DshComposerSpec.borderWidth,
                 ),
-              if (_audioNotice != null) _buildAudioNotice(c),
-              if (widget.isRecording || widget.isTranscribing)
-                _buildRecordingRow(c)
-              else ...<Widget>[
-                _buildEditorRow(c),
-                const SizedBox(height: DshSpace.x10),
-                _buildFeatureRow(c),
-              ],
-            ],
+                boxShadow: dshLayeredShadow(
+                  c,
+                  blur: DshComposerSpec.shadowBlur,
+                  lift: DshComposerSpec.shadowLift,
+                  alpha: _focused
+                      ? DshComposerSpec.shadowAlpha * 1.6
+                      : DshComposerSpec.shadowAlpha,
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(
+                DshSpace.x12,
+                DshSpace.x10,
+                DshSpace.x12,
+                DshSpace.x10,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (_pendingAttachments.isNotEmpty)
+                    _AttachmentPreviewRow(
+                      attachments: _pendingAttachments,
+                      onRemove: (int index) {
+                        setState(() => _pendingAttachments.removeAt(index));
+                      },
+                    ),
+                  if (_audioNotice != null) _buildAudioNotice(c),
+                  if (widget.isRecording || widget.isTranscribing)
+                    _buildRecordingRow(c)
+                  else ...<Widget>[
+                    _buildEditorRow(c),
+                    const SizedBox(height: DshSpace.x10),
+                    _buildFeatureRow(c),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -571,12 +585,14 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                       hintText: widget.isRecording
                           ? context.t('home.listening', zh: '正在听…')
                           : (widget.config.enableVoice
-                              ? context.t('home.voicePlaceholder',
-                                  zh: '发消息或按住说话')
-                              : context.t(
-                                  'home.inputHint',
-                                  zh: widget.config.resolvedPlaceholder,
-                                )),
+                                ? context.t(
+                                    'home.voicePlaceholder',
+                                    zh: '发消息或按住说话',
+                                  )
+                                : context.t(
+                                    'home.inputHint',
+                                    zh: widget.config.resolvedPlaceholder,
+                                  )),
                       hintStyle: DshType.s14.copyWith(color: c.labelCaption),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
@@ -993,8 +1009,9 @@ class _WaveformPainter extends CustomPainter {
     double x = size.width - totalWidth;
     final double midY = size.height / 2;
     for (final double sample in samples) {
-      final double half =
-          (sample.clamp(0.0, 1.0) * midY).clamp(1.0, midY).toDouble();
+      final double half = (sample.clamp(0.0, 1.0) * midY)
+          .clamp(1.0, midY)
+          .toDouble();
       canvas.drawLine(
         Offset(x + barWidth / 2, midY - half),
         Offset(x + barWidth / 2, midY + half),

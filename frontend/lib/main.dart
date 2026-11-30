@@ -13,6 +13,7 @@ import 'flai/providers/tangram_ai_provider.dart';
 import 'flai/tangram_config.dart';
 import 'harness/store.dart';
 import 'harness/ui_customization.dart';
+import 'services/background_store.dart';
 import 'services/backend_port.dart';
 import 'services/model_registry.dart';
 import 'services/model_state.dart';
@@ -64,6 +65,8 @@ class _TangramServicesState extends State<TangramServices> {
   UiCustomizationStore? _uiCustomization;
   // 场景模式 / 情绪连贯 / 打断恢复：与人格独立，真实落盘。
   PresenceStore? _presence;
+  // 液态玻璃背景图：7 张官方实拍图，可切换、真实落盘。
+  final BackgroundStore _background = BackgroundStore();
   bool _ready = false;
 
   @override
@@ -88,9 +91,13 @@ class _TangramServicesState extends State<TangramServices> {
     // UI 自定义与人格并行加载：本地 JSON 读取，失败即回退默认值。
     final Future<UiCustomizationStore> uiFuture = _loadUiCustomization();
     final Future<PresenceStore> presenceFuture = _loadPresence();
+    // 背景图偏好异步恢复，失败保持默认第一张，不阻塞启动。
+    unawaited(_background.load());
     final PersonaStore persona = await PersonaStore.load();
-    final SandboxRuntime runtime =
-        SandboxRuntime(backend: _backend, persona: persona);
+    final SandboxRuntime runtime = SandboxRuntime(
+      backend: _backend,
+      persona: persona,
+    );
     // 先赋值再 await，确保即便启动中途被销毁，dispose 也能拿到实例。
     _persona = persona;
     _sandboxRuntime = runtime;
@@ -123,8 +130,10 @@ class _TangramServicesState extends State<TangramServices> {
     }
     unawaited(runtime.probe());
     // 启动定时任务真实调度器（人格页「定时任务」到点自动执行的来源）。
-    final TaskScheduler scheduler =
-        TaskScheduler(backend: _backend, persona: persona);
+    final TaskScheduler scheduler = TaskScheduler(
+      backend: _backend,
+      persona: persona,
+    );
     _scheduler = scheduler;
     scheduler.start();
     if (mounted) setState(() => _ready = true);
@@ -141,8 +150,9 @@ class _TangramServicesState extends State<TangramServices> {
       harness = await HarnessStore.instance();
     }
     try {
-      return await UiCustomizationStore.load(harness)
-          .timeout(const Duration(seconds: 3));
+      return await UiCustomizationStore.load(
+        harness,
+      ).timeout(const Duration(seconds: 3));
     } on Object catch (e) {
       return UiCustomizationStore.defaults(
         harness,
@@ -156,8 +166,9 @@ class _TangramServicesState extends State<TangramServices> {
     final HarnessStore harness = await HarnessStore.instance();
     try {
       // load 内部已对损坏文件回退到默认内存态，并会在后续写入时重建。
-      return await PresenceStore.load(harness)
-          .timeout(const Duration(seconds: 3));
+      return await PresenceStore.load(
+        harness,
+      ).timeout(const Duration(seconds: 3));
     } on Object {
       return PresenceStore.load(harness);
     }
@@ -175,6 +186,7 @@ class _TangramServicesState extends State<TangramServices> {
     _persona?.dispose();
     _uiCustomization?.dispose();
     _presence?.dispose();
+    _background.dispose();
     unawaited(_ai.dispose());
     unawaited(_port.stop());
     super.dispose();
@@ -210,8 +222,10 @@ class _TangramServicesState extends State<TangramServices> {
         ChangeNotifierProvider<PersonaStore>.value(value: _persona!),
         ChangeNotifierProvider<ModelRegistry>.value(value: _registry!),
         ChangeNotifierProvider<UiCustomizationStore>.value(
-            value: _uiCustomization!),
+          value: _uiCustomization!,
+        ),
         ChangeNotifierProvider<PresenceStore>.value(value: _presence!),
+        ChangeNotifierProvider<BackgroundStore>.value(value: _background),
         ChangeNotifierProvider<SandboxRuntime>.value(value: _sandboxRuntime!),
         ChangeNotifierProvider<ChatStreamController>.value(value: _chat),
         ChangeNotifierProvider<AudioStreamController>.value(value: _audio),

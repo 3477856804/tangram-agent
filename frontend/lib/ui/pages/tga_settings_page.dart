@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../design/tga_design.dart';
+import '../../services/background_store.dart';
 import '../../services/cache_cleaner.dart';
 import '../../services/persona_store.dart';
 import '../../services/update_service.dart';
@@ -67,14 +68,18 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
     _toast(context, '正在清理…');
     final CacheCleanResult r = await CacheCleaner.clean();
     if (!mounted) return;
-    _toast(context, r.fileCount == 0
-        ? '没有可清理的缓存'
-        : '已清理 ${r.fileCount} 个临时文件，释放 ${r.freedText}');
+    _toast(
+      context,
+      r.fileCount == 0
+          ? '没有可清理的缓存'
+          : '已清理 ${r.fileCount} 个临时文件，释放 ${r.freedText}',
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final PersonaStore store = context.watch<PersonaStore>();
+    final BackgroundStore bg = context.watch<BackgroundStore>();
     return TgaPage(
       title: context.t('settings.title'),
       child: ListView(
@@ -131,9 +136,14 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                          color: Tga.iconBlueBg, shape: BoxShape.circle),
-                      child: Icon(Icons.palette_outlined,
-                          size: 18, color: Tga.iconBlue),
+                        color: Tga.iconBlueBg,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.palette_outlined,
+                        size: 18,
+                        color: Tga.iconBlue,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Text(context.t('settings.theme'), style: Tga.body),
@@ -150,6 +160,100 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
                   },
                   onChanged: (String v) => store.setThemeMode(v),
                 ),
+              ],
+            ),
+          ),
+
+          // ---------- 液态玻璃背景 ----------
+          const SizedBox(height: 12),
+          TgaCard(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                TgaIconTile(
+                  icon: Icons.wallpaper_rounded,
+                  iconBg: Tga.iconCyanBg,
+                  iconColor: Tga.iconCyan,
+                  title: '液态玻璃背景',
+                  subtitle: bg.enabled ? bg.current.label : '已关闭（纯色背景）',
+                  trailing: Switch(
+                    value: bg.enabled,
+                    onChanged: (bool v) => bg.setEnabled(v),
+                  ),
+                  showArrow: false,
+                ),
+                if (bg.enabled) ...<Widget>[
+                  const TgaTileDivider(),
+                  SizedBox(
+                    height: 74,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      itemCount: bg.presets.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 10),
+                      itemBuilder: (BuildContext ctx, int i) {
+                        final BackgroundPreset p = bg.presets[i];
+                        final bool selected = p.id == bg.current.id;
+                        return GestureDetector(
+                          onTap: () => bg.select(p.id),
+                          child: Container(
+                            width: 104,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: selected ? Tga.primary : Tga.border,
+                                width: selected ? 2 : 1,
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: <Widget>[
+                                  Image.asset(p.asset, fit: BoxFit.cover),
+                                  Container(
+                                    alignment: Alignment.bottomCenter,
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: <Color>[
+                                          Colors.transparent,
+                                          Colors.black.withValues(alpha: 0.7),
+                                        ],
+                                      ),
+                                    ),
+                                    child: Text(
+                                      p.label,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (selected)
+                                    const Positioned(
+                                      top: 4,
+                                      right: 4,
+                                      child: Icon(
+                                        Icons.check_circle,
+                                        color: Colors.white,
+                                        size: 18,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -300,10 +404,13 @@ const String kSponsorWxLink =
 void _toast(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
+    ..showSnackBar(
+      SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(12)));
+        margin: const EdgeInsets.all(12),
+      ),
+    );
 }
 
 /// 语言：三选对话框，真实落 PersonaStore.language（持久化 + 全局 locale）。
@@ -382,8 +489,10 @@ class _AboutBrandCard extends StatelessWidget {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(13),
-                      child: Image.asset('assets/logo/tangram_deer.png',
-                          fit: BoxFit.contain),
+                      child: Image.asset(
+                        'assets/logo/tangram_deer.png',
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -403,37 +512,38 @@ class _AboutBrandCard extends StatelessWidget {
                     future: UpdateService.installedVersion(),
                     builder: (BuildContext _, AsyncSnapshot<String> s) =>
                         Column(
-                      children: <Widget>[
-                        _infoRow(
-                          icon: Icons.widgets_rounded,
-                          iconBg: Tga.iconBlueBg,
-                          iconFg: Tga.iconBlue,
-                          keyLabel: '产品',
-                          value: 'tangram-agent（TGA）',
+                          children: <Widget>[
+                            _infoRow(
+                              icon: Icons.widgets_rounded,
+                              iconBg: Tga.iconBlueBg,
+                              iconFg: Tga.iconBlue,
+                              keyLabel: '产品',
+                              value: 'tangram-agent（TGA）',
+                            ),
+                            _infoRow(
+                              icon: Icons.memory_rounded,
+                              iconBg: Tga.iconPurpleBg,
+                              iconFg: Tga.iconPurple,
+                              keyLabel: '内核',
+                              value: 'agent = model + harness',
+                            ),
+                            _infoRow(
+                              icon: Icons.tag_rounded,
+                              iconBg: Tga.iconCyanBg,
+                              iconFg: Tga.iconCyan,
+                              keyLabel: '版本',
+                              value:
+                                  'v${s.data ?? UpdateService.currentVersion}',
+                            ),
+                            _infoRow(
+                              icon: Icons.auto_awesome_rounded,
+                              iconBg: Tga.iconGoldBg,
+                              iconFg: Tga.iconGold,
+                              keyLabel: '能力',
+                              value: '工作蒸馏 · 产出私人模型',
+                            ),
+                          ],
                         ),
-                        _infoRow(
-                          icon: Icons.memory_rounded,
-                          iconBg: Tga.iconPurpleBg,
-                          iconFg: Tga.iconPurple,
-                          keyLabel: '内核',
-                          value: 'agent = model + harness',
-                        ),
-                        _infoRow(
-                          icon: Icons.tag_rounded,
-                          iconBg: Tga.iconCyanBg,
-                          iconFg: Tga.iconCyan,
-                          keyLabel: '版本',
-                          value: 'v${s.data ?? UpdateService.currentVersion}',
-                        ),
-                        _infoRow(
-                          icon: Icons.auto_awesome_rounded,
-                          iconBg: Tga.iconGoldBg,
-                          iconFg: Tga.iconGold,
-                          keyLabel: '能力',
-                          value: '工作蒸馏 · 产出私人模型',
-                        ),
-                      ],
-                    ),
                   ),
                   const SizedBox(height: 12),
                   FilledButton(
@@ -442,13 +552,17 @@ class _AboutBrandCard extends StatelessWidget {
                       foregroundColor: Tga.onPrimary,
                       minimumSize: const Size.fromHeight(44),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     onPressed: () => Navigator.of(context).pop(),
                     child: Text(
-                        context.t('common.close', zh: '关闭'),
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600)),
+                      context.t('common.close', zh: '关闭'),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -481,18 +595,26 @@ class _AboutBrandCard extends StatelessWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-                color: iconBg, borderRadius: BorderRadius.circular(9)),
+              color: iconBg,
+              borderRadius: BorderRadius.circular(9),
+            ),
             child: Icon(icon, size: 16, color: iconFg),
           ),
           const SizedBox(width: 10),
           Container(
-              width: 1,
-              height: 18,
-              color: Tga.divider.withValues(alpha: 0.7)),
+            width: 1,
+            height: 18,
+            color: Tga.divider.withValues(alpha: 0.7),
+          ),
           const SizedBox(width: 10),
-          Text(keyLabel,
-              style: TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w500, color: Tga.textDim)),
+          Text(
+            keyLabel,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: Tga.textDim,
+            ),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -501,9 +623,10 @@ class _AboutBrandCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: Tga.primary),
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: Tga.primary,
+              ),
             ),
           ),
         ],
@@ -541,7 +664,9 @@ class _SponsorSheet extends StatelessWidget {
         maxChildSize: 0.92,
         builder: (BuildContext ctx, ScrollController ctrl) => Container(
           decoration: BoxDecoration(
-              color: Tga.card, borderRadius: BorderRadius.circular(20)),
+            color: Tga.card,
+            borderRadius: BorderRadius.circular(20),
+          ),
           child: ListView(
             controller: ctrl,
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
@@ -549,11 +674,16 @@ class _SponsorSheet extends StatelessWidget {
               Row(
                 children: <Widget>[
                   Expanded(
-                      child: Text('赞助 TGA',
-                          style: Tga.h2, textAlign: TextAlign.center)),
+                    child: Text(
+                      '赞助 TGA',
+                      style: Tga.h2,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                   IconButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      icon: Icon(Icons.close_rounded, color: Tga.textSub)),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    icon: Icon(Icons.close_rounded, color: Tga.textSub),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -561,8 +691,9 @@ class _SponsorSheet extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14)),
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   child: QrImageView(
                     data: kSponsorWxLink,
                     size: 220,
@@ -571,15 +702,19 @@ class _SponsorSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Text('微信「扫一扫」识别上方二维码即可赞助；'
-                  '或点击下方按钮尝试直接拉起微信。',
-                  style: Tga.sub, textAlign: TextAlign.center),
+              Text(
+                '微信「扫一扫」识别上方二维码即可赞助；'
+                '或点击下方按钮尝试直接拉起微信。',
+                style: Tga.sub,
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 14),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                    backgroundColor: Tga.green,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(46)),
+                  backgroundColor: Tga.green,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(46),
+                ),
                 icon: const Icon(Icons.wechat_rounded),
                 label: const Text('打开微信识别'),
                 onPressed: () => _openWeChat(ctx),
@@ -668,48 +803,53 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
         Text('正在下载 v${info.latest}…'),
         const SizedBox(height: 12),
         LinearProgressIndicator(
-            value: _total > 0 ? (_received / _total).clamp(0.0, 1.0) : null),
+          value: _total > 0 ? (_received / _total).clamp(0.0, 1.0) : null,
+        ),
         const SizedBox(height: 8),
         Text(
-            '${UpdateService.formatSize(_received)} / '
-            '${_total > 0 ? UpdateService.formatSize(_total) : '大小未知'}$_speed',
-            style: Tga.caption),
+          '${UpdateService.formatSize(_received)} / '
+          '${_total > 0 ? UpdateService.formatSize(_total) : '大小未知'}$_speed',
+          style: Tga.caption,
+        ),
       ];
       actions = const <Widget>[]; // 下载中不提供假取消
     } else if (_installerStarted) {
-      content = <Widget>[
-        Text('下载完成，已调起系统安装器：请在弹窗中确认覆盖安装（不卸载、数据保留）。'),
-      ];
+      content = <Widget>[Text('下载完成，已调起系统安装器：请在弹窗中确认覆盖安装（不卸载、数据保留）。')];
       actions = <Widget>[
         TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('关闭')),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('关闭'),
+        ),
       ];
     } else if (_pendingPermission) {
       content = <Widget>[
-        Text('APK 已下载完成。系统尚未允许本应用「安装未知应用」，'
-            '已跳转到授权页——请开启后回到设置页再点「检查更新 → 立即下载」，'
-            '已下载的 APK 会直接复用，不会重复下载。'),
+        Text(
+          'APK 已下载完成。系统尚未允许本应用「安装未知应用」，'
+          '已跳转到授权页——请开启后回到设置页再点「检查更新 → 立即下载」，'
+          '已下载的 APK 会直接复用，不会重复下载。',
+        ),
       ];
       actions = <Widget>[
         TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('知道了')),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('知道了'),
+        ),
       ];
     } else if (_error != null) {
-      content = <Widget>[
-        Text('下载 / 安装失败：$_error'),
-      ];
+      content = <Widget>[Text('下载 / 安装失败：$_error')];
       actions = <Widget>[
         TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('以后再说')),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('以后再说'),
+        ),
         FilledButton(onPressed: _startDownload, child: const Text('重试')),
       ];
     } else {
       content = <Widget>[
-        Text('v${info.current} → v${info.latest} · '
-            '安装包 ${UpdateService.formatSize(info.size)}'),
+        Text(
+          'v${info.current} → v${info.latest} · '
+          '安装包 ${UpdateService.formatSize(info.size)}',
+        ),
         // 更新公告恒定只显示这一句，不渲染远端 Release 正文：
         // 旧版本 Release 若仍带构建细节，也不会在 App 内泄露。
         const SizedBox(height: 12),
@@ -719,19 +859,21 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
       ];
       actions = <Widget>[
         TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('以后再说')),
-        FilledButton(
-            onPressed: _startDownload, child: const Text('立即下载')),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('以后再说'),
+        ),
+        FilledButton(onPressed: _startDownload, child: const Text('立即下载')),
       ];
     }
     return AlertDialog(
       backgroundColor: Tga.card,
-      title: Text(_downloading
-          ? '下载更新'
-          : (_installerStarted || _pendingPermission
-              ? '更新'
-              : '发现新版本 v${info.latest}')),
+      title: Text(
+        _downloading
+            ? '下载更新'
+            : (_installerStarted || _pendingPermission
+                  ? '更新'
+                  : '发现新版本 v${info.latest}'),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

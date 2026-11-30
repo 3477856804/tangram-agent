@@ -162,7 +162,8 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: c.bgBase,
+      // 透明让全局液态玻璃背景图透出；消息气泡 / 输入区自带表面保证可读。
+      backgroundColor: Colors.transparent,
       drawerScrimColor: c.scrim,
       drawer: FlaiSidebarDrawer(
         config: effectiveConfig,
@@ -174,7 +175,8 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
       body: SafeArea(
         bottom: false,
         child: Container(
-          color: c.bgBase,
+          // 透明背景：全局背景图 + 暗化遮罩在下方，毛玻璃卡片浮于其上。
+          color: Colors.transparent,
           child: Column(
             children: <Widget>[
               // 顶栏（设计稿 2026-11-13）：白底圆形按钮 —— 菜单 · 标题 · 静音 · 新会话。

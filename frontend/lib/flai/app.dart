@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../design/tga_background_layer.dart';
 import '../design/tga_design.dart';
 import '../harness/ui_customization.dart';
 import '../services/persona_store.dart';
@@ -22,10 +23,7 @@ import 'routing/app_router.dart';
 class FlaiApp extends StatefulWidget {
   final AppScaffoldConfig config;
 
-  const FlaiApp({
-    super.key,
-    required this.config,
-  });
+  const FlaiApp({super.key, required this.config});
 
   @override
   State<FlaiApp> createState() => _FlaiAppState();
@@ -37,8 +35,7 @@ class _FlaiAppState extends State<FlaiApp> {
   late final SecureAuthStorage _authStorage;
 
   bool _isRestoringSession = true;
-  StreamSubscription<({String? accessToken, String? refreshToken})>?
-      _tokenSub;
+  StreamSubscription<({String? accessToken, String? refreshToken})>? _tokenSub;
 
   /// Provider 缺失（独立复用 / 测试）时的主题默认值。
   static final UiCustomizationConfig _fallbackUiConfig =
@@ -106,7 +103,8 @@ class _FlaiAppState extends State<FlaiApp> {
   /// config.theme 若显式提供则尊重它（用于测试 / 定制注入）。
   FlaiThemeData _resolveTheme(ThemeMode mode, Brightness platformBrightness) {
     if (widget.config.theme != null) return widget.config.theme!;
-    final bool dark = mode == ThemeMode.dark ||
+    final bool dark =
+        mode == ThemeMode.dark ||
         (mode == ThemeMode.system && platformBrightness == Brightness.dark);
     return dark ? TangramTheme.flaiThemeDark() : TangramTheme.flaiTheme();
   }
@@ -115,8 +113,9 @@ class _FlaiAppState extends State<FlaiApp> {
   /// 没有 Provider 时用默认值，绝不让主题装配抛错。
   UiCustomizationConfig _uiConfig(BuildContext context) {
     try {
-      final UiCustomizationStore store =
-          Provider.of<UiCustomizationStore>(context);
+      final UiCustomizationStore store = Provider.of<UiCustomizationStore>(
+        context,
+      );
       return store.apply(store.scope);
     } on Object {
       return _fallbackUiConfig;
@@ -145,16 +144,20 @@ class _FlaiAppState extends State<FlaiApp> {
     // 主题配置落到 PersonaStore 后，在这里真正驱动 MaterialApp 与 FlaiTheme。
     final PersonaStore persona = context.watch<PersonaStore>();
     final UiCustomizationConfig uiConfig = _uiConfig(context);
-    final ThemeMode mode =
-        _resolveThemeMode(persona.themeMode, uiConfig.surfacePreset);
+    final ThemeMode mode = _resolveThemeMode(
+      persona.themeMode,
+      uiConfig.surfacePreset,
+    );
     final Brightness platform = MediaQuery.platformBrightnessOf(context);
     final theme = _resolveTheme(mode, platform);
     // 主题监听集中处：系统栏图标亮度随深浅主题切换（问题 #10，
     // edgeToEdge + 透明栏在 main.dart 启动时已设置）。
-    applyTgaSystemUi((mode == ThemeMode.dark ||
-            (mode == ThemeMode.system && platform == Brightness.dark))
-        ? Brightness.dark
-        : Brightness.light);
+    applyTgaSystemUi(
+      (mode == ThemeMode.dark ||
+              (mode == ThemeMode.system && platform == Brightness.dark))
+          ? Brightness.dark
+          : Brightness.light,
+    );
     // 语言真实生效：简体中文/繁體中文/English → MaterialApp locale，
     // 系统组件（时间/日期选择器等弹窗）与内置词典同步切换。
     final Locale locale = TgaL10n.localeOf(persona.language);
@@ -210,15 +213,14 @@ class _FlaiAppState extends State<FlaiApp> {
               uiConfig.fontScale,
             );
             return MediaQuery(
-              data: media.copyWith(
-                textScaler: TextScaler.linear(textScale),
-              ),
+              data: media.copyWith(textScaler: TextScaler.linear(textScale)),
               child: TgaUpdateGate(
                 child: Stack(
                   children: <Widget>[
-                    Positioned.fill(
-                      child: child ?? const SizedBox.shrink(),
-                    ),
+                    // 液态玻璃全局背景层：官方实拍图 + 暗化 + 增饱和，
+                    // 供各页毛玻璃卡片透出纹理。用户可在设置里关闭/切换。
+                    const Positioned.fill(child: TgaBackgroundLayer()),
+                    Positioned.fill(child: child ?? const SizedBox.shrink()),
                   ],
                 ),
               ),

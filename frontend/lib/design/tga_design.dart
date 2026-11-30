@@ -4,6 +4,7 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 
 import 'dsh_motion.dart';
+import 'tga_glass.dart';
 
 /// TGA 设计系统双主题色板（2026-11-13 深/浅两套满分配色）。
 ///
@@ -340,9 +341,11 @@ class TgaPage extends StatelessWidget {
   Widget build(BuildContext context) {
     Tga.syncFrom(context);
     return Scaffold(
-      backgroundColor: Tga.bg,
+      // 透明让全局液态玻璃背景图透出；页面卡片各自带表面保证可读。
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: Tga.bg,
+        // 顶栏用半透明底色：既透出背景纹理，又保证标题文字对比度。
+        backgroundColor: Tga.bg.withValues(alpha: 0.55),
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -440,20 +443,27 @@ class TgaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     Tga.syncFrom(context);
     final BorderRadius radius = BorderRadius.circular(Tga.rCard);
-    final Widget inner = Container(
-      width: double.infinity,
-      padding: padding ?? const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Tga.card,
-        borderRadius: radius,
-        // 发丝描边 + 双层投影：卡片边界更清晰，深浅主题下都立得住。
-        border: Border.all(
-          color: Tga.divider.withValues(alpha: 0.6),
-          width: 0.6,
+    // 液态玻璃卡片：背景图经高斯模糊透出，填充半透明让纹理可见；
+    // 发丝描边 + 双层投影保留边界与立体感，深浅主题都立得住。
+    final Widget inner = ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: TgaGlass.blurFilter(14),
+        child: Container(
+          width: double.infinity,
+          padding: padding ?? const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Tga.card.withValues(alpha: 0.78),
+            borderRadius: radius,
+            border: Border.all(
+              color: Tga.divider.withValues(alpha: 0.7),
+              width: 0.6,
+            ),
+            boxShadow: Tga.cardShadow,
+          ),
+          child: child,
         ),
-        boxShadow: Tga.cardShadow,
       ),
-      child: child,
     );
     if (onTap == null) return inner;
     return DshPressable(
