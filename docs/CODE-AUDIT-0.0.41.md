@@ -917,3 +917,76 @@ security_policy,approval_gate,audit_log}.dart`、`im/{approval,audit}.py`
    cmd marker 三条）；远程两个过期测试文件与远程 conformance 2 条过时断言
    （测试文件，不进源码补丁）；方案 B（触发条件未满足时不做）；⑦a grantKey
    互认（先定守卫路径 host/guest 语义）、PLY binary 支持。
+
+## 20. round24 修复（2026-12-01 05:00 轮次，基线 a4721314ff92）
+
+### 20.1 SSH marker 解析第 4 处同修（⑦b 收尾）
+
+**问题**：round23 修了三处同形 marker 解析，但 §19.4 明确留下的第四处
+`frontend/lib/services/ssh_sandbox.dart` 的 `run()` 仍是内联版：脚本
+（`:203`）与 POSIX 三处同形，`printf "\n$marker%s$marker$__rc\n"` 在
+marker 前固定一个 `\n` 分隔符；内联解析用 `out = stdoutAll.substring(0,
+first)`，把分隔符原样留在 `out` 尾部——SSH 后端每条命令输出仍比真实输出
+多一个尾换行（`echo hello` → `'hello\n\n'`；`printf hi` → `'hi\n'`），与
+Local / proot 后端行为不一致。round23 运行记录 §8 已书面确认“⑦b 实际是
+**四处**不是三处”，本轮就是补齐的第四处。
+
+**改动**（1 个生产文件，无新增操作页面）：
+
+| 文件 | 改动 |
+|---|---|
+| `frontend/lib/services/ssh_sandbox.dart` `run()` | 内联同形解析改为委托 `SandboxProvider.parseCwdTracking`（新增 import `sandbox_provider.dart`，无循环 import：后者只 import `dart:*` 与 `sandbox_takeover.dart`；`services/` 内已有 `../harness/...` 导入先例）。`newCwd` 仍取远端绝对路径，不做工作区相对化；`parsed.newCwd.isNotEmpty` 守卫保证 marker 缺失或 pwd 为空时保留原 cwd；`fallbackExitCode: r.exitCode ?? 1` 与旧代码的退出码回落一致；`out + stderr` 合成行不变。marker 缺失分支与 `tryParse` 回落语义与内联版逐项等价，唯一不等价处正是要修的 bug（`out` 去恰好一个尾换行） |
+
+**刻意不做的事**：不改 SSH 脚本本身（分隔符 `\n` 仍保证 marker 独占一行，
+只修解析侧）；不改 Windows 解析（Windows 脚本 `call echo …` 的 marker 前
+无 `\n` 分隔符，`out` 本来精确；若照搬去尾换行会把命令本身的尾换行误
+strip，见 round24 设计 §1 ③）；不做 SSH 端到端（须真实 SSH 服务器，本轮
+无此环境）；不把 `SshSandboxProvider` 接入 provider 注册表（方案 B 范畴，
+触发条件仍未满足）；不碰 cosmo 本轮的玻璃/OTA/性能代码（只审计，不替他改；
+其液态玻璃已完整接线，round23 的 `tga_glass` 死代码结论与两处远程过期测试
+文件问题已由 cosmo 本人在新树里解决）。
+
+### 20.2 本轮验证结果
+
+- 新脚本 `~/workspace/tangram-agent-work/check_ssh_marker_round24.dart`：
+  **27 passed / 0 failed**（§0 SSH 形输入上的 `parseCwdTracking` 行为 18、
+  §1 SSH 脚本形状 2、§2 委托结构 7）。预跑（实现前，在 a4721314 未改动
+  的树上）：22 passed / 5 failed，失败恰为 §2 的 5 项新行为断言（委托、
+  import、不再内联、`newCwd` 回落守卫、退出码回落）；§0/§1 回归项全过——
+  与设计预跑预期一致。
+- round23 脚本副本（`check_marker_newline_round24.dart`，SSH 锁定断言已按
+  本轮改为“已委托 parseCwdTracking”，本地脚本，不进补丁）：**43 passed /
+  0 failed**（原 42 项 + 1 项新增的“不再内联”断言）。
+- round21 脚本副本：**92 passed / 0 failed**；round22 脚本：**91 passed /
+  0 failed**。
+- pytest 全套：**269 passed / 8 skipped**，rc=0，与基线持平。
+- `flutter analyze` 全量：**0 issues**（cosmo 在 2a4eaeae 修掉两处过期测试
+  文件后，本轮基线已是 0 issues；改动的 1 个生产文件与文档无新增）。
+- conformance：本地版 **53 passed / 0 failed**（须 `CONF_ROOT` 指向新树）；
+  远程版 28 passed / 2 failed（2 条已知过时断言，非回归），与基线一致。
+- 全量 VM 回归 sweep（`run_vm_regression_r24.sh`，31 脚本）：**全部 rc=0，
+  OVERALL fail=0**（抽查计数：skill_recorder 285、memory_layers 61、
+  mcp_hardening 39、agent_manager 64、sandbox_provider 78、ply_round4 14、
+  stl_ascii 20）。
+- diff 审计（tree JSON 逐 blob SHA 比对）：678 blobs 中 676 一致，恰好
+  2 个不一致（本轮改动的 2 个文件），0 缺失；盘上无树外多余文件。
+  grep 核查：diff 内无 `registerPage` / `addPage` 改动，无新增操作页面；
+  `unawaited(_persistConfig` 全仓 0 处，无新增。
+- 以上数字由主 agent 自跑与独立验证 agent 重跑两路核对，零偏差。
+
+### 20.3 仍然保留的诚实边界与已知局限
+
+1. 未编译、未真机运行（同往轮）；`flutter analyze` + pytest + 全量 sweep
+   由本轮跑过（见 20.2）。
+2. **`ssh_sandbox.dart` 的 `run()` 执行路径未在 VM 内跑过**：
+   该文件 import `flutter_secure_storage`，进不了纯 Dart VM；覆盖它的只有
+   共享解析函数的单测（新脚本 §0，同一函数已被 round23 的 42 项断言覆盖）
+   + 脚本形状与委托结构断言（§1/§2）。这与 round23 对 `_realShellExec`
+   （私有 + import Flutter）与 proot（须 Android proot 环境）的处理完全
+   一致，不谎称 VM 跑过 SSH 执行。端到端（真实 SSH 服务器上跑一条命令、
+   核对 out/newCwd/exitCode）须真实服务器，留待有服务器的轮次或用户侧验证。
+3. **次选方向**：⑦a grantKey 互认（先定守卫路径 host/guest 语义）；工作区外
+   写纳入 provider（先定命名空间决策，再单切技能文本保存）；PLY binary 导出
+   （只出小端 + 空网格语义 + UI 按钮，量级大于本轮）；Windows 阶段 2（须
+   CI `windows-latest` 或真实 Windows 宿主实测 cmd marker 三条）；方案 B
+   （触发条件未满足时不做）。

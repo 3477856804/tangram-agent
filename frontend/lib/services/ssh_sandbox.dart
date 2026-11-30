@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../harness/sandbox_provider.dart';
+
 /// 远端沙箱（SSH）配置。密码/私钥与主机信息一起加密存于本机
 /// （flutter_secure_storage），仅在真实握手/执行时经 SSH 协议发送。
 class SshConfig {
@@ -211,20 +213,22 @@ class SshSandbox {
           utf8.decode(r.stdout, allowMalformed: true);
       final String stderrAll =
           utf8.decode(r.stderr, allowMalformed: true);
-      String out = stdoutAll;
-      String newCwd = cwd;
-      int exitCode = r.exitCode ?? 1;
-      final int first = stdoutAll.indexOf(marker);
-      final int last = stdoutAll.lastIndexOf(marker);
-      if (first >= 0 && last > first) {
-        out = stdoutAll.substring(0, first);
-        final String tail = stdoutAll.substring(last + marker.length).trim();
-        final String mid =
-            stdoutAll.substring(first + marker.length, last);
-        exitCode = int.tryParse(tail) ?? exitCode;
-        final String pwd = mid.trim();
-        if (pwd.isNotEmpty) newCwd = pwd;
-      }
+      // round24：SSH marker 解析委托 SandboxProvider.parseCwdTracking，与
+      // Local / _realShellExec / proot 三处同款（round23）。脚本的 printf 在
+      // marker 前固定输出一个 `\n` 分隔符，解析去恰好一个尾换行，out 才等于
+      // 命令的真实输出；否则每条命令输出都多一个尾换行（round23 漏掉的第四处）。
+      final ({String out, String newCwd, int exitCode}) parsed =
+          SandboxProvider.parseCwdTracking(
+        stdoutAll,
+        marker,
+        fallbackExitCode: r.exitCode ?? 1,
+      );
+      final String out = parsed.out;
+      // SSH 的 pwd 是远端绝对路径，不做工作区相对化；marker 缺失或 pwd 为空
+      // 时保留原 cwd（parseCwdTracking 此时 newCwd 为 ''）。
+      final String newCwd =
+          parsed.newCwd.isNotEmpty ? parsed.newCwd : cwd;
+      final int exitCode = parsed.exitCode;
       final String text =
           out + (stderrAll.isEmpty ? '' : '\n$stderrAll');
       return <String, dynamic>{
