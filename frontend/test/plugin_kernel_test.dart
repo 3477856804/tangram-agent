@@ -29,7 +29,6 @@ class _EchoPlugin extends Plugin {
   @override
   Future<void> apply(PluginContext ctx) async {
     ctx.provideService('test/service', 'hello');
-    final CapabilitySeam s = ctx.seam('test/echo', 'echo 能力');
     ctx.provideSeamProvider('test/echo', 'upper', '大写返回',
         (String method, Map<String, dynamic> args) async {
       if (method == 'echo') {
@@ -47,7 +46,8 @@ class _EchoPlugin extends Plugin {
           ToolResult.ok('ok'),
     ));
     ctx.registerPromptSection('test.section', () => 'ECHO-SECTION');
-    s.consumers.add('test-consumer');
+    // round13 起 ctx.seam() 返回只读 SeamView，消费者须走内核正规入口注册。
+    ctx.consumeSeam('test/echo', 'test-consumer');
   }
 }
 

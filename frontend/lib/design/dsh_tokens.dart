@@ -115,6 +115,14 @@ class DshPalette {
   Color get chatText =>
       isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
 
+  /// 开关（Switch）关闭态的轨道色。
+  ///
+  /// 不能用 [labelDimmed]——那是文字色，深色模式下为纯白，配白色滑块会
+  /// 变成「白轨白球」，滑块圆圈完全看不见（用户实测反馈）。这里用中性灰
+  /// 阶梯：亮色偏冷灰、深色偏岩灰，与白色滑块始终有足够对比度。
+  Color get switchTrackOff =>
+      isDark ? const Color(0xFF414A5E) : const Color(0xFF8A93A6);
+
   // ---- 满分配色方案（2026-11-13，见 .trae/skills/unslop/SKILL.md 附表）----
   // 浅色：bg-base 云雾白 #F7F9F7（67%）/ bg-surface 纯白 #FFFFFF（25%，极浅阴影）
   //       / brand-primary 深星蓝 #4A90D9（8%，只上主按钮与选中态）

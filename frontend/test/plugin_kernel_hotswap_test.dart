@@ -26,12 +26,13 @@ class _BaseProvider extends Plugin {
   Future<void> apply(PluginContext ctx) async {
     if (fail) throw StateError('故意挂载失败');
     ctx.provideService('hot/service', marker);
-    final CapabilitySeam s = ctx.seam('hot/swap', '热替换接缝');
     ctx.provideSeamProvider('hot/swap', 'p', marker,
         (String method, Map<String, dynamic> args) async {
       return <String, dynamic>{'ok': true, 'value': marker};
     });
-    s.consumers.add('hot-consumer');
+    // round13 起 ctx.seam() 返回只读 SeamView，消费者须走内核正规入口注册，
+    // 不再直接改 view.consumers（那只是副本，无副作用且类型不匹配）。
+    ctx.consumeSeam('hot/swap', 'hot-consumer');
   }
 }
 

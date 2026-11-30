@@ -128,4 +128,29 @@ void main() {
           greaterThanOrEqualTo(4.5));
     });
   });
+
+  group('开关滑块：白色圆圈在两种主题、两种状态下都可见', () {
+    // 回归：设置抽屉开关曾用 inactiveTrackColor = labelDimmed（深色为纯白），
+    // 配白色滑块变成「白轨白球」，关闭态圆圈完全看不见。改用中性灰轨道后，
+    // 白球与轨道须有足够对比度（控件非文字，按 WCAG 图形 3:1 口径）。
+    const Color thumb = Colors.white;
+    test('浅色：关闭态白球 on switchTrackOff 达标', () {
+      expect(contrast(thumb, DshPalette.light.switchTrackOff),
+          greaterThanOrEqualTo(3.0));
+    });
+    test('深色：关闭态白球 on switchTrackOff 达标（曾为白轨白球）', () {
+      expect(contrast(thumb, DshPalette.dark.switchTrackOff),
+          greaterThanOrEqualTo(3.0));
+    });
+    test('两种主题：开启态白球 on 品牌蓝轨道达标', () {
+      expect(contrast(thumb, DshPalette.light.business),
+          greaterThanOrEqualTo(3.0));
+      expect(contrast(thumb, DshPalette.dark.business),
+          greaterThanOrEqualTo(3.0));
+    });
+    test('switchTrackOff 不再是纯白/纯黑文字色', () {
+      expect(DshPalette.light.switchTrackOff, isNot(const Color(0xFF000000)));
+      expect(DshPalette.dark.switchTrackOff, isNot(const Color(0xFFFFFFFF)));
+    });
+  });
 }
