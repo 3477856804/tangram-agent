@@ -831,3 +831,89 @@ security_policy,approval_gate,audit_log}.dart`、`im/{approval,audit}.py`
 3. **回滚重跑的二次失败**：若 `_applyProfile` 在回滚时再次部分失败，挂载集合可能仍与旧模式有差。设计以“脏标志 + journal”收口（与 `restoreSnapshot` 同款），并在返回里明示 `rollback.ok == false`，不假装干净；脚本 §4/§5 断言覆盖该分支。
 4. **切换前不拍预快照**：失败切换后只能回到旧模式的“允许集收敛态”，不能回到切换前那一刻的精确节点集（例如切换前手动挂载的、旧模式集之外的插件不会被回滚重挂——它本就不在旧模式允许集内）。这是有意取舍（见 18.1“刻意不做的事”），不是遗漏。
 5. **次选方向**：工作区外写纳入 provider（先定命名空间决策，再单切技能文本保存）；`tga_glass` 死代码（删或接线）；Windows 阶段 2（须 CI `windows-latest` 或真实 Windows 宿主实测 cmd marker 三条）；远程两个过期测试文件与远程 conformance 2 条过时断言（测试文件，不进源码补丁）；方案 B（触发条件未满足时不做）；⑦a grantKey 互认、⑦b marker 尾换行三处同修、PLY binary 支持（见 round22 设计 §6）。
+
+## 19. round23 修复（2026-11-30 19:00 轮次，基线 406b7a172341）
+
+### 19.1 marker 尾换行三处同修（⑦b）
+
+**问题**：三条 POSIX marker 脚本的 printf 都是
+`printf "\n$marker%s$marker$__rc\n"`——marker 块前固定一个 `\n` 分隔符。
+三个解析点都用 `out = stdoutAll.substring(0, first)`，把这个分隔符原样留
+在了 `out` 尾部：每条命令的可见输出都比真实输出多一个尾换行
+（`echo hello` → `'hello\n\n'`；`printf hi` → `'hi\n'`）。round20 脚本 §2
+已把该表现书面记录为既有行为（“后轮若改须两处同改”）；本轮就是那个后轮。
+
+**改动**（3 个生产文件，无新增操作页面）：
+
+| 文件 | 改动 |
+|---|---|
+| `frontend/lib/harness/sandbox_provider.dart` `parseCwdTracking` | 唯一语义改动点：`out` 去掉恰好一个尾换行（`endsWith('\n')` 守卫）。printf 输出恒为 `cmdOut + "\n" + marker + …`，去一个即精确还原命令输出；空输出 `"\n"`→`""`；`\r\n` 结尾去的是分隔符 `\n`，`\r\n` 保留 |
+| `frontend/lib/harness/embedded_backend.dart` `_realShellExec` | 内联同形解析改为委托 `SandboxProvider.parseCwdTracking`；`newCwd` 的 root 相对化仍在本处。marker 缺失分支与 `tryParse` 回落语义与内联版逐项等价 |
+| `frontend/lib/harness/proot_sandbox.dart` `run` | 同上，委托 `parseCwdTracking`（新增 import `sandbox_provider.dart`，无循环 import：后者只 import `dart:*` 与 `sandbox_takeover.dart`）；`newCwd` 仍取 proot 内绝对路径，不相对化 |
+
+**刻意不做的事**：不改 marker 脚本本身（分隔符 `\n` 仍保证 marker 独占一行，
+只修解析侧）；不改 Windows 解析（Windows 脚本 `call echo …` 的 marker 前无
+`\n` 分隔符，`out` 本来就是精确值；改 Windows 脚本须真实 Windows 宿主/CI
+实测三条，仍是阶段 2 前置条件）；不改 SSH 解析（`services/ssh_sandbox.dart`
+同形第四处，须真实 SSH 服务器才能端到端验证，VM 内不可验证，留待有 SSH
+测试目标后再同修）。
+
+**影响**：`SandboxExecResult.stdout` 与 `_shellExec` 返回的 `stdout` 更精确；
+合并拼法 `'$stdout\n$stderr'` 不变，`echo out; echo err >&2` 的合并值由
+`'out\n\n\nerr\n'` 变为 `'out\n\nerr\n'`；截断（G6）按解析后可见输出计，`out`
+短 1 字符，方向是更准。`check_local_provider_round20.dart` 的 §2/§5 四条
+断言随之更新为新精确值（本地脚本，不进源码补丁）。
+
+### 19.2 本轮验证结果
+
+- 新脚本 `~/workspace/tangram-agent-work/check_marker_newline_round23.dart`：
+  **42 passed / 0 failed**（§0 `parseCwdTracking` 纯函数 16、§1 Local 真实
+  exec 14、§2 三处同修结构断言 12）。预跑（实现前，在 649e6181 树上）：
+  22 passed / 20 failed，失败恰为新行为断言（§0/§1 精确 out 12 项）与委托
+  结构断言（§2 8 项），回归项（marker 缺失、退出码、newCwd、cwd 追踪、
+  Windows/SSH 锁定）全过。
+- round20 脚本（8 处旧断言随新语义更新，本地脚本）：**302 passed / 0 failed /
+  5 skipped**，与基线一致；round21 脚本 **92/0**；round22 脚本 **91/0**。
+- 全量 VM 回归（`run_vm_regression_r23.sh`，31 脚本）：**全部 rc=0，
+  OVERALL fail=0**。
+- pytest 全套：**269 passed / 8 skipped**，与基线一致。
+- `flutter analyze` 全量：**2 issues**，均为已知的过期测试文件问题
+  （`test/plugin_kernel_test.dart:32`、`test/plugin_kernel_hotswap_test.dart:29`），
+  与基线一致；改动的 3 个生产文件 0 issues，无新增。
+- conformance：本地版 **53 passed / 0 failed**；远程版 28 passed / 2 failed
+  （2 条已知过时断言，非回归），与基线一致。
+- grep 核查：diff 内无 `registerPage` / `addPage` 改动，无新增操作页面；
+  无新增 `unawaited(_persistConfig` / `unawaited(_persistSnapshots`。
+
+### 19.3 本轮实测纠正（设计基线漂移，均已核实）
+
+1. **round20 脚本 §2 parse 输入未按 printf 真实输出拼写**：原输入
+   `'hello\n${marker}…'` 只有命令输出自带的 `\n`、没有 printf 分隔符 `\n`，
+   按新语义应得 `'hello'` 而非 `'hello\n'`。已把输入补为
+   `'hello\n\n${marker}…'`（命令输出 `'hello\n'` + 分隔符），期望保持
+   `'hello\n'`——输入与真实 printf 输出一致，断言意图不变。
+2. **§5 截断边界随 `out` 短 1 字符而动**：70000 字符命令的尾注由“共 70001
+   字符”变为“共 70000 字符”；恰好 65536 不截断的输入由 65535 字符改为
+   65536 字符；`'w'*65534` 的标签由“可见输出 65535”改为 65534。均属同一语义
+   改动的直接后果，非新增回归；截断本身仍按解析后可见输出计（G6 契约不变）。
+3. **脚本定稿 42 项，非设计约数**：§0 16、§1 14、§2 12；§2 的 12 项含
+   Windows 脚本锁定 2 项与 SSH 内联锁定 1 项（刻意未动项的锁定断言）。
+
+### 19.4 仍然保留的诚实边界与已知局限
+
+1. 未编译、未真机运行（同往轮）；`flutter analyze` + pytest + 全量 sweep
+   由本轮跑过（见 19.2）。
+2. **`_realShellExec` 与 proot 的执行路径未在 VM 内端到端跑过**：
+   `_realShellExec` 的 POSIX 分支在 Linux 上已不被 `_shellExec` 调用
+   （POSIX 桌面走 registry，只有 Windows 调它），且它是私有方法（import
+   Flutter，进不了 Dart VM）；proot 执行须 Android proot 环境。两处的委托
+   改动只由源码结构断言（§2）+ 共享的 `parseCwdTracking` 单测（§0）覆盖，
+   不谎称端到端跑过。
+3. **SSH 解析未动**：`services/ssh_sandbox.dart` 的同形解析仍是内联版，
+   须真实 SSH 服务器验证，留待后轮。
+4. **次选方向**：工作区外写纳入 provider（先定命名空间决策，再单切技能文本
+   保存）；`tga_glass` 死代码（删须 cosmo 本人定，接线是纯 UI 改动、VM 覆盖
+   不了）；Windows 阶段 2（须 CI `windows-latest` 或真实 Windows 宿主实测
+   cmd marker 三条）；远程两个过期测试文件与远程 conformance 2 条过时断言
+   （测试文件，不进源码补丁）；方案 B（触发条件未满足时不做）；⑦a grantKey
+   互认（先定守卫路径 host/guest 语义）、PLY binary 支持。

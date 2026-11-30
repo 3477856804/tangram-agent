@@ -6177,25 +6177,22 @@ class EmbeddedBackend implements QqShellRunner {
     String out = stdoutAll;
     String newCwd = cwd;
     if (!Platform.isWindows) {
-      final int first = stdoutAll.indexOf(marker);
-      final int last = stdoutAll.lastIndexOf(marker);
-      if (first >= 0 && last > first) {
-        out = stdoutAll.substring(0, first);
-        final String tail = stdoutAll
-            .substring(last + marker.length)
-            .trim(); // <rc>
-        final String mid = stdoutAll.substring(
-          first + marker.length,
-          last,
-        ); // <pwd>
-        final int rc = int.tryParse(tail) ?? exitCode;
-        exitCode = rc;
-        final String pwd = mid.trim();
-        if (pwd.isNotEmpty) {
-          newCwd = pwd.startsWith('$root/') || pwd == root
-              ? (pwd == root ? '.' : pwd.substring(root.length + 1))
-              : pwd; // 沙箱外：如实保留绝对路径（Linux 语义）。
-        }
+      // round23：marker 解析委托 SandboxProvider.parseCwdTracking，与
+      // Local 后端同款实现（marker 尾换行三处同修；此前内联同形解析，
+      // out 尾部多一个 printf 分隔换行）。newCwd 的 root 相对化仍在本处。
+      final ({String out, String newCwd, int exitCode}) parsed =
+          SandboxProvider.parseCwdTracking(
+        stdoutAll,
+        marker,
+        fallbackExitCode: exitCode,
+      );
+      out = parsed.out;
+      exitCode = parsed.exitCode;
+      final String pwd = parsed.newCwd;
+      if (pwd.isNotEmpty) {
+        newCwd = pwd.startsWith('$root/') || pwd == root
+            ? (pwd == root ? '.' : pwd.substring(root.length + 1))
+            : pwd; // 沙箱外：如实保留绝对路径（Linux 语义）。
       }
     }
     final String text = out + (stderrAll.isEmpty ? '' : '\n$stderrAll');

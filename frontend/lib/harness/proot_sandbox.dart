@@ -39,6 +39,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:http/http.dart' as http;
 import 'package:tangram/harness/downloader.dart';
+import 'package:tangram/harness/sandbox_provider.dart';
 import 'package:tangram/harness/store.dart';
 
 class ProotSandbox {
@@ -888,18 +889,19 @@ APT::Sandbox::User "root";
     final String stderrAll =
         await errF.timeout(const Duration(seconds: 3), onTimeout: () => '');
 
-    String out = stdoutAll;
+    // round23：marker 解析委托 SandboxProvider.parseCwdTracking，与 Local
+    // 后端同款实现（marker 尾换行三处同修；此前内联同形解析，out 尾部多一个
+    // printf 分隔换行）。newCwd 仍取 proot 内绝对路径，不相对化。
+    final ({String out, String newCwd, int exitCode}) parsed =
+        SandboxProvider.parseCwdTracking(
+      stdoutAll,
+      marker,
+      fallbackExitCode: exitCode,
+    );
+    final String out = parsed.out;
     String newCwd = cwd;
-    final int first = stdoutAll.indexOf(marker);
-    final int last = stdoutAll.lastIndexOf(marker);
-    if (first >= 0 && last > first) {
-      out = stdoutAll.substring(0, first);
-      final String tail = stdoutAll.substring(last + marker.length).trim();
-      final String mid = stdoutAll.substring(first + marker.length, last);
-      exitCode = int.tryParse(tail) ?? exitCode;
-      final String pwd = mid.trim();
-      if (pwd.isNotEmpty) newCwd = pwd;
-    }
+    exitCode = parsed.exitCode;
+    if (parsed.newCwd.isNotEmpty) newCwd = parsed.newCwd;
     final String text =
         out + (stderrAll.isEmpty ? '' : '\n$stderrAll');
     return <String, dynamic>{

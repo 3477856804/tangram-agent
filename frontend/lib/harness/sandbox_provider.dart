@@ -882,7 +882,13 @@ abstract class SandboxProvider {
     if (first < 0 || last <= first) {
       return (out: stdoutAll, newCwd: '', exitCode: fallbackExitCode);
     }
-    final String out = stdoutAll.substring(0, first);
+    // round23：marker 脚本的 printf 在 marker 前固定输出一个 `\n` 分隔符，
+    // 它会混进 out 的尾部（此前每条命令输出都多一个尾换行，见 round20 脚本
+    // §2 注释）。去掉恰好一个尾换行，out 才等于命令的真实输出；命令本身
+    // 无尾换行时同样成立（`printf hi` → `hi`）。marker 碰撞时 out 末尾
+    // 未必是 `\n`，endsWith 守卫使改动无额外伤害。
+    String out = stdoutAll.substring(0, first);
+    if (out.endsWith('\n')) out = out.substring(0, out.length - 1);
     final String tail = stdoutAll.substring(last + marker.length).trim();
     final String mid = stdoutAll.substring(first + marker.length, last);
     return (
