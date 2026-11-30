@@ -14,13 +14,13 @@ import 'tga_glass.dart';
 class TgaBackgroundLayer extends StatelessWidget {
   const TgaBackgroundLayer({
     super.key,
-    this.darkness = 0.46,
-    this.saturation = TgaGlass.defaultSaturation,
+    this.darkness,
+    this.saturation,
   });
 
-  /// 暗化强度：偏大保证背景上文字对比度（浅色主题尤其需要）。
-  final double darkness;
-  final double saturation;
+  /// 暗化强度：不传时跟随 [BackgroundStore] 的强度档位；越大背景越暗。
+  final double? darkness;
+  final double? saturation;
 
   @override
   Widget build(BuildContext context) {
@@ -31,8 +31,8 @@ class TgaBackgroundLayer extends StatelessWidget {
         }
         return TgaGlassBackdrop(
           assetPath: store.assetPath,
-          darkness: darkness,
-          saturation: saturation,
+          darkness: darkness ?? store.darkness,
+          saturation: saturation ?? store.saturation,
         );
       },
     );

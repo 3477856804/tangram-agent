@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
+import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -442,36 +442,60 @@ class TgaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Tga.syncFrom(context);
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final BorderRadius radius = BorderRadius.circular(Tga.rCard);
-    // 液态玻璃卡片：背景图经高斯模糊透出，填充半透明让纹理可见；
-    // 发丝描边 + 双层投影保留边界与立体感，深浅主题都立得住。
+    // 液态玻璃：模糊 + 增饱和同步作用在卡片背后，填充降到 0.58 让
+    // 背景纹理真正透出；折射亮暗双描边 + 镜面光泽还原玻璃质感。
     final Widget inner = ClipRRect(
       borderRadius: radius,
       child: BackdropFilter(
-        filter: TgaGlass.blurFilter(14),
-        child: Container(
-          width: double.infinity,
-          padding: padding ?? const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Tga.card.withValues(alpha: 0.78),
-            borderRadius: radius,
-            border: Border.all(
-              color: Tga.divider.withValues(alpha: 0.7),
-              width: 0.6,
+        filter: ImageFilter.compose(
+          outer: TgaGlass.blurFilter(16),
+          inner: TgaGlass.saturateFilter(TgaGlass.defaultSaturation),
+        ),
+        child: Stack(
+          children: <Widget>[
+            Container(
+              width: double.infinity,
+              padding: padding ?? const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Tga.card.withValues(alpha: 0.58),
+                borderRadius: radius,
+                border: Border.all(
+                  color: (isDark ? const Color(0xFFFFFFFF) : Tga.divider)
+                      .withValues(alpha: isDark ? 0.16 : 0.7),
+                  width: 0.6,
+                ),
+                boxShadow: Tga.cardShadow,
+              ),
+              child: child,
             ),
-            boxShadow: Tga.cardShadow,
-          ),
-          child: child,
+            if (!DshMotion.reduced(context))
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: TgaGlass.specularGradient(isDark: isDark),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
-    if (onTap == null) return inner;
+    // 折射描边画在模糊层之上，保留玻璃边缘的「放大镜」高光。
+    final Widget glassy = Stack(
+      children: <Widget>[
+        inner,
+        Positioned.fill(child: TgaRimBorder(radius: Tga.rCard)),
+      ],
+    );
+    if (onTap == null) return glassy;
     return DshPressable(
       onTap: onTap,
       borderRadius: radius,
       haptic: true,
       splashColor: Tga.primary.withValues(alpha: 0.08),
-      child: inner,
+      child: glassy,
     );
   }
 }

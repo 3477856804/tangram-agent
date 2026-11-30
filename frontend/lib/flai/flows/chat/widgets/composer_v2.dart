@@ -425,7 +425,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(DshComposerSpec.radius),
           child: BackdropFilter(
-            filter: TgaGlass.blurFilter(16),
+            filter: TgaGlass.glassFilter(18),
             child: AnimatedContainer(
               duration: DshMotion.reduced(context)
                   ? Duration.zero

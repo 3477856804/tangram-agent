@@ -253,6 +253,31 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
                       },
                     ),
                   ),
+                  // 玻璃强度：柔和 / 标准 / 强烈，实时改变背景透出与模糊。
+                  const TgaTileDivider(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.blur_on_rounded,
+                            size: 18, color: Tga.iconCyan),
+                        const SizedBox(width: 12),
+                        Text('玻璃强度', style: Tga.body),
+                        const Spacer(),
+                        Text(bg.intensityLabel, style: Tga.sub),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: TgaSegmented<int>(
+                      items: const <int>[0, 1, 2],
+                      value: bg.intensity,
+                      labelOf: (int i) => BackgroundStore.intensityLabels[i],
+                      onChanged: (int i) => bg.setIntensity(i),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                 ],
               ],
             ),

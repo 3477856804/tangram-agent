@@ -82,24 +82,41 @@ class BackgroundStore extends ChangeNotifier {
 
   static const String _kIdKey = 'tga.background.id';
   static const String _kEnabledKey = 'tga.background.enabled';
+  static const String _kIntensityKey = 'tga.background.intensity';
+
+  /// 强度档位索引，对应 [intensityLabels]：柔和 / 标准 / 强烈。
+  /// 默认「标准」(1)，比原先固定强度更透，玻璃纹理更明显。
+  static const List<String> intensityLabels = <String>['柔和', '标准', '强烈'];
+  static const int defaultIntensity = 1;
 
   final SharedPreferences? _prefs;
 
   BackgroundPreset _current = BackgroundPreset.presets.first;
   bool _enabled;
+  int _intensity = defaultIntensity;
 
   BackgroundPreset get current => _current;
   String get assetPath => _current.asset;
   bool get enabled => _enabled;
+  int get intensity => _intensity;
+  String get intensityLabel => intensityLabels[_intensity];
   List<BackgroundPreset> get presets => BackgroundPreset.presets;
+
+  /// 三档映射：遮罩暗度 / 饱和度 / 模糊 sigma。
+  /// 「强烈」降低遮罩、提高饱和与模糊 → 背景纹理与玻璃折射更明显。
+  double get darkness => <double>[0.62, 0.42, 0.24][_intensity];
+  double get saturation => <double>[1.25, 1.6, 1.95][_intensity];
+  double get blurSigma => <double>[18.0, 26.0, 36.0][_intensity];
 
   Future<void> load() async {
     final SharedPreferences? p = _prefs ?? await _safePrefs();
     if (p == null) return;
     final String? id = p.getString(_kIdKey);
     final bool en = p.getBool(_kEnabledKey) ?? true;
+    final int intensity = p.getInt(_kIntensityKey) ?? defaultIntensity;
     _current = BackgroundPreset.byId(id);
     _enabled = en;
+    _intensity = intensity.clamp(0, intensityLabels.length - 1);
     notifyListeners();
   }
 
@@ -126,6 +143,15 @@ class BackgroundStore extends ChangeNotifier {
     await _persist();
   }
 
+  /// 切换玻璃强度档位（柔和 / 标准 / 强烈），真实落盘。
+  Future<void> setIntensity(int value) async {
+    final int clamped = value.clamp(0, intensityLabels.length - 1);
+    if (_intensity == clamped) return;
+    _intensity = clamped;
+    notifyListeners();
+    await _persist();
+  }
+
   /// 循环切到下一张背景图。
   Future<BackgroundPreset> next() async {
     final List<BackgroundPreset> list = BackgroundPreset.presets;
@@ -143,6 +169,7 @@ class BackgroundStore extends ChangeNotifier {
     try {
       await p.setString(_kIdKey, _current.id);
       await p.setBool(_kEnabledKey, _enabled);
+      await p.setInt(_kIntensityKey, _intensity);
     } catch (_) {
       // 存储失败不影响当前会话显示。
     }

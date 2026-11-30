@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import 'dsh_motion.dart';
 import 'dsh_tokens.dart';
 
 /// TGA 液态玻璃视觉令牌与基础组件。
@@ -26,6 +27,18 @@ class TgaGlass {
   /// 标准高斯模糊滤镜。
   static ImageFilter blurFilter([double sigma = defaultBlurSigma]) =>
       ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
+
+  /// 完整玻璃滤镜 = 模糊 + 增饱和，模拟 CSS
+  /// `backdrop-filter: blur(x) saturate(y)`。供各页面直接复用，
+  /// 免去每处 import dart:ui 与手写 compose。
+  static ImageFilter glassFilter([
+    double sigma = defaultBlurSigma,
+    double saturation = defaultSaturation,
+  ]) =>
+      ImageFilter.compose(
+        outer: blurFilter(sigma),
+        inner: saturateFilter(saturation),
+      );
 
   /// 饱和度颜色矩阵（对应 CSS `saturate(x)`）。
   ///
@@ -117,19 +130,67 @@ class TgaGlass {
       // inset 1px 1px #ffffff：用浅色顶/左阴影模拟内高光，
       // 深色投影模拟外发光与立体感（截图 box-shadow: inset + 柔和外阴影）。
       boxShadow: <BoxShadow>[
-        if (innerHighlight)
+        if (innerHighlight) ...<BoxShadow>[
+          // 折射高光（左上）：模拟玻璃倒角受光的亮边。
           BoxShadow(
-            color: Colors.white.withValues(alpha: c.isDark ? 0.10 : 0.55),
+            color: Colors.white.withValues(
+              alpha: c.isDark ? 0.16 : rimLuminance,
+            ),
             offset: const Offset(1, 1),
             blurRadius: 0,
             spreadRadius: -1,
           ),
+          // 反向暗边（右下）：与亮边形成「有厚度的玻璃」立体感。
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.20 : 0.06),
+            offset: const Offset(-1, -1),
+            blurRadius: 0,
+            spreadRadius: -1,
+          ),
+        ],
+        // 接触阴影：贴边短距 + 环境大范围，双层营造悬浮纵深（depth）。
         BoxShadow(
-          color: Colors.black.withValues(alpha: c.isDark ? 0.28 : 0.12),
-          blurRadius: 24,
-          offset: const Offset(0, 10),
+          color: Colors.black.withValues(alpha: c.isDark ? 0.30 : 0.10),
+          blurRadius: 6,
+          offset: const Offset(0, 2),
+        ),
+        BoxShadow(
+          color: Colors.black.withValues(alpha: c.isDark ? 0.26 : 0.12),
+          blurRadius: 28,
+          offset: const Offset(0, 12),
         ),
       ],
+    );
+  }
+
+  /// 玻璃倒角宽度（px）：边缘折射高光带的厚度。
+  static const double bezelWidth = 1.4;
+
+  /// 镜面光泽角度（弧度）：左上受光，模拟统一光源方向。
+  static const double specularAngle = -0.6;
+
+  /// 边缘折射高光的亮度（0..1）：越大越接近 Apple Liquid Glass 的
+  /// 「放大镜边缘」观感；克制取值避免变成彩色描边。
+  static const double rimLuminance = 0.92;
+
+  /// 内部镜面光泽渐变：一条斜向掠过表面的柔和高光带，对应 Liquid Glass
+  /// 五要素里的 specular（高光）。用 [LinearGradient] 纯 Dart 实现，
+  /// 不依赖 FragmentShader，因此在所有平台（含无 GPU shader 的设备）一致。
+  ///
+  /// [x] 为 0..1 的光源位置，可用于交互时移动高光；静态场景取默认即可。
+  static LinearGradient specularGradient({
+    bool isDark = false,
+    double x = 0.28,
+  }) {
+    final Color glint = Colors.white.withValues(
+      alpha: isDark ? 0.11 : 0.22,
+    );
+    final Color clear = Colors.white.withValues(alpha: 0.0);
+    return LinearGradient(
+      begin: Alignment(x - 0.5, -1),
+      end: Alignment(x + 0.35, 1),
+      colors: <Color>[clear, glint, clear],
+      stops: const <double>[0.0, 0.42, 0.72],
     );
   }
 
@@ -226,32 +287,119 @@ class TgaLiquidGlass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final BorderRadius shape = BorderRadius.circular(radius);
+    final DshPalette c = DshPalette.of(context);
     final Widget glass = ClipRRect(
       borderRadius: shape,
       clipBehavior: Clip.antiAlias,
       child: BackdropFilter(
-        filter: TgaGlass.blurFilter(blurSigma),
-        child: Container(
-          decoration: TgaGlass.surface(
-            context: context,
-            radius: radius,
-            opacity: opacity,
-            tint: tint,
-            borderColor: borderColor,
-          ),
-          padding: padding,
-          child: child,
+        filter: ImageFilter.compose(
+          outer: TgaGlass.blurFilter(blurSigma),
+          inner: TgaGlass.saturateFilter(saturation),
+        ),
+        child: Stack(
+          children: <Widget>[
+            // 半透明玻璃基底 + 折射亮暗双描边。
+            Container(
+              decoration: TgaGlass.surface(
+                context: context,
+                radius: radius,
+                opacity: opacity,
+                tint: tint,
+                borderColor: borderColor,
+              ),
+              padding: padding,
+              child: child,
+            ),
+            // 镜面光泽：斜向掠过的柔和光带（specular），纯渐变实现。
+            if (!DshMotion.reduced(context))
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: TgaGlass.specularGradient(isDark: c.isDark),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
+    // 边缘折射描边画在裁剪之外的一层，避免被 blur 吃掉。
+    final Widget withRim = Stack(
+      children: <Widget>[
+        glass,
+        Positioned.fill(child: TgaRimBorder(radius: radius)),
+      ],
+    );
     final Widget wrapped = onTap == null
-        ? glass
+        ? withRim
         : Material(
             color: Colors.transparent,
-            child: InkWell(borderRadius: shape, onTap: onTap, child: glass),
+            child: InkWell(borderRadius: shape, onTap: onTap, child: withRim),
           );
     return Padding(padding: margin, child: wrapped);
   }
+}
+
+/// 玻璃表面折射描边：沿圆角矩形画一圈「上/左亮、下/右暗」的双色发丝线，
+/// 复刻 Liquid Glass 的边缘折射（refraction）。纯 [CustomPainter] 实现，
+/// 无 shader 依赖，作为 [TgaLiquidGlass] 的前景叠层。
+class TgaRimBorder extends StatelessWidget {
+  const TgaRimBorder({super.key, required this.radius});
+
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: CustomPaint(
+        painter: _RimPainter(radius: radius),
+      ),
+    );
+  }
+}
+
+class _RimPainter extends CustomPainter {
+  _RimPainter({required this.radius});
+
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final RRect rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    // 亮边：从左上到右下渐隐的白色发丝线。
+    final Paint light = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: <Color>[
+          Color(0xBFFFFFFF),
+          Color(0x30FFFFFF),
+          Color(0x00FFFFFF),
+        ],
+      ).createShader(Offset.zero & size)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = TgaGlass.bezelWidth;
+    canvas.drawRRect(rrect, light);
+
+    // 暗边：只描底部与右侧，收出玻璃厚度的暗轮廊。
+    final Paint dark = Paint()
+      ..color = const Color(0x1F000000)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = TgaGlass.bezelWidth;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0.4, 0.4, size.width - 0.8, size.height - 0.8),
+        Radius.circular(radius),
+      ),
+      dark..blendMode = BlendMode.multiply,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RimPainter oldDelegate) => oldDelegate.radius != radius;
 }
 
 /// 全局背景图层：铺一张官方背景图 + 暗化遮罩，让玻璃卡片透出纹理。
