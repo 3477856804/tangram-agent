@@ -8,6 +8,7 @@ import 'package:tangram/bridge/backend_client.dart';
 import 'package:tangram/flai/core/theme/tangram_palette.dart';
 import 'package:tangram/flai/widgets/tangram_surfaces.dart';
 import 'package:tangram/ui/panels/async_panel_mixin.dart';
+import '../../design/tga_design.dart';
 
 class RuleItem {
   RuleItem(this.name, this.enabled);
@@ -228,7 +229,7 @@ class _RuleTile extends StatelessWidget {
               ],
             ),
           ),
-          Switch(value: rule.enabled, onChanged: enabled ? onChanged : null),
+          TgaSwitch(value: rule.enabled, onChanged: enabled ? onChanged : null),
         ],
       ),
     );

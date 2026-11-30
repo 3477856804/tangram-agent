@@ -839,7 +839,7 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                                 ],
                               ),
                             ),
-                            Switch(
+                            TgaSwitch(
                               value: a['enabled'] != false,
                               onChanged: _busy ? null : (_) => _toggle(a),
                             ),

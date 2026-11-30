@@ -603,10 +603,8 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
                 Text(id.isEmpty ? '无 id' : '#$id', style: Tga.caption),
                 const Spacer(),
                 Text(enabled ? '已启用' : '已停用', style: Tga.caption),
-                Switch(
+                TgaSwitch(
                   value: enabled,
-                  activeColor: Tga.primary,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   onChanged: busy
                       ? null
                       : (bool v) => unawaited(_setRuleEnabled(rule, v)),
@@ -688,9 +686,8 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
           Row(
             children: <Widget>[
               Text('新增后启用', style: Tga.sub),
-              Switch(
+              TgaSwitch(
                 value: _newEnabled,
-                activeColor: Tga.primary,
                 onChanged: (bool v) => setState(() => _newEnabled = v),
               ),
               const Spacer(),

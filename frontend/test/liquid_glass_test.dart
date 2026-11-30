@@ -71,7 +71,9 @@ void main() {
       expect(BackgroundStore.defaultIntensity, 1);
       final BackgroundStore store = BackgroundStore(prefs: null);
       expect(store.intensityLabel, '标准');
-      expect(store.presets.length, greaterThanOrEqualTo(7));
+      // 系统背景只保留用户指定的两张实拍图（roses / paper-plane），
+      // 其余自定义背景走用户上传，不占内置预设位次。
+      expect(store.presets.length, 2);
       store.dispose();
     });
   });

@@ -948,7 +948,7 @@ class _TgaPluginsPageState extends State<TgaPluginsPage> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Switch(
+          TgaSwitch(
             value: enabled,
             onChanged: (bool v) => unawaited(_setSkillEnabled(row, v)),
           ),

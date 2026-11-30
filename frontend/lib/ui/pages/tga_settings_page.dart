@@ -95,7 +95,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
                   icon: Icons.notifications_none_rounded,
                   title: context.t('settings.notifications'),
                   subtitle: context.t('settings.notificationsSub'),
-                  trailing: Switch(
+                  trailing: TgaSwitch(
                     value: store.permissionNotifications,
                     onChanged: (bool v) => store.setPermissionNotifications(v),
                   ),
@@ -177,7 +177,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
                   iconColor: Tga.iconCyan,
                   title: '液态玻璃背景',
                   subtitle: bg.enabled ? bg.current.label : '已关闭（纯色背景）',
-                  trailing: Switch(
+                  trailing: TgaSwitch(
                     value: bg.enabled,
                     onChanged: (bool v) => bg.setEnabled(v),
                   ),

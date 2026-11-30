@@ -352,7 +352,7 @@ class _TgaSuperAgentPageState extends State<TgaSuperAgentPage> {
                 style: Tga.sub,
               ),
             ),
-            Switch(
+            TgaSwitch(
               value: _observe,
               onChanged: (bool v) => unawaited(_act(
                   v ? '开启 observe' : '关闭 observe', 'set_observe',

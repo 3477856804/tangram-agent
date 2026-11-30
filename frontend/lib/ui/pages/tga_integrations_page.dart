@@ -601,9 +601,8 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
                               style: Tga.sub,
                             ),
                           ),
-                          Switch(
+                          TgaSwitch(
                             value: _item['enabled'] == true,
-                            activeTrackColor: Tga.primary,
                             onChanged: (bool _) => _toggle(),
                           ),
                         ],

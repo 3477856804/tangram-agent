@@ -584,7 +584,7 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                                 ],
                               ),
                             ),
-                            Switch(
+                            TgaSwitch(
                               value: lib['enabled'] != false,
                               onChanged: (bool v) => _toggle(lib, v),
                             ),

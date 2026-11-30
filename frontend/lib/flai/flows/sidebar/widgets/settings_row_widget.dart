@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../design/dsh_tokens.dart';
 import '../settings_config.dart';
+import '../../../../design/tga_design.dart';
 
 /// 设置行：统一 16dp 内边距、14/22 标题、13/20 说明，尾随控件靠右。
 class SettingsRowWidget extends StatelessWidget {
@@ -120,19 +121,9 @@ class SettingsRowWidget extends StatelessWidget {
                 style: DshType.s14.copyWith(color: c.labelPrimary),
               ),
             ),
-            Switch(
-              value: r.value,
-              onChanged: r.onChanged,
-              // 滑块统一纯白；关闭态轨道改用中性灰（switchTrackOff），
-              // 无论开启（品牌蓝轨）还是关闭都能看清白色圆圈，
-              // 深色模式不再「白轨白球」。
-              activeThumbColor: Colors.white,
-              activeTrackColor: c.business,
-              inactiveThumbColor: Colors.white,
-              inactiveTrackColor: c.switchTrackOff,
-              trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
+            // 全局统一玻璃开关：白球恒纯白 + 双层阴影，开启品牌蓝轨、
+            // 关闭中性灰轨，两态都看得清圆圈；弹簧回弹与 reduce-motion 内置。
+            TgaSwitch(value: r.value, onChanged: r.onChanged),
           ],
         ),
       );

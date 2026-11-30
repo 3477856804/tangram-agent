@@ -380,10 +380,10 @@ class _AgentTile extends StatelessWidget {
           Row(
             children: <Widget>[
               Text('对话注入', style: Tga.sub),
-              Switch(value: agent.enabled, onChanged: onToggle),
+              TgaSwitch(value: agent.enabled, onChanged: onToggle),
               const SizedBox(width: 6),
               Text('子 Agent 可调度', style: Tga.sub),
-              Switch(
+              TgaSwitch(
                   value: agent.executionEnabled,
                   onChanged: onExecutionToggle),
             ],
@@ -650,7 +650,7 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                     Expanded(
                       child: Text('允许作为子 Agent 被调度', style: Tga.body),
                     ),
-                    Switch(
+                    TgaSwitch(
                       value: _executionEnabled,
                       onChanged: (bool v) =>
                           setState(() => _executionEnabled = v),

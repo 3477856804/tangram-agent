@@ -471,7 +471,7 @@ class _TgaCustomizePageState extends State<TgaCustomizePage> {
               ],
             ),
           ),
-          Switch(value: value, onChanged: onChanged),
+          TgaSwitch(value: value, onChanged: onChanged),
         ],
       ),
     );

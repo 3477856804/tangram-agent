@@ -1506,9 +1506,8 @@ class _TaskEditPageState extends State<_TaskEditPage> {
                   Row(
                     children: <Widget>[
                       Expanded(child: Text('启用', style: Tga.body)),
-                      Switch(
+                      TgaSwitch(
                         value: _enabled,
-                        activeColor: Tga.primary,
                         onChanged: (bool v) => setState(() => _enabled = v),
                       ),
                     ],
