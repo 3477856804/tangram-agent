@@ -426,14 +426,14 @@ class TgaGlassBackdrop extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        ColorFiltered(
-          colorFilter: TgaGlass.saturateFilter(saturation),
-          child: Image.asset(
-            assetPath,
-            fit: BoxFit.cover,
-            errorBuilder: (BuildContext _, Object __, StackTrace? ___) =>
-                ColoredBox(color: c.bgBase),
-          ),
+        // 性能：不做常驻全屏 ColorFiltered(saturate) —— 那会让每一帧都对
+        // 整屏做一次 4x5 颜色矩阵，低端机持续掉帧。饱和度改由上层玻璃卡片
+        // 的 tint + 遮罩观感近似；背景图本身保留原色即可。
+        Image.asset(
+          assetPath,
+          fit: BoxFit.cover,
+          errorBuilder: (BuildContext _, Object __, StackTrace? ___) =>
+              ColoredBox(color: c.bgBase),
         ),
         // 主题自适应遮罩：深色模式用黑色暗化（白字可读）；浅色模式用
         // 白色提亮（黑字可读）。两端都让背景纹理隐约透出，兼顾观感与对比度。

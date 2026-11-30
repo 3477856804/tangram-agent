@@ -1,10 +1,9 @@
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature, ImageFilter;
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
 import 'dsh_motion.dart';
-import 'tga_glass.dart';
 
 /// TGA 设计系统双主题色板（2026-11-13 深/浅两套满分配色）。
 ///
@@ -444,58 +443,44 @@ class TgaCard extends StatelessWidget {
     Tga.syncFrom(context);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final BorderRadius radius = BorderRadius.circular(Tga.rCard);
-    // 液态玻璃：模糊 + 增饱和同步作用在卡片背后，填充降到 0.58 让
-    // 背景纹理真正透出；折射亮暗双描边 + 镜面光泽还原玻璃质感。
-    final Widget inner = ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.compose(
-          outer: TgaGlass.blurFilter(16),
-          inner: TgaGlass.saturateFilter(TgaGlass.defaultSaturation),
+    // 轻量玻璃观感：半透明填充 + 折射亮暗双描边 + 静态镜面高光 + 双层阴影。
+    //
+    // 性能关键：TgaCard 是全项目复用最广的容器（296 处、32 个页面）。
+    // 绝不能在这里放 BackdropFilter —— 每处合成模糊都会触发一次离屏渲染，
+    // 长列表同时构建几十个会把低端真机 GPU/主线程拖死（表现为「啥都点不动」）。
+    // 真正的合成模糊只保留在少数顶层大面板：TgaLiquidGlass / LgSurface /
+    // 聊天输入框。这里用静态半透明 + 内高光描边模拟玻璃，视觉几乎一致且零离屏。
+    final Widget inner = Container(
+      width: double.infinity,
+      padding: padding ?? const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Tga.card.withValues(alpha: isDark ? 0.72 : 0.92),
+        borderRadius: radius,
+        border: Border.all(
+          color: (isDark ? const Color(0xFFFFFFFF) : Tga.divider)
+              .withValues(alpha: isDark ? 0.16 : 0.7),
+          width: 0.6,
         ),
-        child: Stack(
-          children: <Widget>[
-            Container(
-              width: double.infinity,
-              padding: padding ?? const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Tga.card.withValues(alpha: 0.58),
-                borderRadius: radius,
-                border: Border.all(
-                  color: (isDark ? const Color(0xFFFFFFFF) : Tga.divider)
-                      .withValues(alpha: isDark ? 0.16 : 0.7),
-                  width: 0.6,
-                ),
-                boxShadow: Tga.cardShadow,
-              ),
-              child: child,
-            ),
-            if (!DshMotion.reduced(context))
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: TgaGlass.specularGradient(isDark: isDark),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        // inset 高光用零模糊 BoxShadow 近似，成本远低于 CustomPainter/滤镜。
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.55),
+            offset: const Offset(1, 1),
+            blurRadius: 0,
+            spreadRadius: -1,
+          ),
+          ...Tga.cardShadow,
+        ],
       ),
+      child: child,
     );
-    // 折射描边画在模糊层之上，保留玻璃边缘的「放大镜」高光。
-    final Widget glassy = Stack(
-      children: <Widget>[
-        inner,
-        Positioned.fill(child: TgaRimBorder(radius: Tga.rCard)),
-      ],
-    );
-    if (onTap == null) return glassy;
+    if (onTap == null) return inner;
     return DshPressable(
       onTap: onTap,
       borderRadius: radius,
       haptic: true,
       splashColor: Tga.primary.withValues(alpha: 0.08),
-      child: glassy,
+      child: inner,
     );
   }
 }
