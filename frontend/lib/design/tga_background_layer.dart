@@ -30,7 +30,7 @@ class TgaBackgroundLayer extends StatelessWidget {
           return ColoredBox(color: DshPalette.of(context).bgBase);
         }
         return TgaGlassBackdrop(
-          assetPath: store.assetPath,
+          imageProvider: store.imageProvider,
           darkness: darkness ?? store.darkness,
           saturation: saturation ?? store.saturation,
         );

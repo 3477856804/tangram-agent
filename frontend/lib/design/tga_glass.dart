@@ -409,13 +409,23 @@ class _RimPainter extends CustomPainter {
 class TgaGlassBackdrop extends StatelessWidget {
   const TgaGlassBackdrop({
     super.key,
-    required this.assetPath,
+    this.assetPath,
+    this.imageProvider,
     this.darkness = 0.35,
     this.saturation = TgaGlass.defaultSaturation,
     this.child,
-  });
+  }) : assert(
+          assetPath != null || imageProvider != null,
+          '背景层需要 assetPath 或 imageProvider 之一',
+        );
 
-  final String assetPath;
+  /// 内置背景的资源路径（旧调用方兼容）。
+  final String? assetPath;
+
+  /// 统一图片来源：内置 AssetImage / 自定义 FileImage 都由它提供。
+  /// 优先于 [assetPath]。
+  final ImageProvider? imageProvider;
+
   final double darkness;
   final double saturation;
   final Widget? child;
@@ -429,14 +439,14 @@ class TgaGlassBackdrop extends StatelessWidget {
         // 性能：不做常驻全屏 ColorFiltered(saturate) —— 那会让每一帧都对
         // 整屏做一次 4x5 颜色矩阵，低端机持续掉帧。饱和度改由上层玻璃卡片
         // 的 tint + 遮罩观感近似；背景图本身保留原色即可。
-        Image.asset(
-          assetPath,
+        Image(
+          image: imageProvider ?? AssetImage(assetPath!),
           fit: BoxFit.cover,
           errorBuilder: (BuildContext _, Object __, StackTrace? ___) =>
               ColoredBox(color: c.bgBase),
         ),
         // 主题自适应遮罩：深色模式用黑色暗化（白字可读）；浅色模式用
-        // 白色提亮（黑字可读）。两端都让背景纹理隐约透出，兼顾观感与对比度。
+        // 白色提亮（黑字可读）。遮罩刻意留出背景纹理，让玫瑰/纸飞机清晰可见。
         DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -444,18 +454,38 @@ class TgaGlassBackdrop extends StatelessWidget {
               end: Alignment.bottomCenter,
               colors: c.isDark
                   ? <Color>[
-                      Colors.black.withValues(alpha: darkness + 0.12),
-                      Colors.black.withValues(alpha: darkness * 0.72),
-                      Colors.black.withValues(alpha: darkness + 0.18),
+                      Colors.black.withValues(alpha: darkness + 0.10),
+                      Colors.black.withValues(alpha: darkness * 0.55),
+                      Colors.black.withValues(alpha: darkness + 0.14),
                     ]
                   : <Color>[
-                      Colors.white.withValues(alpha: darkness + 0.10),
-                      Colors.white.withValues(alpha: darkness * 0.78),
-                      Colors.white.withValues(alpha: darkness + 0.14),
+                      Colors.white.withValues(alpha: darkness + 0.08),
+                      Colors.white.withValues(alpha: darkness * 0.60),
+                      Colors.white.withValues(alpha: darkness + 0.12),
                     ],
             ),
           ),
         ),
+        // 玻璃反射光泽：一道斜向掠过全屏的柔光带（Liquid Glass 的
+        // specular 环境反射）。纯静态渐变，零离屏合成，全屏观感明显更「玻璃」。
+        if (!DshMotion.reduced(context))
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: const Alignment(-1.0, -1.2),
+                  end: const Alignment(0.6, 1.0),
+                  colors: <Color>[
+                    Colors.white.withValues(alpha: c.isDark ? 0.10 : 0.16),
+                    Colors.white.withValues(alpha: 0.0),
+                    Colors.white.withValues(alpha: c.isDark ? 0.05 : 0.08),
+                    Colors.white.withValues(alpha: 0.0),
+                  ],
+                  stops: const <double>[0.0, 0.32, 0.55, 0.78],
+                ),
+              ),
+            ),
+          ),
         if (child != null) child!,
       ],
     );

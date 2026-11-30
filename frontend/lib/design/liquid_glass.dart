@@ -30,6 +30,7 @@ class LgMaterial {
     this.tint,
     this.refraction = 9.0,
     this.edgeWidth = 0.21,
+    this.dispersion = 2.0,
     this.rim = 0.24,
     this.specular = 0.34,
     this.shadow = true,
@@ -43,6 +44,11 @@ class LgMaterial {
   final Color? tint;
   final double refraction;
   final double edgeWidth;
+
+  /// RGB 色散位移（px）：参考项目 dispersion=2，边缘红/青错位模拟真实玻璃
+  /// 的色边。0 关闭。仅作用于顶层面板的折射描边，成本是两次 stroke。
+  final double dispersion;
+
   final double rim;
   final double specular;
   final bool shadow;
@@ -77,6 +83,7 @@ class LgMaterial {
     Color? tint,
     double? refraction,
     double? edgeWidth,
+    double? dispersion,
     double? rim,
     double? specular,
     bool? shadow,
@@ -90,6 +97,7 @@ class LgMaterial {
         tint: tint ?? this.tint,
         refraction: refraction ?? this.refraction,
         edgeWidth: edgeWidth ?? this.edgeWidth,
+        dispersion: dispersion ?? this.dispersion,
         rim: rim ?? this.rim,
         specular: specular ?? this.specular,
         shadow: shadow ?? this.shadow,
@@ -227,6 +235,7 @@ class LgSurface extends StatelessWidget {
                         radius: material.radius,
                         strength: material.refraction,
                         edgeWidth: material.edgeWidth,
+                        dispersion: material.dispersion,
                         squircle: material.squircle,
                       ),
                     ),
@@ -278,17 +287,20 @@ class _RefractionPainter extends CustomPainter {
     required this.radius,
     required this.strength,
     required this.edgeWidth,
+    required this.dispersion,
     required this.squircle,
   });
 
   final double radius;
   final double strength;
   final double edgeWidth;
+  final double dispersion;
   final bool squircle;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
+    final Rect box = Offset.zero & size;
     final ShapeBorder border = squircle
         ? _SquircleShape(n: LgMath.squircleExponent)
         : RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
@@ -309,6 +321,54 @@ class _RefractionPainter extends CustomPainter {
         ],
       ).createShader(Offset.zero & size);
     canvas.drawPath(inner, light);
+
+    // 边缘捕获带（edge capture）：沿内边缘一圈更宽的半透明亮带，模拟
+    // 参考项目 edgeReach/edgeWidth 处「背景被推远、光线被捕获」的厚度感。
+    // 用一条短边比例宽度的柔和渐变描边近似，静态绘制、无逐帧成本。
+    final double shortSide = math.min(size.width, size.height);
+    final double captureW = math.max(2.0, shortSide * edgeWidth * 0.5);
+    canvas.drawPath(
+      inner,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = captureW
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[
+            Colors.white.withValues(alpha: 0.14),
+            Colors.white.withValues(alpha: 0.02),
+            Colors.transparent,
+          ],
+        ).createShader(box),
+    );
+
+    // 色散（dispersion）：RGB 在边缘错位的内外双描边，模拟真实玻璃的
+    // 彩色色边。参考项目默认 2px；这里用红/青错位各 dispersion 像素。
+    if (dispersion > 0) {
+      final Path redPath = border
+          .getOuterPath(box)
+          .shift(Offset(-dispersion * 0.5, 0));
+      canvas.drawPath(
+        redPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1
+          ..color = const Color(0x33FF6B6B)
+          ..blendMode = BlendMode.screen,
+      );
+      final Path cyanPath = border
+          .getOuterPath(box)
+          .shift(Offset(dispersion * 0.5, 0));
+      canvas.drawPath(
+        cyanPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1
+          ..color = const Color(0x336BE8FF)
+          ..blendMode = BlendMode.screen,
+      );
+    }
 
     // 外环暗：微量内缩的暗线，与亮线构成「有厚度的玻璃」。
     final double inset = 0.6 + strength * 0.06;
@@ -337,6 +397,7 @@ class _RefractionPainter extends CustomPainter {
       old.radius != radius ||
       old.strength != strength ||
       old.edgeWidth != edgeWidth ||
+      old.dispersion != dispersion ||
       old.squircle != squircle;
 }
 

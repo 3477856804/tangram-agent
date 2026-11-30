@@ -185,74 +185,151 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
                 ),
                 if (bg.enabled) ...<Widget>[
                   const TgaTileDivider(),
-                  SizedBox(
-                    height: 74,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      itemCount: bg.presets.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 10),
-                      itemBuilder: (BuildContext ctx, int i) {
-                        final BackgroundPreset p = bg.presets[i];
-                        final bool selected = p.id == bg.current.id;
-                        return GestureDetector(
-                          onTap: () => bg.select(p.id),
-                          child: Container(
-                            width: 104,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: selected ? Tga.primary : Tga.border,
-                                width: selected ? 2 : 1,
-                              ),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: <Widget>[
-                                  Image.asset(p.asset, fit: BoxFit.cover),
-                                  Container(
-                                    alignment: Alignment.bottomCenter,
-                                    padding: const EdgeInsets.only(bottom: 4),
+                  Builder(
+                    builder: (BuildContext ctx) {
+                      // 两张内置 + 已上传的自定义图，统一走 imageProvider。
+                      final List<BackgroundPreset> choices =
+                          <BackgroundPreset>[
+                        ...bg.presets,
+                        if (bg.custom != null) bg.custom!,
+                      ];
+                      return SizedBox(
+                        height: 74,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          itemCount: choices.length + 1, // +1 上传按钮。
+                          separatorBuilder: (_, __) => const SizedBox(width: 10),
+                          itemBuilder: (BuildContext ctx, int i) {
+                            // 末位：上传自定义背景入口。
+                            if (i == choices.length) {
+                              return GestureDetector(
+                                onTap: () => bg.importFromGallery(),
+                                child: Container(
+                                  width: 104,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: Tga.border,
+                                      width: 1,
+                                    ),
+                                    color: Tga.bgSoft.withValues(alpha: 0.4),
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    children: <Widget>[
+                                      Icon(Icons.add_photo_alternate_rounded,
+                                          size: 28, color: Tga.iconCyan),
+                                      const SizedBox(height: 4),
+                                      const Text('上传图片',
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF8A97A8))),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
+                            final BackgroundPreset p = choices[i];
+                            final bool selected = p.id == bg.current.id;
+                            return Stack(
+                              children: <Widget>[
+                                GestureDetector(
+                                  onTap: () => bg.select(p.id),
+                                  child: Container(
+                                    width: 104,
                                     decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: <Color>[
-                                          Colors.transparent,
-                                          Colors.black.withValues(alpha: 0.7),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: selected ? Tga.primary : Tga.border,
+                                        width: selected ? 2 : 1,
+                                      ),
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: <Widget>[
+                                          Image(
+                                            image: p.imageProvider,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) =>
+                                                ColoredBox(color: Tga.bgSoft),
+                                          ),
+                                          Container(
+                                            alignment: Alignment.bottomCenter,
+                                            padding:
+                                                const EdgeInsets.only(bottom: 4),
+                                            decoration: BoxDecoration(
+                                              gradient: LinearGradient(
+                                                begin: Alignment.topCenter,
+                                                end: Alignment.bottomCenter,
+                                                colors: <Color>[
+                                                  Colors.transparent,
+                                                  Colors.black.withValues(
+                                                      alpha: 0.7),
+                                                ],
+                                              ),
+                                            ),
+                                            child: Text(
+                                              p.label,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 11,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          if (selected)
+                                            const Positioned(
+                                              top: 4,
+                                              right: 4,
+                                              child: Icon(
+                                                Icons.check_circle,
+                                                color: Colors.white,
+                                                size: 18,
+                                              ),
+                                            ),
                                         ],
                                       ),
                                     ),
-                                    child: Text(
-                                      p.label,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
+                                  ),
+                                ),
+                                // 自定义图右上角删除按钮。
+                                if (p.isCustom)
+                                  Positioned(
+                                    top: 2,
+                                    left: 2,
+                                    child: GestureDetector(
+                                      onTap: () => bg.deleteCustom(),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(3),
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xAA000000),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(Icons.close,
+                                            size: 12, color: Colors.white),
                                       ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                  if (selected)
-                                    const Positioned(
-                                      top: 4,
-                                      right: 4,
-                                      child: Icon(
-                                        Icons.check_circle,
-                                        color: Colors.white,
-                                        size: 18,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                              ],
+                            );
+                          },
+                        ),
+                      );
+                    },
                   ),
+                  if (bg.lastError != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+                      child: Text(
+                        bg.lastError!,
+                        style: TextStyle(color: Tga.red, fontSize: 11),
+                      ),
+                    ),
                   // 玻璃强度：柔和 / 标准 / 强烈，实时改变背景透出与模糊。
                   const TgaTileDivider(),
                   Padding(

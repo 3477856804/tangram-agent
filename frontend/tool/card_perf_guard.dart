@@ -37,7 +37,8 @@ void main() {
   final backdrop = stripComments(glass.substring(bdStart));
   ok(!backdrop.contains('ColorFiltered'),
       '全局背景层不得含常驻全屏 ColorFiltered（逐帧 4x5 矩阵）');
-  ok(backdrop.contains('Image.asset'), '全局背景层保留背景图');
+  ok(backdrop.contains('Image(') && backdrop.contains('imageProvider'),
+      '全局背景层保留背景图（Image + imageProvider，支持 asset/自定义文件）');
   ok(backdrop.contains('errorBuilder'), '背景图有加载失败兜底（不崩）');
 
   // 运行时 BackdropFilter 仅允许少数顶层大面板：TgaLiquidGlass/LgSurface/输入框。

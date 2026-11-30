@@ -65,7 +65,7 @@ class _TangramServicesState extends State<TangramServices> {
   UiCustomizationStore? _uiCustomization;
   // 场景模式 / 情绪连贯 / 打断恢复：与人格独立，真实落盘。
   PresenceStore? _presence;
-  // 液态玻璃背景图：7 张官方实拍图，可切换、真实落盘。
+  // 液态玻璃背景图：2 张内置实拍图 + 用户自定义上传，可切换、真实落盘。
   final BackgroundStore _background = BackgroundStore();
   bool _ready = false;
 
