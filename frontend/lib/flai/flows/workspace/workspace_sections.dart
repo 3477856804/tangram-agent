@@ -38,6 +38,7 @@ import 'package:tangram/ui/pages/tga_training_page.dart';
 import 'package:tangram/ui/pages/tga_video_studio_page.dart';
 import 'package:tangram/ui/pages/tga_workflow_page.dart';
 import 'package:tangram/ui/pages/tga_workspace_page.dart';
+import 'package:tangram/ui/pages/tga_liquid_glass_page.dart';
 
 import '../sidebar/sidebar_config.dart';
 
@@ -294,6 +295,12 @@ List<NavItem> _allWorkspaceNavItems() => <NavItem>[
     icon: Icons.hub_outlined,
     labelKey: 'sidebar.graph',
     page: const TgaSphereGraphPage(),
+    fullPage: true,
+  ),
+  NavItem(
+    icon: Icons.blur_on_rounded,
+    labelKey: 'sidebar.liquidGlass',
+    page: const TgaLiquidGlassPage(),
     fullPage: true,
   ),
 ];
