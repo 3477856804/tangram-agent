@@ -13,6 +13,7 @@
 
 import 'dart:io';
 
+import 'sandbox_provider.dart';
 import 'store.dart';
 
 /// 守卫可抛出该异常，在拒绝结果里附带更具体的说明（如审批单号）。
@@ -84,16 +85,27 @@ class WorkspaceMappingService {
   Future<Map<String, dynamic>?> _guardDenied(String tool, String path) async {
     final Future<bool> Function(String tool, String path)? g = guard;
     if (g == null) return null;
+    // round25（⑦a）：守卫路径先归一化为 canonical guest 形，再调 guard。
+    // 归一化不到的路径（映射前、Android link、映射外）保持 host 形原样透传；
+    // 拒绝文案显示归一化后的路径（用户认识的工作区路径）。`store.readList`
+    // 缺文件/坏 JSON 时返回空表、不抛错，故此处无需回退分支；映射表读不到
+    // 即按空表归一化（旧行为透传），绝不跳过守卫。
+    final String guestPath = SandboxProvider.guestFormOfHostPath(
+      hostPath: path,
+      mappings: await _all(),
+      workspacePath: '${store.root.path}/sandbox',
+      isAndroid: Platform.isAndroid,
+    );
     final bool allowed;
     try {
-      allowed = await g(tool, path);
+      allowed = await g(tool, guestPath);
     } on WorkspaceGuardDenied catch (e) {
       return <String, dynamic>{'ok': false, 'error': e.message, 'denied': true};
     }
     if (allowed) return null;
     return <String, dynamic>{
       'ok': false,
-      'error': '操作被安全策略拒绝或待审批：$path',
+      'error': '操作被安全策略拒绝或待审批：$guestPath',
       'denied': true,
     };
   }

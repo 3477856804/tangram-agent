@@ -990,3 +990,119 @@ strip，见 round24 设计 §1 ③）；不做 SSH 端到端（须真实 SSH 服
    （只出小端 + 空网格语义 + UI 按钮，量级大于本轮）；Windows 阶段 2（须
    CI `windows-latest` 或真实 Windows 宿主实测 cmd marker 三条）；方案 B
    （触发条件未满足时不做）。
+
+## 21. round25 修复（2026-12-01 19:00 轮次，基线 72107072df85）
+
+### 21.1 grantKey host/guest 互认（⑦a）
+
+**问题**：provider 写路径用 guest 形建审批单
+（`workspace|write|/workspace/mounts/<id>/<rel>`，
+`embedded_backend.dart:8017`），而守卫路径 `_workspaceGuard` 经
+`workspace_mapping.dart:508` 传 host 路径建单
+（`workspace|write|<host>/<rel>`）；`_consumeGrant`（`:7924`）是精确
+字符串相等、无归一化——同一写动作在两条路径上各建一张审批单，用户批了
+一张，另一条路径重试仍被拦、再建一张。round19 注释（`:8009-8012`）称
+“互认”是错的。两条路径今天都有真实调用方：round20 文件写入口
+（`embedded_backend.dart:7663-7676`）走 provider 建 guest 形单；映射回写
+（`_syncToHost`，`workspace_mapping.dart:379/395`）走守卫建 host 形单。
+
+**语义决策（本轮定下）**：守卫路径以 guest（规范形）为准；host 路径只在
+“尚无 guest 形”时保留。理由：provider 写路径的策略求值、grantKey、审计
+三处已是 guest 形，守卫是唯一的例外，改守卫是收敛；反向（host 为准）不
+可行——`_requestWriteApproval` 只有 guest 路径，没有 host 路径可反向映射。
+用户自定义规则按 guest 形写（如 `^/workspace/secrets`）后，守卫路径归一
+化为同一形才能命中同一规则，否则同一规则在两条路径上表现分裂。
+
+**改动**（3 个生产文件 + 本节文档，无新增操作页面）：
+
+| 文件 | 改动 |
+|---|---|
+| `frontend/lib/harness/sandbox_provider.dart` | 新增纯静态函数 `SandboxProvider.guestFormOfHostPath`（置于 `resolveLocalPath` 之后）：host→guest 归一化。规则 1：落在某映射 `host_path` 之下（段边界最长匹配）→ `/workspace/mounts/<id>/<rel>`（rel 为空即挂载根）；Android link 模式返回原 host 形（不合一，见 §21.3）；规则 2：落在 `workspacePath`（`<store.root>/sandbox`）之下 → `/workspace/<rel>`（覆盖 copy 模式 `_preview` 传的沙箱目录路径）；规则 3：其余原样透传。Windows 路径先把 `\` 换成 `/` 再比前缀；含 `..` 段的路径原样透传、不猜；最长匹配先定、再决定是否合一（避免 Android link 被更短的 copy 映射“抢”去而错合两个不同文件） |
+| `frontend/lib/harness/workspace_mapping.dart` | `_guardDenied`（`:84-99`）内调用归一化：传给 guard 的 path 先过 `guestFormOfHostPath`（mappings 取 `_all()`，workspacePath 取 `'${store.root.path}/sandbox'`，isAndroid 取 `Platform.isAndroid`）；签名与 7 处调用点不动；拒绝文案显示归一化后的路径。`store.readList` 缺文件/坏 JSON 时返回空表、不抛错，故无需回退分支；映射表读不到即按空表归一化（旧行为透传），绝不跳过守卫。新增 import `sandbox_provider.dart`，无循环 import（后者只 import `dart:*` 与 `sandbox_takeover.dart`） |
+| `frontend/lib/harness/embedded_backend.dart` | 只改注释：`:8009-8012` 的“互认”注释改写为真实语义（互认只在守卫路径被归一化为同一 guest 形时成立；归一化不到的路径仍各建各的单）。零行为代码 |
+| `frontend/test/workspace_mapping_test.dart`（本地更新，不进补丁） | `:190-193` 断言由 host 形改为 guest 形（`write:/workspace/mounts/<id>`）。该文件在远程 main 里，源码-only 补丁带不走测试文件，合并后远程套件在该用例上会失败，须请 cosmo 同步改远程断言（见 §21.3） |
+
+**刻意不做的事**：不改 `_workspaceGuard` 签名、不改 `_consumeGrant`（仍
+精确相等，凭据语义不变）、不改 provider 侧任何代码、不改
+`resolveLocalPath` / `resolveGuestPath`；不做 ①（命名空间决策未定，首切
+片推荐方案 A，须先定 skill 文件布局与可见性）；不做 PLY binary 导出
+（留待后轮，排第二）；不碰 cosmo 本轮的开关/玻璃代码、不改 Windows 解析、
+不做 SSH 端到端、不新增操作页面；不把 Android link 模式强行合一；不给
+provider 开工作区外写口子（那是 ① 方案 B 的范畴）。
+
+**等价性对照**（同一逻辑动作的两条路径）：映射内写（桌面 link/copy、
+Android copy）由两张单变为一张单、互认——这正是要修的 bug；Android link
+仍两张单（诚实边界，不谎称已修）；`_add` 的 mkdir 守卫与非映射路径行为
+不变（host 形透传）；内置 deny 规则（`.ssh` / `.pem` / `.env` 等子串形）
+在 guest 形下同样命中；用户自定义 path 规则在守卫路径上由“静默漏防”变
+为命中（规则生效面扩大，属决策代价，见 §21.3）；守卫审计 detail 改记
+guest 形，可与 provider 写审计按路径关联。
+
+### 21.2 本轮验证结果
+
+- 新脚本 `~/workspace/tangram-agent-work/check_grantkey_round25.dart`：
+  **26 passed / 0 failed**（§0 纯函数 15、§1 key 等价 3、§2 结构 8；
+  §0 含设计 12 项 + 3 项补充：设计第 7 项拆为两项、嵌套映射外仍走父映射、
+  含 `..` 段原样透传；§2 含设计 7 项 + 1 项补充 `_resolve` 调用点参数未
+  改）。预跑（实现前，独立 `check_grantkey_round25_pre.dart` 只跑 §2，
+  因主脚本 §0/§1 直接调用尚不存在的函数而编译不过）：5 passed /
+  3 failed，失败恰为 §2 的 3 项新行为断言（归一化调用、新函数、注释改
+  写）；§2 其余回归项全过——与设计预跑预期一致。独立 repro
+  `repro_grantkey_round25.dart`：预跑通过（两处 key 不等，bug 存在）；
+  实施后 `--postfix` 通过（两处 key 已相等，互认成立）。
+- round24 脚本副本（`check_ssh_marker_round25.dart`）：**27 passed /
+  0 failed**；round23 脚本副本（`check_marker_newline_round25.dart`）：
+  **43 passed / 0 failed**；round22 脚本副本
+  （`check_setmode_rollback_round25.dart`）：**91 passed / 0 failed**；
+  round21 脚本副本（`check_kernel_snapshot_persist_round25.dart`）：
+  **92 passed / 0 failed**。
+- pytest 全套：**269 passed / 8 skipped**，rc=0，与基线持平。
+- `flutter analyze` 全量：**0 issues**（改动的 3 个生产文件与文档无新增）。
+- conformance：本地版 **53 passed / 0 failed**（须 `CONF_ROOT` 指向新树）；
+  远程版 28 passed / 2 failed（2 条已知过时断言，非回归），与基线一致。
+- 全量 VM 回归 sweep（`run_vm_regression_r25.sh`，31 脚本）：**全部 rc=0，
+  OVERALL fail=0**（抽查计数：sandbox_wiring 289、audit_backends 210、
+  boot_dirty 95、audit_rotation 178、dispatch 143、kernel_guard 110）。
+- diff 审计（tree JSON 逐 blob SHA 比对）：679 blobs 中 674 一致，恰好
+  5 个不一致（本轮改动的 4 个源码/文档文件 + 1 个本地测试断言文件），0 缺失；
+  盘上新增 19 个文件全部是本地-only 测试文件（13 Dart + 6 Python），无
+  非测试新文件。grep 核查：三文件均无 `registerPage` / `addPage`，无新增
+  操作页面；`_guardDenied` 调用点仍为 7 处。
+- 以上数字由主 agent 自跑；独立验证 agent 重跑核对（见运行记录）。
+
+### 21.3 仍然保留的诚实边界与已知局限
+
+1. 未编译、未真机运行（同往轮）；`flutter analyze` + pytest + 全量 sweep
+   由本轮跑过（见 21.2）。
+2. **`workspace_mapping.dart` 的 `_guardDenied` 执行路径未在 VM 内跑过**：
+   该文件 import `store.dart`（`store.dart:12` import `path_provider`），
+   进不了纯 Dart VM；覆盖它的只有纯函数单测（新脚本 §0）+ key 等价断言
+   （§1）+ 源码文本断言（§2）。这与 round24 对 `ssh_sandbox.dart` 的处理
+   完全一致，不谎称 VM 跑过守卫执行。端到端（真实映射 + ask 规则 + 安全
+   中心批准一次后两路放行）须有 UI/真机，留待有环境的轮次或用户侧验证。
+3. **远程测试断言须 cosmo 同步改**：`frontend/test/workspace_mapping_test.dart:190-193`
+   在远程 main 里，源码-only 补丁带不走测试文件；合并后远程套件在该用例上
+   会失败，直到 cosmo 把该断言由 host 形改为 guest 形
+   （`write:/workspace/mounts/<id>`）。本地断言已更新，但 `flutter test`
+   在本 VM 上跑不起来（llamadart `.so` 是 arm64，宿主 x64），只做了
+   `flutter analyze` 复核，不谎称执行过该测试。
+4. **Android link 模式仍不互认**：proot 后端的 `_hostPath` 会把 guest
+   `/mnt/tga/<id>/x` 映为 rootfs 树下的普通目录、不是宿主目录，provider
+   写不到宿主文件；若守卫归一化为 `/mnt/tga/<id>` 形，会与“写进 rootfs
+   树”的 provider 动作共用一个 grantKey，造成两个不同文件的凭据合一——
+   故守卫保留 host 形。无真实 Android 设备验证该例外（静态代码推导）。
+5. **copy 模式一次批准覆盖“改复制件 + 回写宿主”一对动作**：归一化后
+   guest 形 `/workspace/mounts/<id>/<rel>` 指沙箱复制件，host 形指宿主原
+   件；一次批准覆盖这一对动作是刻意语义（映射是用户授权的一对目录，回写
+   是映射的既定行为），不是两个独立授权。
+6. **`default-ask-system-write` 在映射内路径上不再命中**：该规则 path 锚定
+   `^/(etc|usr|bin|sbin|boot|sys|proc|dev|var/lib)(/|$)`，guest 形下不再
+   命中映射内路径。但映射建立时已用 host 形过 `_sensitive` 与 mkdir 守卫
+   （`workspace_mapping.dart:174`，归一化不到、保持 host 形），敏感目录
+   （`/etc`、`.ssh` 等）根本建不了映射；且该规则本意是防“写系统目录”，
+   用户显式授权的映射目录不应再按系统目录对待。代价可接受，特此明说。
+7. **次选方向**：PLY binary 导出（只出小端 + 空网格抛错 + UI 按钮，排第二，
+   设计要点已备，见 round25 审计设计 §1）；① 工作区外写纳入 provider
+   （先定命名空间决策，首切片推荐方案 A，须先定 skill 文件布局与可见性）；
+   Windows 阶段 2（须 CI `windows-latest` 或真实 Windows 宿主实测 cmd
+   marker 三条）；方案 B（触发条件仍未满足时不做）。

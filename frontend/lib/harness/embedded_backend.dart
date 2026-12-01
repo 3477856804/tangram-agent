@@ -8006,10 +8006,12 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   /// round19：写 ask 审批入口（设计 §3.4）：照抄 [_requestCubeApproval]
-  /// 的结构——grantKey 用 `workspace|write|<guestPath>`（与
-  /// [_workspaceGuard] 同命名空间，使安全中心批准一次后 provider 写与
-  /// 工作区文件动作互认凭据，不重复建单）；先消费一次性凭据，命中则返回
-  /// true，否则建审批单并返回 false。
+  /// 的结构——grantKey 用 `workspace|write|<guestPath>`；先消费一次性凭据，
+  /// 命中则返回 true，否则建审批单并返回 false。
+  /// round25（⑦a）：与 [_workspaceGuard] 的互认只在守卫路径被归一化为同一
+  /// guest 形时成立（见 `WorkspaceMappingService._guardDenied` 的归一化，
+  /// 映射内路径适用）；归一化不到的路径（Android link 映射、映射前路径）
+  /// 仍各建各的单，不谎称互认。
   /// 不得直接复用 [_workspaceGuard] 本身：它在 ask 时抛
   /// `WorkspaceGuardDenied` 而不是返回 bool，而 `checkWritePolicy` 会把
   /// 审批入口的抛错按“未获批”处理且不建单——复用它会丢审批单。

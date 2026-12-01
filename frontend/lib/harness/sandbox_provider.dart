@@ -956,6 +956,75 @@ abstract class SandboxProvider {
     }
     return resolved;
   }
+
+  /// host 路径 → canonical guest 形（round25，⑦a grantKey 互认）。
+  ///
+  /// 规则（按顺序，首条命中即返回）：
+  /// 1. 落在某映射 `host_path` 之下（段边界最长匹配）：
+  ///    - Android link 模式 → 返回原 host 形（无共享 guest 形：proot
+  ///      `_hostPath` 会把 `/mnt/tga/<id>` 映到 rootfs 树下、写不到宿主
+  ///      目录，强行合一会造成两个不同文件共用凭据）；
+  ///    - 其余 → `/workspace/mounts/<id>/<rel>`（rel 为空时即挂载根）。
+  /// 2. 落在 `workspacePath`（即 `<store.root>/sandbox`）之下 →
+  ///    `/workspace/<rel>`（覆盖 copy 模式 `_preview` 传的沙箱目录路径）。
+  /// 3. 其余 → 原 host 形（`_add` 的 mkdir 守卫等映射前路径、映射外路径）。
+  /// Windows 路径先把 `\` 换成 `/` 再比前缀（`_sensitive` 同款做法）；
+  /// 前缀比较须是段边界（`/home/u/proj` 不得匹配 `/home/u/proj2`）。
+  /// 含 `..` 段的路径按规则 3 原样透传，不猜。
+  /// 纯函数：不依赖 `Platform`（`isAndroid` 由调用方传入），可进 Dart VM 断言。
+  static String guestFormOfHostPath({
+    required String hostPath,
+    required List<Map<String, dynamic>> mappings,
+    required String workspacePath,
+    required bool isAndroid,
+  }) {
+    String clean(String p) {
+      String s = p.replaceAll(r'\', '/');
+      while (s.length > 1 && s.endsWith('/')) {
+        s = s.substring(0, s.length - 1);
+      }
+      return s;
+    }
+
+    final String host = clean(hostPath);
+    if (host.split('/').contains('..')) return hostPath;
+
+    // 规则 1：段边界最长匹配。先找最长者、再决定是否合一，避免 Android
+    // link 被更短的 copy 映射“抢”去而错合两个不同文件。
+    Map<String, dynamic>? best;
+    String bestHost = '';
+    for (final Map<String, dynamic> m in mappings) {
+      final String hp = clean((m['host_path'] ?? '').toString());
+      if (hp.isEmpty) continue;
+      if (host != hp && !host.startsWith('$hp/')) continue;
+      if (hp.length <= bestHost.length) continue;
+      best = m;
+      bestHost = hp;
+    }
+    if (best != null) {
+      final String kind = (best['bind_mode'] ?? '').toString();
+      final String mode = kind == 'link' || kind == 'copy'
+          ? kind
+          : (best['mode'] == 'link' ? 'link' : 'copy');
+      if (isAndroid && mode == 'link') return hostPath;
+      final String rel =
+          host == bestHost ? '' : host.substring(bestHost.length + 1);
+      final String id = (best['id'] ?? '').toString();
+      return rel.isEmpty
+          ? '/workspace/mounts/$id'
+          : '/workspace/mounts/$id/$rel';
+    }
+
+    // 规则 2：工作区根下。
+    final String ws = clean(workspacePath);
+    if (host == ws) return '/workspace';
+    if (host.startsWith('$ws/')) {
+      return '/workspace/${host.substring(ws.length + 1)}';
+    }
+
+    // 规则 3：原样透传。
+    return hostPath;
+  }
 }
 
 /// 本机宿主 shell 后端：桌面 bash / 安卓 toybox 回落。
