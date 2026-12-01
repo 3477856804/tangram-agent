@@ -392,6 +392,15 @@ class _Tga3DPageState extends State<Tga3DPage> {
                   subtitle: '点云工具通用格式，与 PLY 导入往返一致',
                   onTap: _busy ? () {} : () => _export('ply'),
                 ),
+                const TgaTileDivider(),
+                TgaIconTile(
+                  icon: Icons.data_object_rounded,
+                  iconBg: Tga.iconPurpleBg,
+                  iconColor: Tga.iconPurple,
+                  title: '导出二进制 PLY',
+                  subtitle: '小端 float32，文件更小，点云工具通用',
+                  onTap: _busy ? () {} : () => _export('ply_binary'),
+                ),
               ],
             ),
           ),
@@ -401,7 +410,7 @@ class _Tga3DPageState extends State<Tga3DPage> {
             child: Text(
               '拖拽旋转、双指缩放；「导入」支持 OBJ / STL（ASCII+二进制）/ '
               'PLY（ASCII+二进制）；「导出」支持 OBJ / 二进制 STL / ASCII STL / '
-              'ASCII PLY。所有数值由网格真算，导出文件真实写进沙箱目录。',
+              'ASCII PLY / 二进制 PLY。所有数值由网格真算，导出文件真实写进沙箱目录。',
               style: Tga.caption,
             ),
           ),

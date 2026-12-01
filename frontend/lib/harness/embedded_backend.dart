@@ -5875,7 +5875,8 @@ class EmbeddedBackend implements QqShellRunner {
     });
   }
 
-  /// 导出当前网格为 OBJ、二进制 STL 或 ASCII PLY（真实写盘，返回字节数与路径）。
+  /// 导出当前网格为 OBJ、二进制 STL、ASCII PLY 或二进制 PLY
+  /// （真实写盘，返回字节数与路径）。
   Future<Map<String, dynamic>> _model3dExport(Map<String, dynamic> p) async {
     final Mesh3D? mesh = _mesh3d;
     if (mesh == null) return _err('还没有载入模型；先生成或导入一个模型');
@@ -5900,12 +5901,19 @@ class EmbeddedBackend implements QqShellRunner {
     } else if (format == 'ply') {
       out = File('${dir.path}/$safe.ply');
       await out.writeAsString(mesh.toPly(name: safe), flush: true);
+    } else if (format == 'ply_binary') {
+      out = File('${dir.path}/$safe.ply');
+      await out.writeAsBytes(mesh.toPlyBinary(name: safe), flush: true);
     } else {
-      return _err('不支持的导出格式：$format（支持 obj / stl / stl_ascii / ply）');
+      return _err('不支持的导出格式：$format（支持 obj / stl / stl_ascii / ply / ply_binary）');
     }
     return _ok(<String, dynamic>{
       'format': format,
-      'ext': format == 'stl_ascii' ? 'stl' : format,
+      'ext': format == 'stl_ascii'
+          ? 'stl'
+          : format == 'ply_binary'
+              ? 'ply'
+              : format,
       'path': out.path,
       'bytes': out.lengthSync(),
       'name': safe,

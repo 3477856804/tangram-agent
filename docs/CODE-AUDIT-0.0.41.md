@@ -1106,3 +1106,76 @@ guest 形，可与 provider 写审计按路径关联。
    （先定命名空间决策，首切片推荐方案 A，须先定 skill 文件布局与可见性）；
    Windows 阶段 2（须 CI `windows-latest` 或真实 Windows 宿主实测 cmd
    marker 三条）；方案 B（触发条件仍未满足时不做）。
+
+## 22. round26：二进制 PLY 导出（toPlyBinary + ply_binary 格式）
+
+### 22.1 改动（3 源码文件 + 1 UI 文件 + 本节；无新增操作页面）
+
+| 文件 | 改动 |
+|---|---|
+| `frontend/lib/harness/model3d.dart` | 新增 `Mesh3D.toPlyBinary`（`toPly` 之后、`toJson` 之前）：头 `format binary_little_endian 1.0` + `property float x/y/z` + `property list uchar int vertex_indices` + `end_header`；顶点 float32 LE、面 `uchar` 计数 3 + `int` LE 索引；**只出小端**（与 `toStlBinary` 一致）；复用 `_weld`（与 `toPly` 同一焊接循环）；空网格抛 `MeshFormatException`，不出空文件。文件头注释（`:14`）补“二进制 PLY” |
+| `frontend/lib/harness/embedded_backend.dart` | `_model3dExport` 新增 `ply_binary` 分支（`writeAsBytes(mesh.toPlyBinary(...))`，落盘 `$safe.ply`）；不支持格式报错文案补 `ply_binary`；`ext` 映射修正：`ply_binary` → `'ply'`（否则 UI SnackBar 与工具回执会显示错误的 `名字.ply_binary`）；方法注释同步 |
+| `frontend/lib/ui/pages/tga_3d_page.dart` | ASCII PLY tile 后加“导出二进制 PLY”tile（`_export('ply_binary')`，图标 `data_object_rounded` + 紫色，与 ASCII PLY 的金色 `grid_on_rounded` 区分）；说明文字补 `ASCII PLY / 二进制 PLY` |
+| `docs/CODE-AUDIT-0.0.41.md` | 本节 |
+
+刻意不做的事：不改 `toPly`（ASCII 导出对空网格不抛错的行为保持原样）；
+不改 `fromPlyBytes` / `fromPly`（解析侧已完整；`fromPly` 的 `:395`
+“binary 暂未实现”报错文案已过时但行为合理——String API 本来进不来
+binary，只改文案不改行为，留待后轮顺手修）；不扩 `model3d_generate`
+的 format enum（仍只 `['obj', 'stl']`，与既有 `stl_ascii`/`ply` 同样
+未进 enum 一致，`ply_binary` 只走 UI tile 与 `model3d_export` 直调）；
+不写大端、不写颜色/法向等附加属性（与 `fromPlyBytes` 的最小对接面）；
+不新增操作页面（新增只是既有 3D 页内一个 tile）。
+
+### 22.2 验证（主 agent 跑；数字以实测为准）
+
+- 新脚本 `~/workspace/tangram-agent-work/check_ply_binary_round26.dart`：
+  **43 passed / 0 failed**（§0 二进制行为 18、§1 交叉一致 3、§2 结构 22；
+  含头魔数与总长度、首顶点 float32 LE -0.5、首面 `3 0 1 2`、立方体往返
+  8 顶点/12 面/体积 1/watertight、鹿二进制与 ASCII 往返计数与体积一致、
+  空网格与仅顶点网格抛错、ASCII `toPly` 空网格行为不变）。
+  预跑（实施前，独立 `check_ply_binary_round26_pre.dart` 只跑 §2）：
+  7 passed / 9 failed，失败恰为 9 项新行为断言，回归项全过——与预期一致。
+- round4 脚本 `check_ply_round4_r12_r26.dart`：**14/14 全过**（ASCII 回归）。
+- pytest 全套：**269 passed / 8 skipped**，与基线持平。
+- `flutter analyze` 全量：**0 issues**。
+- conformance 本地版：**53 passed / 0 failed**。
+- 全量 VM 回归 sweep（`run_vm_regression_r26.sh`，31 脚本，均重指新树）：
+  **全部 rc=0，OVERALL fail=0**；round21/22/23/24/25 脚本
+  92/91/43/27/26 全过。
+- ASCII↔二进制交叉往返对照（立方体/鹿）：顶点数、面数、体积互相一致
+  （立方体体积容差 1e-6，鹿体积容差 1e-3；float32 往返只在 float32 精度内
+  一致，断言一律用 `closeTo`，不逐字节/逐坐标相等）。
+
+### 22.3 仍然保留的诚实边界与已知局限
+
+1. 未编译、未真机运行（同往轮）；`flutter analyze` + pytest + 全量 sweep
+   由本轮跑过（见 22.2）。
+2. `_model3dExport` 的执行路径未在 VM 内跑过：`embedded_backend.dart`
+   依赖 Flutter/store，进不了纯 Dart VM；覆盖它的是新脚本 §2 的源码文本
+   断言（分支、`writeAsBytes`、`ext` 映射、报错文案）+ UI 文本断言。
+   端到端（UI 点“导出二进制 PLY”→沙箱落盘 `.ply`→点云工具打开）须有
+   UI/真机，留待有环境的轮次或用户侧验证。
+3. **本地测试用例不进补丁**：`frontend/test/model3d_test.dart` 新增的 2 个
+   用例（二进制往返、空网格抛错）只在本地，与 round25 的
+   `workspace_mapping_test.dart` 断言更新一样不进源码-only 补丁。但与
+   round25 不同，本次是**纯新增**用例，远程套件不依赖 `toPlyBinary`，
+   合并后远程套件不受影响、不会失败；cosmo 若想同步，只需把这两个用例
+   合并进远程 `model3d_test.dart` 的 PLY 组即可（非必需）。
+4. **round25 遗留仍待 cosmo 同步**：远程
+   `frontend/test/workspace_mapping_test.dart:190-193` 的断言仍为 host 形，
+   round25 合并后远程套件在该用例上仍会失败，直到 cosmo 把该断言改为
+   guest 形（`write:/workspace/mounts/<id>`）。本轮未动该文件。
+5. **基线 sweep 的偶发失败**：基线全量 sweep 首跑 30/31，
+   `check_kernel_guard_round12_r26.dart` 以 rc=255 失败，根因为该脚本
+   `finally` 里 `tmp.delete(recursive: true)` 与 `FileKernelPersistence`
+   的异步写盘竞态（`/tmp/tga_round12_guard_*` 残留目录为证）；单独重跑
+   3 次为过、败、过（通过时 46/0），是 round12 脚本既有的偶发问题，与
+   本轮改动无关（基线时源码尚未改动）。实施后 sweep 该脚本一次通过，
+   故本轮门禁按通过计；后轮若再遇同错，单跑重验即可，不必改源码。
+   （`flutter test` 在本 VM 上仍跑不起来，llamadart `.so` 是 arm64，
+   宿主 x64——历史环境问题，同往轮。）
+6. 次选方向：① 工作区外写纳入 provider（先定命名空间决策，首切片推荐
+   方案 A，须先定 skill 文件布局与可见性）；③ Windows 阶段 2（须 CI
+   `windows-latest` 或真实 Windows 宿主实测 cmd marker 三条）；⑤ 方案 B
+   （触发条件仍未满足时不做）。

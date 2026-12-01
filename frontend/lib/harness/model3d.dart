@@ -8,7 +8,7 @@
 ///  * STL：ASCII 与二进制两种（50 字节/面，float32 小端）。
 ///  * PLY：ASCII 与二进制（little/big endian）的 vertex/face 元素
 ///    （常见标量属性；x/y/z 之外的颜色、法向等属性按类型跳过）。
-///  * 导出：OBJ 文本、二进制 STL、ASCII PLY。
+///  * 导出：OBJ 文本、二进制 STL、ASCII PLY、二进制 PLY。
 library;
 
 import 'dart:convert';
@@ -903,6 +903,56 @@ class Mesh3D {
       sb.writeln('3 ${t.a} ${t.b} ${t.c}');
     }
     return sb.toString();
+  }
+
+  /// 二进制 PLY 导出：与 [toPly] 同头结构，`format binary_little_endian 1.0`，
+  /// 顶点 float32 LE、面 `uchar` 计数 3 + `int` LE 索引。只出小端（与
+  /// [toStlBinary] 一致）；空网格抛错，不出空文件（与 [fromPlyBytes]
+  /// 对无面网格抛错对齐：导出空文件则往返必抛，不如导出侧直接抛）。
+  /// 顶点同样先按坐标焊接（复用 [_weld]），故导出的二进制 PLY 用
+  /// [fromPlyBytes] 重新解析后统计与原网格一致。
+  Uint8List toPlyBinary({String name = 'tangram-model'}) {
+    if (isEmpty) {
+      throw const MeshFormatException('PLY 二进制导出需要非空网格（顶点与面均不能为空）');
+    }
+    final Map<String, int> weld = <String, int>{};
+    final List<Vec3> unique = <Vec3>[];
+    final List<Tri3> faces = <Tri3>[];
+    for (final Tri3 t in triangles) {
+      faces.add(Tri3(
+        _weld(vertices[t.a], weld, unique),
+        _weld(vertices[t.b], weld, unique),
+        _weld(vertices[t.c], weld, unique),
+      ));
+    }
+    final String header = 'ply\n'
+        'format binary_little_endian 1.0\n'
+        'comment TGA 3D Studio $name\n'
+        'element vertex ${unique.length}\n'
+        'property float x\n'
+        'property float y\n'
+        'property float z\n'
+        'element face ${faces.length}\n'
+        'property list uchar int vertex_indices\n'
+        'end_header\n';
+    final Uint8List headerBytes = Uint8List.fromList(utf8.encode(header));
+    final ByteData out = ByteData(
+        headerBytes.length + unique.length * 12 + faces.length * 13);
+    out.buffer.asUint8List().setRange(0, headerBytes.length, headerBytes);
+    for (int i = 0; i < unique.length; i++) {
+      final int base = headerBytes.length + i * 12;
+      out.setFloat32(base, unique[i].x, Endian.little);
+      out.setFloat32(base + 4, unique[i].y, Endian.little);
+      out.setFloat32(base + 8, unique[i].z, Endian.little);
+    }
+    for (int j = 0; j < faces.length; j++) {
+      final int base = headerBytes.length + unique.length * 12 + j * 13;
+      out.setUint8(base, 3);
+      out.setInt32(base + 1, faces[j].a, Endian.little);
+      out.setInt32(base + 5, faces[j].b, Endian.little);
+      out.setInt32(base + 9, faces[j].c, Endian.little);
+    }
+    return out.buffer.asUint8List();
   }
 
   /// UI 渲染用的轻量 JSON（顶点扁平数组 + 面索引扁平数组）。
