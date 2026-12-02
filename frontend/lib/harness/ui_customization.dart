@@ -146,7 +146,6 @@ class UiCustomizationConfig {
     'sidebar.compute',
     'sidebar.security',
     'sidebar.performance',
-    'sidebar.liquidGlass',
   ];
 
   /// 默认隐藏的入口（点名：认知 / 界面创客 / 界面插件 / 自定义，
@@ -200,7 +199,6 @@ class UiCustomizationConfig {
     'sidebar.memory': '分层记忆',
     'sidebar.accountOps': '账号运营',
     'sidebar.graph': '知识图谱',
-    'sidebar.liquidGlass': '液态玻璃',
   };
 
   final UiAccentPreset accentPreset;
@@ -367,12 +365,6 @@ class UiCustomizationConfig {
       }
       if (filtered.isEmpty) {
         throw const FormatException('可见导航项不能为空，且必须包含已知导航 key');
-      }
-      // 升级兼容：老版本持久化的列表里没有后来新增的「液态玻璃」入口，
-      // 只补这一个 key，避免更新后新功能永远不显示。只补新增项、不碰
-      // 用户主动隐藏的其它入口，尊重既有自定义偏好。
-      if (!filtered.contains('sidebar.liquidGlass')) {
-        filtered.add('sidebar.liquidGlass');
       }
       visibleNavKeys = List<String>.unmodifiable(filtered);
     }

@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 
 import 'dsh_motion.dart';
 
@@ -455,17 +454,7 @@ class TgaCard extends StatelessWidget {
       width: double.infinity,
       padding: padding ?? const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        // 顶部受光渐变：模拟光从上方打在玻璃上的纵深，上亮下暗。
-        // 用 BoxDecoration 的线性渐变实现，零离屏成本（不引入模糊/CustomPaint），
-        // 全项目 296 处卡片共享，观感统一且不影响真机性能。
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[
-            Tga.card.withValues(alpha: isDark ? 0.80 : 0.97),
-            Tga.card.withValues(alpha: isDark ? 0.68 : 0.90),
-          ],
-        ),
+        color: Tga.card.withValues(alpha: isDark ? 0.72 : 0.92),
         borderRadius: radius,
         border: Border.all(
           color: (isDark ? const Color(0xFFFFFFFF) : Tga.divider)
@@ -1026,20 +1015,19 @@ List<Offset> fibonacciSphere(int count, double radius) {
   return pts;
 }
 
-/// 统一玻璃开关 —— 修复图一「安全中心」里开启态白球被蓝色轨道吞掉的问题。
+/// 统一开关 —— 修复图一「安全中心」里开启态白球被蓝色轨道吞掉的问题。
 ///
-/// 根因：Material [Switch] 只给 `activeColor` 时，新版 Flutter 会用同一颜色
-/// 同时画轨道与滑块，蓝色轨道上再也看不见白球（关闭态却是中性灰 + 白球），
-/// 表现为「按钮坏了 / 点不动」。全局 12 处裸 Switch 都有同类隐患。
+/// 根因：Material Switch 只给 `activeColor` 时，新版 Flutter 用同一颜色画
+/// 轨道与滑块，蓝色轨道上再也看不见白球，表现为「按钮坏了 / 点不动」。
 ///
-/// 设计：
+/// 实现选择：直接用 Material Switch 的标准配色参数（白球 + 中性灰关闭轨
+/// + 品牌蓝开启轨），不再自绘手势/弹簧/发光。原因：自绘版曾用
+/// HitTestBehavior.opaque 吞掉父级 InkWell/ListTile 的点击，导致整行点不动，
+/// 才是「程序用不了」的真凶。这里回归原生组件，点击照常冒泡，最稳。
 /// - API 与 Material Switch 完全兼容：存量 `Switch(value:, onChanged:)` 连同
-///   activeColor/activeThumbColor/trackOutlineColor 等参数可原样替换；颜色参数
-///   接收后统一忽略，改为 Tga 双主题玻璃观感，业务侧无需改动逻辑。
-/// - 白球恒为纯白 + 接触/环境双层阴影 + 顶部高光点，开/关两态都清晰可见。
-/// - 轨道开启=品牌蓝、关闭=中性灰，弹簧回弹带轻微晃动（SpringSimulation）。
-/// - 零 BackdropFilter / 零 CustomPaint，长列表批量使用不触发离屏合成。
-class TgaSwitch extends StatefulWidget {
+///   activeColor/activeThumbColor/trackOutlineColor 等参数可原样替换。
+/// - 白球恒为纯白，开/关两态都清晰可见。
+class TgaSwitch extends StatelessWidget {
   const TgaSwitch({
     super.key,
     required this.value,
@@ -1066,170 +1054,21 @@ class TgaSwitch extends StatefulWidget {
   final MaterialTapTargetSize? materialTapTargetSize;
 
   @override
-  State<TgaSwitch> createState() => _TgaSwitchState();
-}
-
-class _TgaSwitchState extends State<TgaSwitch>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _spring;
-  bool _holding = false;
-
-  static const double _width = 52;
-  static const double _height = 32;
-  static const double _thumb = 24;
-  static const double _pad = 4;
-  static const SpringDescription _kSpring = SpringDescription(
-    stiffness: 320,
-    damping: 18, // 欠阻尼 → 回弹带轻微晃动（非预设曲线）
-    mass: 1,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _spring = AnimationController(vsync: this, value: widget.value ? 1 : 0);
-  }
-
-  @override
-  void didUpdateWidget(TgaSwitch old) {
-    super.didUpdateWidget(old);
-    if (old.value != widget.value && !_holding) _animateTo(widget.value);
-  }
-
-  @override
-  void dispose() {
-    _spring.dispose();
-    super.dispose();
-  }
-
-  void _animateTo(bool on) {
-    if (DshMotion.reduced(context)) {
-      _spring.value = on ? 1 : 0;
-      return;
-    }
-    _spring.animateWith(SpringSimulation(
-      _kSpring,
-      _spring.value,
-      on ? 1 : 0,
-      0,
-    ));
-  }
-
-  void _toggle() {
-    final ValueChanged<bool>? cb = widget.onChanged;
-    if (cb == null) return;
-    final bool next = !widget.value;
-    _animateTo(next);
-    cb(next);
-  }
-
-  @override
   Widget build(BuildContext context) {
     Tga.syncFrom(context);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color trackOn = Tga.primary;
-    final Color trackOff =
-        isDark ? const Color(0xFF414A5E) : const Color(0xFF8A93A6);
-    return Semantics(
-      button: true,
-      enabled: widget.onChanged != null,
-      value: widget.value ? '开' : '关',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onChanged == null ? null : _toggle,
-        onLongPressStart: widget.onChanged == null
-            ? null
-            : (_) => setState(() => _holding = true),
-        onLongPressEnd: widget.onChanged == null
-            ? null
-            : (_) {
-                setState(() => _holding = false);
-                _animateTo(widget.value);
-              },
-        child: AnimatedBuilder(
-          animation: _spring,
-          builder: (BuildContext context, _) {
-            final double t = _spring.value.clamp(0.0, 1.0).toDouble();
-            final double thumbX = _pad + t * (_width - _thumb - 2 * _pad);
-            final double stretch = _holding ? 1.28 : 1.0;
-            final Color track = Color.lerp(trackOff, trackOn, t) ?? trackOff;
-            return Container(
-              width: _width,
-              height: _height,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(_height / 2),
-                // 玻璃轨道：顶部受光略亮、底部略暗，模拟弧面厚度。
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: <Color>[
-                    Color.lerp(track, Colors.white, 0.18) ?? track,
-                    track,
-                    Color.lerp(track, Colors.black, 0.10) ?? track,
-                  ],
-                ),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: isDark ? 0.18 : 0.55),
-                  width: 0.7,
-                ),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: track.withValues(alpha: 0.28),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Stack(
-                children: <Widget>[
-                  AnimatedPositioned(
-                    duration: DshMotion.instant,
-                    curve: DshMotion.standard,
-                    left: thumbX,
-                    top: _pad,
-                    child: AnimatedScale(
-                      scale: stretch,
-                      duration: DshMotion.instant,
-                      curve: DshMotion.standard,
-                      child: Container(
-                        width: _thumb,
-                        height: _thumb,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white,
-                          boxShadow: <BoxShadow>[
-                            // 接触阴影 + 环境阴影：白球在蓝轨/灰轨上都立体清晰。
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.22),
-                              blurRadius: 5,
-                              offset: const Offset(0, 2),
-                            ),
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.10),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: const Align(
-                          alignment: Alignment(0, -0.35),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0x66FFFFFF),
-                            ),
-                            child: SizedBox(width: 8, height: 5),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
+    return Switch(
+      value: value,
+      onChanged: onChanged,
+      // 白球两态恒纯白，蓝色轨道上清晰可见（修图一 bug）。
+      activeThumbColor: Colors.white,
+      inactiveThumbColor: Colors.white,
+      // 开启品牌蓝轨、关闭中性灰轨，出场即.system 原生手感。
+      activeTrackColor: Tga.primary,
+      inactiveTrackColor: isDark ? const Color(0xFF414A5E) : const Color(0xFF8A93A6),
+      // 透明描边，去掉默认的灰色 outline。
+      trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
 }

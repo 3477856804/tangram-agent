@@ -442,24 +442,6 @@ class _FresnelPainter extends CustomPainter {
         ).createShader(box),
     );
 
-    // 环境高光（Ambient Highlight，参考 kyant/AndroidLiquidGlass 的
-    // Highlight.Ambient）：顶部一层宽而柔的光晕，模拟环境光从上方罩在玻璃上，
-    // 让表面上半部「泛起来」，与底部阴影形成通透的体积感。静态绘制零逐帧成本。
-    final int amb = (255 * intensity * 0.5).clamp(0, 255).toInt();
-    canvas.drawRect(
-      box,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.center,
-          colors: <Color>[
-            Color.fromARGB(amb, 255, 255, 255),
-            const Color(0x00000000),
-          ],
-          stops: const <double>[0.0, 1.0],
-        ).createShader(box),
-    );
-
     // 镜面高光：一道斜向掠过的柔光带。
     if (specular > 0) {
       final int s = (255 * specular * 0.7).clamp(0, 255).toInt();

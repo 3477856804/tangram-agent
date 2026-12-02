@@ -179,7 +179,6 @@ class TgaStrings {
     'sidebar.compute': {'cn': '算力', 'tw': '算力', 'en': 'Compute'},
     'sidebar.security': {'cn': '安全', 'tw': '安全', 'en': 'Security'},
     'sidebar.performance': {'cn': '性能', 'tw': '效能', 'en': 'Performance'},
-    'sidebar.liquidGlass': {'cn': '液态玻璃', 'tw': '液態玻璃', 'en': 'Liquid Glass'},
     'sidebar.experience': {'cn': '经验库', 'tw': '經驗庫', 'en': 'Experience'},
     'sidebar.accountOps': {'cn': '账号', 'tw': '帳號', 'en': 'Account Ops'},
     'sidebar.imageStudio': {'cn': '画图', 'tw': '畫圖', 'en': 'Image Studio'},

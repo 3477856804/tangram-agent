@@ -1,9 +1,10 @@
 // 图一「安全中心开关按钮」回归守卫（纯 Dart，不依赖 Flutter 原生库）。
 //
-// 根因：Material Switch 只给 activeColor 时，新版 Flutter 用同一颜色画轨道
-// 和滑块，蓝色轨道吞掉白球，用户看到「按钮坏了」。全局改为 TgaSwitch 后，
-// 白球恒为纯白 + 双层阴影，颜色参数接收后忽略。本脚本静态锁定这些不变量，
-// 防止有人把裸 Switch 或 activeColor 吞球写法改回来。
+// 两个已修复的坑：
+//   1) Material Switch 只给 activeColor → 蓝轨吞白球，看不见开关；
+//   2) 自绘开关用 HitTestBehavior.opaque → 吞掉父级 ListTile/InkWell 点击，
+//      整行点不动（「程序用不了」）。
+// 现方案：TgaSwitch 直接复用 Material Switch 标准配色，白球恒纯白、点击照常冒泡。
 import 'dart:io';
 
 void main() {
@@ -18,23 +19,24 @@ void main() {
   ok(start >= 0, 'TgaSwitch 必须存在于设计系统');
   final sw = design.substring(start);
 
-  // 白球恒纯白 + 双层阴影，开/关两态都看得见。
-  ok(sw.contains('color: Colors.white'), '开关白球必须是纯白');
-  ok(sw.contains('boxShadow: <BoxShadow>['), '白球必须有阴影以在轨道上凸显');
-  final whiteCount = 'color: Colors.white'.allMatches(sw).length;
-  ok(whiteCount >= 1, '白球着色不可被主题色覆盖');
+  // 白球两态恒纯白，蓝轨上清晰可见。
+  ok(sw.contains('activeThumbColor: Colors.white'), '开启态白球必须纯白');
+  ok(sw.contains('inactiveThumbColor: Colors.white'), '关闭态白球必须纯白');
+  ok(sw.contains('activeTrackColor: Tga.primary'), '开启轨用品牌蓝');
 
-  // 颜色参数兼容但忽略：不允许把 activeColor 直接喂给轨道。
+  // 复用原生 Switch：点击冒泡到父级，绝不吞事件。
+  ok(sw.contains('return Switch('), '必须复用 Material Switch 而非自绘');
+  ok(!sw.contains('GestureDetector'), '不得自绘手势（会吞父级点击）');
+  ok(!sw.contains('HitTestBehavior.opaque'), '绝不能用 opaque 吞点击');
+
+  // 兼容字段保留，颜色参数接收后忽略。
   ok(sw.contains('final Color? activeColor;'), '保留 activeColor 兼容字段');
   ok(sw.contains('this.activeColor,'), '构造函数接收 activeColor');
 
-  // 弹簧回弹，不是死板的线性动画。
-  ok(sw.contains('SpringSimulation'), '开关必须用弹簧回弹');
-  ok(sw.contains('DshMotion.reduced(context)'), '支持 reduce-motion 降级');
-
-  // 性能：长列表里的开关不得引入离屏合成。
+  // 性能：零离屏合成、零自定义绘制。
   ok(!sw.contains('BackdropFilter'), 'TgaSwitch 不得含离屏模糊');
   ok(!sw.contains('CustomPaint'), 'TgaSwitch 不得含 CustomPainter');
+  ok(!sw.contains('SpringSimulation'), '移除弹簧自绘（回归原生手感）');
 
   // 所有业务页面不得再有裸 Switch（文档注释行除外）。
   final libDir = Directory('lib');
@@ -53,6 +55,14 @@ void main() {
   }
   ok(bare == 0, '业务页面不得残留裸 Switch（实际 $bare 处）');
 
+  // 侧边栏不得再有液态玻璃展厅入口（用户明确要求移除）。
+  final sections = File('lib/flai/flows/workspace/workspace_sections.dart').readAsStringSync();
+  final drawer = File('lib/flai/flows/sidebar/screens/sidebar_drawer.dart').readAsStringSync();
+  final custom = File('lib/harness/ui_customization.dart').readAsStringSync();
+  ok(!sections.contains('TgaLiquidGlassPage'), '导航项不得含液态玻璃展厅页');
+  ok(!drawer.contains("'sidebar.liquidGlass'"), '侧栏分组映射不得含液态玻璃');
+  ok(!custom.contains("'sidebar.liquidGlass'"), '自定义配置不得含液态玻璃 key');
+
   // ignore: avoid_print
-  print('✅ 开关守卫 $pass 项通过：白球恒可见 + 弹簧回弹 + 零离屏合成 + 无裸 Switch');
+  print('✅ 开关守卫 $pass 项通过：白球恒可见 + 点击冒泡 + 无裸 Switch + 侧栏无液态玻璃入口');
 }
