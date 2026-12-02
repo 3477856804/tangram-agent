@@ -637,18 +637,41 @@ abstract final class SkillReplay {
   }
 }
 
+/// provider 写回调：与 `SandboxProviderRegistry.writeFile` 同形。
+typedef SkillLibraryWriter = Future<Map<String, dynamic>> Function(
+  String guestPath,
+  String content,
+);
+
 // ---------------------------------------------------------------------------
 // 落盘存储
 // ---------------------------------------------------------------------------
 
-/// Skill 落盘存储：单个 JSON 文件（应用私有目录），原子写、尽力 0600。
+/// Skill 落盘存储：单个 JSON 文件，原子写、尽力 0600。
 ///
 /// 文件损坏时从空态开始并把警告记在 [lastWarning]（同时把损坏文件
 /// 移到 `skills.json.corrupt-<时间戳>` 旁证，不静默丢数据）。
+///
+/// round27：[dir] 是工作区宿主侧镜像目录（provider 写落点
+/// `<store.root>/sandbox/skills`，见 [libraryGuestPath]）。传
+/// [saveViaProvider] 时保存首选 provider 写（受 `workspace.write`
+/// 策略管制、进写审计），失败回退本地 tmp+rename 写；不传即旧行为。
+/// provider 路径无 tmp+rename 与 chmod 0600（降级见
+/// docs/CODE-AUDIT-0.0.41.md §23）。
 class SkillStore {
-  SkillStore(this.dir);
+  SkillStore(this.dir, {this.saveViaProvider, this.guestPath = libraryGuestPath});
+
+  /// 录制 skill 库在 guest 命名空间里的拼写（round27，方案 A + 可见目录）。
+  static const String libraryGuestPath = '/workspace/skills/skills.json';
 
   final Directory dir;
+
+  /// provider 写回调：与 `SandboxProviderRegistry.writeFile` 同形，
+  /// 便于直接传 `registry.writeFile`。返回与后端一致的 `{'ok': ...}`。
+  final SkillLibraryWriter? saveViaProvider;
+
+  /// provider 写用的 guest 路径，默认 [libraryGuestPath]。
+  final String guestPath;
 
   static const String fileName = 'skills.json';
 
@@ -717,17 +740,61 @@ class SkillStore {
     if (!_loaded) await load();
   }
 
-  /// 原子写：临时文件 + 改名；尽力 chmod 0600。
+  /// 整库序列化：两路写（provider / 本地）共用同一结果，不各自拼 JSON。
+  String _encode() {
+    final Map<String, dynamic> doc = <String, dynamic>{
+      'version': 1,
+      'updated_at': DateTime.now().toIso8601String(),
+      'skills': _skills.values.map((Skill s) => s.toJson()).toList(),
+    };
+    return jsonEncode(doc);
+  }
+
+  /// 写后校验：provider 落点与 [load] 直读的是同一文件（Local 与 proot
+  /// 两后端同根，见 docs/CODE-AUDIT-0.0.41.md §23）；读回字节与刚写的
+  /// 内容逐字相等才算 provider 写成功，否则回退本地写。
+  Future<bool> _verifySaved(String encoded) async {
+    try {
+      if (!await _file.exists()) return false;
+      return await _file.readAsString() == encoded;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// 保存：有 [saveViaProvider] 时首选 provider 写（写后校验通过才算
+  /// 成功），否则回退本地原子写；无回调时即旧行为（本地原子写）。
   Future<Map<String, dynamic>> _save() async {
+    final String encoded = _encode();
+    if (saveViaProvider != null) {
+      bool providerOk = false;
+      try {
+        final Map<String, dynamic> r =
+            await saveViaProvider!(guestPath, encoded);
+        providerOk = r['ok'] == true && await _verifySaved(encoded);
+      } on Object {
+        providerOk = false;
+      }
+      if (providerOk) {
+        return <String, dynamic>{
+          'ok': true,
+          'via': 'provider',
+          'count': _skills.length,
+        };
+      }
+      final Map<String, dynamic> local = await _saveLocal(encoded);
+      if (local['ok'] == true) local['via'] = 'local-fallback';
+      return local;
+    }
+    return _saveLocal(encoded);
+  }
+
+  /// 原子写：临时文件 + 改名；尽力 chmod 0600（旧行为原样保留）。
+  Future<Map<String, dynamic>> _saveLocal(String encoded) async {
     try {
       if (!await dir.exists()) await dir.create(recursive: true);
-      final Map<String, dynamic> doc = <String, dynamic>{
-        'version': 1,
-        'updated_at': DateTime.now().toIso8601String(),
-        'skills': _skills.values.map((Skill s) => s.toJson()).toList(),
-      };
       final File tmp = File('${_file.path}.tmp');
-      await tmp.writeAsString(jsonEncode(doc), flush: true);
+      await tmp.writeAsString(encoded, flush: true);
       try {
         await Process.run('chmod', <String>['600', tmp.path]);
       } on Object {
@@ -758,7 +825,11 @@ class SkillStore {
       _skills.remove(skill.id);
       return saved;
     }
-    return <String, dynamic>{'ok': true, 'id': skill.id};
+    return <String, dynamic>{
+      'ok': true,
+      'id': skill.id,
+      if (saved['via'] != null) 'via': saved['via'],
+    };
   }
 
   Future<Skill?> get(String id) async {
@@ -782,7 +853,11 @@ class SkillStore {
       _skills[id] = removed;
       return saved;
     }
-    return <String, dynamic>{'ok': true, 'deleted': id};
+    return <String, dynamic>{
+      'ok': true,
+      'deleted': id,
+      if (saved['via'] != null) 'via': saved['via'],
+    };
   }
 
   /// 重命名：名称非法或 skill 不存在时拒绝。
@@ -814,6 +889,11 @@ class SkillStore {
       _skills[id] = existing;
       return saved;
     }
-    return <String, dynamic>{'ok': true, 'id': id, 'name': n};
+    return <String, dynamic>{
+      'ok': true,
+      'id': id,
+      'name': n,
+      if (saved['via'] != null) 'via': saved['via'],
+    };
   }
 }

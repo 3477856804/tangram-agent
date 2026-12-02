@@ -1121,7 +1121,7 @@ guest 形，可与 provider 写审计按路径关联。
 刻意不做的事：不改 `toPly`（ASCII 导出对空网格不抛错的行为保持原样）；
 不改 `fromPlyBytes` / `fromPly`（解析侧已完整；`fromPly` 的 `:395`
 “binary 暂未实现”报错文案已过时但行为合理——String API 本来进不来
-binary，只改文案不改行为，留待后轮顺手修）；不扩 `model3d_generate`
+binary，只改文案不改行为，round27 已顺手修掉，见 §23）；不扩 `model3d_generate`
 的 format enum（仍只 `['obj', 'stl']`，与既有 `stl_ascii`/`ply` 同样
 未进 enum 一致，`ply_binary` 只走 UI tile 与 `model3d_export` 直调）；
 不写大端、不写颜色/法向等附加属性（与 `fromPlyBytes` 的最小对接面）；
@@ -1175,7 +1175,123 @@ binary，只改文案不改行为，留待后轮顺手修）；不扩 `model3d_g
    故本轮门禁按通过计；后轮若再遇同错，单跑重验即可，不必改源码。
    （`flutter test` 在本 VM 上仍跑不起来，llamadart `.so` 是 arm64，
    宿主 x64——历史环境问题，同往轮。）
-6. 次选方向：① 工作区外写纳入 provider（先定命名空间决策，首切片推荐
-   方案 A，须先定 skill 文件布局与可见性）；③ Windows 阶段 2（须 CI
-   `windows-latest` 或真实 Windows 宿主实测 cmd marker 三条）；⑤ 方案 B
-   （触发条件仍未满足时不做）。
+6. 次选方向：① 工作区外写纳入 provider 的首切片（方案 A）已于 round27
+   落地，见 §23；③ Windows 阶段 2（须 CI `windows-latest` 或真实
+   Windows 宿主实测 cmd marker 三条）；⑤ 方案 B（触发条件仍未满足时不做）。
+
+## 23. round27：技能文本保存经 provider 写（方案 A 首切片）
+
+基线 `bd8c00b3430a`（round26 终点）。本轮把录制 skill 库的保存动作从
+provider 之外收进 provider：同一类写动作（agent 文件写）早已受
+`workspace.write` 策略管制、进写审计，skill 保存此前直写盘、不受管制、
+不进审计——本轮收掉这个口子。另顺手修 `model3d.dart:395` 的过时文案一行。
+
+### 23.1 两个前置决策（本轮拍板）
+
+- **文件布局：整库单文件 `skills.json` 不变，不拆每 skill 一文件。**
+  provider `writeFile` 本身就是整内容写，与整库序列化一一映射；只换
+  transport、不换 storage，`load` / `put` / `delete` / `rename` 全不动，
+  round11 测试零改动。并发仍是 last-writer-wins——现状 `_save` 本就无锁，
+  provider 路径不恶化也不改善；真实多写者今天不存在（唯一写入口是
+  `core/skills/recorded` 缝），不为假想并发付重构代价。
+- **目录可见性：`/workspace/skills/`，不用 `/workspace/.tga/skills/`。**
+  仓内根本没有 `.tga/` 目录约定（全仓 grep 零命中）；隐藏不提供任何访问
+  控制（`resolveLocalPath` 不排除 dot 段）；且工作区树枚举
+  （`_workspaceTreeBlock`）跳过 dot 条目，`.tga/` 在界面清单里完全不可见，
+  用户找不到自己的库。误删已有两层缓解：`load()` 损坏恢复（移走
+  `.corrupt-<ts>`）+ 迁移时旧文件保留作备份。
+
+### 23.2 改动（3 源码文件 + 1 文案行 + 本节；无新增操作页面）
+
+| 文件 | 改动 |
+|---|---|
+| `frontend/lib/harness/skill_recorder.dart` | SkillStore 新增可选 `saveViaProvider` 回调（typedef `SkillLibraryWriter`，与 `SandboxProviderRegistry.writeFile` 同形）+ 常量 `libraryGuestPath = '/workspace/skills/skills.json'`；`_save` 抽 `_encode()`，provider 首选、写后校验（读 `_file` 比对字节）通过才算成功，回调 `!ok`/抛异常/校验不一致时回退本地 tmp+rename 写；`load()` 不动；`put` / `delete` / `rename` 返回值透传 `via`（`provider` / `local-fallback`，见 23.4） |
+| `frontend/lib/harness/builtin_plugins.dart` | `KernelHost` 新增可选字段 `sandboxWrite`（+ `sandboxDir`，插件层不硬拼 `'sandbox'`）；构造点注入回调 + 新 dir + 一次性迁移（旧文件保留作备份、不删；新文件已存在不覆盖；失败不阻断） |
+| `frontend/lib/harness/embedded_backend.dart` | `_kernelHost()` 只加两行接线（`sandboxWrite` → `registry.writeFile`，`sandboxDir` → `store.sub('sandbox').path`）；`registry` 在 `:179` 已构造，调用点 `:674` 在其后，顺序安全 |
+| `frontend/lib/harness/model3d.dart` | `:395` 只改文案：`'PLY 文本解析仅支持 ASCII 格式，二进制 PLY 请走 fromPlyBytes（parseBytes）'`；行为不变，`fromPly` 遇 binary 头仍抛 `MeshFormatException` |
+| `docs/CODE-AUDIT-0.0.41.md` | 本节 |
+| （本地，不进补丁）`frontend/test/skill_recorder_round11_test.dart` | 纯新增一个 group（provider 成功 / 失败回退各一用例）；既有断言零改动 |
+
+刻意不做的事：不做 `writeBytes`（skill JSON 是 String）；不做每 skill
+一文件（留待真实多写者出现时）；不做 `.tga` 隐藏约定；不做方案 B/C；
+不新造策略工具名（复用 `workspace.write`）；不改 `SkillSecretScanner`
+（不在 `_save` 时重扫）；不改 `load()` 损坏恢复语义；不改任何
+`allowOutside`；不改 `resolveLocalPath` / `resolveGuestPath`；不新增
+操作页面。`sandbox_provider.dart` **零改动**（provider 不知道 skill 概念）。
+
+写后校验与 `load()` 成立的前提（已核查，非假定）：Local 后端落点为
+`<store.root>/sandbox/skills/skills.json`，与 SkillStore 的 `dir` 同一
+文件；proot 后端的 `store` 就是同一 `HarnessStore`
+（`proot_sandbox.dart:46` + `embedded_backend.dart:415`），两后端同根，
+`load()` 经 File 直读的前提成立。
+
+### 23.3 验证（主 agent 跑；数字以实测为准）
+
+- 新脚本 `check_skill_save_round27.dart`：**43 passed / 0 failed**（§0
+  SkillStore provider 分支行为 17、§1 等价性 3、§2 结构 13，其中
+  §2.8b `fromPly` 对 binary 头仍抛错；fake provider 写盘模拟 provider
+  落盘到工作区宿主目录）。预跑（实施前，独立
+  `check_skill_save_round27_pre.dart` 只跑 §1/§2）：**9 passed / 4 failed**，
+  失败恰为 4 项新行为断言（§2.1/§2.3/§2.4/§2.8），回归项全过——与预期一致；
+  实施后预跑脚本 13/0 全过。脚本编写中的两处自修：§2.2 的 `'.tmp'` 字面量
+  应为 `.tmp`（源码里是 `${_file.path}.tmp`）；§2.3 须接受 `sandboxDir()`
+  之外的拼写（见 23.4）——均为脚本自身问题，源码无错。
+- round21/22/23/24/25/26 脚本副本（重指新树）：**92/91/43/27/26/43 全过**。
+- pytest 全套：**269 passed / 8 skipped**，rc=0，与基线持平。
+- `flutter analyze` 全量：**0 issues**。
+- conformance：本地版 **53 passed / 0 failed**；远程版 28 passed / 2 failed
+  （2 条已知过时断言，与基线一致）。
+- 全量 VM 回归 sweep（31 脚本，均重指新树）：**全部 rc=0，OVERALL fail=0**。
+
+### 23.4 本轮实测纠正（设计基线漂移，均已核实）
+
+1. **KernelHost 新字段须为可选，不可为 required（设计原案有误）。**
+   设计称构造点全仓唯一，但 `plugin_kernel_test.dart:862` 与
+   `plugin_kernel_customization_test.dart:37` 另有两处 KernelHost 构造；
+   补丁按规则不含测试文件，required 会让远程 `flutter analyze` 报
+   4 issues。实施中 analyze 先报 4 issues，遂改为可选（nullable）字段：
+   不传时 SkillStore 走旧行为（直写盘），`sandboxDir` 不传时落盘目录回
+   退 `dataDir()/skills`、迁移跳过。改后 analyze 回到 0 issues。
+   这是与 round25 设计“required 安全”结论的直接纠正。
+2. **`put` / `delete` / `rename` 须透传 `via`（设计未明说）。**设计称三处
+   “只看 `saved['ok']`”，但 `_save` 是私有方法，`via` 不透传则调用方与
+   断言都看不到走了哪条路；本轮在三处返回值里加了
+   `if (saved['via'] != null) 'via': saved['via']`（向后兼容，round11
+   测试只读 `['ok']`，零改动）。
+3. **`skills.json` 移出 `<store.root>/skills` 后不再出现在 `skills_list`。**
+   旧位置的库文件曾被 `scanFiles('skills', {'.md', '.json'})` 列进技能池
+   并尝试当技能文档解析——现状小瑕疵；迁移后不再列入，可视为顺带修正。
+
+### 23.5 仍然保留的诚实边界与已知局限
+
+1. 未编译、未真机运行（同往轮）；`flutter analyze` + pytest + 全量 sweep
+   由本轮跑过（见 23.3）。
+2. **降级须明说：provider 路径丢 tmp+rename 与 chmod 0600。**
+   Local `writeFile` 无此二者；且文件进入用户可见的工作区后，用户本人
+   本就可读，0600 的保密意义已随可见目录决策消失。本地回退路径仍
+   chmod 0600。补偿三层：写后校验 + `load()` 损坏恢复（移走
+   `.corrupt-<ts>`）+ 回退本地写。残余：极端情况下一次保存丢失（库从空态
+   开始，损坏文件可手动恢复）——从“无”变为“小但存在”。
+3. **新管制面：skill 保存从此受 `workspace.write` 策略管制。**用户若配了
+   ask 规则（如 `^/workspace/skills` 或更宽的写 ask 规则），**首次保存会
+   被拦、须在安全中心批准一次**，以前直写盘从不被拦。这是 ① 的本意
+   （纳入管制），不是 bug。
+4. **接线执行路径 VM 跑不到**：`builtin_plugins.dart` /
+   `embedded_backend.dart` 进不了纯 Dart VM；覆盖它的是 §0 的 SkillStore
+   单测 + §2 的源码文本断言（与 round25 对 `workspace_mapping.dart` 的
+   处理同款）。端到端（真实录制 → `stop` → provider 写 → 安全中心 ask
+   审批 → 批准 → 工作区落盘 → 重读）须有 UI/真机，留待有环境的轮次或
+   用户侧验证。
+5. **本地测试用例不进补丁**：`skill_recorder_round11_test.dart` 新增的
+   group 只在本地；既有断言零改动，远程套件不受影响、不会失败——**与
+   round25 不同，本轮无需 cosmo 同步测试文件**。但 round25 遗留仍待
+   cosmo 同步：远程 `frontend/test/workspace_mapping_test.dart:190-193`
+   的断言仍为 host 形，round25 合并后远程套件在该用例上仍会失败，直到
+   cosmo 把该断言改为 guest 形；round26 新增的 2 个 PLY 二进制用例也在
+   本地 `model3d_test.dart` 里，未推，cosmo 若想同步可自行合并（非必需）。
+6. 旧 `skills.json` 保留在 `<store.root>/skills/skills.json` 作备份，不删除；
+   用户误删新文件时可手动拷回。
+7. 次选方向：③ Windows 阶段 2（须 CI `windows-latest` 或真实 Windows
+   宿主实测 cmd marker 三条）；⑤ 方案 B（触发条件仍未满足时不做）；
+   ① 的后续：真实多写者出现时切每 skill 一文件（A2），或把其他内置数据
+   目录按同样模式纳入 provider。

@@ -38,6 +38,10 @@ typedef HostInsert = Future<int> Function(String key, Map<String, dynamic> recor
 typedef HostMcp = Future<Map<String, dynamic>> Function();
 typedef HostIm = Map<String, dynamic> Function();
 typedef HostPages = List<String> Function();
+typedef HostSandboxWrite = Future<Map<String, dynamic>> Function(
+  String guestPath,
+  String content,
+);
 typedef HostReadJson = Future<Map<String, dynamic>> Function(String file);
 typedef HostWriteJson = Future<void> Function(String file, Object? value);
 
@@ -59,6 +63,12 @@ class KernelHost {
     required this.dataDir,
     required this.uiPages,
     required this.sandboxEnvironment,
+    // round27：可选字段（不可为 required）——测试里另有 KernelHost 构造
+    // （plugin_kernel_test.dart / plugin_kernel_customization_test.dart），
+    // 补丁按规则不含测试文件，required 会让远程 analyze 编译失败；
+    // 不传时 SkillStore 走旧行为（直写盘），见 §4.3。
+    this.sandboxWrite,
+    this.sandboxDir,
   });
 
   final ToolRegistry tools;
@@ -76,6 +86,16 @@ class KernelHost {
   final String Function() dataDir;
   final HostPages uiPages;
   final Future<String> Function() sandboxEnvironment;
+
+  /// provider 写回调（round27）：(guestPath, content) -> registry.writeFile
+  /// 同形，供录制 skill 库经 provider 保存（受 `workspace.write` 策略管制）。
+  /// 可选：不传时 SkillStore 走旧行为（直写盘）。
+  final HostSandboxWrite? sandboxWrite;
+
+  /// 工作区宿主目录（round27）：`store.sub('sandbox').path`；插件层不硬拼
+  /// `'sandbox'` 子目录名（那是 EmbeddedBackend 的内部知识，见 :193）。
+  /// 可选：不传时落盘目录回退为 `dataDir()/skills`（旧位置）。
+  final String Function()? sandboxDir;
 }
 
 // ---------------------------------------------------------------------------
@@ -145,6 +165,26 @@ class _CapabilityPlugin extends Plugin {
 
 Future<Map<String, dynamic>> _unknown(String method) async =>
     <String, dynamic>{'ok': false, 'error': '未知方法：$method'};
+
+/// round27：把旧位置 `<dataDir>/skills/skills.json` 的录制 skill 库一次
+/// 性拷到工作区 `<sandboxDir>/skills/skills.json`（provider 写落点）。
+/// 旧文件保留作备份、不删除；新文件已存在时不覆盖；任何失败都不阻断
+/// 插件注册（`load()` 仍从空态开始，旧文件仍在原位可手动恢复）。
+/// 同步文件操作：build 闭包内执行，赶在任何 skill 加载之前完成。
+void _migrateSkillLibrary(KernelHost host) {
+  try {
+    final String Function()? dirFn = host.sandboxDir;
+    if (dirFn == null) return; // 旧构造（测试）：无工作区目录，不迁移。
+    final File dst = File('${dirFn()}/skills/skills.json');
+    if (dst.existsSync()) return;
+    final File src = File('${host.dataDir()}/skills/skills.json');
+    if (!src.existsSync()) return;
+    dst.parent.createSync(recursive: true);
+    src.copySync(dst.path);
+  } on Object {
+    // 迁移失败不阻断：load() 从空态开始，旧文件保留在原位。
+  }
+}
 
 // ---------------------------------------------------------------------------
 // 内存存储 provider：creator 模式/测试用的**真实**另一种持久化（非伪造）
@@ -633,8 +673,16 @@ class BuiltinPlugins {
         consumers: const <String>['system-prompt', 'agent-loop'],
         build: (PluginContext ctx) {
           final SkillRecorder recorder = SkillRecorder();
-          final SkillStore store =
-              SkillStore(Directory('${host.dataDir()}/skills'));
+          // round27：录制 skill 库改经 provider 写（guest 拼写
+          // /workspace/skills/skills.json，见 SkillStore.libraryGuestPath），
+          // 落点在工作区宿主目录；旧位置的库一次性迁移到新位置，旧文件
+          // 保留作备份、不删除（见 _migrateSkillLibrary）。
+          // sandboxDir 未注入时（旧测试构造）回退旧位置，行为不变。
+          _migrateSkillLibrary(host);
+          final SkillStore store = SkillStore(
+            Directory('${(host.sandboxDir ?? host.dataDir)()}/skills'),
+            saveViaProvider: host.sandboxWrite,
+          );
           Future<Skill?> findSkill(String id) async => store.get(id);
           ctx.provideSeamProvider('core/skills/recorded', 'skill-recorder',
               '真实 SkillStore 落盘 + SkillRecorder 录制（dry-run 回放）',
