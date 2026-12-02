@@ -1295,3 +1295,97 @@ provider 之外收进 provider：同一类写动作（agent 文件写）早已�
    宿主实测 cmd marker 三条）；⑤ 方案 B（触发条件仍未满足时不做）；
    ① 的后续：真实多写者出现时切每 skill 一文件（A2），或把其他内置数据
    目录按同样模式纳入 provider。
+
+## 24. round28：根治 kernel dispose 排空竞态（`flush()`）
+
+基线 `28d3f0cf52ef`（cosmo 2026-12-02 23:06 单提交，父链即 round27 终点
+`1855b7e9b9b7`）：移除侧栏液态玻璃入口、修复开关吞点击、回退花哨美化
+（8 文件 +49/−575）。审计结论：全部是 cosmo 自己 round24/25 液态玻璃
+工作的部分回退，与 rounds 20–27 改动文件零交集，直接接受、无冲突；
+删掉的展厅页在全树零残留引用。融合 = 直接用新树，无需三方合并。
+round25 遗留继续有效：远程 `workspace_mapping_test.dart:189-192` 仍为
+host 形断言，cosmo 本次未同步；本轮不动该文件。
+
+### 24.1 竞态根因（round26/27 基线偶发残留目录的真因）
+
+`PluginKernel.emit`（`plugin_kernel.dart:937`）用
+`unawaited(_persistEvent(...))` 发布事件，`FileKernelPersistence.appendEvent`
+把写挂到 `_writeChain` 上异步执行，链回调先 `dir.create(recursive: true)`
+再写 `kernel_events.jsonl`——**删掉的目录会被一次迟到的写重新建出来**。
+`PluginKernel.dispose()` 只 unmount + emit `kernel.shutdown`（自身也是
+fire-and-forget），没有任何排空；`KernelPersistence` 抽象只有
+`appendEvent/readEvents/writeConfig/readConfig`，无 flush 方法。测试脚本
+的 finally 直接删目录时，只要还有一笔写在链上未完成，删除后就会重建
+目录并写入事件 → 残留 `/tmp/tga_round12_guard_*`。这不只是测试问题：
+生产关机路径（`embedded_backend.dart:9296` 的 `await _kernel?.dispose()`）
+同样不排空，关机时会丢尾部事件。只修测试的 finally（例如先调一次
+`readEvents()` 排空）只能掩盖问题，故修生产代码。
+
+### 24.2 改动（1 源码文件 + 本节；无新增操作页面）
+
+| 文件 | 改动 |
+|---|---|
+| `frontend/lib/harness/plugin_kernel.dart` | ① `KernelPersistence` 抽象加 `Future<void> flush();`（排空已入队待写事件；Memory 实现为空操作）；② `FileKernelPersistence.flush()`：`await _writeChain;`（链自带 catchError 自愈，await 不会抛）；③ `MemoryKernelPersistence.flush()` 空实现；④ `PluginKernel.dispose()`：shutdown emit 之后 `await persistence.flush();` 再返回 |
+| 本节 | 竞态根因、改动、验证、诚实边界 |
+
+等价性与影响面：`KernelPersistence` 实现全仓只有这两个，都在
+`plugin_kernel.dart` 内（`lib/` + `test/` 全仓 grep 无第三个实现），加
+方法不破坏树外实现；`dispose()` 调用方全仓只有生产关机一处；
+flush 的代价是关机时多等一次写链排空，不影响热路径（emit 仍
+fire-and-forget，落盘失败仍只吞掉不崩）；时序保证：`emit` 内
+`_persistEvent` 同步执行到第一个 await，即 `appendEvent` 已同步把写挂
+上 `_writeChain`，因此 dispose 里“先 emit shutdown、再 flush”能保证
+shutdown 事件本身也被排空。`writeConfig` 不是竞态源（`_persistConfig`
+内已 await），本轮不动。
+
+### 24.3 验证（主 agent 跑；数字以实测为准）
+
+- 扩展已存在的 `check_kernel_guard_round12_r28.dart`（本地，不进补丁）：
+  新增 §8：kernel 声明提到 try 外；finally 内先 `await kernel.dispose()`，
+  再断言 `${tmp}/kernel_events.jsonl` 存在且末行 topic 为
+  `kernel.shutdown`（证明 flush 真把关机事件写盘了），再删目录、断言
+  目录不存在。既有 46 断言零改动。**实测：50 passed / 0 failed。**
+  旧树预跑（同一脚本重指 `bd8c00b3` 树）：**49 passed / 1 failed**，失败
+  恰为 §8“末行是 kernel.shutdown”（实际为 `kernel.dependencies_verified`），
+  且跑完留下一个残留目录 `/tmp/tga_round12_guard_WKAUVP`——旧行为的竞态
+  当场复现，§8 的检测能力得证。
+- 另修 1 处本地检查脚本过期期望（不进补丁）：cosmo 新提交删了
+  `sidebar.liquidGlass` 入口，`check_sandbox_audit_backends_round18_r28.dart`
+  §6 的 34 条映射期望改为 33 条并删该入口断言，否则全量 sweep 误报。
+  **实测：212 passed / 0 failed。**
+- 10 次循环跑：每次跑完断言 `/tmp/tga_round12_guard_*` 无残留（竞态偶发，
+  单次通过不证明根治）。**实测：10 次全部 50/0，残留目录 0 个。**
+- round21/22/23/24/25/26/27 脚本副本（重指新树）：**92/91/43/27/26/43/43
+  全过**（round21 快照 92、round22 回滚 91、round23 marker 43、round24
+  marker/SSH/快照 43/27/92、round25 marker/SSH/grantKey/回滚/快照
+  43/27/26/91/92、round26 PLY 二进制 43、round27 技能保存 43；另 round13
+  守卫 110/0、round18 脏态 98/0）。附注：round23 脚本原为 42 项断言，
+  基线记录误写为 43；本轮 §2 修正后为 43 项（新增 1 项 SSH 委托断言），
+  旧树原版实测确为 42/0，见运行记录。
+- 6 个本地 `_FailingWritePersistence`（round21/22/24/25 快照、round22/25
+  回滚、round18 脏态）须补 `flush() => _inner.flush()` 才能通过编译：
+  抽象类加方法后，本地 fake 实现不补会编译失败；这是预期内的连带改动，
+  只在本地脚本里，仓内 `frontend/test/` 无第三个实现，`flutter analyze`
+  不受影响。
+- pytest 全套：**269 passed / 8 skipped**，rc=0，与基线持平。
+- `flutter analyze` 全量：**0 issues**。
+- conformance：本地版 **53 passed / 0 failed**；远程版 28 passed / 2 failed
+  （2 条已知过时断言，与基线一致）。
+- 全量 VM 回归 sweep（31 脚本，均重指新树）：**全部 rc=0，OVERALL fail=0**。
+
+### 24.4 仍然保留的诚实边界与已知局限
+
+1. 未编译、未真机运行（同往轮）；`flutter analyze` + pytest + 全量 sweep
+   由本轮跑过（见 24.3）。
+2. 生产关机路径（`embedded_backend.dart:9296`）的 flush 未在真机上实跑；
+   Windows 上“删打开文件失败”的语义与 Linux 不同，本修复不验证 Windows。
+3. flush 只保证已入链的写落盘：进程被强杀时仍可能丢事件；`readEvents()`
+   的排空语义是既有行为，本轮不改。
+4. 本轮无需 cosmo 同步测试文件：既有断言零改动，新增 §8 只在本地
+   r28 脚本里；round25 遗留（远程 `workspace_mapping_test.dart` host 形
+   断言）与 round26 遗留（2 个 PLY 二进制用例在本地 `model3d_test.dart`
+   里）原样延续。
+5. 次选方向：MemoryStore 按 round27 方案 A 纳入 provider 写（须先拍板隐私
+   决策：0600 私有文件 → 工作区可见文件 + 保存可能过 `workspace.write`
+   审批）；Rakazo #9 Super agent 管其他 agent（唯一完全未做，须先做设计
+   审计）；③ Windows 阶段 2；⑤ 方案 B（触发条件仍未满足时不做）。

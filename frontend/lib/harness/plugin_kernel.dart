@@ -35,11 +35,14 @@ import 'package:tangram/harness/plugin_tier.dart';
 // ---------------------------------------------------------------------------
 
 /// 内核持久化契约。事件流只追加；配置整体原子替换。
+/// flush()：排空已入队的待写事件（dispose/关机时调用，保证已 emit 的
+/// 事件在 dispose 返回前全部落盘；写盘失败仍按 append 语义吞掉，不抛）。
 abstract class KernelPersistence {
   Future<void> appendEvent(Map<String, dynamic> event);
   Future<List<Map<String, dynamic>>> readEvents();
   Future<void> writeConfig(Map<String, dynamic> config);
   Future<Map<String, dynamic>> readConfig();
+  Future<void> flush();
 }
 
 /// 基于真实磁盘的实现：events.jsonl 逐行追加，config.json 临时文件+改名。
@@ -69,6 +72,15 @@ class FileKernelPersistence implements KernelPersistence {
       // readEvents 只回放真正写成功的行。
     });
     return _writeChain;
+  }
+
+  @override
+  Future<void> flush() async {
+    // _writeChain 自带 catchError 自愈，await 不会抛；等它排空即等所有
+    // 已入链的 append 写完。emit 是 fire-and-forget，但 emit 同步执行到
+    // appendEvent 的链挂接处才返回，因此 dispose 里先 emit shutdown 再
+    // flush，shutdown 本身也被排空。
+    await _writeChain;
   }
 
   @override
@@ -125,6 +137,11 @@ class MemoryKernelPersistence implements KernelPersistence {
   @override
   Future<List<Map<String, dynamic>>> readEvents() async =>
       _events.map((Map<String, dynamic> e) => Map<String, dynamic>.from(e)).toList();
+
+  @override
+  Future<void> flush() async {
+    // 内存实现无待写队列：appendEvent 同步入队，flush 为空操作。
+  }
 
   @override
   Future<void> writeConfig(Map<String, dynamic> config) async {
@@ -2882,10 +2899,14 @@ class PluginKernel {
   }
 
   /// 卸载全部插件（进程退出时调用；不动后端热流控制器）。
+  /// 关机语义：shutdown 事件 emit 后排空写盘链再返回——否则 dispose
+  /// 返回后调用方删数据目录时，迟到的写会把目录重建出来（round28 前
+  /// 的 kernel_guard_round12 残留目录竞态）；生产关机路径同样会丢尾部事件。
   Future<void> dispose() async {
     for (final String id in List<String>.of(_nodes.keys)) {
       await unmount(id, reason: 'dispose');
     }
     emit('kernel.shutdown', 'kernel', <String, dynamic>{'mounted': 0});
+    await persistence.flush();
   }
 }
