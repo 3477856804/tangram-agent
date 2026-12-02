@@ -573,6 +573,10 @@ class EmbeddedBackend implements QqShellRunner {
     writeJson: (String file, Object? value) => store.writeJson(file, value),
     writable: () => store.writable,
     dataDir: () => store.root.path,
+    // round27：录制 skill 库经 provider 写（sandboxWrite）+ 工作区宿主
+    // 目录（sandboxDir）；接线只加这两行，registry 已在 :179 构造。
+    sandboxWrite: (String g, String c) => registry.writeFile(g, c),
+    sandboxDir: () => store.sub('sandbox').path,
     // 页面清单：插件内核与 Super Agent 是内置核心，不暴露操作页，
     // 因此这里不再列出 plugins / kernel / super_agent。
     uiPages: () => const <String>[

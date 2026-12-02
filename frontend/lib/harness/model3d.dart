@@ -392,7 +392,7 @@ class Mesh3D {
       }
     }
     if (!ascii) {
-      throw const MeshFormatException('PLY 仅支持 ASCII 格式（binary 暂未实现）');
+      throw const MeshFormatException('PLY 文本解析仅支持 ASCII 格式，二进制 PLY 请走 fromPlyBytes（parseBytes）');
     }
     if (headerEnd < 0 || vertexCount <= 0) {
       throw const MeshFormatException('PLY 头不完整：缺少 end_header 或 vertex 元素');
