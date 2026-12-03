@@ -193,10 +193,13 @@ class AgentRegistry {
       agentId == superAgentId && _agents[agentId]?.isSuper == true;
 
   /// Super agent 的受限管理工具集名。子 agent 调用 [toolsFor] 拿到的
-  /// 是空列表——子 agent 没有任何管理工具。
+  /// 是空列表——子 agent 没有任何管理工具。round29：补齐 registerAgent /
+  /// unregisterAgent——此前工具集漏了这两项，且后端路由上也不可达。
   static const List<String> managementTools = <String>[
     'listAgents',
     'groupAgents',
+    'registerAgent',
+    'unregisterAgent',
     'updateInstruction',
     'updateModel',
     'scheduleRoutine',
@@ -290,7 +293,8 @@ class AgentRegistry {
 }
 
 /// Super agent 的受限管理工具集：listAgents / groupAgents /
-/// updateInstruction / updateModel / scheduleRoutine。
+/// registerAgent / unregisterAgent / updateInstruction / updateModel /
+/// scheduleRoutine。
 ///
 /// 硬边界全部在此 enforced，不依赖调用方自觉：
 ///  * 非 super agent 调用任何管理方法都返回无管理权错误；

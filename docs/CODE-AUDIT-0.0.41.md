@@ -1389,3 +1389,90 @@ shutdown 事件本身也被排空。`writeConfig` 不是竞态源（`_persistCon
    决策：0600 私有文件 → 工作区可见文件 + 保存可能过 `workspace.write`
    审批）；Rakazo #9 Super agent 管其他 agent（唯一完全未做，须先做设计
    审计）；③ Windows 阶段 2；⑤ 方案 B（触发条件仍未满足时不做）。
+
+## 25. round29：Rakazo #9 补完第一步——agent 注册表持久化 + 注册/注销路由打通
+
+基线 `647cb2a0ef10`（round28 终点，cosmo 2026-12-03 05:13 合并
+round28-push）：HEAD 未变，cosmo 无新提交，无需融合。完整设计审计见
+运行记录（`round29_super_agent_design_draft.md`，306 行）。
+
+### 25.1 前提纠正：#9 不是“唯一完全未做”
+
+round28 记录称 #9 是“唯一完全未做”，本轮实测证伪：**#9 的核心机制已
+在 round-11 落地**——`frontend/lib/harness/agent_manager.dart`（628
+行，头注释自述即 Rakazo #9）已有 `AgentRegistry`（注册/注销/列出/分组/
+管理权证明）、受限工具集（`listAgents`/`groupAgents`/`updateInstruction`/
+`updateModel`/`scheduleRoutine`）、改指令审批 + 乐观锁 + 密钥扫描，并有
+7 个 Dart 测试与 `embedded_backend.dart:687-703, 732-776, 1524` 的真实
+接线。真正缺失的是把机制闭环的四层接线：① 注册表无持久化、重启即失；
+② 注册/注销路由根本不存在，`registerAgent`/`unregisterAgent` 不可达；
+③ Super agent 自身无法调用这些管理工具（`super_agent.dart` 中
+`version`/`registry`/`manage`/`approval`/`AgentManager` 均为 0 处引用）；
+④ 指令/模型配置存在双源头（`AgentManager` 注册表 vs `AgentsStore` 的
+`agents.json`），用户侧改动完全绕过审批、版本与审计。本轮做第 ①②
+步；③④ 按设计文档分阶段做，④ 的双源头方案（A：`AgentsStore` 为唯一
+事实源、注册表为投影；B：注册表独立持久化、定期对账）须用户拍板。
+
+### 25.2 改动（2 源码文件 + 本节；无新增操作页面）
+
+| 文件 | 改动 |
+|---|---|
+| `frontend/lib/harness/embedded_backend.dart` | ① 启动时恢复注册表：`_bootKernel` 构造 `_agentManager` 后 `await _restoreAgentRegistry()`；读 `agents_registry.json`（`HarnessStore.readJson`，缺失/损坏按空处理），`loadJson` 后若 super 自身不在表内则重登记一次（`loadJson` 会先清表，旧文件/手改文件下管理权不可无主）；② 管理写成功后落盘：`_persistAgentRegistry()` 全量 `toJson` 写回同一文件（`store.writeJson` 的 tmp+rename 原子写；写盘失败只记 `TGA_AGENT_REGISTRY_PERSIST_FAIL` 日志、不抛异常、不阻断已成功的管理调用，与 `ApprovalGate._writeJson` 同规则）；③ `_onAgentManager` 补 `register`/`unregister` 两个 case；`update_instruction`/`update_model` 成功（`ok == true`）后同样落盘，needs_approval/冲突/拒绝均未改表、不写盘；`schedule_routine` 不改注册表，不落盘 |
+| `frontend/lib/harness/agent_manager.dart` | `AgentRegistry.managementTools` 补 `registerAgent`/`unregisterAgent`（由 5 项增至 7 项；此前工具集漏了这两项，且后端路由上也不可达）。`toolsFor` 仍只对 super 返回全集，子 agent 仍为空集；round11 测试（`toolsFor(superId) == managementTools`）不受影响 |
+| 本节 | 前提纠正、改动、验证、诚实边界 |
+
+等价性与影响面：注册表是小 N 单文件（个人设备个位数到两位数 agent），
+全量写回足够；恢复是逐字还原落盘记录，不再过密钥扫描——与
+`AgentsStore` 的 `agents.json` 同信任模型（写入侧已由
+`registerAgent`/`updateInstruction` 的 `SecretScanner` 把关；落盘文件
+含指令正文，与 `agents.json` 含 `systemPrompt` 同级敏感度，不额外进
+工作区、只存应用私有目录）。`loadJson`/`toJson` 已存在，本轮只接线，
+不改其语义；`AgentManager` 构造即登记 super 自身的行为不变；`caller`
+仍写死为 `'super'`（设计文档 §2.2：阶段一先不动此硬编码，待调用链
+闭环后再改为可验证的调用身份）。启动时多一次读盘（文件不存在即空），
+管理写成功后多一次全量写盘，不影响热路径。
+
+### 25.3 验证（主 agent 跑；数字以实测为准）
+
+- 新脚本 `check_agent_registry_persist_round29.dart`（本地，不进补丁，
+  64 断言）：注册 2 子 agent → 落盘 → 重建注册表内容全等（指令正文、
+  版本、分组、管理权）；审批改指令（先 needs_approval、批准后同一版本
+  重试写入、版本 +1、旧版本报冲突且不产生新待审批）→ 落盘重建后仍为
+  新指令 v2；改模型 → 落盘重建后仍为新模型；注销 → 落盘重建后仍不在；
+  管理权/工具集（super 7 项、子 agent 空集、子 agent 注册被拒）、密钥
+  扫描（`sk-` 指令拒绝、审计只记元数据）、列表摘要不含指令正文；恢复
+  守卫（`loadJson([])` 后 super 暂失、守卫重登记恢复管理权；坏条目空 id
+  被跳过）；静态断言 17 项（恢复/落盘方法、路由 case、写盘后落盘、未
+  新增操作页面）。**实测：64 passed / 0 failed。**
+- 另修 1 处本地检查脚本过期期望（不进补丁）：round11 脚本断言 super 有
+  5 个管理工具，本轮补齐后为 7 项，期望改为 7。**实测：64 passed /
+  0 failed。**
+- round21/22/23/24/25/26/27 脚本副本（重指新树）：**92/91/43/27/26/43/43
+  全过**；round13 守卫 110/0、round18 脏态 98/0、round18 后端 212/0、
+  round12 guard 50/0（含 §8）。
+- pytest 全套：**269 passed / 8 skipped**，rc=0，与基线持平。
+- `flutter analyze` 全量：**0 issues**。
+- conformance：本地版 **53 passed / 0 failed**；远程版 28 passed / 2 failed
+  （2 条已知过时断言，与基线一致）。
+- 全量 VM 回归 sweep（31 脚本，均重指新树）：**全部 rc=0，OVERALL fail=0**。
+
+### 25.4 仍然保留的诚实边界与已知局限
+
+1. 未编译、未真机运行（同往轮）；`flutter analyze` + pytest + 全量 sweep
+   由本轮跑过（见 25.3）。
+2. 本轮只打通注册表持久化与注册/注销路由：Super agent 仍无法直接调用
+   管理工具（`super_agent.dart` 的 `handle()` 尚无 `agent_manage` 分支），
+   调用仍经 `_onAgentManager` 路由且 caller 写死为 `'super'`；双源头
+   （`AgentsStore` vs 注册表）仍未统一，用户在 agent 页面改指令仍绕过
+   审批与版本——均按设计文档第二、三阶段做。
+3. 仍需用户拍板的决策（设计文档 §4，全 6 项）：双源头方案 A/B；改模型/
+   排例程的默认审批档（Ask 还是 Deny）；Super agent 能否改自身指令
+   （现状禁止，建议保持）；`owner == 'user'` 的 agent 被改时审批人是否可
+   委托；三方密钥规则是否抽公共真源并动 `im/audit.py`；`kind` 取值表与
+   外部 agent 是否允许注册。
+4. round25 遗留（远程 `workspace_mapping_test.dart` host 形断言）与
+   round26 遗留（2 个 PLY 二进制用例在本地 `model3d_test.dart` 里）原样
+   延续，仍待 cosmo 同步；本轮不动这两个测试文件。
+5. 次选方向：MemoryStore 按 round27 方案 A 纳入 provider 写（须先拍板隐私
+   决策）；Rakazo #9 第二阶段（审批卡补 diff + 指令历史版本文件 + 改模型/
+   排例程纳入审批）；③ Windows 阶段 2；⑤ 方案 B（触发条件仍未满足时不做）。

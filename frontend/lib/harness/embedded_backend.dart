@@ -703,6 +703,9 @@ class EmbeddedBackend implements QqShellRunner {
       scheduler: _RoutineSchedulerAdapter(routines),
       superAgentId: 'super',
     );
+    // round29：启动时恢复上次落盘的 agent 注册表（#9 补完第一步；此前
+    // 注册表纯内存，重启即失，listAgents 永远只剩 super 自身）。
+    await _restoreAgentRegistry();
     StartupTimeline.global.mark('kernel.ready', background: true);
   }
 
@@ -728,6 +731,62 @@ class EmbeddedBackend implements QqShellRunner {
     return await sa.handle(_action(p, 'describe'), p);
   }
 
+  /// round29：agent 注册表落盘文件（与 memory_layers.json 同一 Store 根
+  /// 目录；单文件原子写，见 HarnessStore.writeJson 的 tmp+rename）。
+  static const String _agentRegistryFile = 'agents_registry.json';
+
+  /// round29：启动时从落盘文件恢复 agent 注册表。文件缺失/损坏按空处理
+  /// （HarnessStore.readJson 的 fallback 语义）；恢复后若 super 自身
+  /// 不在表内（旧文件或手改文件），重新登记一次，避免管理权无主。
+  /// 注意：恢复是逐字还原落盘记录，不再过密钥扫描——与 AgentsStore 的
+  /// agents.json 同信任模型（写入侧已由 registerAgent/updateInstruction
+  /// 的 SecretScanner 把关）。
+  Future<void> _restoreAgentRegistry() async {
+    final AgentManager? m = _agentManager;
+    if (m == null) return;
+    final Map<String, dynamic> raw =
+        await store.readJson(_agentRegistryFile);
+    final dynamic list = raw['agents'];
+    if (list is List) {
+      m.registry.loadJson(
+        list
+            .whereType<Map>()
+            .map((Map<dynamic, dynamic> e) => e.map(
+                  (dynamic k, dynamic v) => MapEntry(k.toString(), v),
+                ))
+            .toList(),
+      );
+    }
+    if (!m.registry.contains(m.superAgentId)) {
+      m.registry.register(
+        SubAgentRecord(
+          id: m.superAgentId,
+          name: m.superAgentName,
+          model: m.superAgentModel,
+          group: 'super',
+          isSuper: true,
+        ),
+        actorId: 'system',
+      );
+    }
+  }
+
+  /// round29：管理写操作成功后把注册表全量写回落盘文件。写盘失败只记
+  /// 日志、不抛异常、不阻断已经成功的管理调用（与 ApprovalGate._writeJson
+  /// 同规则；注册表是小 N 单文件，全量写回足够）。
+  Future<void> _persistAgentRegistry() async {
+    final AgentManager? m = _agentManager;
+    if (m == null) return;
+    try {
+      await store.writeJson(
+        _agentRegistryFile,
+        <String, dynamic>{'agents': m.registry.toJson()},
+      );
+    } on Object catch (e) {
+      debugPrint('TGA_AGENT_REGISTRY_PERSIST_FAIL: $e');
+    }
+  }
+
   /// Agent 管理控制域：管理工具只对 super agent 开放（caller 固定为 'super'）。
   Future<Map<String, dynamic>> _onAgentManager(Map<String, dynamic> p) async {
     await _ensureKernel();
@@ -741,8 +800,27 @@ class EmbeddedBackend implements QqShellRunner {
         return m.listAgents(caller);
       case 'groups':
         return m.groupAgents(caller);
+      // round29：注册/注销此前在路由上不可达（#9 补完第一步）；成功后
+      // 落盘注册表，重启不丢。
+      case 'register':
+        final Map<String, dynamic> registered = await m.registerAgent(
+          callerId: caller,
+          name: (p['name'] ?? '').toString(),
+          model: (p['model'] ?? '').toString(),
+          group: (p['group'] ?? 'default').toString(),
+          instruction: (p['instruction'] ?? '').toString(),
+        );
+        if (registered['ok'] == true) await _persistAgentRegistry();
+        return registered;
+      case 'unregister':
+        final Map<String, dynamic> unregistered = await m.unregisterAgent(
+          callerId: caller,
+          targetId: (p['target'] ?? '').toString(),
+        );
+        if (unregistered['ok'] == true) await _persistAgentRegistry();
+        return unregistered;
       case 'update_instruction':
-        return await m.updateInstruction(
+        final Map<String, dynamic> updated = await m.updateInstruction(
           callerId: caller,
           targetId: (p['target'] ?? '').toString(),
           newInstruction: (p['instruction'] ?? '').toString(),
@@ -750,12 +828,19 @@ class EmbeddedBackend implements QqShellRunner {
               ? (p['expected_version'] as num).toInt()
               : -1,
         );
+        // round29：改指令成功改写了注册表记录（指令正文 + 版本 +1），
+        // 同样落盘；needs_approval / 冲突 / 拒绝均未改表，不写盘。
+        if (updated['ok'] == true) await _persistAgentRegistry();
+        return updated;
       case 'update_model':
-        return await m.updateModel(
+        final Map<String, dynamic> modelUpdated = await m.updateModel(
           callerId: caller,
           targetId: (p['target'] ?? '').toString(),
           model: (p['model'] ?? '').toString(),
         );
+        // round29：改模型成功改写了注册表记录，同样落盘。
+        if (modelUpdated['ok'] == true) await _persistAgentRegistry();
+        return modelUpdated;
       case 'schedule_routine':
         return await m.scheduleRoutine(
           callerId: caller,
