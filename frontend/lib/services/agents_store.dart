@@ -7,6 +7,9 @@ import 'package:path_provider/path_provider.dart';
 ///
 /// 所有字段都真实持久化在 agents.json；旧版只有
 /// id/name/description/systemPrompt/enabled，缺失字段在 [fromJson] 中回退默认。
+/// round30 增 instructionVersion / modelVersion / owner / kind（只做字段
+/// 准备，不加任何同步/投影/审批代码——双源头方案仍待用户拍板，见设计文档
+/// §2.6/§3 阶段一；SubAgentRecord 侧的对应字段见 agent_manager.dart）。
 class TgaAgent {
   TgaAgent({
     required this.id,
@@ -22,12 +25,18 @@ class TgaAgent {
     String? modelId,
     String memoryScope = 'isolated',
     this.updatedAt = 0,
+    this.instructionVersion = 1,
+    this.modelVersion = 1,
+    String? owner,
+    String? kind,
   })  : role = normalizeRole(role),
         knowledgeIds = normalizeKnowledgeIds(knowledgeIds),
         permissions = permissions ?? defaultPermissions(),
         maxSteps = clampMaxSteps(maxSteps),
         modelId = normalizeModelId(modelId),
-        memoryScope = normalizeMemoryScope(memoryScope);
+        memoryScope = normalizeMemoryScope(memoryScope),
+        owner = normalizeOwner(owner),
+        kind = normalizeKind(kind);
 
   static const int defaultMaxSteps = 6;
   static const int minMaxSteps = 1;
@@ -70,6 +79,22 @@ class TgaAgent {
   /// 最近一次变更时间（毫秒时间戳），0 表示旧数据从未记录。
   final int updatedAt;
 
+  /// 指令版本号（round30 字段准备）：每次成功改指令 +1；旧数据缺失回退 1。
+  /// 与 `SubAgentRecord.instructionVersion`（agent_manager.dart）同义，
+  /// 但两者今天没有同步代码——双源头方案待用户拍板前，这里只存字段。
+  final int instructionVersion;
+
+  /// 模型版本号（round30 字段准备）：每次成功改模型 +1；旧数据缺失回退 1。
+  final int modelVersion;
+
+  /// 注册该 agent 的主体（round30 字段准备）：'user'（默认）/ 'super' /
+  /// 'system'；空串回退 'user'。只做字段准备，不决定管理权。
+  final String owner;
+
+  /// agent 种类（round30 字段准备）：'super' / 'worker'（默认）/ 'role' /
+  /// 'external'；不在集合内回退 'worker'。只做字段准备。
+  final String kind;
+
   // ------------------------------------------------------------------
   // 默认值 / 归一化 / 校验
   // ------------------------------------------------------------------
@@ -99,6 +124,21 @@ class TgaAgent {
 
   static String normalizeMemoryScope(String value) =>
       value == scopeShared ? scopeShared : scopeIsolated;
+
+  /// owner 归一化：空串回退 'user'（注册主体缺省即用户）。
+  static String normalizeOwner(String? value) {
+    final String v = (value ?? '').trim();
+    return v.isEmpty ? 'user' : v;
+  }
+
+  /// kind 的取值集合（round30 字段准备）：super / worker / role / external。
+  static const Set<String> kinds = <String>{'super', 'worker', 'role', 'external'};
+
+  /// kind 归一化：不在集合内回退 'worker'。
+  static String normalizeKind(String? value) {
+    final String v = (value ?? '').trim();
+    return kinds.contains(v) ? v : 'worker';
+  }
 
   static List<String> normalizeKnowledgeIds(List<String>? raw) {
     if (raw == null) return <String>[];
@@ -259,6 +299,10 @@ class TgaAgent {
         'modelId': modelId,
         'memoryScope': memoryScope,
         'updatedAt': updatedAt,
+        'instructionVersion': instructionVersion,
+        'modelVersion': modelVersion,
+        'owner': owner,
+        'kind': kind,
       };
 
   factory TgaAgent.fromJson(Map<String, dynamic> m) {
@@ -278,6 +322,14 @@ class TgaAgent {
     final int updated = rawUpdated is num
         ? rawUpdated.toInt()
         : int.tryParse('${rawUpdated ?? ''}') ?? 0;
+    final dynamic rawInstructionVersion = m['instructionVersion'];
+    final int instructionVersion = rawInstructionVersion is num
+        ? rawInstructionVersion.toInt()
+        : int.tryParse('${rawInstructionVersion ?? ''}') ?? 1;
+    final dynamic rawModelVersion = m['modelVersion'];
+    final int modelVersion = rawModelVersion is num
+        ? rawModelVersion.toInt()
+        : int.tryParse('${rawModelVersion ?? ''}') ?? 1;
     return TgaAgent(
       id: (m['id'] ?? '').toString(),
       name: (m['name'] ?? '').toString(),
@@ -292,6 +344,10 @@ class TgaAgent {
       modelId: m['modelId']?.toString(),
       memoryScope: (m['memoryScope'] ?? scopeIsolated).toString(),
       updatedAt: updated,
+      instructionVersion: instructionVersion,
+      modelVersion: modelVersion,
+      owner: m['owner']?.toString(),
+      kind: m['kind']?.toString(),
     );
   }
 
@@ -311,6 +367,10 @@ class TgaAgent {
     Object? modelId = _unset,
     String? memoryScope,
     int? updatedAt,
+    int? instructionVersion,
+    int? modelVersion,
+    String? owner,
+    String? kind,
   }) =>
       TgaAgent(
         id: id ?? this.id,
@@ -326,6 +386,10 @@ class TgaAgent {
         modelId: identical(modelId, _unset) ? this.modelId : modelId as String?,
         memoryScope: memoryScope ?? this.memoryScope,
         updatedAt: updatedAt ?? this.updatedAt,
+        instructionVersion: instructionVersion ?? this.instructionVersion,
+        modelVersion: modelVersion ?? this.modelVersion,
+        owner: owner ?? this.owner,
+        kind: kind ?? this.kind,
       );
 }
 

@@ -33,6 +33,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:tangram/harness/secret_patterns.dart';
 
 /// 一条审计事件。`ts` 为 Unix 秒（带小数，保留毫秒/微秒精度）。
 ///
@@ -115,31 +116,15 @@ class AuditEvent {
 }
 
 /// 密钥脱敏：只替换敏感**值**，其余文本原样保留。
+///
+/// 规则以 `secret_patterns.dart` 为唯一真源（见 [redactSecrets]）：
+/// 认证头、敏感键值、裸令牌前缀、PEM 私钥块/头都会被脱敏。
+/// 本类只保留旧名入口，是共享脱敏的一层薄包装。
+/// round30 行为变化（预期内的修复）：裸 `sk-…` / `ghp_…` 令牌与 PEM
+/// 私钥块今后也会被脱敏（此前只脱前 2 类）；旧用例的期望不变，见
+/// `security_policy_test.dart` 的 SecretRedactor 分组。
 abstract final class SecretRedactor {
-  /// `Authorization: Bearer xxx` / `Basic xxx` 这类认证头整体脱敏。
-  static final RegExp _authScheme = RegExp(
-    r'\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=\-]+',
-    caseSensitive: false,
-  );
-
-  /// `key=value` / `"key": "value"` 形式的敏感键值。
-  /// 值不能是 Bearer/Basic，交给上一条规则处理，避免只吃掉方案名。
-  static final RegExp _secretKeyValue = RegExp(
-    r'''(?<![A-Za-z0-9_])(api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|passwd|pwd|secret|client[_-]?secret|authorization)(["']?\s*[:=]\s*["']?)(?!Bearer\b|Basic\b)([^"'\s,;&}\]]+)''',
-    caseSensitive: false,
-  );
-
-  static String redact(String input) {
-    if (input.isEmpty) return input;
-    final String withoutSchemes = input.replaceAllMapped(
-      _authScheme,
-      (Match m) => '${m[1]} ***',
-    );
-    return withoutSchemes.replaceAllMapped(
-      _secretKeyValue,
-      (Match m) => '${m[1]}${m[2]}***',
-    );
-  }
+  static String redact(String input) => redactSecrets(input);
 }
 
 /// 审计日志门面：追加、查询、统计、导入导出。

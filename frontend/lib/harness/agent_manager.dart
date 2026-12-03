@@ -11,8 +11,9 @@
 ///    同一指令版本只放行一次），拒绝则不改；
 ///  * 指令编辑带版本号乐观锁：版本号不匹配拒绝写入并返回明确错误；
 ///  * 绝不碰密钥：指令 / 参数中出现疑似密钥内容时拒绝并只记审计元数据
-///    （目标、版本、长度、命中模式名），绝不记内容本身；脱敏规则与
-///    `audit_log.dart` 的 SecretRedactor / `im/audit.py` 同源。
+///    （目标、版本、长度、命中模式名），绝不记内容本身；密钥模式以
+///    `secret_patterns.dart` 为 Dart 侧唯一真源（`im/audit.py` 仍为
+///    独立实现，见 CODE-AUDIT §26 的三方 diff 结论）。
 ///
 /// 纯 Dart，不依赖 Flutter，便于独立回归测试与 Dart VM 断言。
 /// 本文件不直接依赖 `AuditLog` / `RoutineStore`，而是通过注入的
@@ -24,6 +25,9 @@ import 'dart:math';
 
 // ignore: avoid_relative_lib_imports
 import 'approval_gate.dart';
+
+// ignore: avoid_relative_lib_imports
+import 'secret_patterns.dart';
 
 /// 子 agent 状态。
 enum SubAgentStatus { active, paused, stopped }
@@ -112,27 +116,20 @@ class SecretScanResult {
   final String pattern;
 }
 
-/// 疑似密钥扫描器：与项目内 `audit_log.dart` 的 SecretRedactor /
-/// `im/audit.py` 的 SecretRedactor 同规则（只替换敏感值），另加常见
-/// 令牌前缀与 PEM 私钥头——命中即拒绝写入，绝不把原文记进审计。
+/// 疑似密钥扫描器：4 个模式全部引用 `secret_patterns.dart` 的共享真源
+/// （[SecretPatterns]；`audit_log.dart` 的 SecretRedactor 经
+/// [redactSecrets] 用同一份模式脱敏，判定与脱敏不再各自为政）。
+/// 命中即拒绝写入，绝不把原文记进审计。
 abstract final class SecretScanner {
-  static final RegExp _authScheme = RegExp(
-    r'\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=\-]+',
-    caseSensitive: false,
-  );
+  /// 4 个模式的文本只在真源里定义；这里只做引用，不得在这里改动
+  /// （改判定边界只改真源一处）。
+  static final RegExp _authScheme = SecretPatterns.authScheme;
 
-  static final RegExp _secretKeyValue = RegExp(
-    r'''(?<![A-Za-z0-9_])(api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|passwd|pwd|secret|client[_-]?secret|authorization)(["']?\s*[:=]\s*["']?)(?!Bearer\b|Basic\b)([^"'\s,;&}\]]+)''',
-    caseSensitive: false,
-  );
+  static final RegExp _secretKeyValue = SecretPatterns.secretKeyValue;
 
-  static final RegExp _tokenPrefix = RegExp(
-    r'\b(sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}|gho_[A-Za-z0-9]{8,}|xox[baprs]-[A-Za-z0-9\-]{8,})\b',
-  );
+  static final RegExp _tokenPrefix = SecretPatterns.tokenPrefix;
 
-  static final RegExp _privateKeyHeader = RegExp(
-    r'-----BEGIN (?:[A-Z ]*)PRIVATE KEY-----',
-  );
+  static final RegExp _privateKeyHeader = SecretPatterns.privateKeyHeader;
 
   /// 扫描 [text]；命中返回 (true, 模式名)，未命中返回 (false, '')。
   static SecretScanResult scan(String text) {
@@ -362,8 +359,11 @@ class AgentManager {
         actor: actor,
         detail: detail,
       );
-    } on Object {
-      // 审计失败不阻断管理动作本身（与项目内审计门面同规则）。
+    } on Object catch (e) {
+      // 审计失败不阻断管理动作本身（与项目内审计门面同规则），但要记
+      // 一条告警日志（照 approval_gate.dart 的 _writeJson 同款写法）。
+      // ignore: avoid_print
+      print('[agent_manager] 审计写入失败（已忽略，不阻断管理动作）：$e');
     }
   }
 

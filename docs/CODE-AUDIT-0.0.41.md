@@ -1476,3 +1476,111 @@ round28 记录称 #9 是“唯一完全未做”，本轮实测证伪：**#9 的
 5. 次选方向：MemoryStore 按 round27 方案 A 纳入 provider 写（须先拍板隐私
    决策）；Rakazo #9 第二阶段（审批卡补 diff + 指令历史版本文件 + 改模型/
    排例程纳入审批）；③ Windows 阶段 2；⑤ 方案 B（触发条件仍未满足时不做）。
+
+## 26. round30：审批卡过期 + 密钥规则统一真源 + 注册表字段准备（阶段一余项）
+
+### 26.1 三方 diff 结论（实测，实施前以三处源码为准）
+
+| 实现 | 位置 | 模式 / 规则 | 用途 |
+|---|---|---|---|
+| `SecretScanner` | `frontend/lib/harness/agent_manager.dart:118-160` | 4 模式：`authScheme`（Bearer/Basic 认证头）、`secretKeyValue`（敏感键值）、`tokenPrefix`（`sk-`/`ghp_`/`gho_`/`xox…`）、`privateKeyHeader`（PEM 私钥头） | 写入侧拒写，命中即拒 |
+| `SecretRedactor`（Dart） | `frontend/lib/harness/audit_log.dart:118-135` | 2 模式：`_authScheme`、`_secretKeyValue`，与前者**逐字相同**；无 token 前缀、无私钥规则 | 落盘侧脱敏 |
+| `SecretRedactor`（Python） | `im/audit.py:137-162` | 2 模式：`_auth_scheme`、`_secret_key_value`，与 Dart 前 2 个逐字相同（Python 语法）；无 token 前缀、无私钥规则 | Python 侧落盘脱敏 |
+| `MemorySecretRedactor` | `frontend/lib/harness/memory_store.dart:125-164` | 3 模式：前 2 个逐字相同 + `_bareToken`（`sk-`/`ghp_`/`gho_`/`xox…`/`AKIA…`/`glpat-`，阈值与 Scanner 不同，如 `ghp_` 须 20 字符）；但 `redact` 只用前 2 个，`_bareToken` 只用于 `containsSecret` | 记忆级检测（拒存） |
+| `SkillSecretScanner` | `frontend/lib/harness/skill_recorder.dart:96-210` | 7 条目的性规则：`_authScheme`（变体：值 ≥8 字符）、`_secretKeyValue`（同文）、`_sensitiveKeyName`（参数名本身敏感）、`_tokenPrefix`（更宽：`sk-proj-`、`ghu_`/`ghs_`/`ghr_`、`github_pat_`、`AKIA`、`glpat-`、`hf_`、`dapi`、PEM 头）、`_jwt`、`_urlCredentials`、`_highEntropy`（≥32 字符高熵串）；另有目的性脱敏 `redactForAudit`（200 字截断 + 全段占位兜底） | 技能录制判定（拒录） |
+
+结论：`SecretScanner` 4 模式 ⊃ Dart `SecretRedactor` 2 模式 ＝ Python 2
+模式；`MemorySecretRedactor` 3 模式但 `redact` 只用 2 个、另有
+`_bareToken` 只用于 `containsSecret`；`SkillSecretScanner` 7 条目的性
+规则。本轮只统一 Dart 侧（`secret_patterns.dart`）；Python、Memory、
+Skill 三处不动（原因见 26.4）。
+
+### 26.2 改动（6 个进补丁文件）
+
+| 文件 | 改动 |
+|---|---|
+| `frontend/lib/harness/secret_patterns.dart`（新文件，纯规则表，无 UI） | `SecretScanner` 的 4 个正则逐字照搬为共享真源，另加 `privateKeyBlock`（PEM 整块，dotAll，仅脱敏用）；提供 `redactSecrets`，顺序固定：① PEM 整块 → `***`（先做，防止块内 base64 行被后两条规则误伤）；② authScheme → `${m[1]} ***`；③ secretKeyValue → `${m[1]}${m[2]}***`；④ tokenPrefix 全匹配 → `***`；⑤ 孤立的 PEM 头（无 END 块的截断头）→ `***`。空串原样返回。文件头注释写明：Dart 侧唯一真源；Python 侧仍独立；Memory/Skill 是目的性变体，暂不并入 |
+| `frontend/lib/harness/agent_manager.dart` | `SecretScanner` 的 4 个正则改为引用共享模式，`scan` 的判定顺序与返回的模式名（bearer_auth / secret_key_value / token_prefix / private_key）不变——行为零变化；头注释「同规则」表述改为指向唯一真源。`_audit` 的 `on Object` 静默吞错改为记一条告警日志再吞（照 `approval_gate.dart` 的 `_writeJson` 同款写法），不改审计语义、不阻断动作 |
+| `frontend/lib/harness/audit_log.dart` | `SecretRedactor.redact` 改为调用共享 `redactSecrets`。行为变化是预期内的修复：裸 `sk-…` / `ghp_…` / `xox…` 令牌与 PEM 私钥块今后也会被脱敏（此前只脱前 2 类）；`security_policy_test.dart` 的 SecretRedactor 分组旧期望仍成立 |
+| `frontend/lib/harness/approval_gate.dart` | `requestApproval` 创建条目时增 `expires_at`（`created_at + approvalTtlMs/1000.0`，10 分钟，与令牌 TTL 对齐）；新增 `_pruneExpired` helper（缺 `expires_at` 的旧条目按 `created_at + approvalTtlMs/1000.0` 推导过期时刻；照 `sandbox_takeover.dart`「每次读取先清过期」模式）；`requestApproval`、`listPending`、`resolveApproval` 三处读取后先清过期条目，删掉的落盘（`_save`）；`listPending` 改为走 `_guard` 并在有清理时 `_save`。`resolveApproval` 遇到已过期条目：从待审批移除、不发令牌，返回该条目副本并置 `status: 'expired'`、`resolved_at: now`、`resolved_by: 'system'`。调用方核查（本轮 grep 全仓库）：生产代码里 `resolveApproval` 只有测试调用，不存在把非 null 一律当作已批准处理的调用方；`listPending` 的生产调用方只有 `embedded_backend` 的待审批只读展示 |
+| `frontend/lib/services/agents_store.dart` | `TgaAgent` 增 4 个字段（只做字段准备，不加任何同步/投影/审批代码——双源头方案仍待用户拍板）：`instructionVersion`（int，默认 1）、`modelVersion`（int，默认 1）、`owner`（String，默认 `'user'`，空串回退 `'user'`）、`kind`（String，默认 `'worker'`，取值限定在 {'super','worker','role','external'}，不在集合内回退 `'worker'`）；构造器参数、toJson、fromJson（缺失回退默认）、copyWith 全部跟上；类头注释的字段清单已更新。行为零变化 |
+| 本节 | 三方 diff 结论、改动、验证、诚实边界 |
+
+未动（按任务要求）：`im/audit.py`、`MemorySecretRedactor`、
+`SkillSecretScanner`——只把 diff 结论记入本节与运行记录。
+
+### 26.3 验证（主 agent 跑；数字以实测为准）
+
+- 新脚本 `check_round30_secret_and_approval.dart`（本地，不进补丁，
+  68 断言）：SecretScanner 4 类模式各命中、模式名与旧行为一致、无密钥
+  文本不命中；SecretRedactor 旧用例全过（逐字取自
+  `security_policy_test.dart` 的 SecretRedactor 分组）、新增裸 sk- /
+  ghp_ / xox 令牌被脱为 `***` 且不留原文、PEM 整块整体被脱、截断的孤立
+  PEM 头被脱、含密钥的 JSON detail 脱敏后不含原文；ApprovalGate（临时
+  目录）：新条目 `expires_at = created_at + 600`、过期后 listPending 不
+  再返回且落盘文件已清理、resolveApproval 对过期条目回 `expired` 且不发
+  令牌（随后 consumeApproval 为 false）、未过期条目正常批准仍发令牌、
+  旧格式条目（无 `expires_at`）按 `created_at + 600` 推导过期；
+  TgaAgent：fromJson 缺失新字段回退默认、round-trip 保留新字段值、
+  copyWith 改单个字段不影响其他、旧格式 agents.json 读入默认 + 改字段
+  落盘重读保留；AgentManager 接线：改后扫描仍拒写裸 sk- 指令、审计写入
+  抛错不阻断注册（告警日志行实测出现）、审批卡带 `expires_at` 的完整改
+  指令流程；静态断言 10 项（真源接线、Python 未动、未新增操作页面）。
+  **实测：68 passed / 0 failed。**（TgaAgent 一节跑在真实
+  `agents_store.dart` 上；因真实 `path_provider` 牵出 dart:ui、plain
+  Dart VM 无法加载，运行用了测试桩 package config——只把
+  `path_provider` 指到一个仅暴露 `getApplicationDocumentsDirectory` 的
+  桩，脚本从不调用 `AgentsStore.instance()`，桩体从未被执行；其余包
+  全部解析到真实树与 pub 缓存。）
+- 既有测试（直接 `dart --packages=… test/xxx_test.dart` 运行；
+  `flutter test` 与 `dart test` 均被 llamadart arm64 原生库挡住）：
+  `approval_gate_test.dart` **7 passed**、`agent_manager_round11_test.dart`
+  **7 passed**、`pages_approval_test.dart` **6 passed**；
+  `memory_layers_round10_test.dart` **13 passed / 1 failed**——该失败为
+  改动前已存在的测试文件缺陷（见 26.4），改动前后输出逐字一致；
+  `security_policy_test.dart` import `flutter_test`（dart:ui），plain
+  Dart VM 编译不过，其 SecretRedactor 分组 6 条期望已逐字复核进新脚本
+  §2.1–§2.6，未改原文件。
+- round21/22/23/24/25/26/27 脚本副本（重指新树，sweep 内）与基线持平；
+  round13 守卫 110/0、round18 脏态 98/0、round18 后端 212/0、round12
+  guard 50/0（含 §8）。
+- pytest 全套：**269 passed / 8 skipped**，rc=0，与基线持平。
+- `flutter analyze` 全量：**0 issues**。
+- conformance：本地版 **53 passed / 0 failed**；远程版 28 passed / 2 failed
+  （2 条已知过时断言，与基线一致）。
+- 全量 VM 回归 sweep（31 脚本，均重指新树）：**全部 rc=0，OVERALL fail=0**。
+- 文件数核对：工作树无 `.git`（`git diff` 不适用），与种子树
+  `tangram-agent-647cb2a0` 逐文件 `diff -rq`（排除 `.dart_tool` 等生成
+  目录），恰为 6 个进补丁文件，无测试文件被改动。
+
+### 26.4 仍然保留的诚实边界与已知局限
+
+1. 未编译、未真机运行（同往轮）；`flutter analyze` + pytest + 全量 sweep
+   由本轮跑过（见 26.3）。
+2. `memory_layers_round10_test.dart` 的 1 个失败是改动前已存在的测试文件
+   缺陷：密钥拒绝测试在 6 次保存全部被拒后直接
+   `readAsString(memory_layers.json)`，而被拒的保存从不写文件，文件不存
+   在 → `PathNotFoundException`。`memory_store.dart` 本轮未动；改动前后
+   输出逐字一致（已 diff）；权威断言在
+   `check_memory_layers_round10_r12_r30.dart`（sweep 内，全过）。测试文件
+   按规则不改，留待后续轮次或 cosmo 修测试本身。
+3. Python 侧未动：`im/audit.py` 仍为独立 2 模式实现，裸令牌与 PEM 块仍可
+   原样进 Python 侧审计日志——待用户拍板是否对齐（设计文档 §4 第 5 项）。
+   `MemorySecretRedactor` 与 `SkillSecretScanner` 是目的性变体（记忆级
+   检测 / 技能录制判定，各有额外规则与不同阈值），暂不并入。
+4. 已知缺口（本轮实测发现，未改）：共享 `tokenPrefix` 的 `sk-` 分支不含
+   连字符（`[A-Za-z0-9]{8,}`），`sk-proj-…` 形令牌既不被 `SecretScanner`
+   拒绝、也不被 `redactSecrets` 脱敏；Memory 的 `_bareToken` 与 Skill 的
+   `tokenPrefix` 都含 `sk-proj-`。这是 `SecretScanner` 原有模式的既有行
+   为，本轮逐字照搬故原样保留；是否放宽模式须另走评审（放宽会扩大拒绝面）。
+5. 截断的孤立 PEM 头只脱头本身，残留的 base64 体行按任务定义保留（无 END
+   块时无法界定块边界）；完整 PEM 块整块脱净。
+6. 审批卡过期是惰性清理：过期条目在下一次读取（`requestApproval` /
+   `listPending` / `resolveApproval`）时才被清掉并落盘；两次读取之间，
+   落盘文件里仍可见已过期条目。令牌本身仍只存内存、重启失效。
+7. round25 遗留（远程 `workspace_mapping_test.dart` host 形断言）与
+   round26 遗留（2 个 PLY 二进制用例在本地 `model3d_test.dart` 里）原样
+   延续，仍待 cosmo 同步；本轮不动这两个测试文件。
+8. 仍需用户拍板的决策（设计文档 §4，全 6 项）原样延续；本轮只做了阶段一
+   余项中的字段准备，未做双源头统一、未做审批卡 diff、未做指令历史版本
+   文件、未给改模型/排例程加审批。

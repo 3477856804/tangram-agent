@@ -147,6 +147,26 @@ class ApprovalGate {
         .toList();
   }
 
+  /// 某条待审批的过期时刻（秒）：新条目自带 `expires_at`；缺该字段的
+  /// 旧条目按 `created_at + approvalTtlMs` 推导（与一次性令牌 TTL
+  /// 对齐，10 分钟）。
+  static double _expiresAtOf(Map<String, dynamic> p) {
+    if (p['expires_at'] is num) return (p['expires_at'] as num).toDouble();
+    final double created =
+        p['created_at'] is num ? (p['created_at'] as num).toDouble() : 0.0;
+    return created + approvalTtlMs / 1000.0;
+  }
+
+  /// 惰性过期：删掉 [pending] 里已到期的条目（照
+  /// `sandbox_takeover.dart`「每次读取先清过期」模式），返回删掉的条数。
+  /// 调用方在删掉条目后须落盘（[_save]）。
+  static int _pruneExpired(List<Map<String, dynamic>> pending, double now) {
+    final int before = pending.length;
+    pending.removeWhere(
+        (Map<String, dynamic> p) => _expiresAtOf(p) <= now);
+    return before - pending.length;
+  }
+
   Future<void> _save(
     Map<String, Map<String, Map<String, dynamic>>> levels,
     List<Map<String, dynamic>> pending,
@@ -234,6 +254,8 @@ class ApprovalGate {
     return _guard(() async {
       final Map<String, Map<String, Map<String, dynamic>>> all = _readLevels();
       final List<Map<String, dynamic>> pending = _readPending();
+      final double createdAt =
+          DateTime.now().millisecondsSinceEpoch / 1000.0;
       final Map<String, dynamic> entry = <String, dynamic>{
         'id': _newId(),
         'category': category,
@@ -241,9 +263,13 @@ class ApprovalGate {
         'subject': subject,
         'detail': detail.length > 500 ? detail.substring(0, 500) : detail,
         'actor': actor,
-        'created_at': DateTime.now().millisecondsSinceEpoch / 1000.0,
+        'created_at': createdAt,
+        // 待审批自带过期时刻：与一次性令牌 TTL 对齐（10 分钟），
+        // 照 sandbox_takeover.dart 的 expiresAt 模式。
+        'expires_at': createdAt + approvalTtlMs / 1000.0,
         'status': 'pending',
       };
+      _pruneExpired(pending, createdAt);
       pending.add(entry);
       final List<Map<String, dynamic>> kept = pending.length > 200
           ? pending.sublist(pending.length - 200)
@@ -253,14 +279,29 @@ class ApprovalGate {
     });
   }
 
-  /// 列出全部待审批（按创建时间升序）。
-  Future<List<Map<String, dynamic>>> listPending() async {
-    return _readPending();
+  /// 列出全部待审批（按创建时间升序）。读取时先清已过期条目
+  /// （照 `sandbox_takeover.dart` 的惰性过期模式）；清掉条目时落盘。
+  Future<List<Map<String, dynamic>>> listPending() {
+    return _guard(() async {
+      final Map<String, Map<String, Map<String, dynamic>>> all = _readLevels();
+      final List<Map<String, dynamic>> pending = _readPending();
+      final double now = DateTime.now().millisecondsSinceEpoch / 1000.0;
+      if (_pruneExpired(pending, now) > 0) {
+        await _save(all, pending);
+      }
+      return pending;
+    });
   }
 
   /// 处理一条待审批：allow 为真时记一枚一次性批准（10 分钟内、同一
   /// 分类/键/对象只放行一次），否则直接拒绝。处理后该记录从待审批列表
   /// 移除，返回原记录；不存在返回 null。
+  ///
+  /// 已过期的条目：从待审批移除、**不发令牌**，返回该条目副本并置
+  /// `status: 'expired'`、`resolved_at: now`、`resolved_by: 'system'`。
+  /// 调用方须按 `status` 区分：只有 `'approved'` 才表示放行。
+  /// 核查（本轮 grep 全仓库）：生产代码里 `resolveApproval` 只有
+  /// 测试调用，不存在把非 null 一律当作已批准处理的调用方。
   Future<Map<String, dynamic>?> resolveApproval(
     String id,
     bool allow, {
@@ -274,10 +315,20 @@ class ApprovalGate {
       final Map<String, dynamic> resolved =
           Map<String, dynamic>.from(pending[index]);
       final double now = DateTime.now().millisecondsSinceEpoch / 1000.0;
+      if (_expiresAtOf(resolved) <= now) {
+        pending.removeAt(index);
+        _pruneExpired(pending, now);
+        await _save(all, pending);
+        resolved['status'] = 'expired';
+        resolved['resolved_at'] = now;
+        resolved['resolved_by'] = 'system';
+        return resolved;
+      }
       resolved['status'] = allow ? 'approved' : 'rejected';
       resolved['resolved_by'] = actor;
       resolved['resolved_at'] = now;
       pending.removeAt(index);
+      _pruneExpired(pending, now);
       await _save(all, pending);
       if (allow) {
         _tokens.add(<String, dynamic>{
