@@ -1699,3 +1699,156 @@ round30 建真源的目的，本轮第一次兑现。不动：`agent_manager.dar
    性清理、round25/26 遗留原样延续。
 7. 仍需用户拍板的决策（设计文档 §4，全 6 项）原样延续；本轮未做双源
    头统一、审批卡 diff、指令历史版本文件、改模型/排例程审批。
+
+## 28. Round32：AgentManager 密钥命中升级审计 + 写入暂停（round29 §2.5 落地）
+
+### 28.1 设计依据
+
+- round29 设计文档 §2.5 原文：「同一调用方 1 分钟内累计 3 次密钥
+  命中，记一条 `decision: denied` 的升级审计并暂停该调用方当轮的
+  管理调用（防暴力探测；阈值可配，默认 3 次/分钟）」。
+- 选型轮只读复现（`/tmp/repro_escalation_r32.dart`，5/5）：同一调用方
+  `super` 连续 5 次用含合成密钥的指令调 `updateInstruction`，5 次
+  拒绝逐字相同、各记一条普通 `denied` 审计，审计里无任何升级条目，
+  5 次命中后干净调用仍可走审批——拒绝本身工作正常，缺的是「重复
+  命中」这一维度的状态。单次误粘密钥与连续 5 次撞扫描器，在返回值与
+  审计里完全不可区分。
+- 具体化决策（round29 §2.5 未写明，本轮定出，不是 6 项待拍板事项）：
+  窗口 60 秒、暂停 60 秒、暂停范围为 5 个写操作
+  （register/unregister/updateInstruction/updateModel/scheduleRoutine），
+  只读操作（listAgents/groupAgents/listPendingApprovals）不停。理由：
+  ① 暂停时长取与窗口相同的 60 秒，与「每分钟至多 3 次有效尝试」的
+  节流目标自洽；更长的暂停会把一次合法连撞变成长时间写操作停摆，
+  且无用户可配的解除入口。② 探测只发生在写路径（4 个扫描点全在写
+  方法里）；只读操作不返回指令正文（`toSummary` 不含 `instruction`），
+  无法用于探测扫描器；暂停期内 Super agent 仍需
+  `listPendingApprovals` 查看审批卡、仍需 `listAgents` 确认状态——
+  全停会把它变成瞎子，与「暂停是防探测、不是惩罚」的定位不符。
+  `unregisterAgent` 虽不扫描密钥，仍计入暂停范围（它是改状态的管理
+  写操作）。③ 阈值以 `AgentManager` 上的静态常量形式代码级可配，
+  不设操作页面上的设置项（内置核心功能不得加操作页面）。④ 计数键
+  就是 callerId；子 agent 调用在 `_noRights` 处即被拒，不进入计数
+  （不污染计数、不泄露暂停状态）。
+
+### 28.2 改动
+
+仅 `frontend/lib/harness/agent_manager.dart` 一个源码文件 + 本节文档：
+
+- 阈值常量（`AgentManager` 类内，近 `categoryAgentInstruction`）：
+  `secretHitThreshold = 3`、`secretHitWindow = 60s`、`secretPause = 60s`。
+- 每调用方状态（实例字段，仅存内存，重启即清，不落盘）：
+  `_secretHits`（每调用方的命中时间戳列表，滑动窗口内）与
+  `_secretPausedUntil`（每调用方的写入暂停到期时刻）。
+- 时钟注入：构造器新增可选参数 `clock`（默认 `DateTime.now`），
+  生产接线（`embedded_backend.dart:687-703`）不传，行为与今天完全
+  一致；新脚本用假时钟推进时间，断言暂停到期恢复。时钟注入是本仓库
+  已有的解耦手法（audit/scheduler 均为注入），不是新模式。
+- 核心 helper（`_audit` 之后新增）：
+  `_recordSecretHit`——记一次命中，滑动窗口内计数；达到阈值时清计数
+  （暂停到期后重新计数，避免一到期立刻再触发）、启动 60 秒暂停、记
+  一条升级审计 `agent.secret_probing / denied`（detail 只含
+  `caller` / `hits=3` / `window_s=60` / `pause_until`，绝不含密钥
+  原文）；`_isSecretPaused`——当前是否处于暂停期内，过期的暂停条目
+  在此处顺带清理；`_pauseRemainingSeconds`——剩余暂停秒数；
+  `_secretPaused`——暂停期内的拒绝返回值（`ok:false` +
+  `secret_paused:true` + `retry_after_s`，不单独记审计）。
+- 接线点：4 处扫描命中分支（registerAgent / updateInstruction /
+  updateModel / scheduleRoutine）在现有 `denied` 审计之后、返回拒绝
+  之前各加 `await _recordSecretHit(callerId)`；5 个写方法入口在
+  `_noRights` 检查之后、各加暂停检查（`_noRights` 优先，保证非管理
+  调用方仍看到无管理权错误、不泄露暂停状态）。
+- 触发当次仍返回原来的拒绝文案（逐字不变）：第 3 次命中时，升级只
+  体现为额外的一条审计记录；调用方要到第 4 次写调用才看到暂停错误。
+- 暂停期间的被拒写调用不单独记审计（避免调用方循环重试时日志刷屏；
+  升级条目已记录暂停窗口与到期时刻，事后可凭它推断暂停期内的重试）。
+- 不动：`secret_patterns.dart`（判定边界一字不动）、
+  `approval_gate.dart`（暂停与审批令牌无关，暂停期间已发出的令牌
+  不受影响，到期后仍可正常消耗）、`audit_log.dart`、
+  `embedded_backend.dart`、`agents_store.dart`、`im/*`、
+  `memory_store.dart`、`skill_recorder.dart`；不新增页面/路由；不删
+  `TgaKernelPage` / `TgaSuperAgentPage`。
+
+### 28.3 验证
+
+- 新 Dart VM 脚本 `~/workspace/tangram-agent-work/check_round32_secret_escalation.dart`
+  （本地，不进补丁）：**38 passed / 0 failed，rc=0，独立重跑两次结果一致**。
+  覆盖：§1 计数与触发（第 1/2 次命中无升级、第 3 次触发升级且本次仍返
+  回原拒绝文案、升级审计 `agent.secret_probing / denied` 且 detail 含
+  `hits=3` 与 `pause_until`、不含令牌原文、升级恰 1 条、3 次命中跨
+  register/updateInstruction/updateModel 混合计数、不同调用方互不干扰——
+  用不同 `superAgentId` 的第二个 `AgentManager` 实例覆盖，因
+  `hasManagementRights` 只认本 manager 的 super）；§2 暂停行为（5 个
+  写操作干净调用均被暂停拦截、`secret_paused=true`、
+  `0<retry_after_s<=60`、版本号不变、未产生新待审批、3 个只读操作正常、
+  暂停期内被拒写调用不新增审计、非管理调用方仍看到无管理权错误）；
+  §3 到期恢复（假时钟 +61 秒后干净调用恢复审批流程、计数清零后再撞
+  1 次无升级、窗口滑动 t0/t0+59/t0+61 不触发、t0+62 触发）；§4 回归面
+  （单次裸 `sk-proj-` 拒绝同 round31 §1.11、四路径拒绝同 §1.12-13、
+  干净改指令完整流程与一次性批准不可复用、全部 33+ 条审计 detail 不含
+  令牌原文、`_audit` 抛错不阻断注册）；§5 静态断言（5 个禁区文件与远程
+  blob 一致、补丁清单 2 文件零测试文件、无新增页面/路由关键字、阈值
+  常量 3/60s/60s、`agent.secret_probing` 只出现在一处）。
+  注：脚本首跑 36/2，两处均为脚本侧计数口径问题、非实现问题——①
+  `countDenied` 把升级审计（同样 `decision: denied`）也算进普通拒绝；
+  ② §4.16 与 §4.17 共用同一 manager，§4.16 已攒 1 次命中，§4.17 的
+  第 3 次调用在入口即被暂停拦截、返回暂停错误而非 `token_prefix` 拒绝。
+  修正后（普通拒绝按 action 排除升级条目；§4.17 改用新 manager）38/0，
+  两次一致。
+- 既有测试随改动更新（本地，不进补丁）：`frontend/test/agent_manager_round11_test.dart`
+  的密钥拒绝测试原先断言「`decision == denied` 的审计恰为 3 条且每条
+  detail 含 `secret_pattern=`」——升级审计同样是 `denied` 但 detail
+  不含 `secret_pattern=`，故按 action 排除升级条目后计数（普通拒绝仍
+  为 3 条），并新增「升级审计恰 1 条、detail 含 `hits=3`」断言；该文件
+  本就不在远程树内（19 个本地独有测试文件之一），改动只留本地、不推
+  送。VM 回归 sweep 里的 r32 包装脚本
+  `check_agent_manager_round11_r12_r32.dart` 同款更新（假时钟注入、
+  密钥小节后拨过 61 秒暂停期、拒绝审计按 action 过滤），否则其后的干净
+  改模型/排例程小节会被暂停拦截而连锁失败（首跑 sweep 因此 30/31，
+  修正后 31/31）。
+- 回归（全部在新树上跑，与基线零偏差）：pytest 269/8；`flutter
+  analyze` 0 issues；conformance 本地版 53/0；全量 VM 回归 sweep
+  31/31 rc=0；round21–27 脚本逐项与基线一致（92/91/43/27/43/92/43/27/
+  26/91/92/43/43）；既有 Dart 测试直接 `dart` 运行：
+  `agent_manager_round11` 7/7、`approval_gate` 7/7、`pages_approval`
+  6/6、`skill_recorder_round11` 16/16（skill stub 跑法）、
+  `memory_layers_round10` 13/1（已知测试文件缺陷，种子树重跑输出逐字
+  一致，非回归）；`check_round31_skproj_r32.dart` 47/0（round31 行为
+  intact）。
+- 补丁：`~/workspace/tangram-agent-work/round32_sourceonly_2df3ab5e.patch`
+  （2 文件，零测试文件），以远程 main 2df3ab5e 为 pre-image；验证方式：
+  API 实取 pre-image 建 scratch 仓库验证（`git apply --check --index`
+  通过，应用后 2 文件与工作树逐字节一致、blob SHA 一致；SHA 见本轮
+  运行记录）。
+
+### 28.4 诚实边界
+
+1. 未编译、未真机运行（同往轮）；`flutter test` 未跑（llamadart arm64
+   原生库与 x64 宿主不匹配，历史环境问题）；`security_policy_test.dart`
+   不能在 plain Dart VM 运行（`flutter_test` + dart:ui），其
+   SecretRedactor 分组 6 条期望已逐字折进 round30/31 脚本，本轮
+   round31 脚本 47/0 重跑持平。
+2. 误伤面（新增拒绝面的代价）：同一调用方 60 秒内累计 3 次密钥命中后，
+   其后 60 秒内的全部 5 个写操作都会被拒（即使内容干净）。生产唯一
+   调用方是 `super`（`embedded_backend.dart:797`），所以误伤面就是
+   「Super agent 在 60 秒内因用户粘贴密钥等合法原因连撞 3 次扫描器后，
+   接下来 60 秒不能做任何管理写操作」。代价有上限：暂停最长 60 秒、
+   只拦写操作、不丢数据（被拒的调用可重试）、重启即清；读操作
+   （列出/分组/待审批）全程可用，Super agent 仍能查看状态与待审批卡。
+   触发当次的拒绝文案不变（第 3 次没被暂停不是 bug，暂停从下一次写
+   调用开始）。
+3. 阈值边界：60 秒内 2 次命中不触发；第 3 次命中若跨窗口边界
+   （如第 1 次在 t=0、第 3 次在 t=61）不触发（滑动窗口，按
+   `now.difference(t) > secretHitWindow` 剔除旧命中）；暂停到期后
+   计数清零，之前攒的命中不带入下一周期。
+4. 暂停期内的重试次数事后不可数（被拒写调用不单独记审计，有意取舍）。
+5. 未覆盖形态（有意排除）：跨进程 / 跨设备汇总（计数与暂停只存内存，
+   与一次性批准令牌同规则）；换 id 轮换探测（生产调用方恒为 `'super'`，
+   换 id 需要改后端路由，不在本轮威胁模型内）；Python 侧无对应机制
+   （`im/approval.py` 的出站/沙箱审批没有密钥命中计数，另议）。
+6. `memory_layers_round10_test.dart` 的 1 个失败是改动前已存在的测试
+   文件缺陷（见 §26.4 第 2 条与本轮运行记录），非回归；审批卡过期惰
+   性清理、round25/26 遗留原样延续。
+7. 仍需用户拍板的决策（设计文档 §4，全 6 项）原样延续；本轮未做双源
+   头统一、审批卡 diff、指令历史版本文件、改模型/排例程审批。Python
+   侧 `im/approval.py` 待审批永不过期（round32 设计文档 §1.4，4/4
+   复现）列为 round33 首选。

@@ -309,6 +309,7 @@ class AgentManager {
     this.superAgentId = 'super',
     this.superAgentName = 'Super Agent',
     this.superAgentModel = '',
+    this.clock,
   }) {
     // 构造即登记 super agent 自身（isSuper=true），管理权归属有据可查。
     registry.register(
@@ -327,6 +328,17 @@ class AgentManager {
   /// 清单里，策略上永远无法被设为 auto——审批卡不可跳过。
   static const String categoryAgentInstruction = 'agent_instruction';
 
+  /// 密钥命中升级的阈值（round29 §2.5；可配常量，不设操作页面）：
+  /// 同一调用方 60 秒内累计 3 次密钥命中即触发升级审计 + 写入暂停。
+  static const int secretHitThreshold = 3;
+  static const Duration secretHitWindow = Duration(seconds: 60);
+  static const Duration secretPause = Duration(seconds: 60);
+
+  /// 每调用方的密钥命中时间戳（滑动窗口内）与写入暂停到期时刻；
+  /// 仅存内存（与一次性批准令牌同规则，重启即清），不落盘。
+  final Map<String, List<DateTime>> _secretHits = <String, List<DateTime>>{};
+  final Map<String, DateTime> _secretPausedUntil = <String, DateTime>{};
+
   final AgentRegistry registry;
   final ApprovalGate gate;
   final AgentAuditSink audit;
@@ -334,6 +346,12 @@ class AgentManager {
   final String superAgentId;
   final String superAgentName;
   final String superAgentModel;
+
+  /// 可注入的时钟（仅供测试推进时间、断言暂停到期恢复；生产不传，
+  /// 默认 [DateTime.now]，行为与今天完全一致）。
+  final DateTime Function()? clock;
+
+  DateTime _now() => clock?.call() ?? DateTime.now();
 
   String _newId() {
     final int now = DateTime.now().microsecondsSinceEpoch;
@@ -367,6 +385,62 @@ class AgentManager {
     }
   }
 
+  /// 记一次密钥命中：滑动窗口内计数；达到阈值时记一条升级审计并
+  /// 启动写入暂停（60 秒），返回本次调用是否触发了升级。
+  /// 升级审计只含调用方、命中次数、窗口与暂停到期时刻，绝不含密钥原文。
+  Future<bool> _recordSecretHit(String callerId) async {
+    final DateTime now = _now();
+    final List<DateTime> hits =
+        _secretHits.putIfAbsent(callerId, () => <DateTime>[]);
+    hits.add(now);
+    hits.removeWhere((DateTime t) => now.difference(t) > secretHitWindow);
+    if (hits.length < secretHitThreshold) return false;
+    // 达到阈值：清计数（暂停到期后重新计数，避免一到期立刻再触发）、
+    // 启动暂停、记一条升级审计。
+    hits.clear();
+    _secretPausedUntil[callerId] = now.add(secretPause);
+    await _audit(
+      'agent.secret_probing',
+      'denied',
+      callerId,
+      'caller=$callerId hits=$secretHitThreshold '
+      'window_s=${secretHitWindow.inSeconds} '
+      'pause_until=${_secretPausedUntil[callerId]!.toIso8601String()}',
+    );
+    return true;
+  }
+
+  /// 某调用方当前是否处于写入暂停期内。暂停只拦写操作；只读操作
+  /// （listAgents/groupAgents/listPendingApprovals）不受影响。
+  /// 过期的暂停条目在此处顺带清理，避免无界增长。
+  bool _isSecretPaused(String callerId) {
+    final DateTime? until = _secretPausedUntil[callerId];
+    if (until == null) return false;
+    if (!_now().isBefore(until)) {
+      _secretPausedUntil.remove(callerId);
+      return false;
+    }
+    return true;
+  }
+
+  int _pauseRemainingSeconds(String callerId) {
+    final DateTime? until = _secretPausedUntil[callerId];
+    if (until == null) return 0;
+    final int s = until.difference(_now()).inSeconds;
+    return s > 0 ? s : 0;
+  }
+
+  /// 某调用方处于写入暂停期内的拒绝：只拦 5 个写操作，不记审计
+  /// （避免暂停期内循环重试刷屏；升级条目已记录暂停窗口与到期时刻）。
+  Map<String, dynamic> _secretPaused(String callerId) =>
+      <String, dynamic>{
+        'ok': false,
+        'error': '调用方因连续密钥命中已被暂停管理写操作，'
+            '请 ${_pauseRemainingSeconds(callerId)} 秒后重试',
+        'secret_paused': true,
+        'retry_after_s': _pauseRemainingSeconds(callerId),
+      };
+
   /// 注册一条子 agent（super agent 专属）。指令写时同样过密钥扫描。
   Future<Map<String, dynamic>> registerAgent({
     required String callerId,
@@ -378,10 +452,14 @@ class AgentManager {
     if (!registry.hasManagementRights(callerId)) {
       return _noRights('registerAgent');
     }
+    if (_isSecretPaused(callerId)) {
+      return _secretPaused(callerId);
+    }
     final SecretScanResult secret = SecretScanner.scan(instruction);
     if (secret.found) {
       await _audit('agent.register', 'denied', callerId,
           'name_len=${name.length} secret_pattern=${secret.pattern}');
+      await _recordSecretHit(callerId);
       return <String, dynamic>{
         'ok': false,
         'error': '指令含疑似密钥内容（${secret.pattern}），已拒绝注册并记审计',
@@ -410,6 +488,9 @@ class AgentManager {
   }) async {
     if (!registry.hasManagementRights(callerId)) {
       return _noRights('unregisterAgent');
+    }
+    if (_isSecretPaused(callerId)) {
+      return _secretPaused(callerId);
     }
     final Map<String, dynamic> r =
         registry.unregister(targetId, actorId: callerId);
@@ -456,6 +537,9 @@ class AgentManager {
     if (!registry.hasManagementRights(callerId)) {
       return _noRights('updateInstruction');
     }
+    if (_isSecretPaused(callerId)) {
+      return _secretPaused(callerId);
+    }
     final SubAgentRecord? target = registry.get(targetId);
     if (target == null) {
       return <String, dynamic>{'ok': false, 'error': '子 agent $targetId 不存在'};
@@ -471,6 +555,7 @@ class AgentManager {
       await _audit('agent.update_instruction', 'denied', callerId,
           'target=$targetId version=$expectedVersion '
           'len=${newInstruction.length} secret_pattern=${secret.pattern}');
+      await _recordSecretHit(callerId);
       return <String, dynamic>{
         'ok': false,
         'error': '新指令含疑似密钥内容（${secret.pattern}），已拒绝并记审计',
@@ -537,6 +622,9 @@ class AgentManager {
     if (!registry.hasManagementRights(callerId)) {
       return _noRights('updateModel');
     }
+    if (_isSecretPaused(callerId)) {
+      return _secretPaused(callerId);
+    }
     final SubAgentRecord? target = registry.get(targetId);
     if (target == null) {
       return <String, dynamic>{'ok': false, 'error': '子 agent $targetId 不存在'};
@@ -549,6 +637,7 @@ class AgentManager {
     if (secret.found) {
       await _audit('agent.update_model', 'denied', callerId,
           'target=$targetId secret_pattern=${secret.pattern}');
+      await _recordSecretHit(callerId);
       return <String, dynamic>{
         'ok': false,
         'error': '模型名含疑似密钥内容（${secret.pattern}），已拒绝并记审计',
@@ -580,6 +669,9 @@ class AgentManager {
     if (!registry.hasManagementRights(callerId)) {
       return _noRights('scheduleRoutine');
     }
+    if (_isSecretPaused(callerId)) {
+      return _secretPaused(callerId);
+    }
     final SubAgentRecord? target = registry.get(targetId);
     if (target == null) {
       return <String, dynamic>{'ok': false, 'error': '子 agent $targetId 不存在'};
@@ -592,6 +684,7 @@ class AgentManager {
     if (secret.found) {
       await _audit('agent.schedule_routine', 'denied', callerId,
           'target=$targetId secret_pattern=${secret.pattern}');
+      await _recordSecretHit(callerId);
       return <String, dynamic>{
         'ok': false,
         'error': '例程提示词含疑似密钥内容（${secret.pattern}），已拒绝并记审计',
