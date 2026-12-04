@@ -18,6 +18,16 @@
 ///    `SkillSecretScanner`（`skill_recorder.dart`，技能录制判定）是
 ///    目的性变体（各有额外规则），暂不并入。
 ///
+/// round31 评审（docs/CODE-AUDIT-0.0.41.md §27，round30 §26.4 第 4 条
+/// 的另走评审）：只给 [tokenPrefix] 补一条 `sk-proj-` 专支，通用 `sk-`
+/// 支一字不动。放宽边界：`sk-proj-[A-Za-z0-9_-]{8,}`（专支在前，最具体
+/// 者优先）；排除项：`sk-ant-` / `sk-svcacct-` / `github_pat_` / `AKIA`
+/// / `glpat-` / `hf_` 等无仓库证据的形态一律不进；误伤面：含
+/// `sk-proj-` + 8 位以上 base64url 尾的文本今后在写入侧被拒写、在落盘
+/// 侧被脱敏，教学占位请用短哨兵（如 `sk-test-123`，无键名时可通过）或
+/// `<redacted>`；与 `im/audit.py` 的落差仍在（Python 侧仍为独立 2 模式，
+/// 待用户拍板是否对齐）。
+///
 /// 纯 Dart，不依赖 Flutter，便于独立回归测试与 Dart VM 断言。
 abstract final class SecretPatterns {
   /// `Authorization: Bearer xxx` / `Basic xxx` 这类认证头。
@@ -34,9 +44,12 @@ abstract final class SecretPatterns {
   );
 
   /// 常见令牌前缀（OpenAI `sk-…` / GitHub `ghp_` / `gho_` /
-  /// Slack `xox…`）。
+  /// Slack `xox…`）。round31：补 OpenAI 项目令牌 `sk-proj-…` 专支
+  /// （尾部 base64url，含 `-` 与 `_`，约 48 位；专支置于通用 `sk-` 支
+  /// 之前，脱敏时整条令牌一次脱净、不留残段）；通用 `sk-` 支一字不动
+  /// （放宽连字符会误伤 `sk-test-123` 类哨兵串，见 §27）。
   static final RegExp tokenPrefix = RegExp(
-    r'\b(sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}|gho_[A-Za-z0-9]{8,}|xox[baprs]-[A-Za-z0-9\-]{8,})\b',
+    r'\b(sk-proj-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}|gho_[A-Za-z0-9]{8,}|xox[baprs]-[A-Za-z0-9\-]{8,})\b',
   );
 
   /// PEM 私钥头（只有头、无 END 块的截断头也命中）。

@@ -1584,3 +1584,118 @@ Skill 三处不动（原因见 26.4）。
 8. 仍需用户拍板的决策（设计文档 §4，全 6 项）原样延续；本轮只做了阶段一
    余项中的字段准备，未做双源头统一、未做审批卡 diff、未做指令历史版本
    文件、未给改模型/排例程加审批。
+
+## 27. round31：共享密钥真源补 `sk-proj-` 项目令牌分支（评审 + 修复）
+
+### 27.1 评审结论
+
+- 缺口复现（round31 选型，`/tmp/repro_skproj_r31.dart`，真实
+  `secret_patterns.dart` 引用）：裸 `sk-proj-<48 位>` 句中出现时，
+  `tokenPrefix` 不命中，`redactSecrets` 原样保留；对照组裸传统
+  `sk-<48 位>` 命中并脱为 `***`；`api_key=sk-proj-…` 键值形态已被
+  `secretKeyValue` 兜住。结论：**只有「无键名的裸 `sk-proj-…`」漏网**。
+- 影响面（两条真实泄漏路径，均已核对调用链）：① 写入侧——
+  `SecretScanner.scan`（`agent_manager.dart:143`）被 `registerAgent` /
+  `updateInstruction` / `updateModel` / `scheduleRoutine` 调用，含裸
+  `sk-proj-` 的指令 / 模型名 / 例程提示词此前会通过扫描、持久化进
+  `agents_registry.json`；② 落盘侧——`SecretRedactor.redact`
+  （`audit_log.dart:127`）在 `AuditLog.append` 落盘前脱敏，含裸
+  `sk-proj-` 的审计 detail 此前会原样写入 `audit/audit.jsonl`。
+- 放宽边界决策：**只补 `sk-proj-` 专支，不动通用 `sk-` 支，不扩其他
+  前缀**。被拒绝的通用支放宽方案（`sk-[A-Za-z0-9-]{8,}`）会同时命中
+  `sk-test-123`（`harness_test.dart:353` 的真实凭据哨兵）与
+  `sk-foo-bar-baz-qux` 类连字符普通词——误伤类已证实存在，故否决。
+- 排除项：`sk-ant-`（Anthropic）、`sk-svcacct-`、`github_pat_`、
+  `AKIA`、`glpat-`、`hf_`、`dapi`、JWT、URL 凭据、高熵串一律不进共享
+  真源——仓库 grep 零证据表明这些形态出现在 TGA 的写入路径上；Skill
+  侧已有其中一部分，那是录制判定的目的性规则，不应无证据地扩进写入
+  侧拒绝面。若日后出现证据，另走一次评审。
+- 三方比对：Skill 侧（`skill_recorder.dart:117-119`）与记忆侧
+  （`memory_store.dart:136-141`，`_bareToken` 尾部含连字符）此前已
+  覆盖 `sk-proj-`，不动；`account_ops.dart:236, 266` 前缀检查已覆盖
+  `sk-` 前缀，不动；`im/audit.py` 仍为独立 2 模式，裸 `sk-proj-`
+  仍可原样进 Python 侧审计日志——待用户拍板是否对齐（设计文档 §4
+  第 5 项），本轮不动。
+
+### 27.2 改动摘要
+
+| 文件 | 改动 |
+|---|---|
+| `frontend/lib/harness/secret_patterns.dart` | `tokenPrefix` 补 `sk-proj-` 专支；头注释与行注释补评审结论 |
+| `docs/CODE-AUDIT-0.0.41.md` | 新增本节 §27 |
+
+新旧正则并列：
+
+- 旧：`r'\b(sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}|gho_[A-Za-z0-9]{8,}|xox[baprs]-[A-Za-z0-9\-]{8,})\b'`
+- 新：`r'\b(sk-proj-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}|gho_[A-Za-z0-9]{8,}|xox[baprs]-[A-Za-z0-9\-]{8,})\b'`
+
+设计要点：专支在前（最具体者优先，脱敏时整条令牌一次脱净、不留残
+段）；尾部字符集 `[A-Za-z0-9_-]{8,}`（真实 `sk-proj-` 密钥尾部为
+base64url，含 `-` 与 `_`，约 48 位；阈值 `{8,}` 与既有各分支一致）；
+通用 `sk-` 支一字不动；大小写敏感保持（大写 `SK-PROJ-` 不是真实密钥
+形态，不予匹配，与既有行为一致）；不新增分支。`authScheme` /
+`secretKeyValue` / `privateKeyHeader` / `privateKeyBlock` /
+`redactSecrets` 的逻辑一字未动；`redactSecrets` 第 70 行
+`replaceAll(SecretPatterns.tokenPrefix, '***')` 自动继承新分支，
+`SecretScanner.scan`（`agent_manager.dart`）与
+`SecretRedactor.redact`（`audit_log.dart`）均只引用真源，无需改动——
+round30 建真源的目的，本轮第一次兑现。不动：`agent_manager.dart`、
+`audit_log.dart`、`approval_gate.dart`、`agents_store.dart`、
+`im/audit.py`、`memory_store.dart`、`skill_recorder.dart`、
+`account_ops.dart`；不新增操作页面/路由；不碰 `TgaKernelPage` /
+`TgaSuperAgentPage`。
+
+### 27.3 验证
+
+- 新 Dart VM 脚本 `~/workspace/tangram-agent-work/check_round31_skproj.dart`
+  （本地，不进补丁）：**47 passed / 0 failed，rc=0，两次运行一致**。覆盖：§1 判定面（真实
+  `agent_manager.dart` 的 `SecretScanner`：裸 `sk-proj-` 48 位 / 8 位
+  尾命中 `token_prefix`、7 位尾不命中、尾部 `_` 与 `-` 混合命中、哨兵
+  `sk-test-123` 不命中、`api_key=sk-test-123` 命中但模式名为
+  `secret_key_value`、连字符普通词与大写 `SK-PROJ-` 不命中、传统
+  `sk-` / `ghp_` / `gho_` / `xoxb-` 回归、`Bearer` / 键值 / PEM 头
+  回归与判定顺序；`updateInstruction` / `registerAgent` /
+  `updateModel` / `scheduleRoutine` 四条写入路径含裸 `sk-proj-` 均
+  拒绝，版本号不变、未产生待审批、审计 detail 不含令牌原文）；§2 脱
+  敏面（裸与句中 `sk-proj-` 脱为 `***` 无残段、含令牌 JSON detail
+  结构保留、旧用例 6 条逐字复核、PEM 整块 / 孤立头 / `Bearer` /
+  键值与 round30 一致、`redactSecrets` 与 `SecretRedactor.redact`
+  同输出、空串原样返回）；§3 静态断言（真源接线、禁区文件未动、补丁
+  清单 2 文件零测试文件、无新增页面/路由关键字）。
+- 回归（全部在新树上跑，与基线零偏差）：pytest 269/8；`flutter
+  analyze` 0 issues；conformance 本地版 53/0；全量 VM 回归 sweep
+  31/31 rc=0；既有 Dart 测试直接 `dart` 运行：`agent_manager_round11`
+  7/7、`approval_gate` 7/7、`pages_approval` 6/6、
+  `skill_recorder_round11` 全过、`memory_layers_round10` 13/1（已知
+  测试文件缺陷，改动前后输出除临时目录名外逐字一致，非回归）。
+- 补丁：`~/workspace/tangram-agent-work/round31_sourceonly_90fa5f97.patch`
+  （2 文件，零测试文件），以远程 main 90fa5f97 为 pre-image；验证方式：
+  `git apply --check` 通过，应用后 2 文件与工作树逐字节一致、blob SHA
+  一致（SHA 见本轮运行记录）；验证克隆由 `git clone` 新建，未用
+  `cp -a`，无 ownership 问题，故未启用 round30 的纯 Python 只读验证器。
+
+### 27.4 诚实边界
+
+1. 未编译、未真机运行（同往轮）；`flutter test` 未跑（llamadart arm64
+   原生库与 x64 宿主不匹配，历史环境问题）；`security_policy_test.dart`
+   不能在 plain Dart VM 运行（`flutter_test` + dart:ui），其
+   SecretRedactor 分组 6 条期望已逐字折进新脚本 §2.17。
+2. 误伤面（放宽拒绝面的代价）：任何含 `sk-proj-` + 8 位以上 base64url
+   尾的文本，今后在 4 个写入点都会被拒写、在审计落盘时被脱敏。仓库
+   grep 证明误伤面极小（除文档提及与 Skill 已有规则外，全仓库无
+   `sk-proj-` 字面出现）；教学 / 示例占位串若写成 `sk-proj-xxxxxxxx…`
+   形，今后会被拒写——请用短哨兵（如无键名的 `sk-test-123`）或
+   `<redacted>` 占位；注意 `api_key=sk-test-123` 这类键值形态仍会被
+   `secretKeyValue` 拦住。
+3. 阈值边界：`sk-proj-` 尾部不足 8 位仍漏网（与既有各分支阈值一致，
+   有意保留）；大写 `SK-PROJ-` 仍漏网（真实密钥无大写形态，有意保留）。
+4. Python 侧落差仍在：`im/audit.py`（第 137-160 行）仍为独立 2 模式，
+   裸 `sk-proj-` 仍可原样进 Python 侧审计日志；Dart 侧修完后两端落差
+   依旧存在，待用户拍板后另行对齐；不得宣称「全仓库已堵住」。
+5. 未覆盖形态（有意排除）：`sk-ant-` / `sk-svcacct-` / `github_pat_` /
+   `AKIA` / `glpat-` / `hf_` / `dapi` / JWT / URL 凭据 / 高熵串。
+6. `memory_layers_round10_test.dart` 的 1 个失败是改动前已存在的测试
+   文件缺陷（见 §26.4 第 2 条与本轮运行记录），非回归；审批卡过期惰
+   性清理、round25/26 遗留原样延续。
+7. 仍需用户拍板的决策（设计文档 §4，全 6 项）原样延续；本轮未做双源
+   头统一、审批卡 diff、指令历史版本文件、改模型/排例程审批。
