@@ -1957,3 +1957,134 @@ round30 建真源的目的，本轮第一次兑现。不动：`agent_manager.dar
 6. 审批卡过期惰性清理、memory_layers_round10_test 13/1 已知缺陷、
    round25/26 遗留原样延续；仍需用户拍板的 6 项决策原样延续。
 
+## 30. Round34：本地引擎预热竞态——后台预热与请求各建一个实例（修复）
+
+### 30.1 设计依据与审计结论
+
+- 基线：远程 main HEAD `75bfb82bb1af0456d80bc051a77c82b8e64f6b2e`
+  （cosmo，2026-12-06 04:07:51 CST，「精简侧栏与命令面板UI重构」）；
+  父提交 `4bf1f3a1d400`（「鹿灵桌宠、液态玻璃与推理提速」）；上轮终点
+  `3fac55c6c026`（round33）。本轮先审计 cosmo 两轮新提交，再动手。
+- 审计范围（只读，先审计后动手）：3 个全新源码文件
+  （`tga_deer_pet.dart`、`pet_store.dart`、`command_palette.dart`）、
+  `local_llm.py` 与 `agent_service.py` 的全部 diff、
+  `proot_sandbox.dart` 的改动部分；另核查 round23 marker 修复、
+  4 个新测试文件与实现的一致性、存储键冲突与 no-operation-page 规则。
+- 审计结论（逐项）：
+  1. **round23 marker 尾换行修复仍在**：三处调用点
+     （`proot_sandbox.dart:956`、`embedded_backend.dart:6281`、
+     `sandbox_provider.dart:1255`）仍委托
+     `SandboxProvider.parseCwdTracking`，round24 的
+     `ssh_sandbox.dart:221` 同款委托也在；cosmo 本轮只在
+     `proot_sandbox.dart` 追加了包源/线程数/环境预热逻辑，未动 marker
+     解析。不是切片。
+  2. **4 个新测试文件与实现一致**：`command_palette_test.dart`
+     （侧栏精简 + 面板搜索/回车/快捷操作优先）、`deer_pet_test.dart`
+     （落盘恢复、poke 唤醒轮换、点击气泡/双击睡觉、拖动落盘）、
+     `sandbox_mirror_test.dart`（`packageMirrors` / `sandboxThreads`
+     纯函数）、`test_local_llm_tuning.py`（旧后端过滤新参数、新后端收
+     加速参数、采样参数与 stop 到达后端、坏环境值保留原值、已吐字中断
+     不重跑、未吐字才回退、并发生成串行化、超窗可读错、warmup 成功与
+     失败两路）——逐条对照实现无断言与实现不符。
+  3. **桌宠持久化接线完整**：`PetStore` 在 `main.dart:72/100/235`
+     创建、异步 `load()`、注入 provider；`app.dart` 以
+     `Positioned.fill` 挂全局浮层；设置页已有「鹿灵桌宠」开关段
+     （`tga_settings_page.dart:382-410`）；存储键 `tga.pet.*` 全仓
+     唯一，无冲突。不是切片。
+  4. **no-operation-page 规则合规**：`workspace_sections.dart`
+     的 `kBuiltinCoreNavKeys`（sandbox / kernel / plugins /
+     superAgent）同时被侧栏与命令面板剔除（新测试亦断言）；命令面板
+     只列已有真实页面，不新增入口；桌宠是全局浮层而非页面，设置页
+     开关是既有页面的一个分段。不是切片。
+  5. **真实缺口（本轮切片）**：cosmo 新增的后台预热
+     （`agent_service.py` 的 `_start_warmup`）与请求路径
+     （`_model_stream`）之间存在创建竞态，见 §30.2。
+  6. **已记录、未做（留给后续轮次）**：命令面板无方向键导航——只有
+     Esc 与「回车打开第一条」，无选中态、无 Up/Down 绑定；搜索框获
+     焦时方向键被 `TextField` 自身快捷键吃掉，祖先
+     `CallbackShortcuts` 收不到。属体验缺口而非缺陷，本轮只选一个
+     切片，故只记录、不实现。
+  7. **已核查、无问题**：`_envPrepared` 只在安装完成（成功或失败）
+     的 `finally` 里复位；`install()` 已装时直接返回、无单独的切
+     profile 路径，换发行版必经重装，不存在「切 profile 后跳过环境
+     检查」；`local_llm.py` 的 `_accepted_kwargs` 按签名过滤，`stop`
+     不会误塞进 `Llama.__init__`；`warmup()` 的 1 token 生成走
+     `generate` 的 `_gen_lock`，与请求生成互斥。
+- 切片选型：只选第 5 项——真实缺陷（cosmo 新代码引入）、可验证
+  （假后端放大竞态窗口，修复前必现 2 实例、修复后必现 1 实例）、
+  不依赖任何待拍板事项（不碰 Pages #1、阶段二、SubAgentRecord
+  对齐、`im/audit.py`）、不新增操作页面、进补丁 2 个文件。
+
+### 30.2 改动
+
+- `backend/app/runtime/agent_service.py`（+26 行，-6 行）：
+  - `__init__`：`self._llm` 旁新增 `self._llm_lock =
+    threading.Lock()`（`threading` 本已 import），置于
+    `_start_warmup()` 调用之前。
+  - 新增 `_local_llm()`：双重检查加锁创建——快路径直接返回已有实例；
+    否则持锁复查、创建并 `load()` 后赋值返回。只锁创建过程，不持锁
+    做生成（生成由 `LocalLLMInference._gen_lock` 串行化，请求不会在
+    创建锁上排队）；`load()` 失败时不留半截实例，异常原样抛给调用方。
+  - `_start_warmup._run` 与 `_model_stream` 的两处「先判 `None` 再创建」
+    改为调 `_local_llm()`；预热失败仍只记
+    `{"ok": False, "error": ...}` 不阻断启动、请求失败仍如实报错，
+    行为与此前一致。`_probe_backend` 的一次性探针不赋值 `self._llm`，
+    不动。
+- `docs/CODE-AUDIT-0.0.41.md`：本节。
+- 新本地测试文件（只在本地，不进补丁）：
+  `tests/test_warmup_race_r34.py`（3 个测试，见 §30.3）。
+
+### 30.3 验证（全部在 -impl 副本里实测）
+
+- 新测试复现（修复前）：`test_warmup_and_request_share_one_llm`
+  **失败**——`len(instances) == 2`（预热线程与请求线程各建一个实例），
+  其余 2 个通过；**1 failed / 2 passed**。竞态按设计复现，非推测。
+- 新测试修复后：**3 passed**，独立重跑三次一致（3/3、3/3、3/3）。
+  覆盖：预热加载中到达的请求共享同一实例且预热结果正确回写；无预热
+  时两次请求共享同一实例；预热加载失败只记结果、不阻断启动，失败后
+  `self._llm` 仍为 `None`，请求重试时如实抛错。
+- 相关既有测试：`tests/test_local_llm_tuning.py` +
+  `tests/test_memory_layers_agent_service_round11.py` 合跑 **29 passed**。
+- pytest 全套（与 round33 同款方法：`PYTHONNOUSERSITE=0 python3 -m
+  pytest`）：**284 passed / 6 skipped**（两次独立全跑一致：284/6、284/6）。
+  与 round33 的 279/6 相比 +5 通过、skip 不变，构成逐项可解释：
+  +10 为 cosmo 本轮新增 `tests/test_local_llm_tuning.py` 的 10 个用例，
+  +3 为本轮新测试文件，−8 为 round33 的本地测试文件
+  `tests/test_im_approval_expiry_r33.py`——它从未进补丁、只留在
+  round33 的 -impl 副本里，本轮主树未拷回（主树只拷回了 2 个 Dart
+  本地测试文件）。6 条 skip 构成与 round33 完全相同：
+  build123d/OCCT ×2、pypdf、pytesseract、torch ×2。另注：若改用
+  work venv 跑同一套件，结果为 282 passed / 8 skipped（两次一致）——
+  差额纯系 venv 缺 docx/openpyxl/PIL（3 个用例改 skip）而装有
+  pytesseract（1 个用例改 pass），与本轮改动无关；正文数字以
+  round33 同款系统 python 为准。
+- 既有 Dart 测试直接 `dart` 运行（-impl 树）：
+  `agent_manager_round11` 7/7、`approval_gate` 7/7、`pages_approval`
+  6/6、`skill_recorder_round11` 16/16（flutter_test stub 跑法；直接
+  跑会因 `dart:ui` 不可用而 rc=254，历史环境问题）、
+  `memory_layers_round10` 13/1（已知测试文件缺陷；与种子树输出除
+  临时目录名外逐字一致，非回归）。
+- `flutter analyze` 全量：**0 issues**。
+- conformance 本地版（`CONF_ROOT` 指 -impl 树）：**53 passed / 0 failed**。
+- 全量 VM 回归 sweep：**31/31 rc=0，OVERALL fail=0**
+  （`~/workspace/tangram-agent-work/r34_impl/run_sweep_impl.sh`，
+  `run_vm_regression_r33.sh` 的 r34-impl 改编版，31 个 `*_r34.dart`
+  脚本经 sed 改指 -impl 树）。
+- 补丁文件清单恰为 2 个源码/文档文件、零测试文件（新测试文件与任何
+  测试改动都不进补丁）。
+
+### 30.4 诚实边界
+
+1. 未编译、未真机运行（同往轮）；`flutter test` 未跑（llamadart arm64
+   原生库与 x64 宿主不匹配，历史环境问题）。
+2. 预热与请求共享实例后，预热的 1 token 生成与首个请求生成仍由
+   `LocalLLMInference._gen_lock` 串行化：首个请求到达时若预热生成尚
+   未结束，需等它跑完 1 个 token（毫秒级），不会并发进同一份 KV。
+3. `load()` 失败时请求每次都会重试创建（与修复前一致）；连续失败不
+   做退避——本地权重损坏时请求本就应如实报错而非静默降级。
+4. 命令面板方向键导航缺口（§30.1 第 6 项）未做，留给后续轮次。
+5. `im/audit.py` 落差、审批卡过期惰性清理、memory_layers_round10_test
+   13/1 已知缺陷、round25/26 遗留原样延续；仍需用户拍板的 6 项决策
+   原样延续。
+
+

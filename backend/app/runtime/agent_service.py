@@ -76,6 +76,9 @@ class RuntimeService:
         self.api_key = api_key or os.environ.get("TANGRAM_API_KEY", "")
         self.api_model = api_model or os.environ.get("TANGRAM_API_MODEL", "")
         self._llm: Optional[LocalLLMInference] = None
+        # 本地引擎创建锁：后台预热线程与请求线程都会走到 _local_llm()；
+        # 不加锁，两者可能在 load() 的几秒窗口里各建一个实例（见该方法注释）。
+        self._llm_lock = threading.Lock()
         # 端侧冷启动预热结果（可选）：TANGRAM_LLM_WARMUP=1 时在后台跑
         # 1 个 token，把权重与 KV 先跑热，首轮对话少等几秒。
         self._warmup: Optional[dict] = None
@@ -84,14 +87,34 @@ class RuntimeService:
         if self.local_model and os.environ.get("TANGRAM_LLM_WARMUP") == "1":
             self._start_warmup()
 
+    def _local_llm(self) -> LocalLLMInference:
+        """本地推理引擎的唯一实例：双重检查加锁创建。
+
+        调用方：后台预热线程（``_start_warmup``）与请求线程
+        （``_model_stream``）。此前两处都是「先判 ``None`` 再创建」，
+        无锁：预热 ``load()`` 花几秒的窗口里到达的请求会另建一个实例，
+        同一份 GGUF 被加载两次——双倍内存、原生侧争用，预热结果还可能
+        挂在被丢弃的实例上。只锁创建过程：生成本身由
+        ``LocalLLMInference._gen_lock`` 串行化，这里不持锁做生成，
+        请求不会在创建锁上排队；``load()`` 失败时不留半截实例，异常
+        原样抛给调用方（预热侧记结果、请求侧如实报错，行为与此前一致）。
+        调用前须保证已配 ``local_model``（两处调用方都已判过）。
+        """
+        llm = self._llm
+        if llm is not None:
+            return llm
+        with self._llm_lock:
+            if self._llm is None:
+                self._llm = LocalLLMInference(self.local_model).load(
+                    self.local_model)
+            return self._llm
+
     def _start_warmup(self) -> None:
         """后台预热本地模型；失败只记录，不阻断服务启动。"""
         def _run() -> None:
             try:
-                if self._llm is None:
-                    self._llm = LocalLLMInference(self.local_model).load(
-                        self.local_model)
-                self._warmup = self._llm.warmup(_SYSTEM)
+                llm = self._local_llm()
+                self._warmup = llm.warmup(_SYSTEM)
             except Exception as exc:  # noqa: BLE001 - 预热绝不阻断启动
                 self._warmup = {"ok": False, "error": str(exc)}
 
@@ -201,9 +224,8 @@ class RuntimeService:
             yield from self._cloud_stream(cfg, prompt)
             return
         if self.local_model:
-            if self._llm is None:
-                self._llm = LocalLLMInference(self.local_model).load(self.local_model)
-            yield from self._llm.stream(prompt, system=_SYSTEM)
+            llm = self._local_llm()
+            yield from llm.stream(prompt, system=_SYSTEM)
             return
         raise RuntimeNotConfigured(
             "未配置任何模型：请设置 TANGRAM_MODEL（本地 GGUF 权重）或 "
