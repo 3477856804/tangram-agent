@@ -1848,7 +1848,112 @@ round30 建真源的目的，本轮第一次兑现。不动：`agent_manager.dar
 6. `memory_layers_round10_test.dart` 的 1 个失败是改动前已存在的测试
    文件缺陷（见 §26.4 第 2 条与本轮运行记录），非回归；审批卡过期惰
    性清理、round25/26 遗留原样延续。
-7. 仍需用户拍板的决策（设计文档 §4，全 6 项）原样延续；本轮未做双源
-   头统一、审批卡 diff、指令历史版本文件、改模型/排例程审批。Python
-   侧 `im/approval.py` 待审批永不过期（round32 设计文档 §1.4，4/4
-   复现）列为 round33 首选。
+
+## 29. Round33：Python `im/approval.py` 待审批过期对齐（Dart round30 同款语义）
+
+### 29.1 设计依据
+
+- round32 设计文档 §1.4 只读复现（`/tmp/repro_approval_r32.py`，4/4）：
+  待审批条目无 `expires_at` 字段；1 小时前的待审批仍在 `list_pending`
+  里（未被惰性清理）；1 小时前的待审批仍可批准（`resolve_approval`
+  返回 approved）；陈旧请求批准后，一次性令牌仍可消耗（出站/沙箱将
+  放行）。影响路径真实存在：`im/gateway.py:411-497` 的 QQ/微信/飞书
+  外发与 `im/serve.py:635-658` 的沙箱执行都经 `im/approval.py` 走审
+  批——一条数小时前创建的待审批在修前仍可在深夜被批准并立即放行一次
+  外发/执行。
+- Dart 侧 round30 已修同款缺口（`approval_gate.dart`）：
+  `approvalTtlMs = 600 * 1000`（第 46 行）；`requestApproval` 第 269
+  行写 `expires_at`；`_expiresAtOf` 第 151-158 行（缺字段的旧条目按
+  `created_at + approvalTtlMs` 推导）；`_pruneExpired` 第 163-166 行
+  （照 `sandbox_takeover.dart`「每次读取先清过期」模式）；
+  `resolveApproval` 第 318-320 行对过期条目返回 `status: 'expired'`
+  且不发令牌。本轮是该语义的 Python 侧对齐，不是新决策（round32
+  设计文档 §7.1 草案，6 项待拍板事项均不涉及）。
+- 调用方核查（实施前 grep 实测，`im/gateway.py:532` 委托与
+  `im/serve.py` 沙箱决议入口）：两处放行只认一次性批准令牌，不认
+  `resolve_approval` 的返回值——出站经 `has_approval`
+  （`gateway.py:426`）与 `consume_approval`（`gateway.py:494`），沙
+  箱经 `consume_approval`（`serve.py:647`）。过期决议不产生令牌，故
+  不会放行；无调用方把非 `approved` 当放行。
+
+### 29.2 改动
+
+仅 `im/approval.py` 一个源码文件 + 本节文档：
+
+- 新增 `_expires_at_of(entry)`（静态方法）：有 `expires_at` 用它；
+  旧格式条目按 `created_at + APPROVAL_TTL_S`（600 秒，已有常量第
+  45 行）推导，与 Dart `_expiresAtOf` 同款。
+- 新增 `_prune_expired()`（`_prune_expired_locked`，调用方须已持锁）：
+  清掉已过期的待审批条目，清掉过才落盘；照 `sandbox_takeover.dart`
+  「每次读取先清过期」的惰性清理模式。
+- `request_approval`：新条目新增 `'expires_at': created +
+  APPROVAL_TTL_S`（与一次性令牌 TTL 对齐，10 分钟）；写入前先惰性
+  清理已过期条目；200 条上限逻辑不变。
+- `list_pending`：读取时先清过期条目，清掉的落盘。
+- `resolve_approval`：过期条目从待审批移除、**不发令牌**，返回副本
+  置 `status='expired'`、`resolved_at=now`、`resolved_by='system'`；
+  与 Dart 侧同款，过期分支内顺带清掉其他已过期条目再落盘。未过期条
+  目行为不变（批准发一枚一次性令牌、拒绝不发）。
+- 旧格式兼容：落盘文件里已有的无 `expires_at` 条目按
+  `created_at + 600` 推导，不丢数据；TTL 内（600 秒内）的旧条目照常
+  保留、可批准。
+- 不动：`im/audit.py` 的任何模式（本切片只改 `approval.py` 自身的
+  过期语义；`request_approval` 内调 `SecretRedactor.redact` 的位置与
+  行为不变；`im/audit.py` 裸令牌脱敏落差仍待拍板，见 §29.4）；
+  `APPROVAL_TTL_S` 取值、200 条上限、落盘 0600 权限、一次性令牌语义
+  （`has_approval` / `consume_approval`）均不变；不新增页面/路由；
+  不删 `TgaKernelPage` / `TgaSuperAgentPage`。
+
+### 29.3 验证
+
+- 新本地测试文件 `tests/test_im_approval_expiry_r33.py`（本地，不进
+  补丁；仿 `tests/test_im_approval.py` 的 `policy(tmp_path)` 夹具）：
+  **8 passed，rc=0，独立重跑两次结果一致**。断言：新条目带
+  `expires_at`（≈ `created_at + 600`）；旧条目回拨 `created_at` 1
+  小时后 `list_pending` 清掉且落盘文件同步为空；`resolve` 过期条目
+  回 `'expired'`（`resolved_by='system'`）且不发令牌
+  （`consume_approval` 与 `has_approval` 均为 False）；旧格式条目
+  （无 `expires_at`）按 `created_at + 600` 推导过期（1 小时前清掉、
+  100 秒前保留），`resolve` 旧格式过期条目同样回 `'expired'` 且不发
+  令牌；200 条上限与落盘文件 0600 权限不变；新条目在 TTL 内仍可正常
+  批准并消耗令牌；`request_approval` 写入前先清过期（陈旧条目不因新
+  写入而复活）。
+- 既有 `tests/test_im_approval.py` 全过：**23 passed**（含出站与沙箱
+  两组用例；与改动后新测试合跑 31 passed）。
+- pytest 全套（-impl 副本）：**279 passed / 6 skipped**。与基线期望
+  269/8 的差额全部可解释：+8 为本轮新测试文件；+2 是
+  `test_video_edit.py` 的 2 个用例——本机有 ffmpeg/ffprobe 可用故实
+  跑且通过，round32 基线环境无 ffmpeg 时它们计为 skipped（6 =
+  8 − 2；其余 6 条 skip 仍为 build123d/OCCT ×2、pypdf、pytesseract、
+  torch ×2，均与本轮无关）。
+- `flutter analyze` 全量 0 issues（Python 改动，Dart 侧无改动，回归
+  持平）。
+- conformance 本地版 53/0。
+- 全量 VM 回归 sweep（`run_vm_regression_r33.sh` 的 r33-impl 改编版，
+  31 脚本，指向 -impl 副本）：全部 rc=0；另 `check_round31_skproj_r33.dart`
+  47/0（round31 行为 intact）。
+- 补丁文件清单恰为 2 个源码/文档文件、零测试文件（新测试文件与任何
+  测试改动都不进补丁）。
+
+### 29.4 诚实边界
+
+1. 未编译、未真机运行（同往轮）；`flutter test` 未跑（llamadart arm64
+   原生库与 x64 宿主不匹配，历史环境问题）。
+2. `im/audit.py` 落差仍待拍板：Python 侧审计日志的裸令牌脱敏仍只有
+   2 个模式（`im/audit.py:137-160`），本轮一字未动；过期决议本身不记
+   审计条目（与 Dart 侧 `resolveApproval` 的过期分支同款——只改状态、
+   不另记审计），事后可凭待审批落盘文件的消失与 `resolved_at` 推断，
+   但无独立的审计记录。
+3. 200 条上限与 0600 权限不变：上限仍是「只留最新 200 条」，惰性清理
+   发生在上限截断之前；权限仍由 `_write_json` 的 0600 保证。
+4. 过期决议不发令牌：过期条目即使 `allow=True` 也只回 `'expired'`、
+   不产生一次性批准；调用方若误把返回值当放行依据仍须按 `status`
+   区分——本轮已核查两处真实调用方（gateway 出站、serve 沙箱）只认
+   令牌，不认返回值。
+5. 惰性清理只在读/写时触发：进程启动时 `_load_locked` 不主动清理；
+   长期不访问的过期条目会一直留在落盘文件里，直到下一次
+   `list_pending` / `request_approval` / `resolve_approval` 才清掉。
+   这与 Dart 侧同款（Dart `_pruneExpired` 同样只在读取路径调用）。
+6. 审批卡过期惰性清理、memory_layers_round10_test 13/1 已知缺陷、
+   round25/26 遗留原样延续；仍需用户拍板的 6 项决策原样延续。
+

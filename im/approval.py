@@ -203,6 +203,30 @@ class ApprovalPolicy:
 
     # ---- 待审批 ----
 
+    @staticmethod
+    def _expires_at_of(entry: dict[str, Any]) -> float:
+        """某待审批条目的过期时刻：有 expires_at 用它；旧格式条目（落盘时
+        无 expires_at）按 created_at + APPROVAL_TTL_S 推导，不丢数据。
+        与 Dart 侧 approval_gate.dart 的 _expiresAtOf 同款语义。"""
+        expires = float(entry.get("expires_at") or 0)
+        if expires > 0:
+            return expires
+        return float(entry.get("created_at") or 0) + APPROVAL_TTL_S
+
+    def _prune_expired_locked(self) -> bool:
+        """清掉已过期的待审批条目（调用方须已持锁）；清掉过才落盘。
+        照 sandbox_takeover.dart「每次读取先清过期」的惰性清理模式。"""
+        now = time.time()
+        before = len(self._pending)
+        self._pending = [
+            p for p in self._pending
+            if self._expires_at_of(p) > now
+        ]
+        if len(self._pending) != before:
+            self._save_locked()
+            return True
+        return False
+
     def request_approval(
         self,
         category: str,
@@ -215,7 +239,9 @@ class ApprovalPolicy:
         from .audit import SecretRedactor
 
         with self._lock:
+            self._prune_expired_locked()
             self._seq += 1
+            created = time.time()
             entry: dict[str, Any] = {
                 "id": f"appr-{time.time_ns()}-{self._seq}",
                 "category": str(category),
@@ -223,7 +249,8 @@ class ApprovalPolicy:
                 "subject": str(subject),
                 "detail": SecretRedactor.redact(str(detail or ""))[:500],
                 "actor": str(actor or "system"),
-                "created_at": time.time(),
+                "created_at": created,
+                "expires_at": created + APPROVAL_TTL_S,
                 "status": "pending",
             }
             self._pending.append(entry)
@@ -234,6 +261,7 @@ class ApprovalPolicy:
 
     def list_pending(self) -> list[dict[str, Any]]:
         with self._lock:
+            self._prune_expired_locked()
             return [dict(p) for p in self._pending]
 
     def resolve_approval(
@@ -241,14 +269,33 @@ class ApprovalPolicy:
     ) -> Optional[dict[str, Any]]:
         """处理一条待审批：allow 为真时记一枚一次性批准（10 分钟内、同一
         分类/键/对象只放行一次），否则直接拒绝。处理后该记录从待审批列表
-        移除，返回原记录；不存在返回 None。"""
+        移除，返回原记录；不存在返回 None。
+
+        已过期的条目：从待审批移除、**不发令牌**，返回副本置
+        status='expired'、resolved_at=now、resolved_by='system'
+        （与 Dart 侧 resolveApproval 第 318-320 行同款）。调用方只把
+        'approved' 当放行：出站经 consume_approval 令牌（gateway.py
+        :426/:494），沙箱经 consume_approval（serve.py:647），过期决议
+        不产生令牌，故不会放行。"""
         with self._lock:
             for i, entry in enumerate(self._pending):
                 if entry.get("id") == approval_id:
+                    now = time.time()
+                    if self._expires_at_of(entry) <= now:
+                        resolved = dict(entry)
+                        resolved["status"] = "expired"
+                        resolved["expires_at"] = self._expires_at_of(entry)
+                        resolved["resolved_by"] = "system"
+                        resolved["resolved_at"] = now
+                        del self._pending[i]
+                        # 与 Dart 侧同款：顺带清掉其他已过期条目，再落盘。
+                        self._prune_expired_locked()
+                        self._save_locked()
+                        return resolved
                     resolved = dict(entry)
                     resolved["status"] = "approved" if allow else "rejected"
                     resolved["resolved_by"] = str(actor or "user")
-                    resolved["resolved_at"] = time.time()
+                    resolved["resolved_at"] = now
                     del self._pending[i]
                     if allow:
                         self._approved.append({
