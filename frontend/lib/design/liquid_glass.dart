@@ -211,7 +211,7 @@ class LgSurface extends StatelessWidget {
               0.7152 * (1 - material.saturation),
               0.0722 * (1 - material.saturation) + material.saturation,
               0, 0,
-              0, 0, 0, 0, 1, 0,
+              0, 0, 0, 1, 0,
             ]),
           ),
           child: Stack(

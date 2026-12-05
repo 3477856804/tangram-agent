@@ -11,6 +11,7 @@ import '../services/persona_store.dart';
 import '../ui/i18n/tga_strings.dart';
 import '../ui/system_ui.dart';
 import '../ui/update_gate.dart';
+import '../ui/widgets/tga_deer_pet.dart';
 import 'core/secure_auth_storage.dart';
 import 'core/theme/flai_theme.dart';
 import 'core/theme/tangram_palette.dart';
@@ -221,6 +222,9 @@ class _FlaiAppState extends State<FlaiApp> {
                     // 供各页毛玻璃卡片透出纹理。用户可在设置里关闭/切换。
                     const Positioned.fill(child: TgaBackgroundLayer()),
                     Positioned.fill(child: child ?? const SizedBox.shrink()),
+                    // 鹿灵桌宠：全局浮层，可拖动/互动/睡觉；未启用时
+                    // 自身返回 SizedBox.shrink()，不占布局也不拦截触摸。
+                    const Positioned.fill(child: TgaDeerPet()),
                   ],
                 ),
               ),

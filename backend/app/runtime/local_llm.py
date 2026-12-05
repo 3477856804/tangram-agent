@@ -15,12 +15,13 @@
 
 from __future__ import annotations
 
+import inspect
 import os
 import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Any, Iterator, Optional
 
 from .deep_infer import DeepInferPlanner, estimate_tokens
 
@@ -40,6 +41,23 @@ class LLMConfig:
     has_native: bool = False
     mock: bool = False
     backend: str = ""
+    # llama.cpp 运行参数（参考 llama.cpp server 与 DeepSeek 推理实践）：
+    # * n_ubatch：物理批，配合 n_batch 让长 prompt 预填充更平稳；
+    # * use_mlock：锁页避免移动端推理时权重被换出（内存紧张时关闭）；
+    # * flash_attn / offload_kqv：注意力与 KV 放置，由后端能力决定；
+    # * seed：固定采样可复现，-1 交给后端随机；
+    # * stop：命中即停止生成，避免模型自问自答。
+    n_ubatch: int = 0
+    use_mlock: bool = False
+    flash_attn: bool = False
+    offload_kqv: bool = True
+    seed: int = -1
+    temperature: float = 0.7
+    top_p: float = 0.9
+    top_k: int = 40
+    min_p: float = 0.0
+    repeat_penalty: float = 1.1
+    stop: tuple[str, ...] = ()
     extra: dict = field(default_factory=dict)
 
 
@@ -52,12 +70,90 @@ class LocalLLMInference:
             max_tokens=max_tokens,
         )
         self._lock = threading.Lock()
+        # 生成串行化：llama.cpp 的 context/KV 缓存不是线程安全的，两个
+        # 请求同时进入同一引擎会互相踩 KV，表现为乱码或崩溃。加载锁只管
+        # 权重，这里再给生成加一把锁，真实保证并发稳定。
+        self._gen_lock = threading.Lock()
         self._backend: Optional[str] = None
         self._model = None
         self._tokenizer = None
         self._load_error: str = ""
         # DeepInfer 规划器：稳定前缀 / 分块预填充 / 起草长度 / 预算化生成。
         self._planner = DeepInferPlanner(context_size=self.config.context_size)
+
+    def apply_env(self, environ: Optional[dict[str, str]] = None) -> "LocalLLMInference":
+        """从环境变量读取 llama.cpp 调参（参考 llama.cpp server 的启动参数）。
+
+        全部键都可缺省；解析失败保留原值，绝不让一个坏环境变量阻断推理。
+        由 :meth:`load` 自动调用，也可单独调用以便诊断页覆盖。
+        """
+        env = os.environ if environ is None else environ
+        cfg = self.config
+
+        def _int(key: str) -> Optional[int]:
+            raw = env.get(key)
+            if raw is None or not raw.strip():
+                return None
+            try:
+                return int(float(raw))
+            except ValueError:
+                return None
+
+        def _float(key: str) -> Optional[float]:
+            raw = env.get(key)
+            if raw is None or not raw.strip():
+                return None
+            try:
+                return float(raw)
+            except ValueError:
+                return None
+
+        def _bool(key: str) -> Optional[bool]:
+            raw = env.get(key)
+            if raw is None or not raw.strip():
+                return None
+            return raw.strip().lower() in ("1", "true", "yes", "on")
+
+        threads = _int("TANGRAM_LLM_THREADS")
+        if threads and threads > 0:
+            cfg.threads = threads
+            self._planner = DeepInferPlanner(
+                context_size=self._planner.context_size, threads=threads
+            )
+        if (ctx := _int("TANGRAM_LLM_CTX")) and ctx >= 512:
+            cfg.context_size = ctx
+            self._planner = DeepInferPlanner(
+                context_size=ctx, threads=self._planner.threads
+            )
+        if (v := _int("TANGRAM_LLM_N_UBATCH")) is not None and v >= 0:
+            cfg.n_ubatch = v
+        if (v := _int("TANGRAM_LLM_TOP_K")) is not None and v >= 0:
+            cfg.top_k = v
+        if (v := _int("TANGRAM_LLM_SEED")) is not None:
+            cfg.seed = v
+        for key, attr, lo, hi in (
+            ("TANGRAM_LLM_TEMP", "temperature", 0.0, 3.0),
+            ("TANGRAM_LLM_TOP_P", "top_p", 0.0, 1.0),
+            ("TANGRAM_LLM_MIN_P", "min_p", 0.0, 1.0),
+            ("TANGRAM_LLM_REPEAT", "repeat_penalty", 0.0, 4.0),
+        ):
+            v = _float(key)
+            if v is not None and lo <= v <= hi:
+                setattr(cfg, attr, v)
+        for key, attr in (
+            ("TANGRAM_LLM_MLOCK", "use_mlock"),
+            ("TANGRAM_LLM_FLASH", "flash_attn"),
+            ("TANGRAM_LLM_OFFLOAD_KQV", "offload_kqv"),
+        ):
+            v = _bool(key)
+            if v is not None:
+                setattr(cfg, attr, v)
+        raw_stop = env.get("TANGRAM_LLM_STOP")
+        if raw_stop:
+            cfg.stop = tuple(
+                s.strip() for s in raw_stop.split("|") if s.strip()
+            )
+        return self
 
     # ---- 推理指标（真实生成后累加，供状态页/诊断使用）----
     def metrics(self) -> dict:
@@ -105,6 +201,17 @@ class LocalLLMInference:
             raise InferenceError(
                 f"权重文件不完整（{p.stat().st_size}B），请重新下载：{p}"
             )
+        # 先应用环境调参，再按最终上下文重建规划器，保证生成长度预算与
+        # 实际 n_ctx 一致（否则预算按旧上下文算，可能超窗）。
+        self.apply_env()
+        if (
+            self._planner.context_size != self.config.context_size
+            or self._planner.threads != self.config.threads
+        ):
+            self._planner = DeepInferPlanner(
+                context_size=self.config.context_size,
+                threads=self.config.threads,
+            )
         backend = self._probe_native()
         self.config.gguf_path = path
         self.config.backend = backend or ""
@@ -141,15 +248,7 @@ class LocalLLMInference:
             if backend == "llama_cpp":
                 from llama_cpp import Llama  # noqa: PLC0415
 
-                kwargs = dict(
-                    model_path=model_path,
-                    n_ctx=self.config.context_size,
-                    # 线程数按核数留一核；n_batch 与预填充块上限对齐，
-                    # 让长 prompt 的首字延迟更可控。
-                    n_threads=self._planner.threads,
-                    n_batch=max(64, min(512, self.config.context_size)),
-                    verbose=False,
-                )
+                kwargs = self._engine_kwargs(Llama)
                 draft = self._draft_model()
                 if draft is not None:
                     kwargs["draft_model"] = draft
@@ -171,6 +270,74 @@ class LocalLLMInference:
             else:
                 raise InferenceError(f"未知推理后端：{backend!r}")
             return self._model, self._tokenizer
+
+    @staticmethod
+    def _accepted_kwargs(factory: Any, wanted: dict[str, Any]) -> dict[str, Any]:
+        """只把目标后端确实接受的参数传进去。
+
+        不同 llama-cpp-python 版本参数集不同（例如 n_ubatch / flash_attn
+        是后加的）。直接把新参数硬塞给旧版本会在 __init__ 里抛 TypeError，
+        整次推理失败。这里按签名过滤：签名不可读或接受 **kwargs 时原样
+        传递，否则只保留形参里存在的键。
+        """
+        if not wanted:
+            return {}
+        try:
+            sig = inspect.signature(factory)
+        except (TypeError, ValueError):
+            return dict(wanted)
+        params = sig.parameters
+        if any(
+            p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()
+        ):
+            return dict(wanted)
+        out = {k: v for k, v in wanted.items() if k in params}
+        # 必填参数（无默认值）即使不在 wanted 里也不额外补；model_path 必须传。
+        return out
+
+    def _engine_kwargs(self, factory: Any) -> dict[str, Any]:
+        """llama.cpp 加载参数（按后端签名过滤，缺省值保持旧行为）。"""
+        cfg = self.config
+        threads = self._planner.threads
+        n_batch = max(64, min(512, cfg.context_size))
+        wanted: dict[str, Any] = {
+            "model_path": cfg.gguf_path,
+            "n_ctx": cfg.context_size,
+            "n_threads": threads,
+            "n_threads_batch": threads,
+            "n_batch": n_batch,
+            # 物理批不超过逻辑批；某些版本缺省为 512，长 prompt 预填时
+            # 显存/内存尖峰更大。设为 0 表示交给后端默认。
+            "n_ubatch": cfg.n_ubatch or min(n_batch, 256),
+            "use_mmap": True,
+            "use_mlock": cfg.use_mlock,
+            "flash_attn": cfg.flash_attn,
+            "offload_kqv": cfg.offload_kqv,
+            "seed": cfg.seed,
+            "verbose": False,
+        }
+        if cfg.stop:
+            wanted["stop"] = list(cfg.stop)
+        return self._accepted_kwargs(factory, wanted)
+
+    def _sampling_kwargs(self, model: Any, max_tokens: int) -> dict[str, Any]:
+        """采样参数（与后端 __call__ 签名对齐；旧版本缺的键自动丢弃）。"""
+        cfg = self.config
+        wanted: dict[str, Any] = {
+            "max_tokens": max_tokens,
+            "temperature": cfg.temperature,
+            "top_p": cfg.top_p,
+            "top_k": cfg.top_k,
+            "min_p": cfg.min_p,
+            "repeat_penalty": cfg.repeat_penalty,
+            "stop": list(cfg.stop),
+            # system 前缀逐字稳定时复用 KV，避免每次全量重算。
+            "cache_prompt": True,
+        }
+        call = getattr(model, "__call__", None)
+        if call is None:
+            return wanted
+        return self._accepted_kwargs(call, wanted)
 
     @staticmethod
     def _guess_model_type(path: str) -> str:
@@ -205,14 +372,7 @@ class LocalLLMInference:
 
     def _infer_llama_cpp(self, model_path: str, prompt: str, max_tokens: int) -> str:
         model, _ = self._model_obj("llama_cpp", model_path)
-        # cache_prompt=True：system 前缀逐字稳定时复用 KV，避免每次全量重算。
-        out = model(
-            prompt,
-            max_tokens=max_tokens,
-            temperature=0.7,
-            top_p=0.9,
-            cache_prompt=True,
-        )
+        out = model(prompt, **self._sampling_kwargs(model, max_tokens))
         try:
             return str(out["choices"][0]["text"]).strip()
         except (KeyError, IndexError, TypeError) as exc:
@@ -222,7 +382,15 @@ class LocalLLMInference:
         self, model_path: str, prompt: str, max_tokens: int
     ) -> str:
         model, _ = self._model_obj("ctransformers", model_path)
-        text = model(prompt, max_new_tokens=max_tokens, temperature=0.7, top_p=0.9)
+        cfg = self.config
+        text = model(
+            prompt,
+            max_new_tokens=max_tokens,
+            temperature=cfg.temperature,
+            top_p=cfg.top_p,
+            top_k=cfg.top_k,
+            repetition_penalty=cfg.repeat_penalty,
+        )
         if not isinstance(text, str):
             text = str(text)
         # ctransformers 通常返回含 prompt 的全文，去掉前缀
@@ -234,18 +402,29 @@ class LocalLLMInference:
         import torch  # noqa: PLC0415 - transformers 生成需要张量后端
 
         model, tok = self._model_obj("transformers", model_path)
+        cfg = self.config
         encoded = tok(prompt, return_tensors="pt")
         with torch.no_grad():
             generated = model.generate(
                 **encoded,
                 max_new_tokens=max_tokens,
                 do_sample=True,
-                temperature=0.7,
-                top_p=0.9,
+                temperature=cfg.temperature,
+                top_p=cfg.top_p,
+                top_k=cfg.top_k,
+                repetition_penalty=cfg.repeat_penalty,
                 pad_token_id=getattr(tok, "eos_token_id", None),
             )
         new_tokens = generated[0][encoded["input_ids"].shape[-1] :]
         return tok.decode(new_tokens, skip_special_tokens=True).strip()
+
+    def _check_plan(self, plan: Any) -> None:
+        """上下文超窗时提前给可读错误，而不是让底层引擎抛晦涩断言。"""
+        if plan.prompt_tokens >= self._planner.context_size:
+            raise InferenceError(
+                f"prompt 约 {plan.prompt_tokens} token，超过上下文上限 "
+                f"{self._planner.context_size}；请缩短输入或调大 context_size"
+            )
 
     # ---- 对外契约 ----
     def generate(
@@ -258,19 +437,21 @@ class LocalLLMInference:
         if backend is None:
             raise InferenceError(self._load_error or "没有可用的本地推理后端")
         limit = int(max_tokens or self.config.max_tokens)
-        plan = self._planner.plan(system, prompt, limit)
-        started = time.monotonic()
-        text = self._real_infer(
-            backend, self.config.gguf_path, plan.prompt, plan.max_tokens
-        )
-        if not text:
-            raise InferenceError("本地模型本次没有产出任何文本（不伪造输出）")
-        self._planner.record(
-            prompt_tokens=plan.prompt_tokens,
-            completion_tokens=estimate_tokens(text),
-            latency_ms=(time.monotonic() - started) * 1000,
-        )
-        return text
+        with self._gen_lock:
+            plan = self._planner.plan(system, prompt, limit)
+            self._check_plan(plan)
+            started = time.monotonic()
+            text = self._real_infer(
+                backend, self.config.gguf_path, plan.prompt, plan.max_tokens
+            )
+            if not text:
+                raise InferenceError("本地模型本次没有产出任何文本（不伪造输出）")
+            self._planner.record(
+                prompt_tokens=plan.prompt_tokens,
+                completion_tokens=estimate_tokens(text),
+                latency_ms=(time.monotonic() - started) * 1000,
+            )
+            return text
 
     def stream(
         self,
@@ -282,6 +463,9 @@ class LocalLLMInference:
         """把真实生成结果按可见字符分片投递（内容全部来自真实模型输出）。
 
         llama_cpp 支持原生流式时优先用原生 token 流，否则对完整真实输出切片。
+        生成全程持有 [LocalLLMInference._gen_lock]，两个请求不会共用同一份
+        KV 缓存。原生流「已经吐字后」再出错时**不会**重跑一次完整生成——
+        否则调用方会先收到半段、再收到整段，消息重复且顺序错乱。
         """
         if not self.config.gguf_path:
             raise InferenceError("尚未 load() 任何本地权重")
@@ -289,20 +473,24 @@ class LocalLLMInference:
         if backend is None:
             raise InferenceError(self._load_error or "没有可用的本地推理后端")
         limit = int(max_tokens or self.config.max_tokens)
+        with self._gen_lock:
+            yield from self._stream_locked(
+                backend, prompt, system, limit, max(1, chunk_size)
+            )
+
+    def _stream_locked(
+        self, backend: str, prompt: str, system: str, limit: int, chunk_size: int
+    ) -> Iterator[str]:
         plan = self._planner.plan(system, prompt, limit)
+        self._check_plan(plan)
         started = time.monotonic()
         pieces: list[str] = []
         if backend == "llama_cpp":
             model, _ = self._model_obj("llama_cpp", self.config.gguf_path)
             try:
-                for part in model(
-                    plan.prompt,
-                    max_tokens=plan.max_tokens,
-                    temperature=0.7,
-                    top_p=0.9,
-                    stream=True,
-                    cache_prompt=True,
-                ):
+                kwargs = self._sampling_kwargs(model, plan.max_tokens)
+                kwargs["stream"] = True
+                for part in model(plan.prompt, **kwargs):
                     piece = str(part["choices"][0].get("text", ""))
                     if piece:
                         pieces.append(piece)
@@ -313,8 +501,19 @@ class LocalLLMInference:
                     latency_ms=(time.monotonic() - started) * 1000,
                 )
                 return
-            except Exception:  # noqa: BLE001 - 原生流不可用时回退完整真实输出
-                pieces.clear()
+            except Exception as exc:  # noqa: BLE001 - 分类处理见下
+                delivered = "".join(pieces)
+                if delivered:
+                    # 已经向调用方吐过字：只记账，不再重跑；把中断如实上报。
+                    self._planner.record(
+                        prompt_tokens=plan.prompt_tokens,
+                        completion_tokens=estimate_tokens(delivered),
+                        latency_ms=(time.monotonic() - started) * 1000,
+                    )
+                    raise InferenceError(
+                        f"原生流式中断（已输出 {len(delivered)} 字符，不重试以免重复）：{exc}"
+                    ) from exc
+                # 一个字都没吐：原生流不可用，退回完整真实输出再切片。
         text = self._real_infer(
             backend, self.config.gguf_path, plan.prompt, plan.max_tokens
         )
@@ -325,8 +524,24 @@ class LocalLLMInference:
             completion_tokens=estimate_tokens(text),
             latency_ms=(time.monotonic() - started) * 1000,
         )
-        for i in range(0, len(text), max(1, chunk_size)):
-            yield text[i : i + max(1, chunk_size)]
+        for i in range(0, len(text), chunk_size):
+            yield text[i : i + chunk_size]
+
+    def warmup(self, system: str = "") -> dict:
+        """预热：真实跑 1 个 token，把权重/计算图/KV 缓存先跑热。
+
+        返回真实耗时与是否成功；失败不抛给启动流程，由状态页如实展示。
+        对移动端尤其实用：首次对话的首 token 延迟通常被冷加载吃掉。
+        """
+        started = time.monotonic()
+        try:
+            self.generate("hi", system=system, max_tokens=1)
+            return {
+                "ok": True,
+                "latency_ms": round((time.monotonic() - started) * 1000, 1),
+            }
+        except Exception as exc:  # noqa: BLE001 - 预热失败不阻断启动
+            return {"ok": False, "error": str(exc)}
 
     def dispose(self) -> None:
         with self._lock:

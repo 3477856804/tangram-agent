@@ -7,6 +7,7 @@ import '../../design/tga_design.dart';
 import '../../services/background_store.dart';
 import '../../services/cache_cleaner.dart';
 import '../../services/persona_store.dart';
+import '../../services/pet_store.dart';
 import '../../services/update_service.dart';
 import '../i18n/tga_strings.dart';
 import '../voice_sheet.dart';
@@ -35,12 +36,29 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
   /// 真实安装包版本（问题 #7：读 PackageInfo，OTA 后即时反映）。
   String _version = UpdateService.currentVersion;
 
+  /// 独立预览 / 旧路由未注入 PetStore 时的兜底，避免设置页直接抛 ProviderNotFound。
+  final PetStore _petFallback = PetStore();
+
+  PetStore _petOf(BuildContext context) {
+    try {
+      return context.watch<PetStore>();
+    } on ProviderNotFoundException {
+      return _petFallback;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     UpdateService.installedVersion().then((String v) {
       if (mounted) setState(() => _version = v);
     });
+  }
+
+  @override
+  void dispose() {
+    _petFallback.dispose();
+    super.dispose();
   }
 
   /// 检查更新：真实调用 GitHub Releases API（当前版本=真实安装包版本）。
@@ -80,6 +98,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
   Widget build(BuildContext context) {
     final PersonaStore store = context.watch<PersonaStore>();
     final BackgroundStore bg = context.watch<BackgroundStore>();
+    final PetStore pet = _petOf(context);
     return TgaPage(
       title: context.t('settings.title'),
       child: ListView(
@@ -355,6 +374,41 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
+                ],
+              ],
+            ),
+          ),
+
+          // ---------- 鹿灵桌宠 ----------
+          const SizedBox(height: 12),
+          TgaCard(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              children: <Widget>[
+                TgaIconTile(
+                  icon: Icons.pets_rounded,
+                  iconBg: Tga.iconGoldBg,
+                  iconColor: Tga.iconGold,
+                  title: '鹿灵桌宠',
+                  subtitle: pet.enabled
+                      ? (pet.sleeping ? '已启用 · 正在睡觉' : '已启用 · 可拖动互动')
+                      : '已隐藏（不影响对话与沙箱）',
+                  trailing: TgaSwitch(
+                    value: pet.enabled,
+                    onChanged: (bool v) => pet.setEnabled(v),
+                  ),
+                  showArrow: false,
+                ),
+                if (pet.enabled) ...<Widget>[
+                  const TgaTileDivider(),
+                  TgaIconTile(
+                    icon: Icons.my_location_rounded,
+                    iconBg: Tga.iconCyanBg,
+                    iconColor: Tga.iconCyan,
+                    title: '唤回默认位置',
+                    subtitle: '同时唤醒鹿灵并恢复右下角停靠',
+                    onTap: () => pet.resetPosition(),
+                  ),
                 ],
               ],
             ),

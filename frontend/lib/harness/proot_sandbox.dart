@@ -132,6 +132,35 @@ class ProotSandbox {
   static String rootfsDistroFor(String profile) =>
       profile == 'alpine' ? kAlpineDistroName : kUbuntuDistroName;
 
+  /// 包源解析（纯函数，便于测试）：默认国内镜像，宿主可覆盖或关闭。
+  ///
+  /// * `TANGRAM_SANDBOX_PIP_INDEX` / `TANGRAM_SANDBOX_NPM_REGISTRY` 显式覆盖；
+  /// * `TANGRAM_SANDBOX_NO_CN_MIRROR=1` 恢复官方源；
+  /// * 空字符串表示不注入该变量（例如显式设为空以禁用）。
+  static ({String pipIndex, String npmRegistry}) packageMirrors(
+    Map<String, String> env,
+  ) {
+    final bool cn = env['TANGRAM_SANDBOX_NO_CN_MIRROR'] != '1';
+    final String pip = (env['TANGRAM_SANDBOX_PIP_INDEX'] ??
+            (cn
+                ? 'https://pypi.tuna.tsinghua.edu.cn/simple'
+                : 'https://pypi.org/simple'))
+        .trim();
+    final String npm = (env['TANGRAM_SANDBOX_NPM_REGISTRY'] ??
+            (cn ? 'https://registry.npmmirror.com' : 'https://registry.npmjs.org'))
+        .trim();
+    return (pipIndex: pip, npmRegistry: npm);
+  }
+
+  /// 沙箱内 CPU 推理线程数：留一核给 UI，限制 1–8；宿主可覆盖。
+  static String sandboxThreads(Map<String, String> env, int cores) {
+    final String? override = env['TANGRAM_SANDBOX_THREADS'];
+    if (override != null && override.trim().isNotEmpty) {
+      return override.trim();
+    }
+    return '${(cores - 1).clamp(1, 8).toInt()}';
+  }
+
   static String distroLabelFor(String profile) =>
       profile == 'alpine' ? 'Alpine 3.20' : 'Ubuntu 24.04 base';
 
@@ -397,6 +426,8 @@ class ProotSandbox {
       client.close();
       _installing = false;
       _installProfile = null;
+      // 新装的 rootfs 需要重新做一次环境检查（源/apt.conf/兼容脚本）。
+      _envPrepared = false;
     }
   }
 
@@ -551,6 +582,11 @@ class ProotSandbox {
   }
 
   bool _shimsReady = false;
+
+  /// 环境初始化（apt 源/apt.conf/兼容脚本）只做一次。
+  /// 此前每条命令都会同步读一遍 rootfs 里的文件，终端连续执行时每一条
+  /// 都白白多几次磁盘 I/O；装完包或重装环境后复位即可重新检查。
+  bool _envPrepared = false;
 
   /// Ubuntu 的 pkg 兼容层：只映射到 apt-get，绝不覆盖原生 apt/dpkg。
   /// `install` 前先 `apt-get update`：ubuntu-base 镜像首次安装时包索引为空，
@@ -797,10 +833,11 @@ APT::Sandbox::User "root";
     Duration timeout = const Duration(seconds: 60),
   }) async {
     if (requireInstalled && !installed) return null;
-    if (installed) {
+    if (installed && !_envPrepared) {
       await _ensureAptSources();
       await _ensureAptConf();
       await _ensureCompatShims();
+      _envPrepared = true;
     }
     final String guestCwd = cwd == '.'
         ? '/root'
@@ -817,6 +854,37 @@ APT::Sandbox::User "root";
     final Directory appSandbox = store.sub('sandbox');
     if (!appSandbox.existsSync()) appSandbox.createSync(recursive: true);
     final List<String> bindArgs = await _workspaceBindArgs();
+
+    // 包源加速：国内直连 PyPI / npm 经常超时，默认走清华 PyPI 与
+    // npmmirror；宿主可用 TANGRAM_SANDBOX_PIP_INDEX / _NPM_REGISTRY 覆盖，
+    // 或设 TANGRAM_SANDBOX_NO_CN_MIRROR=1 恢复官方源。只影响包下载地址，
+    // 不改动执行语义。
+    final ({String pipIndex, String npmRegistry}) mirrors =
+        packageMirrors(Platform.environment);
+    final String pipIndex = mirrors.pipIndex;
+    final String npmRegistry = mirrors.npmRegistry;
+    final Map<String, String> guestEnv = <String, String>{
+      'LD_LIBRARY_PATH': extDir.path,
+      'PROOT_TMP_DIR': '${extDir.path}/proot_tmp',
+      'HOME': '/root',
+      'PATH': '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+      'TERM': 'xterm-256color',
+      'LANG': 'C.UTF-8',
+      'PROOT_NO_SECCOMP': '1',
+      // 端侧 CPU 推理（llama.cpp / PyTorch CPU）默认吃满全部核会拖慢
+      // 系统并触发降频。留一核给 UI，最多 8 线程；宿主可用
+      // TANGRAM_SANDBOX_THREADS 覆盖。MALLOC_ARENA_MAX 抑制 glibc
+      // 多线程内存碎片，跑 1B~4B 模型时更不容易被 OOM 杀掉。
+      'OMP_NUM_THREADS': sandboxThreads(
+        Platform.environment,
+        Platform.numberOfProcessors,
+      ),
+      'MALLOC_ARENA_MAX': '2',
+      'PYTHONUNBUFFERED': '1',
+      if (pipIndex.isNotEmpty) 'PIP_INDEX_URL': pipIndex,
+      if (pipIndex.isNotEmpty) 'PIP_TRUSTED_HOST': Uri.parse(pipIndex).host,
+      if (npmRegistry.isNotEmpty) 'npm_config_registry': npmRegistry,
+    };
 
     Process proc;
     try {
@@ -849,15 +917,7 @@ APT::Sandbox::User "root";
         ],
         workingDirectory: rootfsDir.path,
         includeParentEnvironment: false,
-        environment: <String, String>{
-          'LD_LIBRARY_PATH': extDir.path,
-          'PROOT_TMP_DIR': '${extDir.path}/proot_tmp',
-          'HOME': '/root',
-          'PATH': '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
-          'TERM': 'xterm-256color',
-          'LANG': 'C.UTF-8',
-          'PROOT_NO_SECCOMP': '1',
-        },
+        environment: guestEnv,
       );
     } on ProcessException catch (e) {
       return <String, dynamic>{

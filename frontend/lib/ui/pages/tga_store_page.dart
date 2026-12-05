@@ -415,6 +415,71 @@ class _TgaStorePageState extends State<TgaStorePage> {
     );
   }
 
+  /// 本地已下载条目：点卡片看真实路径/体积，并可直接设为当前模型。
+  /// 此前这里是 `onTap: () {}`，看起来可点却什么都不发生。
+  void _openLocalSheet(_ModelItem item) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Tga.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (BuildContext ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Icon(Icons.memory_rounded, size: 18, color: item.color),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(item.name, style: Tga.body)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text('类型：${item.type}', style: Tga.sub),
+                const SizedBox(height: 4),
+                Text('来源：${item.owner}', style: Tga.sub),
+                if (item.sizeText.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text('体积：${item.sizeText}', style: Tga.sub),
+                ],
+                const SizedBox(height: 8),
+                SelectableText(
+                  '路径：${_localPathOf(item)}',
+                  style: Tga.caption,
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: TgaButton(
+                        label: '设为当前模型并对话',
+                        icon: Icons.play_arrow_rounded,
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          _runLocal(item);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// 本地条目路径：后端返回的 local_files 把绝对路径放在 id 里。
+  String _localPathOf(_ModelItem item) =>
+      item.id.isNotEmpty ? item.id : item.name;
+
   /// 本地权重直接运行：设为当前模型并回到对话页。
   Future<void> _runLocal(_ModelItem item) async {
     try {
@@ -633,7 +698,7 @@ class _TgaStorePageState extends State<TgaStorePage> {
                             padding: const EdgeInsets.only(bottom: 12),
                             child: _StoreCard(
                               item: it,
-                              onTap: () {},
+                              onTap: () => _openLocalSheet(it),
                               onRun: () => _runLocal(it),
                             ),
                           ),
@@ -745,7 +810,7 @@ class _StoreCard extends StatelessWidget {
     final bool hasGguf = ggufCount != null && ggufCount! > 0;
     return TgaCard(
       padding: const EdgeInsets.all(14),
-      onTap: item.online ? onTap : null,
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[

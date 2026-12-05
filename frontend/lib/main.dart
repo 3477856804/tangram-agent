@@ -18,6 +18,7 @@ import 'services/backend_port.dart';
 import 'services/model_registry.dart';
 import 'services/model_state.dart';
 import 'services/persona_store.dart';
+import 'services/pet_store.dart';
 import 'services/presence_store.dart';
 import 'services/sandbox.dart';
 import 'services/sandbox_runtime.dart';
@@ -67,6 +68,8 @@ class _TangramServicesState extends State<TangramServices> {
   PresenceStore? _presence;
   // 液态玻璃背景图：2 张内置实拍图 + 用户自定义上传，可切换、真实落盘。
   final BackgroundStore _background = BackgroundStore();
+  // 鹿灵桌宠：显隐 / 位置 / 睡醒真实落盘；根层浮层监听它。
+  final PetStore _pet = PetStore();
   bool _ready = false;
 
   @override
@@ -93,6 +96,8 @@ class _TangramServicesState extends State<TangramServices> {
     final Future<PresenceStore> presenceFuture = _loadPresence();
     // 背景图偏好异步恢复，失败保持默认第一张，不阻塞启动。
     unawaited(_background.load());
+    // 桌宠偏好同样异步恢复：读不到就用默认位置，不阻塞首帧。
+    unawaited(_pet.load());
     final PersonaStore persona = await PersonaStore.load();
     final SandboxRuntime runtime = SandboxRuntime(
       backend: _backend,
@@ -187,6 +192,7 @@ class _TangramServicesState extends State<TangramServices> {
     _uiCustomization?.dispose();
     _presence?.dispose();
     _background.dispose();
+    _pet.dispose();
     unawaited(_ai.dispose());
     unawaited(_port.stop());
     super.dispose();
@@ -226,6 +232,7 @@ class _TangramServicesState extends State<TangramServices> {
         ),
         ChangeNotifierProvider<PresenceStore>.value(value: _presence!),
         ChangeNotifierProvider<BackgroundStore>.value(value: _background),
+        ChangeNotifierProvider<PetStore>.value(value: _pet),
         ChangeNotifierProvider<SandboxRuntime>.value(value: _sandboxRuntime!),
         ChangeNotifierProvider<ChatStreamController>.value(value: _chat),
         ChangeNotifierProvider<AudioStreamController>.value(value: _audio),

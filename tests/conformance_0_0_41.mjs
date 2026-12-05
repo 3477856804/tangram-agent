@@ -37,7 +37,7 @@ check('invoke 接收 caller/caps', /invoke\(String seamName, String method,[\s\S
 check('缺令牌即拒绝并发事件', /missing_caps/.test(kernel) && /seam\.denied/.test(kernel));
 check('守卫可拒绝', /invokeGuard/.test(kernel) && /guard_rejected/.test(kernel));
 check('默认高权限接缝要令牌', /core\/sandbox/.test(guard) && /sandbox:exec/.test(guard));
-check('handle 透传 caller', /caller: \(p\['caller'\] \?\? kRootCaller\)/.test(kernel));
+check('handle 不信任 payload 身份', /caller: \(p\['caller'\] \?\? kUntrustedCaller\)/.test(kernel));
 
 console.log('G3 拦截点');
 check('InvokeGuard 类型存在', /typedef InvokeGuard/.test(guard));
@@ -51,7 +51,7 @@ check('captureSnapshot 存在', /captureSnapshot\(String label\)/.test(kernel));
 check('restoreSnapshot 存在', /restoreSnapshot\(String id\)/.test(kernel));
 check('handle 暴露 snapshot/rollback', /case 'snapshot'/.test(kernel) && /case 'rollback'/.test(kernel));
 check('回退先卸载多余插件', /keep\.contains\(pid\)/.test(kernel));
-check('装插件前自动快照已接线', /onBeforeMount:/.test(backend) && /snapshots\.create/.test(backend));
+check('装插件前自动快照已接线', /onBeforeMount:/.test(backend) && /snapshots\.handle\('create'/.test(backend));
 
 console.log('G6 WASM 类型化拒绝');
 check('WasmUnavailable 存在', /class WasmUnavailable/.test(wasm));

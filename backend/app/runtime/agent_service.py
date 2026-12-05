@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import threading
 import time
 import urllib.request
 from datetime import datetime, timezone
@@ -75,8 +76,27 @@ class RuntimeService:
         self.api_key = api_key or os.environ.get("TANGRAM_API_KEY", "")
         self.api_model = api_model or os.environ.get("TANGRAM_API_MODEL", "")
         self._llm: Optional[LocalLLMInference] = None
+        # 端侧冷启动预热结果（可选）：TANGRAM_LLM_WARMUP=1 时在后台跑
+        # 1 个 token，把权重与 KV 先跑热，首轮对话少等几秒。
+        self._warmup: Optional[dict] = None
         self._brain = None
         self._brain_loaded = False
+        if self.local_model and os.environ.get("TANGRAM_LLM_WARMUP") == "1":
+            self._start_warmup()
+
+    def _start_warmup(self) -> None:
+        """后台预热本地模型；失败只记录，不阻断服务启动。"""
+        def _run() -> None:
+            try:
+                if self._llm is None:
+                    self._llm = LocalLLMInference(self.local_model).load(
+                        self.local_model)
+                self._warmup = self._llm.warmup(_SYSTEM)
+            except Exception as exc:  # noqa: BLE001 - 预热绝不阻断启动
+                self._warmup = {"ok": False, "error": str(exc)}
+
+        threading.Thread(
+            target=_run, name="tangram-llm-warmup", daemon=True).start()
 
     # ---- 三层记忆（im/memory.py，round11 接线）----
     @property
@@ -435,6 +455,7 @@ class RuntimeService:
             "local_model": self.local_model,
             "cloud_configured": self._cloud_config() is not None,
             "model_backend": self._probe_backend(),
+            "llm_warmup": self._warmup,
             "memory": self.memory.stats(),
             "memory_layers": (self.memory_layers.stats()
                              if self.memory_layers is not None

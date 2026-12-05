@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tangram/design/dsh_tokens.dart';
+import 'package:tangram/design/liquid_glass.dart';
 import 'package:tangram/design/tga_design.dart';
 import 'package:tangram/design/tga_glass.dart';
 import 'package:tangram/services/background_store.dart';
@@ -75,6 +76,43 @@ void main() {
       // 其余自定义背景走用户上传，不占内置预设位次。
       expect(store.presets.length, 2);
       store.dispose();
+    });
+  });
+
+  group('液态玻璃真实合成回归', () {
+    testWidgets('默认饱和度 1.6 的 LgSurface 能真实出帧（20 项矩阵）', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: <Color>[Color(0xFF4D6BFE), Color(0xFFF7C6D9)],
+                    ),
+                  ),
+                ),
+              ),
+              Center(
+                child: LgSurface(
+                  material: LgMaterial.surface,
+                  padding: const EdgeInsets.all(20),
+                  child: const Text('liquid glass'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      // 之前矩阵误写成 21 项，会在合成阶段抛
+      // 「Color Matrix must have 20 entries」。
+      expect(tester.takeException(), isNull);
+      expect(find.text('liquid glass'), findsOneWidget);
     });
   });
 
