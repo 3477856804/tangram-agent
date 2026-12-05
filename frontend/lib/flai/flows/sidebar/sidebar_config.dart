@@ -91,6 +91,13 @@ class SidebarConfig {
 
   final List<NavItem> navItems;
 
+  /// 命令面板（⌘/Ctrl+K）里的全部功能入口：侧栏放不下的页面都在这里，
+  /// 保证「精简侧栏」不等于删功能。内置核心不在此列表。
+  final List<NavItem> commandItems;
+
+  /// 打开命令面板；由 HomeScreen 注入，抽屉/顶栏共用同一个入口。
+  final VoidCallback? onOpenCommandPalette;
+
   final bool enableSearch;
 
   final List<Widget> topNavActions;
@@ -113,6 +120,8 @@ class SidebarConfig {
     required this.appName,
     this.appLogo,
     this.navItems = const [],
+    this.commandItems = const [],
+    this.onOpenCommandPalette,
     this.enableSearch = false,
     this.topNavActions = const [],
     this.settingsConfig,

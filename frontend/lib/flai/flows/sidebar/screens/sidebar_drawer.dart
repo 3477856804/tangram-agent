@@ -279,13 +279,17 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
     // UI 自定义：只有显式关闭分组时才平铺；仓库缺失时保持既有分组形态。
     // 取已保存的当前作用域配置，未保存的草稿不改变侧栏结构。
     final UiCustomizationStore? uiStore = _uiCustomizationOf(context);
-    final bool grouped = uiStore?.apply(uiStore.scope).sidebarGrouping ?? true;
+    // 精简导航（<=8 项）时不再分组，避免「5 个入口 + 4 个分组标题」更臃肿。
+    final bool grouped =
+        (uiStore?.apply(uiStore.scope).sidebarGrouping ?? true) &&
+        widget.config.navItems.length > 8;
     final DshPalette c = DshPalette.of(context);
     final List<ConversationItem> starred = _filtered(widget.starred);
     final List<ConversationItem> recents = _filtered(widget.recents);
 
     return Drawer(
-      width: 300,
+      // rakazo 移动端抽屉：屏幕宽 - 48，最大 316；桌面仍保持紧凑。
+      width: (MediaQuery.sizeOf(context).width - 48).clamp(260.0, 316.0).toDouble(),
       backgroundColor: c.sidebar,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -337,6 +341,61 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                 },
               ),
             ),
+
+            // 搜索与命令：侧栏不再塞全量功能，其余入口统一走命令面板。
+            if (widget.config.onOpenCommandPalette != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  DshSpace.x12,
+                  DshSpace.x6,
+                  DshSpace.x12,
+                  0,
+                ),
+                child: Semantics(
+                  button: true,
+                  label: '搜索与命令',
+                  child: Material(
+                    color: c.bgModule,
+                    borderRadius: BorderRadius.circular(9),
+                    child: InkWell(
+                      onTap: widget.config.onOpenCommandPalette,
+                      borderRadius: BorderRadius.circular(9),
+                      child: SizedBox(
+                        height: 36,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: DshSpace.x10,
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(
+                                Icons.search_rounded,
+                                size: 16,
+                                color: c.labelTertiary,
+                              ),
+                              const SizedBox(width: DshSpace.x8),
+                              Expanded(
+                                child: Text(
+                                  '搜索或跳转…',
+                                  style: DshType.xs13.copyWith(
+                                    color: c.labelTertiary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '⌘K',
+                                style: DshType.xxxs11m.copyWith(
+                                  color: c.labelCaption,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
 
             // 导航项按业务分组，限高滚动：小屏也不把会话列表挤掉，
             // 同时保证 12+ 个入口全部可达（不再截断成「更多…」）。
@@ -644,6 +703,10 @@ class _DrawerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final DshPalette c = DshPalette.of(context);
+    // rakazo 的 ink 主操作：深色用白底黑字、浅色用黑底白字，
+    // 不再用彩色品牌按钮抢走对话内容的注意力。
+    final Color ink = c.isDark ? const Color(0xFFF5F5F5) : const Color(0xFF111111);
+    final Color onInk = c.isDark ? const Color(0xFF111111) : Colors.white;
     return Semantics(
       button: true,
       label: label,
@@ -651,22 +714,22 @@ class _DrawerButton extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(DshR.md),
+          borderRadius: BorderRadius.circular(8),
           child: Container(
-            height: 44,
+            height: 40,
             decoration: BoxDecoration(
-              color: c.brandDimmed,
-              borderRadius: BorderRadius.circular(DshR.md),
+              color: ink,
+              borderRadius: BorderRadius.circular(8),
             ),
             alignment: Alignment.center,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                Icon(icon, size: 16, color: c.labelPrimary),
+                Icon(icon, size: 16, color: onInk),
                 const SizedBox(width: DshSpace.x6),
                 Text(
                   label,
-                  style: DshType.s14m.copyWith(color: c.labelPrimary),
+                  style: DshType.s14m.copyWith(color: onInk),
                 ),
               ],
             ),
@@ -694,9 +757,9 @@ class _NavRow extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(DshR.md),
+          borderRadius: BorderRadius.circular(8),
           child: Container(
-            height: 42,
+            height: 38,
             margin: const EdgeInsets.symmetric(horizontal: DshSpace.x6),
             padding: const EdgeInsets.symmetric(horizontal: DshSpace.x10),
             child: Row(
@@ -710,11 +773,6 @@ class _NavRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: c.labelCaption,
                 ),
               ],
             ),

@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../design/dsh_motion.dart';
 import '../../design/dsh_tokens.dart';
+import '../../design/dsh_widgets.dart';
+import '../../services/pet_store.dart';
 import '../../services/presence_store.dart';
 import '../../ui/i18n/tga_strings.dart';
+import '../../ui/pages/tga_profile_page.dart';
+import '../../ui/pages/tga_settings_page.dart';
 import '../../ui/panels/presence_sheet.dart';
 import '../flows/chat/chat_experience_config.dart';
 import '../flows/chat/screens/empty_chat_state.dart';
 import '../flows/chat/voice_controller.dart';
 import '../flows/chat/widgets/composer_v2.dart';
+import '../flows/sidebar/command_palette.dart';
 import '../flows/sidebar/screens/sidebar_drawer.dart';
 import '../flows/sidebar/settings_config.dart';
 import '../flows/sidebar/sidebar_config.dart';
@@ -102,7 +109,128 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    // rakazo 式全局快捷键：⌘/Ctrl+K 随时唤起命令面板。
+    HardwareKeyboard.instance.addHandler(_onGlobalKey);
+  }
+
+  bool _onGlobalKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    final bool mod =
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+    if (!mod || event.logicalKey != LogicalKeyboardKey.keyK) return false;
+    _openCommandPalette();
+    return true;
+  }
+
+  PetStore? _petOf(BuildContext context) {
+    try {
+      return Provider.of<PetStore>(context, listen: false);
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  /// 命令面板：除内置核心外的全部真实页面 + 常用操作。
+  Future<void> _openCommandPalette() async {
+    if (!mounted) return;
+    // 从抽屉里点搜索时先收起抽屉，避免页面 push 后抽屉还留在背后。
+    _scaffoldKey.currentState?.closeDrawer();
+    final PetStore? pet = _petOf(context);
+    await showTgaCommandPalette(
+      context,
+      items: _effectiveSidebarConfig.commandItems,
+      onSelect: _openNavItem,
+      actions: <TgaCommandAction>[
+        if (widget.onNewChat != null)
+          TgaCommandAction(
+            label: '新建会话',
+            icon: Icons.add_comment_outlined,
+            onTap: widget.onNewChat!,
+          ),
+        TgaCommandAction(
+          label: '设置',
+          icon: Icons.settings_outlined,
+          onTap: () => _openSettings(context),
+        ),
+        TgaCommandAction(
+          label: '个人资料',
+          icon: Icons.person_outline,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (BuildContext _) => const TgaProfilePage(),
+            ),
+          ),
+        ),
+        if (pet != null)
+          TgaCommandAction(
+            label: pet.enabled ? '隐藏鹿灵桌宠' : '显示鹿灵桌宠',
+            icon: Icons.pets_rounded,
+            onTap: () => pet.setEnabled(!pet.enabled),
+          ),
+        if (pet != null && pet.enabled)
+          TgaCommandAction(
+            label: '唤回鹿灵到默认位置',
+            icon: Icons.my_location_rounded,
+            onTap: pet.resetPosition,
+          ),
+      ],
+    );
+  }
+
+  void _openSettings(BuildContext context) {
+    final VoidCallback? callback = widget.onOpenSettings;
+    if (callback != null) {
+      callback();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext _) => const TgaSettingsPage(),
+      ),
+    );
+  }
+
+  /// 命令面板与侧栏共用的页面打开逻辑（整页 push，避免双标题栏）。
+  void _openNavItem(NavItem item) {
+    final Widget? page = item.page;
+    if (page == null) return;
+    if (item.fullPage) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (BuildContext _) => page),
+      );
+      return;
+    }
+    final String label = context.t(item.labelKey);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext ctx) {
+          final DshPalette c = DshPalette.of(ctx);
+          return Scaffold(
+            backgroundColor: c.bgBase,
+            body: SafeArea(
+              bottom: false,
+              child: Column(
+                children: <Widget>[
+                  DshTopBar(
+                    title: label,
+                    onBack: () => Navigator.of(ctx).maybePop(),
+                  ),
+                  Expanded(child: page),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onGlobalKey);
     _voiceController?.removeListener(_onVoiceStateChanged);
     _voiceController?.dispose();
     super.dispose();
@@ -113,6 +241,9 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
       appName: widget.sidebarConfig.appName,
       appLogo: widget.sidebarConfig.appLogo,
       navItems: widget.sidebarConfig.navItems,
+      commandItems: widget.sidebarConfig.commandItems,
+      onOpenCommandPalette:
+          widget.sidebarConfig.onOpenCommandPalette ?? _openCommandPalette,
       enableSearch: widget.sidebarConfig.enableSearch,
       topNavActions: widget.sidebarConfig.topNavActions,
       settingsConfig: widget.settingsConfig,
@@ -228,6 +359,14 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
                           ),
                         ),
                       ),
+                      _CircleButton(
+                        icon: Icons.search_rounded,
+                        iconSize: 19,
+                        tooltip: '搜索与命令（⌘/Ctrl+K）',
+                        semanticsLabel: '搜索与命令',
+                        onTap: _openCommandPalette,
+                      ),
+                      const SizedBox(width: DshSpace.x2),
                       ...effectiveConfig.topNavActions,
                       if (widget.onPresenceTap != null) ...<Widget>[
                         const SizedBox(width: DshSpace.x6),
@@ -260,6 +399,8 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
                   ),
                 ),
               ),
+              // rakazo 式发丝分隔线：让顶栏与内容分层，不加阴影。
+              Container(height: 0.6, color: c.borderL2),
               if (hasActiveChat) ...<Widget>[
                 Expanded(child: widget.chatContent!),
               ] else
@@ -319,23 +460,20 @@ class _CircleButton extends StatelessWidget {
     final DshPalette c = DshPalette.of(context);
     return DshPressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(8),
       tooltip: tooltip,
       semanticsLabel: semanticsLabel ?? tooltip,
       haptic: true,
       child: Container(
-        // 统一 40dp 点击区，避免不同图标按钮热区大小不一。
-        width: 40,
-        height: 40,
+        // rakazo 式扁平图标按钮：无圆形底、无投影，仅保留统一的点击热区。
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
-          color: c.inputMajor,
-          shape: BoxShape.circle,
-          border: Border.all(color: c.borderL1, width: 0.6),
-          // 主题自适应的双层投影：深色模式下也看得见按钮的抬升。
-          boxShadow: dshLayeredShadow(c, blur: 12, lift: 2, alpha: 0.05),
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
         ),
         alignment: Alignment.center,
-        child: Icon(icon, size: iconSize, color: c.labelPrimary),
+        child: Icon(icon, size: iconSize, color: c.labelSecondary),
       ),
     );
   }

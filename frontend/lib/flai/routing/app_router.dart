@@ -389,6 +389,8 @@ class _WiredHomePageState extends State<_WiredHomePage> {
         appName: baseSidebar.appName,
         appLogo: baseSidebar.appLogo,
         navItems: baseSidebar.navItems,
+        commandItems: baseSidebar.commandItems,
+        onOpenCommandPalette: baseSidebar.onOpenCommandPalette,
         enableSearch: baseSidebar.enableSearch,
         topNavActions: baseSidebar.topNavActions,
         settingsConfig: baseSidebar.settingsConfig,

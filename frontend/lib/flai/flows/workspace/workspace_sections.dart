@@ -77,6 +77,73 @@ List<NavItem> buildWorkspaceNavItems({Iterable<String>? visibleKeys}) {
   return filtered.isEmpty ? all : filtered;
 }
 
+/// 侧栏只保留的高频入口（rakazo 式精简导航）。
+///
+/// 设计原则：侧栏只负责「每天都会点」的 5–6 个入口，其余全部收进
+/// 命令面板（⌘/Ctrl+K）与设置。顺序即侧栏顺序；不在此集合里的页面
+/// 仍然真实存在，只是通过命令面板进入，避免功能被删。
+const List<String> kPrimaryNavKeys = <String>[
+  'sidebar.overview',
+  'sidebar.store',
+  'sidebar.knowledge',
+  'sidebar.workflow',
+  'sidebar.pages',
+  'sidebar.schedule',
+];
+
+/// 内置核心：万物皆插件 / Super Agent / 沙箱。
+///
+/// 这些能力随进程常驻、由内嵌后端自动装配，**不设操作页**，因此既不能
+/// 出现在侧栏，也不能出现在命令面板里（避免把内核误当普通功能管理）。
+const Set<String> kBuiltinCoreNavKeys = <String>{
+  'sidebar.sandbox',
+  'sidebar.kernel',
+  'sidebar.plugins',
+  'sidebar.superAgent',
+};
+
+/// 侧栏导航：只取主要入口，并始终剔除内置核心。
+List<NavItem> buildPrimaryNavItems({Iterable<String>? visibleKeys}) {
+  final List<NavItem> all = _allWorkspaceNavItems();
+  final Set<String>? visible = _visibleSet(visibleKeys);
+  final List<NavItem> picked = all
+      .where((NavItem item) => kPrimaryNavKeys.contains(item.labelKey))
+      .where((NavItem item) => !kBuiltinCoreNavKeys.contains(item.labelKey))
+      .where((NavItem item) => visible == null || visible.contains(item.labelKey))
+      .toList(growable: false);
+  // 用户自定义里没有任何高频入口时回退到默认主入口，绝不出现空侧栏。
+  if (picked.isEmpty) {
+    return all
+        .where((NavItem item) => kPrimaryNavKeys.contains(item.labelKey))
+        .where((NavItem item) => !kBuiltinCoreNavKeys.contains(item.labelKey))
+        .toList(growable: false);
+  }
+  return picked;
+}
+
+/// 命令面板导航：除内置核心外的全部真实页面（用户的显式可见集优先）。
+List<NavItem> buildCommandNavItems({Iterable<String>? visibleKeys}) {
+  final List<NavItem> all = _allWorkspaceNavItems();
+  final Set<String>? visible = _visibleSet(visibleKeys);
+  final List<NavItem> picked = all
+      .where((NavItem item) => !kBuiltinCoreNavKeys.contains(item.labelKey))
+      .where((NavItem item) => visible == null || visible.contains(item.labelKey))
+      .toList(growable: false);
+  if (picked.isEmpty) {
+    return all
+        .where((NavItem item) => !kBuiltinCoreNavKeys.contains(item.labelKey))
+        .toList(growable: false);
+  }
+  return picked;
+}
+
+Set<String>? _visibleSet(Iterable<String>? visibleKeys) {
+  if (visibleKeys == null) return null;
+  final List<String> keys = visibleKeys.toList();
+  if (keys.isEmpty) return null;
+  return keys.toSet();
+}
+
 List<NavItem> _allWorkspaceNavItems() => <NavItem>[
   NavItem(
     icon: Icons.dashboard_outlined,
