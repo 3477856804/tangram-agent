@@ -37,7 +37,9 @@ class LLMConfig:
     gguf_path: str = ""
     max_tokens: int = 256
     context_size: int = 2048
-    threads: int = 4
+    # 0 = 自动：由 DeepInferPlanner 按物理核数决定（实测吃满核更快）；
+    # TANGRAM_LLM_THREADS 显式 >0 时才固定线程数。
+    threads: int = 0
     has_native: bool = False
     mock: bool = False
     backend: str = ""
@@ -204,9 +206,9 @@ class LocalLLMInference:
         # 先应用环境调参，再按最终上下文重建规划器，保证生成长度预算与
         # 实际 n_ctx 一致（否则预算按旧上下文算，可能超窗）。
         self.apply_env()
-        if (
-            self._planner.context_size != self.config.context_size
-            or self._planner.threads != self.config.threads
+        if self._planner.context_size != self.config.context_size or (
+            self.config.threads > 0
+            and self._planner.threads != self.config.threads
         ):
             self._planner = DeepInferPlanner(
                 context_size=self.config.context_size,
@@ -262,8 +264,9 @@ class LocalLLMInference:
                     model_path,
                     model_type=self._guess_model_type(model_path),
                     context_length=self.config.context_size,
-                    threads=self.config.threads,
+                    threads=self._planner.threads,
                 )
+                self.config.threads = self._planner.threads
                 self._tokenizer = None
             elif backend == "transformers":
                 self._model, self._tokenizer = self._load_hf(model_path)

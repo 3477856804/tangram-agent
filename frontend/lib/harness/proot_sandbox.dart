@@ -161,6 +161,16 @@ class ProotSandbox {
     return '${(cores - 1).clamp(1, 8).toInt()}';
   }
 
+  /// Alpine 的 apk 源：官方 dl-cdn 在国内实测 90s 仍拉不下索引（TLS 易断），
+  /// 同一测法下清华镜像 0.40s 完成。返回 main/community 两行。
+  static List<String> alpineRepoLines(String version) {
+    final String v = version.trim().isEmpty ? 'v3.20' : version.trim();
+    return <String>[
+      'https://mirrors.tuna.tsinghua.edu.cn/alpine/$v/main',
+      'https://mirrors.tuna.tsinghua.edu.cn/alpine/$v/community',
+    ];
+  }
+
   static String distroLabelFor(String profile) =>
       profile == 'alpine' ? 'Alpine 3.20' : 'Ubuntu 24.04 base';
 
@@ -392,6 +402,7 @@ class ProotSandbox {
       // * Alpine：pkg / apt 两个 Termux 风格命令真实映射到 apk。
       // 脚本失败不影响系统包管理器本体。
       await _writeCompatShims(profile);
+      await _ensureAlpineRepos();
       await _ensureAptSources();
       await _ensureAptConf();
 
@@ -681,6 +692,44 @@ esac
     }
   }
 
+  /// 把 Alpine 的 apk 源从官方 dl-cdn 换到清华镜像。
+  ///
+  /// dl-cdn 在国内经常握手失败或长时间卡住（实测 90s 仍拿不到索引），
+  /// 而 apk 安装依赖必须先 update；换源后同一测法 0.40s 完成。用户自己
+  /// 配过非官方源时尊重原配置，不覆盖。
+  Future<void> _ensureAlpineRepos() async {
+    if (profile != 'alpine') return;
+    final File repos = File('${rootfsDir.path}/etc/apk/repositories');
+    try {
+      String version = 'v3.20';
+      final File release = File('${rootfsDir.path}/etc/alpine-release');
+      if (release.existsSync()) {
+        final Match? m = RegExp(r'^(\d+)\.(\d+)')
+            .firstMatch(release.readAsStringSync().trim());
+        if (m != null) version = 'v${m.group(1)}.${m.group(2)}';
+      }
+      if (repos.existsSync()) {
+        final List<String> lines = const LineSplitter()
+            .convert(repos.readAsStringSync())
+            .map((String l) => l.trim())
+            .where((String l) => l.isNotEmpty && !l.startsWith('#'))
+            .toList();
+        final bool usesOfficial =
+            lines.any((String l) => l.contains('dl-cdn.alpinelinux.org'));
+        if (lines.isNotEmpty && !usesOfficial) return;
+      }
+      if (!repos.parent.existsSync()) {
+        repos.parent.createSync(recursive: true);
+      }
+      repos.writeAsStringSync(
+        '${alpineRepoLines(version).join('\n')}\n',
+        flush: true,
+      );
+    } on Object {
+      // 写不进去时 apk 会打印真实错误，不阻断安装。
+    }
+  }
+
   /// 保证 Ubuntu 里有可用的 apt 源。ubuntu-base 自带 ports.ubuntu.com，
   /// 但个别安装/迁移会把 sources 丢空；此时 `apt-get update` 不报错却
   /// 拿不到任何索引，install 就会报 `Unable to locate package`。
@@ -834,6 +883,7 @@ APT::Sandbox::User "root";
   }) async {
     if (requireInstalled && !installed) return null;
     if (installed && !_envPrepared) {
+      await _ensureAlpineRepos();
       await _ensureAptSources();
       await _ensureAptConf();
       await _ensureCompatShims();

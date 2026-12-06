@@ -168,6 +168,20 @@ def test_sampling_params_and_stop_reach_backend(tmp_path, monkeypatch):
     assert call["temperature"] == llm.config.temperature
 
 
+def test_auto_threads_follow_cpu_cores_and_env_override(tmp_path, monkeypatch):
+    llm = _llm_with_weight(tmp_path, monkeypatch, _FakeLlama)
+    # 默认 0 = 自动，不锁死 4 线程；由规划器按物理核数（上限 8）决定。
+    assert llm.config.threads == 0
+    expected = llm._planner.default_threads(llm.config.context_size)
+    assert llm._planner.threads == expected
+    llm.generate("hi")
+    assert _FakeLlama.instances[-1].init_kwargs["n_threads"] == expected
+    # 显式覆盖仍优先于自动值。
+    llm.apply_env({"TANGRAM_LLM_THREADS": "3"})
+    assert llm.config.threads == 3
+    assert llm._planner.threads == 3
+
+
 def test_apply_env_tunes_without_crashing_on_bad_values(tmp_path, monkeypatch):
     llm = _llm_with_weight(tmp_path, monkeypatch, _FakeLlama)
     llm.apply_env({

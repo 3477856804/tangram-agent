@@ -54,6 +54,18 @@ void main() {
     );
   });
 
+  test('Alpine apk 源默认走清华镜像并跟随版本', () {
+    final l = ProotSandbox.alpineRepoLines('v3.20');
+    expect(l.length, 2);
+    expect(l[0], contains('mirrors.tuna.tsinghua.edu.cn/alpine/v3.20/main'));
+    expect(l[1], contains('/community'));
+    // 未读到版本时回退到 3.20，仍必须是可用镜像而非官方 dl-cdn。
+    final fallback = ProotSandbox.alpineRepoLines(' ');
+    expect(fallback.singleWhere((s) => s.contains('/main')),
+        contains('v3.20/main'));
+    expect(fallback.any((s) => s.contains('dl-cdn')), isFalse);
+  });
+
   test('发行版选项仍是 Ubuntu 默认 + Alpine 兼容', () {
     expect(ProotSandbox.normalizeProfile(null), ProotSandbox.kDefaultProfile);
     expect(ProotSandbox.normalizeProfile('alpine'), 'alpine');
