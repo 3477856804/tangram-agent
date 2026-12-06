@@ -19,6 +19,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
+      # 缓存 Gradle 依赖，避免 Maven Central 偶发 429 限流导致下载失败。
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('frontend/android/gradle/wrapper/gradle-wrapper.properties', 'frontend/android/settings.gradle.kts', 'frontend/android/**/*.gradle.kts') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Install Flutter 3.50.0 (镜像直装)
         run: |
           set -euo pipefail
