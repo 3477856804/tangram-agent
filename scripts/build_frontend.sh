@@ -184,8 +184,9 @@ if [[ "${PLATFORM}" == "android" ]]; then
       echo "$SIG" >&2
       exit 1
     }
+    # AGP 9 + minSdk>=24 不产出 v1(JAR) 签名（Google 设计：API 24+ 用 v2/v3，
+    # v1 无意义且弱）。只强制现代方案 v2+v3，避免 release 构建必挂。
     for scheme in \
-      "v1 scheme (JAR signing): true" \
       "v2 scheme (APK Signature Scheme v2): true" \
       "v3 scheme (APK Signature Scheme v3): true"; do
       if ! grep -qF "$scheme" <<<"$SIG"; then
