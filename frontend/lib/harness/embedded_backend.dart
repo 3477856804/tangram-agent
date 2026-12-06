@@ -53,6 +53,7 @@ import 'package:tangram/harness/explanation_level.dart';
 import 'package:tangram/harness/experience_transfer.dart';
 import 'package:tangram/harness/freehand.dart';
 import 'package:tangram/harness/desktop_accessibility.dart';
+import 'package:tangram/harness/forma3d_service.dart';
 import 'package:tangram/services/device_file_platform.dart';
 import 'package:tangram/harness/workspace_mode.dart';
 import 'package:tangram/harness/account_ops.dart';
@@ -528,6 +529,7 @@ class EmbeddedBackend implements QqShellRunner {
     'workspace_mapping',
     'workspace',
     'shell',
+    'forma3d',
     'web_search',
     'responsibility_trace',
     'update_status',
@@ -1690,6 +1692,7 @@ class EmbeddedBackend implements QqShellRunner {
         'workspace_mapping' => await _workspaceMapping(payload),
         'workspace' => await _workspaceControl(payload),
         'shell' => await _shellExec(payload),
+        'forma3d' => await _forma3dControl(payload),
         'web_search' => await _webSearchControl(payload),
         'im_event' => await im.handle(_action(payload), payload),
         'responsibility_trace' => await _responsibilityTrace(),
@@ -2360,6 +2363,58 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
+  /// AI 建模/画图外部服务：只做进程调用与产物校验，主程序不引入 3D 依赖。
+  Future<Map<String, dynamic>> _forma3dControl(Map<String, dynamic> p) async {
+    final String action = _action(p, 'status');
+    if (action == 'status') return _ok(await Forma3DService.status());
+    final Directory root = store.sub('forma3d');
+    if (action == 'generate') {
+      final String prompt = (p['prompt'] ?? '').toString().trim();
+      if (prompt.isEmpty) return _err('缺少建模描述');
+      final String slug = DateTime.now()
+          .toIso8601String()
+          .replaceAll(RegExp(r'[^0-9]'), '')
+          .substring(8);
+      final String outDir = '${root.path}/$slug';
+      await Directory(outDir).create(recursive: true);
+      final Map<String, dynamic> r =
+          await Forma3DService.call(<String, dynamic>{
+            'tool': 'forma3d_generate',
+            'prompt': prompt,
+            'out_dir': outDir,
+            if ((p['name'] ?? '').toString().isNotEmpty) 'name': p['name'],
+          });
+      if (r['ok'] != true) return r;
+      return _ok(<String, dynamic>{
+        ...r,
+        'out_dir': outDir,
+        'preview_root': outDir,
+      });
+    }
+    if (action == 'transform') {
+      final String source = (p['source'] ?? '').toString();
+      final File src = File(source).absolute;
+      if (!src.path.startsWith(root.absolute.path)) {
+        return _err('source 必须位于 Forma3D 产物目录内');
+      }
+      if (!await src.exists()) return _err('源 OBJ 不存在：$source');
+      final String outDir = src.parent.path;
+      final Map<String, dynamic> r = await Forma3DService.call(
+        <String, dynamic>{
+          'tool': 'forma3d_transform',
+          'source': src.path,
+          'out_dir': outDir,
+          'scale': p['scale'] ?? 1,
+          'rotate_y': p['rotate_y'] ?? 0,
+          'translate': p['translate'] ?? <double>[0, 0, 0],
+          if ((p['name'] ?? '').toString().isNotEmpty) 'name': p['name'],
+        },
+      );
+      return r['ok'] == true ? _ok(r) : r;
+    }
+    return _err('forma3d 仅支持 status/generate/transform');
+  }
+
   Future<Map<String, dynamic>> _sandboxPolicySet(Map<String, dynamic> p) async {
     final cur = await _quota();
     final q = <String, dynamic>{
@@ -2713,6 +2768,13 @@ class EmbeddedBackend implements QqShellRunner {
             '\nDesktop UI: inspect the accessibility tree with the system '
             'tooling (osascript / PowerShell UIAutomation / AT-SPI); query in '
             'the background and do not steal mouse focus.';
+        final String? forma = Forma3DService.resolveScript();
+        if (forma != null) {
+          effectiveSystem +=
+              '\n3D: node "$forma" --request '
+              "'{\"tool\":\"forma3d_generate\",\"prompt\":...,\"out_dir\":...}' "
+              'returns mesh + OBJ/STL + four PNG previews + self_check.';
+        }
       }
     } else {
       // 问题 #25：真实技能池——已启用的本地技能注入对话 system prompt；
