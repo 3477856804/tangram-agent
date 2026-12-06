@@ -79,7 +79,22 @@ class LocalLLMInference:
         self._backend: Optional[str] = None
         self._model = None
         self._tokenizer = None
+        self._loaded_path = ""
+        self._loaded_signature: tuple[Any, ...] | None = None
         self._load_error: str = ""
+        # 最近一次真实加载 / 生成的耗时。TTFT 只在原生流式收到首个非空
+        # token 时记录；非流式调用拿不到首 token，明确为 None，不拿总耗时冒充。
+        self._last_usage: tuple[int | None, int | None] = (None, None)
+        self._last_timing: dict[str, Any] = {
+            "load_ms": None,
+            "ttft_ms": None,
+            "generation_ms": None,
+            "completion_tokens": 0,
+            "prompt_tokens": None,
+            "tokens_per_second": None,
+            "token_count_source": "none",
+            "model_path": "",
+        }
         # DeepInfer 规划器：稳定前缀 / 分块预填充 / 起草长度 / 预算化生成。
         self._planner = DeepInferPlanner(context_size=self.config.context_size)
 
@@ -159,7 +174,91 @@ class LocalLLMInference:
 
     # ---- 推理指标（真实生成后累加，供状态页/诊断使用）----
     def metrics(self) -> dict:
-        return self._planner.metrics()
+        result = self._planner.metrics()
+        result.update(self.timing())
+        return result
+
+    def timing(self) -> dict[str, Any]:
+        """最近一次真实加载/流式生成耗时，不估算、不用总时延冒充 TTFT。"""
+        with self._lock:
+            result = dict(self._last_timing)
+        result["loaded"] = self._model is not None
+        result["loaded_path"] = self._loaded_path
+        try:
+            status = Path("/proc/self/status").read_text(encoding="ascii")
+            for line in status.splitlines():
+                if line.startswith("VmRSS:"):
+                    result["process_rss_kib"] = int(line.split()[1])
+                    break
+        except (OSError, ValueError, IndexError):
+            result["process_rss_kib"] = None
+        return result
+
+    def _engine_signature(self, backend: str, model_path: str) -> tuple[Any, ...]:
+        cfg = self.config
+        return (
+            backend,
+            os.path.abspath(model_path),
+            cfg.context_size,
+            self._planner.threads,
+            cfg.n_batch if hasattr(cfg, "n_batch") else None,
+            cfg.n_ubatch,
+            cfg.use_mlock,
+            cfg.flash_attn,
+            cfg.offload_kqv,
+            cfg.seed,
+        )
+
+    @staticmethod
+    def _usage_tokens(out: Any) -> tuple[int | None, int | None]:
+        """优先采用 llama.cpp usage，绝不用字符估算冒充真实 token 计数。"""
+        if not isinstance(out, dict):
+            return None, None
+        usage = out.get("usage")
+        if not isinstance(usage, dict):
+            return None, None
+        try:
+            prompt = usage.get("prompt_tokens")
+            completion = usage.get("completion_tokens")
+            return (
+                int(prompt) if prompt is not None else None,
+                int(completion) if completion is not None else None,
+            )
+        except (TypeError, ValueError):
+            return None, None
+
+    def _record_generation_timing(
+        self,
+        started: float,
+        completion_tokens: int,
+        prompt_tokens: int | None,
+        source: str,
+    ) -> None:
+        elapsed_ms = (time.monotonic() - started) * 1000
+        self._last_timing["generation_ms"] = round(elapsed_ms, 1)
+        self._last_timing["completion_tokens"] = int(completion_tokens)
+        self._last_timing["prompt_tokens"] = prompt_tokens
+        self._last_timing["token_count_source"] = source
+        self._last_timing["tokens_per_second"] = (
+            round(completion_tokens * 1000 / elapsed_ms, 2)
+            if elapsed_ms > 0 and completion_tokens > 0
+            else None
+        )
+
+    def _release_model_locked(self) -> None:
+        """释放旧引擎及其 KV/权重；调用方必须同时持有生成锁与模型锁。"""
+        old = self._model
+        self._model = None
+        self._tokenizer = None
+        self._loaded_path = ""
+        self._loaded_signature = None
+        if old is not None:
+            close = getattr(old, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:  # noqa: BLE001 - 释放失败不应阻止新模型加载
+                    pass
 
     def _draft_model(self):
         """llama.cpp 的 prompt-lookup 投机解码（无额外模型，纯查表起草）。"""
@@ -243,10 +342,19 @@ class LocalLLMInference:
         raise InferenceError(f"未知推理后端：{backend!r}")
 
     def _model_obj(self, backend: str, model_path: str):
-        """惰性加载并复用模型对象（加锁，避免并发重复加载）。"""
+        """加载并复用当前模型；路径/引擎参数变化时先释放旧权重。
+
+        调用方持有生成锁，因此这里可以安全地关闭旧上下文。旧实现只判断
+        ``_model is not None``，训练后把 active.json 指向新 GGUF 再调用
+        load()，实际生成仍会命中旧模型，这是必须修掉的正确性问题。
+        """
+        signature = self._engine_signature(backend, model_path)
         with self._lock:
-            if self._model is not None:
+            if self._model is not None and self._loaded_signature == signature:
                 return self._model, self._tokenizer
+            if self._model is not None:
+                self._release_model_locked()
+            started = time.monotonic()
             if backend == "llama_cpp":
                 from llama_cpp import Llama  # noqa: PLC0415
 
@@ -272,6 +380,12 @@ class LocalLLMInference:
                 self._model, self._tokenizer = self._load_hf(model_path)
             else:
                 raise InferenceError(f"未知推理后端：{backend!r}")
+            self._loaded_path = os.path.abspath(model_path)
+            self._loaded_signature = signature
+            self._last_timing["load_ms"] = round(
+                (time.monotonic() - started) * 1000, 1
+            )
+            self._last_timing["model_path"] = self._loaded_path
             return self._model, self._tokenizer
 
     @staticmethod
@@ -377,9 +491,11 @@ class LocalLLMInference:
         model, _ = self._model_obj("llama_cpp", model_path)
         out = model(prompt, **self._sampling_kwargs(model, max_tokens))
         try:
-            return str(out["choices"][0]["text"]).strip()
+            text = str(out["choices"][0]["text"]).strip()
         except (KeyError, IndexError, TypeError) as exc:
             raise InferenceError(f"llama_cpp 返回结构异常：{str(out)[:200]}") from exc
+        self._last_usage = self._usage_tokens(out)
+        return text
 
     def _infer_ctransformers(
         self, model_path: str, prompt: str, max_tokens: int
@@ -444,15 +560,27 @@ class LocalLLMInference:
             plan = self._planner.plan(system, prompt, limit)
             self._check_plan(plan)
             started = time.monotonic()
+            self._last_timing["ttft_ms"] = None
+            self._last_usage = (None, None)
             text = self._real_infer(
                 backend, self.config.gguf_path, plan.prompt, plan.max_tokens
             )
             if not text:
                 raise InferenceError("本地模型本次没有产出任何文本（不伪造输出）")
+            prompt_tokens, completion_tokens = self._last_usage
+            source = "backend_usage" if completion_tokens is not None else "estimated"
+            if completion_tokens is None:
+                completion_tokens = estimate_tokens(text)
+            if prompt_tokens is None:
+                prompt_tokens = plan.prompt_tokens
+            latency_ms = (time.monotonic() - started) * 1000
+            self._record_generation_timing(
+                started, completion_tokens, prompt_tokens, source
+            )
             self._planner.record(
-                prompt_tokens=plan.prompt_tokens,
-                completion_tokens=estimate_tokens(text),
-                latency_ms=(time.monotonic() - started) * 1000,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                latency_ms=latency_ms,
             )
             return text
 
@@ -488,20 +616,43 @@ class LocalLLMInference:
         self._check_plan(plan)
         started = time.monotonic()
         pieces: list[str] = []
+        self._last_timing["ttft_ms"] = None
+        stream_tokens = 0
+        final_usage: tuple[int | None, int | None] = (None, None)
         if backend == "llama_cpp":
             model, _ = self._model_obj("llama_cpp", self.config.gguf_path)
             try:
                 kwargs = self._sampling_kwargs(model, plan.max_tokens)
                 kwargs["stream"] = True
                 for part in model(plan.prompt, **kwargs):
+                    p_tokens, c_tokens = self._usage_tokens(part)
+                    if c_tokens is not None:
+                        final_usage = (p_tokens, c_tokens)
                     piece = str(part["choices"][0].get("text", ""))
                     if piece:
+                        stream_tokens += 1
+                        if not pieces:
+                            self._last_timing["ttft_ms"] = round(
+                                (time.monotonic() - started) * 1000, 1
+                            )
                         pieces.append(piece)
                         yield piece
+                prompt_tokens, completion_tokens = final_usage
+                source = "backend_usage" if completion_tokens is not None else "stream_chunks"
+                if completion_tokens is None:
+                    # llama.cpp 每个非空 chunk 对应一个实际生成 token；
+                    # 仅在后端未给 usage 时使用，不再按英文单词瞎估算。
+                    completion_tokens = stream_tokens
+                if prompt_tokens is None:
+                    prompt_tokens = plan.prompt_tokens
+                latency_ms = (time.monotonic() - started) * 1000
+                self._record_generation_timing(
+                    started, completion_tokens, prompt_tokens, source
+                )
                 self._planner.record(
-                    prompt_tokens=plan.prompt_tokens,
-                    completion_tokens=estimate_tokens("".join(pieces)),
-                    latency_ms=(time.monotonic() - started) * 1000,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    latency_ms=latency_ms,
                 )
                 return
             except Exception as exc:  # noqa: BLE001 - 分类处理见下

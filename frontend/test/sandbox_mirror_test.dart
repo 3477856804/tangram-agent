@@ -54,6 +54,84 @@ void main() {
     );
   });
 
+  test('训练线程与推理线程分开，2 核不再过度并行', () {
+    expect(ProotSandbox.trainingThreads(<String, String>{}, 2), '1');
+    expect(ProotSandbox.trainingThreads(<String, String>{}, 5), '3');
+    expect(ProotSandbox.trainingThreads(<String, String>{}, 64), '4');
+    expect(
+      ProotSandbox.trainingThreads(<String, String>{
+        'TANGRAM_SANDBOX_TRAIN_THREADS': '2',
+      }, 8),
+      '2',
+    );
+    expect(ProotSandbox.sandboxThreads(<String, String>{}, 2), '1');
+  });
+
+  test('依赖缓存落到持久工作区且可跨 rootfs 重建复用', () {
+    final env = ProotSandbox.cacheEnvironment('/workspace/cache/');
+    expect(env['PIP_CACHE_DIR'], '/workspace/cache/pip');
+    expect(env['UV_CACHE_DIR'], '/workspace/cache/uv');
+    expect(env['npm_config_cache'], '/workspace/cache/npm');
+    expect(env['CCACHE_DIR'], '/workspace/cache/ccache');
+    expect(env.containsKey('CMAKE_CXX_COMPILER_LAUNCHER'), isFalse);
+    final availableButOff = ProotSandbox.cacheEnvironment(
+      '/workspace/cache',
+      ccacheAvailable: true,
+    );
+    expect(availableButOff.containsKey('CMAKE_C_COMPILER_LAUNCHER'), isFalse);
+    final withCcache = ProotSandbox.cacheEnvironment(
+      '/workspace/cache',
+      ccacheAvailable: true,
+      ccacheEnabled: true,
+    );
+    expect(withCcache['CMAKE_C_COMPILER_LAUNCHER'], 'ccache');
+    expect(withCcache['CMAKE_CXX_COMPILER_LAUNCHER'], 'ccache');
+  });
+
+  test('proot -l 按真实帮助信息探测，兼容桌面 5.1', () {
+    expect(
+      ProotSandbox.link2symlinkSupportedInHelp(
+        '  -l, --link2symlink\tEnable link2symlink',
+      ),
+      isTrue,
+    );
+    expect(
+      ProotSandbox.link2symlinkSupportedInHelp(
+        '  -0, --root-id\n  -i, --change-id\n  -R *path*\n  -S *path*',
+      ),
+      isFalse,
+    );
+  });
+
+  test('代理变量白名单转发，不泄露其他宿主环境变量', () {
+    final env = ProotSandbox.proxyEnvironment(<String, String>{
+      'HTTPS_PROXY': 'http://proxy.example:8080',
+      'NO_PROXY': 'localhost,127.0.0.1',
+      'GITEE_TOKEN': 'must-not-pass',
+      'PATH': '/host/private/bin',
+      'https_proxy': '',
+    });
+    expect(env['HTTPS_PROXY'], 'http://proxy.example:8080');
+    expect(env['NO_PROXY'], 'localhost,127.0.0.1');
+    expect(env.containsKey('GITEE_TOKEN'), isFalse);
+    expect(env.containsKey('PATH'), isFalse);
+    expect(env.containsKey('https_proxy'), isFalse);
+  });
+
+  test('额外数据挂载逐项生成 -b，不会被 proot 当成命令', () {
+    expect(
+      ProotSandbox.extraBindArgs(<String>[
+        '/tmp/data:/mnt/tga-data',
+        '',
+        '/tmp/cache:/mnt/cache',
+      ]),
+      <String>[
+        '-b', '/tmp/data:/mnt/tga-data',
+        '-b', '/tmp/cache:/mnt/cache',
+      ],
+    );
+  });
+
   test('Alpine apk 源默认走清华镜像并跟随版本', () {
     final l = ProotSandbox.alpineRepoLines('v3.20');
     expect(l.length, 2);
@@ -61,8 +139,10 @@ void main() {
     expect(l[1], contains('/community'));
     // 未读到版本时回退到 3.20，仍必须是可用镜像而非官方 dl-cdn。
     final fallback = ProotSandbox.alpineRepoLines(' ');
-    expect(fallback.singleWhere((s) => s.contains('/main')),
-        contains('v3.20/main'));
+    expect(
+      fallback.singleWhere((s) => s.contains('/main')),
+      contains('v3.20/main'),
+    );
     expect(fallback.any((s) => s.contains('dl-cdn')), isFalse);
   });
 
@@ -70,9 +150,13 @@ void main() {
     expect(ProotSandbox.normalizeProfile(null), ProotSandbox.kDefaultProfile);
     expect(ProotSandbox.normalizeProfile('alpine'), 'alpine');
     expect(ProotSandbox.normalizeProfile('unknown'), 'ubuntu');
-    expect(ProotSandbox.rootfsMirrorsFor('alpine').length,
-        greaterThanOrEqualTo(1));
-    expect(ProotSandbox.rootfsMirrorsFor('ubuntu').length,
-        greaterThanOrEqualTo(1));
+    expect(
+      ProotSandbox.rootfsMirrorsFor('alpine').length,
+      greaterThanOrEqualTo(1),
+    );
+    expect(
+      ProotSandbox.rootfsMirrorsFor('ubuntu').length,
+      greaterThanOrEqualTo(1),
+    );
   });
 }

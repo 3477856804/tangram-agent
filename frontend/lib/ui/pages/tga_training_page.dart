@@ -152,6 +152,12 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
   Map<String, dynamic>? _distillResult; // run 成功后的 data（name/pairs/topics）
   String? _distillError; // run 失败时的真实错误，如实展示
 
+  bool _sftRunning = false;
+  bool _sftActivate = true;
+  Map<String, dynamic>? _sftResult;
+  Map<String, dynamic>? _trainerStatus;
+  String? _sftError;
+
   @override
   void initState() {
     super.initState();
@@ -254,11 +260,15 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       final dynamic turns = harness is Map ? harness['dialog_turns'] : null;
       final dynamic pairs = harness is Map ? harness['distill_pairs'] : null;
       final dynamic min = harness is Map ? harness['distill_min_pairs'] : null;
+      final dynamic trainer = harness is Map ? harness['trainer'] : null;
       if (mounted) {
         setState(() {
           _dialogTurns = turns is num ? turns.toInt() : 0;
           _distillPairs = pairs is num ? pairs.toInt() : 0;
           _distillMinPairs = min is num ? min.toInt() : 3;
+          _trainerStatus = trainer is Map
+              ? trainer.map((dynamic k, dynamic v) => MapEntry(k.toString(), v))
+              : null;
         });
       }
     } on Object {
@@ -313,6 +323,61 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
           _distillResult = null;
           _distillError = '蒸馏失败：$e';
           _distillRunning = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _runSft(ModelEntry? selectedLocal) async {
+    if (selectedLocal == null) {
+      _toast('请先在模型选择器中选择本地 GGUF 基底', error: true);
+      return;
+    }
+    if (_distillPairs < _distillMinPairs) {
+      _toast('至少需要 $_distillMinPairs 对真实问答，当前 $_distillPairs 对', error: true);
+      return;
+    }
+    setState(() {
+      _sftRunning = true;
+      _sftError = null;
+      _sftResult = null;
+    });
+    try {
+      final BackendClient backend = context.read<BackendClient>();
+      final BridgeEnvelope env = await backend.sendControl('distill', <String, dynamic>{
+        'action': 'train_sft',
+        'model_path': selectedLocal.path,
+        'epochs': 1,
+        'context_size': 128,
+        'batch_size': 16,
+        'timeout_seconds': 900,
+        'activate': _sftActivate,
+      });
+      if (!mounted) return;
+      final dynamic payload = env.payload;
+      final Map<String, dynamic>? result = payload is Map
+          ? payload.map((dynamic k, dynamic v) => MapEntry(k.toString(), v))
+          : null;
+      if (result != null && result['ok'] == true) {
+        setState(() {
+          _sftResult = result;
+          _sftRunning = false;
+        });
+        if (_sftActivate) {
+          await context.read<ModelRegistry>().refresh();
+          if (mounted) _toast('训练完成，已切换到新 GGUF');
+        }
+      } else {
+        setState(() {
+          _sftError = (result?['error'] ?? '训练未完成').toString();
+          _sftRunning = false;
+        });
+      }
+    } on Object catch (e) {
+      if (mounted) {
+        setState(() {
+          _sftError = '训练失败：$e';
+          _sftRunning = false;
         });
       }
     }
@@ -611,6 +676,13 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     final bool backendReady = context.read<BackendClient>().ready;
     final List<ModelEntry> cloud = registry.cloudEntries;
     final List<ModelEntry> local = registry.localEntries;
+    ModelEntry? selectedLocal;
+    for (final ModelEntry entry in local) {
+      if (entry.id == registry.selectedId) {
+        selectedLocal = entry;
+        break;
+      }
+    }
     final bool apiTab = _teacherTab == '调用 API';
 
     return TgaPage(
@@ -755,6 +827,8 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
           const SizedBox(height: 10),
           // ---------- 知识蒸馏（真实对话语料 → 知识蒸馏包）----------
           _distillCard(),
+          const SizedBox(height: 10),
+          _neuralSftCard(selectedLocal),
 
           // ---------- 模型配置 ----------
           const _GroupTitle('模型配置'),
@@ -893,6 +967,115 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
               _distillError!,
               style: TextStyle(fontSize: 12.5, color: Tga.red, height: 1.5),
             ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 真实神经网络 SFT；与 JSON 知识包明确区分，不新增内核/沙箱操作页。
+  Widget _neuralSftCard(ModelEntry? selectedLocal) {
+    final Map<String, dynamic>? result = _sftResult;
+    return TgaCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(children: <Widget>[
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: <Color>[
+                  Tga.primary.withValues(alpha: 0.20),
+                  Tga.cyan.withValues(alpha: 0.12),
+                ]),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Tga.primary.withValues(alpha: 0.18)),
+              ),
+              child: Icon(Icons.model_training_outlined, size: 20, color: Tga.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text('本地模型训练', style: Tga.h2)),
+            TgaTag('SFT · GGUF', color: Tga.cyan),
+          ]),
+          const SizedBox(height: 10),
+          Text(
+            '基底：${selectedLocal?.name ?? '未选择本地 GGUF'}\n'
+            '使用 $_distillPairs 对真实问答训练 1 epoch。数据留在本机，'
+            '由内置沙箱调用 llama.cpp 更新神经网络权重；'
+            '语料至少需 385 tokens，不足会明确提示。'
+            '首次使用需编译训练工具；产物是完整 GGUF，不是独立 LoRA adapter。',
+            style: Tga.sub.copyWith(height: 1.55),
+          ),
+          const SizedBox(height: 8),
+          Row(children: <Widget>[
+            SizedBox(
+              width: 24,
+              height: 24,
+              child: Checkbox(
+                value: _sftActivate,
+                onChanged: _sftRunning
+                    ? null
+                    : (bool? value) => setState(() => _sftActivate = value ?? true),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(child: Text('校验通过后立即切换到新模型', style: Tga.sub)),
+          ]),
+          const SizedBox(height: 8),
+          Text(
+            _trainerStatus?['installed'] == true
+                ? '训练器已就绪${_trainerStatus?['commit'] != null && _trainerStatus!['commit'].toString().isNotEmpty ? ' · ${_trainerStatus!['commit'].toString().substring(0, 8)}' : ''}'
+                : (_trainerStatus?['installing'] == true
+                    ? '训练工具正在编译安装…'
+                    : '训练器未安装；首次开始训练会自动下载并编译（可能需要数分钟）'),
+            style: Tga.caption,
+          ),
+          const SizedBox(height: 8),
+          _FormButton(
+            label: _sftRunning
+                ? (_trainerStatus?['installed'] == true
+                    ? '训练中，请保持应用在前台…'
+                    : '正在准备训练工具，请保持应用在前台…')
+                : '开始训练',
+            icon: Icons.fitness_center_outlined,
+            filled: true,
+            busy: _sftRunning,
+            onTap: _sftRunning ? null : () => _runSft(selectedLocal),
+          ),
+          if (result != null) ...<Widget>[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: Tga.iconGreenBg.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Tga.green.withValues(alpha: 0.18)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+                Row(children: <Widget>[
+                  Icon(Icons.check_circle_rounded, size: 18, color: Tga.green),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(
+                    result['activated'] == true ? '训练完成，新模型已生效' : '训练完成，GGUF 已保存',
+                    style: Tga.sub.copyWith(color: Tga.text, fontWeight: FontWeight.w700),
+                  )),
+                ]),
+                const SizedBox(height: 6),
+                Text(
+                  '耗时 ${((result['elapsed_ms'] ?? 0) / 1000).toStringAsFixed(1)} s · '
+                  '${result['threads'] ?? '-'} 线程 · loss ${result['final_loss'] ?? '未解析'}\n'
+                  '输出 ${result['model_name'] ?? ''} · '
+                  '${(((result['output_bytes'] ?? 0) as num) / 1048576).toStringAsFixed(1)} MiB',
+                  style: Tga.caption.copyWith(height: 1.5),
+                ),
+              ]),
+            ),
+          ],
+          if (_sftError != null) ...<Widget>[
+            const SizedBox(height: 10),
+            Text(_sftError!, style: TextStyle(fontSize: 12.5, color: Tga.red, height: 1.5)),
           ],
         ],
       ),

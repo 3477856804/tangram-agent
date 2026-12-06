@@ -168,6 +168,38 @@ def test_sampling_params_and_stop_reach_backend(tmp_path, monkeypatch):
     assert call["temperature"] == llm.config.temperature
 
 
+def test_model_switch_releases_old_weights_and_loads_new_path(tmp_path, monkeypatch):
+    first = tmp_path / "first.gguf"
+    second = tmp_path / "second.gguf"
+    for f in (first, second):
+        f.write_bytes(b"GGUF" + b"\0" * (1024 * 1024 + 8))
+    _install_fake_backend(monkeypatch, _FakeLlama)
+    _FakeLlama.instances.clear()
+    llm = LocalLLMInference(str(first)).load(str(first))
+    monkeypatch.setattr(llm, "_probe_native", lambda: "llama_cpp")
+
+    assert llm.generate("hi") == "完整回复"
+    old = _FakeLlama.instances[-1]
+    closed: list[bool] = []
+    old.close = lambda: closed.append(True)
+
+    llm.load(str(second))
+    assert llm.generate("hi") == "完整回复"
+    assert closed == [True]
+    assert len(_FakeLlama.instances) == 2
+    assert _FakeLlama.instances[-1].model_path == str(second)
+    assert llm.timing()["loaded_path"] == str(second)
+    assert llm.timing()["load_ms"] is not None
+
+
+def test_same_model_and_config_reuse_engine(tmp_path, monkeypatch):
+    llm = _llm_with_weight(tmp_path, monkeypatch, _FakeLlama)
+    llm.generate("hi")
+    llm.generate("again")
+    assert len(_FakeLlama.instances) == 1
+    assert llm.timing()["load_ms"] is not None
+
+
 def test_auto_threads_follow_cpu_cores_and_env_override(tmp_path, monkeypatch):
     llm = _llm_with_weight(tmp_path, monkeypatch, _FakeLlama)
     # 默认 0 = 自动，不锁死 4 线程；由规划器按物理核数（上限 8）决定。
@@ -208,6 +240,14 @@ def test_stream_partial_failure_is_not_replayed(tmp_path, monkeypatch):
             got.append(piece)
     assert "".join(got) == "你"          # 已吐出的字只出现一次
     assert len(model.call_kwargs) == 1   # 没有重跑完整生成
+    assert isinstance(llm.timing()["ttft_ms"], float)
+
+
+def test_ttft_is_not_faked_for_non_streaming(tmp_path, monkeypatch):
+    llm = _llm_with_weight(tmp_path, monkeypatch, _FakeLlama)
+    llm.generate("hi")
+    assert llm.timing()["ttft_ms"] is None
+    assert llm.timing()["load_ms"] is not None
 
 
 def test_stream_falls_back_only_before_first_token(tmp_path, monkeypatch):

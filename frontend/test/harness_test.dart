@@ -195,12 +195,12 @@ void main() {
       expect(r['engine'], 'builtin-agent-loop');
     });
 
-    test('chat: /help 列出唯一真实工具 shell', () async {
+    test('chat: /help 列出真实注册的 shell 与 page_publish', () async {
       final r = await call('chat', <String, dynamic>{'text': '/help'});
       final String reply = r['reply'].toString();
-      expect(reply, contains('shell'));
-      expect(reply, contains('tga-shell'));
-      expect(reply, isNot(contains('page_publish')));
+      expect(reply, contains('`shell`'));
+      expect(reply, contains('`page_publish`'));
+      expect(reply, contains('控制域 45 个'));
     });
 
     test('chat: 记忆真实落盘并可检索', () async {
@@ -215,8 +215,7 @@ void main() {
     });
 
     test('chat: 附件内容真实解析并统计，不伪造', () async {
-      const String text =
-          '[附件] note.txt（text/plain，36 B）\n'
+      const String text = '[附件] note.txt（text/plain，36 B）\n'
           '--- 文件内容 ---\n'
           '第一行\n第二行\n第三行\n'
           '--- 内容结束 ---';
@@ -229,8 +228,7 @@ void main() {
     });
 
     test('chat: 二进制附件只登记元信息，不伪造文本', () async {
-      const String text =
-          '[附件] photo.jpg（image/jpeg，2.0 MB）\n'
+      const String text = '[附件] photo.jpg（image/jpeg，2.0 MB）\n'
           '（二进制或不可解码附件：仅登记元信息，不伪造文本内容。）';
       final r = await call('chat', <String, dynamic>{'text': text});
       final String reply = r['reply'].toString();
@@ -339,6 +337,89 @@ void main() {
         'tag': 'not-exist',
       });
       expect(act['ok'], isFalse);
+    });
+
+    test('model_route: 激活真实 GGUF 同步聊天选择，拒绝非权重卡片', () async {
+      final Directory models = store.sub('models');
+      final File weight = File('${models.path}/round36-test.gguf');
+      // 超过最小尺寸且带合法 GGUF 头；本测试只验证激活门禁，不加载权重。
+      final RandomAccessFile raf = await weight.open(mode: FileMode.write);
+      await raf.writeFrom(<int>[0x47, 0x47, 0x55, 0x46]);
+      await raf.truncate(1024 * 1024 + 16);
+      await raf.close();
+
+      final activated = await call('model_route', <String, dynamic>{
+        'action': 'activate',
+        'tag': 'round36-test.gguf',
+      });
+      expect(activated['ok'], isTrue, reason: '${activated['error']}');
+      expect(activated['selected_id'], 'local:round36-test.gguf');
+      expect(activated['requires_model_reload'], isTrue);
+      final registry = await store.readJson('model_registry.json');
+      expect(registry['selected_id'], 'local:round36-test.gguf');
+      final active = await store.readJson('active.json');
+      expect(active['active_path'], weight.path);
+      expect(active['selected_id'], 'local:round36-test.gguf');
+      final selected = await backend.selectedChatParamsForTest();
+      expect(selected['model_kind'], 'local');
+      expect(selected['local_model_path'], weight.path);
+      final status = await call('rpc', <String, dynamic>{'action': 'active'});
+      expect(status['selection_consistent'], isTrue);
+      expect(status['selected_id'], 'local:round36-test.gguf');
+
+      final File fake = File('${models.path}/fake.gguf');
+      await fake.writeAsBytes(<int>[1, 2, 3, 4, 5, 6]);
+      final rejected = await call('model_route', <String, dynamic>{
+        'action': 'activate',
+        'tag': 'fake.gguf',
+      });
+      expect(rejected['ok'], isFalse);
+      // 被拒绝的激活不得改掉上一个有效选择。
+      final after = await store.readJson('model_registry.json');
+      expect(after['selected_id'], 'local:round36-test.gguf');
+    });
+
+    test('model_route: 同名下载与训练产物按精确路径切换', () async {
+      Future<String> makeWeight(String dir, String name) async {
+        final File file = File('${store.root.path}/$dir/$name');
+        final RandomAccessFile raf = await file.open(mode: FileMode.write);
+        await raf.writeFrom(<int>[0x47, 0x47, 0x55, 0x46]);
+        await raf.truncate(128 * 1024);
+        await raf.close();
+        return file.path;
+      }
+
+      await makeWeight('downloads', 'same-name.gguf');
+      final String trainedPath = await makeWeight('models', 'same-name.gguf');
+      final activated = await call('model_route', <String, dynamic>{
+        'action': 'activate',
+        'path': trainedPath,
+      });
+      expect(activated['ok'], isTrue, reason: '${activated['error']}');
+      final selected = await backend.selectedChatParamsForTest();
+      expect(selected['local_model_path'], trainedPath);
+      final registry = await ModelRegistry.forTest(store);
+      expect(registry.localEntries.length, 2);
+      expect(registry.selected.path, trainedPath);
+      expect(registry.chatParams()['local_model_path'], trainedPath);
+      final restored = await ModelRegistry.forTest(store);
+      expect(restored.selected.path, trainedPath);
+      expect(restored.chatParams()['local_model_path'], trainedPath);
+      final cfg = await store.readJson('model_registry.json');
+      cfg['selected_id'] = 'local:same-name.gguf';
+      await store.writeJson('model_registry.json', cfg);
+      final legacy = await ModelRegistry.forTest(store);
+      expect(legacy.selected.path, trainedPath);
+      expect(legacy.chatParams()['local_model_path'], trainedPath);
+      final listed = await call('model_route', <String, dynamic>{
+        'action': 'list',
+      });
+      expect(
+        (listed['versions'] as List)
+            .where((Object? v) => (v as Map)['tag'] == 'same-name.gguf')
+            .length,
+        2,
+      );
     });
 
     test('plugin_community: 内置技能目录真实可读', () async {

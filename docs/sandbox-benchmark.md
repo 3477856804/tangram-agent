@@ -1,4 +1,109 @@
-# 内置沙箱推理 / 训练实测基线（2026-12-06）
+# 内置沙箱推理 / 训练实测基线（2026-12-07）
+
+## 第 36 轮：训练→激活→切换闭环（0.0.42）
+
+### 环境与可比性
+
+本轮云电脑为 x86_64、cgroup **2 CPU / 3.9 GiB RAM**，与上一节 5 vCPU / 9.8 GiB
+不同，因此不直接比较绝对速度。仍使用 proot 5.1 + Alpine 3.20.3、GCC 13.2.1、
+同一 llama.cpp 固定提交 `2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737`。
+首轮并行编译在依赖生成阶段出现段错误；降为 `-j1` 并使用
+`PROOT_NO_SECCOMP=1` 后完成，三个目标均真实编译成功。
+
+### 本轮沙箱优化
+
+- 训练线程与推理线程分离：2 核默认 1 线程，其他核心数最多 4 线程，可用
+  `TANGRAM_SANDBOX_TRAIN_THREADS` 单独覆盖。
+- pip / uv / npm / XDG / ccache 缓存目录统一落到 `sandbox/cache`，rootfs 重建后
+  保留；CMake compiler launcher 默认关闭，只有确认需要并设置
+  `TANGRAM_SANDBOX_CCACHE=1` 时启用。原因是本轮 proot 内 ccache 实际出现过
+  SIGSEGV，不能为了缓存牺牲构建可靠性。镜像源继续使用清华 TUNA / npmmirror。
+- 训练命令只在单次执行时额外绑定 harness 数据根到 `/mnt/tga-data`；普通 shell
+  仍只挂载 `sandbox/`，不扩大日常命令可见范围。每个额外挂载显式生成 `-b`。
+- proot `-l`（link2symlink）先读取帮助探测：UserLAnd 支持时保留，桌面 proot
+  5.1 不支持时省略，不再因未知选项导致所有 shell 启动失败。
+- 训练器按需安装：固定 llama.cpp 提交，缺 `finetune/tokenize/completion/lib`
+  任一项即自动补齐编译依赖并构建；并发请求共享同一安装 Future。
+- 训练前用同一 GGUF 的 `llama-tokenize --show-count` 真实计数。当前版本把
+  `ctx-size 128` 对齐到 256，至少需要 385 tokens 才能形成一个训练块；不足时
+  返回明确错误，不再触发 `ggml.c` 整数溢出断言。
+- 修正当前 llama.cpp 的真实参数：`--output-file`、`--learning-rate`，且
+  `llama-finetune` 不接受 `--no-warmup`。
+
+### 真实推理与模型切换
+
+模型：`stories15M-q8_0.gguf`（26,671,328 B）与 `stories260K.gguf`（1,157,xxx B）。
+通过仓库 `LocalLLMInference` + 真实 `llama-cpp-python 0.3.16` 连续执行
+15M 基底 → 训练后 SFT → 260K，各流式生成 24 token，上下文 128、1 生成线程。
+
+| 当前模型 | 权重加载 | TTFT | 流式生成总耗时 | 实测速率 |
+| --- | ---: | ---: | ---: | ---: |
+| 15M 基底（本轮冷加载） | 364.0 ms | 429.9 ms | 603.6 ms | 39.76 tok/s |
+| 15M SFT（引擎已热） | 60.2 ms | 76.8 ms | 168.2 ms | 142.71 tok/s |
+| 260K（引擎已热） | 6.5 ms | 14.3 ms | 35.0 ms | 685.65 tok/s |
+
+三模型进程峰值 RSS **89,356 KiB（约 87.3 MiB）**；最终 `VmRSS` 65,276 KiB。
+GNU time 整个 Python 进程墙钟 **1.17 s**、user 1.15 s、sys 0.17 s。
+第一轮包含进程初始化与首次模型加载，后两轮不能视作同条件热启动对比。
+每次 `loaded_path` 均与目标一致，旧引擎在生成锁内释放。token 数优先取后端
+usage，否则使用实际非空流 chunk；本轮来源为 `stream_chunks`，不再把英文
+输出错误估算为 0 token。
+
+CLI 交叉验证：15M 模型 5 prompt token 预填充 13.00 ms（384.62 tok/s），
+31 次生成 153.48 ms（201.98 tok/s）；含 proot/进程启动墙钟 0.80 s，
+GNU time 峰值 RSS 49,348 KiB。
+
+### 真实训练
+
+语料：2,052 B 真实格式英文小故事样本，12 次重复；上下文 128、batch/ubatch 16、
+1 线程、1 epoch、学习率 1e-4、`--val-split 0`。
+
+| 指标 | 本轮结果 |
+| --- | ---: |
+| 训练 batch | 32 |
+| 墙钟 | **5.94 s**（user 5.58 s + sys 0.17 s） |
+| 峰值 RSS | **63,204 KiB（61.7 MiB）** |
+| 末步 loss | **1.81860 ± 0.14873** |
+| 输出 | `stories15M-sft.gguf`，26 MiB |
+| SHA-256 | `4e9b6fba2973f104d458c35c75cbcd6b5c712402cef7cb632e94c1fb5d21a810` |
+
+训练后 GGUF 已再次真实加载并生成，含 proot 墙钟 0.27 s、峰值 RSS 47,500 KiB。
+产物哈希与基底 `2eda4920...c06b6` 不同。当前版本保存的是**完整参数 SFT GGUF**，
+不是独立 LoRA adapter，界面与报告均按 SFT 标注。
+
+### 应用内真实闭环与回归
+
+- 通过 Dart `EmbeddedBackend.dispatch('distill', train_sft)` + 真实 proot 完成
+  训练：安装版工具复测 9,081 ms、32 步、末步 loss 4.04351、输出 26,688,352 B，
+  自动激活成功；`selectedChatParamsForTest()` 返回新产物绝对路径，
+  `active.json` 与注册表一致，loss 不重复。
+- 短语料真实预检：3 条短问答共 59 tokens，低于 385 门槛，返回可读错误，
+  未启动训练、未生成假模型，也未触发底层断言。
+- 安装器已真实完成依赖检查、固定源码构建、四个目标链接与工具复制；成功状态
+  返回和幂等路径均通过。保留对象后的增量安装耗时 1,685 ms。首次完整构建的
+  墙钟受 proot/2 核影响较长，不能与训练的数秒混为一谈。
+- 通用 `ProotSandbox.run()` 的结束标记拼接改为换行分隔，修复多行/末尾换行
+  命令产生 `/bin/sh: syntax error: unexpected ";"` 的问题。
+- 另测同名 GGUF 分处 `downloads/`、`models/`：激活完整路径后聊天仍选择该文件，
+  不会按 basename 回退到另一份权重。
+- 安装器首次实测发现 proot 清空了宿主代理，导致 apk 三源均失败；已改为只
+  白名单转发 HTTP(S)/ALL/NO_PROXY，不转发 token、PATH 等其他环境变量。
+  另实测到 ccache 在 proot 内 SIGSEGV，已默认关闭 compiler launcher；
+  首次 C++ 构建默认单线程，可用 `TANGRAM_SANDBOX_BUILD_JOBS` 覆盖。
+- Python 基线 158 passed / 4 skipped；改后全量 **161 passed / 4 skipped**。
+- Dart `harness_test.dart` **44 项全部通过**；训练器、沙箱镜像/proot/代理与
+  训练页测试通过；本轮修改文件 `dart analyze` 无问题。
+- `/help` 旧断言只允许 `tga-shell` 且禁止 `page_publish`，与当前真实注册的
+  `shell`、`page_publish` 及 45 个控制域不符，已更新为现行能力断言。
+- 本轮没有新增“沙箱 / Super agent / 插件内核”操作页；训练入口位于既有
+  训练设置页，沿用液态玻璃卡片、标签与主按钮体系。
+- 限制：本环境是 x86_64 云电脑，不等同 Android/iOS 真机；尚未取得 PocketPal
+  同设备同模型的对照数据。安装器的首次编译耗时以最终安装日志为准。
+
+---
+
+# 上一轮：2026-12-06
+
 
 本文件记录第 10、11 条要求的真实沙箱实测数据、本轮落地优化与下次对比基线。
 所有数字来自真实执行，未使用模拟或占位结果。

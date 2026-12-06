@@ -39,6 +39,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:http/http.dart' as http;
 import 'package:tangram/harness/downloader.dart';
+import 'package:tangram/harness/local_trainer.dart';
 import 'package:tangram/harness/sandbox_provider.dart';
 import 'package:tangram/harness/store.dart';
 
@@ -159,6 +160,87 @@ class ProotSandbox {
       return override.trim();
     }
     return '${(cores - 1).clamp(1, 8).toInt()}';
+  }
+
+  /// 小模型训练不能直接套用生成线程数：同步/优化器开销可能随线程增加。
+  static String trainingThreads(Map<String, String> env, int cores) {
+    final String? override = env['TANGRAM_SANDBOX_TRAIN_THREADS'];
+    if (override != null && override.trim().isNotEmpty) return override.trim();
+    return cores <= 2 ? '1' : '${(cores - 2).clamp(1, 4).toInt()}';
+  }
+
+  /// 依赖与编译缓存放在持久化 sandbox/cache，rootfs 重建后仍可复用。
+  /// 只有调用方确认 rootfs 内有 ccache 时才注入 CMake launcher；
+  /// 否则一个未安装的 ccache 会让所有 CMake 配置直接失败。
+  static Map<String, String> cacheEnvironment(
+    String cacheRoot, {
+    bool ccacheAvailable = false,
+    bool ccacheEnabled = false,
+  }) {
+    final String root = cacheRoot.replaceAll(RegExp(r'/+$'), '');
+    return <String, String>{
+      'PIP_CACHE_DIR': '$root/pip',
+      'UV_CACHE_DIR': '$root/uv',
+      'npm_config_cache': '$root/npm',
+      'XDG_CACHE_HOME': '$root/xdg',
+      'CCACHE_DIR': '$root/ccache',
+      if (ccacheAvailable && ccacheEnabled) ...<String, String>{
+        'CMAKE_C_COMPILER_LAUNCHER': 'ccache',
+        'CMAKE_CXX_COMPILER_LAUNCHER': 'ccache',
+      },
+    };
+  }
+
+  /// UserLAnd 的 proot 支持 `-l`（link2symlink），桌面发行版 proot 5.1
+  /// 没有该扩展。参数能力只探测一次，不能因为宿主 proot 差异导致所有
+  /// shell 启动失败。
+  bool? _link2symlinkSupported;
+
+  static bool link2symlinkSupportedInHelp(String help) =>
+      RegExp(r'(^|[\s,])-l(?:,|\s)').hasMatch(help);
+
+  /// [run.extraBinds] 的每一项都是 `host:guest`，必须各自带一个 -b；
+  /// 否则 proot 会把第二项当成待执行命令。
+  static List<String> extraBindArgs(List<String> binds) => <String>[
+        for (final String bind in binds)
+          if (bind.trim().isNotEmpty) ...<String>['-b', bind],
+      ];
+
+  Future<bool> _supportsLink2symlink() async {
+    final bool? cached = _link2symlinkSupported;
+    if (cached != null) return cached;
+    try {
+      final ProcessResult result = await Process.run(
+        prootBin.path,
+        <String>['--help'],
+        environment: <String, String>{
+          'LD_LIBRARY_PATH': extDir.path,
+          'PROOT_NO_SECCOMP': '1',
+        },
+      );
+      final String help = '${result.stdout}\n${result.stderr}';
+      final bool supported = link2symlinkSupportedInHelp(help);
+      _link2symlinkSupported = supported;
+      return supported;
+    } on Object {
+      // 帮助都无法执行时，沿用旧 Android 参数；真正启动错误会原样返回。
+      return true;
+    }
+  }
+
+  /// 只把标准代理配置传入沙箱。proot 子进程不继承完整宿主环境，否则
+  /// 云电脑/企业网络里的 HTTPS_PROXY 会被丢弃，apk/curl 全部直连失败。
+  /// 不转发其他变量，避免把宿主 token 或路径意外交给沙箱命令。
+  static Map<String, String> proxyEnvironment(Map<String, String> env) {
+    const List<String> names = <String>[
+      'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY',
+      'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy',
+    ];
+    return <String, String>{
+      for (final String name in names)
+        if (env[name] != null && env[name]!.trim().isNotEmpty)
+          name: env[name]!.trim(),
+    };
   }
 
   /// Alpine 的 apk 源：官方 dl-cdn 在国内实测 90s 仍拉不下索引（TLS 易断），
@@ -880,6 +962,7 @@ APT::Sandbox::User "root";
     String cwd, {
     bool requireInstalled = true,
     Duration timeout = const Duration(seconds: 60),
+    List<String> extraBinds = const <String>[],
   }) async {
     if (requireInstalled && !installed) return null;
     if (installed && !_envPrepared) {
@@ -894,8 +977,11 @@ APT::Sandbox::User "root";
         : (cwd.startsWith('/') ? cwd : '/root/$cwd');
     final String marker =
         '__TGA_END_${DateTime.now().microsecondsSinceEpoch}__';
+    // 用换行而不是 `;` 分隔：raw 可能是 heredoc 或以换行/分号结尾，
+    // `$raw; __rc` 会在换行后的行首产生空命令并触发 `unexpected ";"`。
     final String script =
-        'cd ${_shellQuote(guestCwd)} 2>/dev/null; $raw; __rc=\$?; '
+        'cd ${_shellQuote(guestCwd)} 2>/dev/null; $raw\n'
+        '__rc=\$?; '
         'printf "\\n$marker%s$marker\$__rc\\n" "\$(pwd -P 2>/dev/null)"; '
         'exit \$__rc';
 
@@ -903,7 +989,13 @@ APT::Sandbox::User "root";
     if (!prootTmp.existsSync()) prootTmp.createSync(recursive: true);
     final Directory appSandbox = store.sub('sandbox');
     if (!appSandbox.existsSync()) appSandbox.createSync(recursive: true);
+    for (final String name in <String>['pip', 'uv', 'npm', 'xdg', 'ccache']) {
+      Directory('${appSandbox.path}/cache/$name').createSync(recursive: true);
+    }
     final List<String> bindArgs = await _workspaceBindArgs();
+    final bool link2symlink = await _supportsLink2symlink();
+    final bool ccacheAvailable =
+        File('${rootfsDir.path}/usr/bin/ccache').existsSync();
 
     // 包源加速：国内直连 PyPI / npm 经常超时，默认走清华 PyPI 与
     // npmmirror；宿主可用 TANGRAM_SANDBOX_PIP_INDEX / _NPM_REGISTRY 覆盖，
@@ -929,20 +1021,31 @@ APT::Sandbox::User "root";
         Platform.environment,
         Platform.numberOfProcessors,
       ),
+      'TANGRAM_SANDBOX_TRAIN_THREADS': trainingThreads(
+        Platform.environment,
+        Platform.numberOfProcessors,
+      ),
       'MALLOC_ARENA_MAX': '2',
       'PYTHONUNBUFFERED': '1',
+      ...proxyEnvironment(Platform.environment),
+      ...cacheEnvironment(
+        '/workspace/cache',
+        ccacheAvailable: ccacheAvailable,
+        ccacheEnabled: Platform.environment['TANGRAM_SANDBOX_CCACHE'] == '1',
+      ),
       if (pipIndex.isNotEmpty) 'PIP_INDEX_URL': pipIndex,
       if (pipIndex.isNotEmpty) 'PIP_TRUSTED_HOST': Uri.parse(pipIndex).host,
       if (npmRegistry.isNotEmpty) 'npm_config_registry': npmRegistry,
     };
 
+    final Stopwatch commandWatch = Stopwatch()..start();
     Process proc;
     try {
       proc = await Process.start(
         prootBin.path,
         <String>[
           '-0',
-          '-l',
+          if (link2symlink) '-l',
           '-r',
           rootfsDir.path,
           // 显式指定 guest 内初始工作目录。否则 proot 会把宿主的
@@ -960,6 +1063,7 @@ APT::Sandbox::User "root";
           // 工作区与 App 沙箱共用同一份磁盘：Linux 里 /workspace 就是它。
           '-b',
           '${appSandbox.path}:/workspace',
+          ...extraBindArgs(extraBinds),
           ...bindArgs,
           '/bin/sh',
           '-c',
@@ -1014,11 +1118,14 @@ APT::Sandbox::User "root";
     if (parsed.newCwd.isNotEmpty) newCwd = parsed.newCwd;
     final String text =
         out + (stderrAll.isEmpty ? '' : '\n$stderrAll');
+    commandWatch.stop();
     return <String, dynamic>{
       'ok': exitCode == 0,
       'stdout': text,
+      'stderr': stderrAll,
       'error': exitCode == 0 ? '' : 'exit $exitCode',
       'exit_code': exitCode,
+      'elapsed_ms': commandWatch.elapsedMilliseconds,
       'cwd': newCwd,
       'cube': 'shell',
       'real': true,
@@ -1129,6 +1236,102 @@ APT::Sandbox::User "root";
       'error': 'JS 运行时安装失败：${r['error'] ?? '未知错误'}。'
           '本应用不会伪造二维码或假装已连接。',
     };
+  }
+
+  // ---- llama.cpp 训练/推理工具链（真实编译，按需安装）----
+
+  Future<Map<String, dynamic>>? _trainerInstall;
+
+  static File trainerBinaryFor(HarnessStore store) =>
+      File('${store.sub('sandbox').path}/tools/llama-finetune');
+
+  static bool trainerInstalledFor(HarnessStore store) {
+    final Directory tools = Directory('${store.sub('sandbox').path}/tools');
+    for (final String name in <String>[
+      'llama-finetune',
+      'llama-tokenize',
+      'llama-completion',
+    ]) {
+      if (!File('${tools.path}/$name').existsSync()) return false;
+    }
+    return Directory('${tools.path}/lib').existsSync();
+  }
+
+  Map<String, dynamic> trainerStatus() {
+    final bool installed = trainerInstalledFor(store);
+    final File info = File('${store.sub('sandbox').path}/tools/BUILD_INFO');
+    return <String, dynamic>{
+      'installed': installed,
+      'installing': _trainerInstall != null,
+      'binary': LocalTrainer.binaryPath,
+      'commit': info.existsSync()
+          ? info.readAsStringSync().trim()
+          : (installed ? 'unknown' : ''),
+      if (installed) 'bytes': trainerBinaryFor(store).lengthSync(),
+    };
+  }
+
+  /// 同一进程内并发请求共享一次编译；已安装则直接返回，不重复下载。
+  Future<Map<String, dynamic>> ensureTrainer({int timeoutSeconds = 1800}) {
+    final Future<Map<String, dynamic>>? pending = _trainerInstall;
+    if (pending != null) return pending;
+    if (trainerInstalledFor(store)) {
+      return Future<Map<String, dynamic>>.value(<String, dynamic>{
+        'ok': true,
+        'already_installed': true,
+        ...trainerStatus(),
+      });
+    }
+    final Future<Map<String, dynamic>> future = _installTrainer(
+      timeoutSeconds: timeoutSeconds,
+    );
+    _trainerInstall = future;
+    return future.whenComplete(() => _trainerInstall = null);
+  }
+
+  Future<Map<String, dynamic>> _installTrainer({
+    required int timeoutSeconds,
+  }) async {
+    if (!installed) {
+      return <String, dynamic>{
+        'ok': false,
+        'error': 'Linux 沙箱尚未就绪，无法编译训练器',
+        ...trainerStatus(),
+      };
+    }
+    // proot + 受限 2 核环境下并行编译曾出现依赖生成段错误，默认单线程；
+    // 性能更好的设备可显式提高 TANGRAM_SANDBOX_BUILD_JOBS。
+    final int jobs = int.tryParse(
+          Platform.environment['TANGRAM_SANDBOX_BUILD_JOBS'] ?? '',
+        ) ??
+        1;
+    final Map<String, dynamic>? result = await run(
+      LocalTrainer.buildInstallCommand(jobs: jobs),
+      '.',
+      timeout: Duration(seconds: timeoutSeconds.clamp(300, 3600)),
+    );
+    final String output = result == null
+        ? ''
+        : '${result['stdout'] ?? ''}\n${result['error'] ?? ''}';
+    final bool ready = trainerInstalledFor(store) &&
+        output.contains('TGA_TRAINER_READY') &&
+        result?['exit_code'] == 0;
+    return <String, dynamic>{
+      'ok': ready,
+      'error': ready
+          ? ''
+          : '训练器编译/安装失败，请查看真实编译日志；未生成可用训练器',
+      'detail': _tail(output),
+      'elapsed_ms': result?['elapsed_ms'],
+      ...trainerStatus(),
+    };
+  }
+
+  static String _tail(String text) {
+    final String value = text.trim();
+    return value.length <= 12000
+        ? value
+        : value.substring(value.length - 12000);
   }
 
   // ---- 纯 Dart tar(ustar/GNU/PAX) 解包 ----

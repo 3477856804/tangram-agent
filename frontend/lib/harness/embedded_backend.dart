@@ -62,8 +62,10 @@ import 'package:tangram/harness/hardware_scheduler.dart';
 import 'package:tangram/harness/im_service.dart';
 import 'package:tangram/harness/integration_registry.dart';
 import 'package:tangram/harness/kernel_guard.dart';
+import 'package:tangram/harness/gguf_probe.dart';
 import 'package:tangram/harness/knowledge_base.dart';
 import 'package:tangram/harness/local_inference.dart';
+import 'package:tangram/harness/local_trainer.dart';
 import 'package:tangram/harness/local_search.dart';
 import 'package:tangram/harness/mcp_client.dart';
 import 'package:tangram/harness/memory_store.dart';
@@ -2641,12 +2643,33 @@ class EmbeddedBackend implements QqShellRunner {
     return null;
   }
 
+  /// 聊天权重同时来自普通下载目录与 SFT 产物目录；两处可能有同名文件，
+  /// 调用方需要保留完整 path 才能精确选择，不能只按 basename 猜测。
+  List<Map<String, dynamic>> _localWeightFiles() {
+    final List<Map<String, dynamic>> files = <Map<String, dynamic>>[];
+    for (final String dir in <String>['downloads', 'models']) {
+      files.addAll(store.scanFiles(dir, extensions: <String>{'.gguf'}));
+    }
+    return files;
+  }
+
   Future<Map<String, dynamic>> _activeModel() async {
     final active = await store.readJson('active.json');
-    final files = store.scanFiles('models', extensions: <String>{'.gguf'});
+    final files = _localWeightFiles();
+    final Map<String, dynamic> registry = await store.readJson('model_registry.json');
+    final String selectedId = (registry['selected_id'] ?? '').toString();
     return <String, dynamic>{
       'ok': true,
       'active': active['active'] ?? <String, dynamic>{'base': '', 'chat': ''},
+      'selected_id': selectedId,
+      'selection_consistent': active['selected_id'] == null ||
+          active['selected_id'].toString() == selectedId,
+      'runtime': <String, dynamic>{
+        'loaded': LocalInference.instance.isLoaded,
+        'loaded_path': LocalInference.instance.loadedPath ?? '',
+        'last_error': LocalInference.instance.lastError ?? '',
+        ...LocalInference.instance.metrics,
+      },
       'models': files,
       'quantization': files.isEmpty
           ? ''
@@ -6884,7 +6907,7 @@ class EmbeddedBackend implements QqShellRunner {
         // 损坏的卡片跳过，不冒充版本。
       }
     }
-    final files = store.scanFiles('models', extensions: <String>{'.gguf'});
+    final files = _localWeightFiles();
     for (final f in files) {
       versions.add(<String, dynamic>{
         'tag': f['name'],
@@ -6904,19 +6927,60 @@ class EmbeddedBackend implements QqShellRunner {
         });
       case 'activate':
         final tag = (p['tag'] ?? p['path'] ?? p['gguf'] ?? '').toString();
-        final match = versions.where((v) => v['tag'] == tag).toList();
+        final match = versions.where((v) =>
+            v['tag'] == tag || v['name'] == tag || v['path'] == tag).toList();
         if (match.isEmpty) {
           return _err('版本池里没有可激活的权重：$tag');
         }
-        final path = match.first['path'].toString();
-        if (!File(path).existsSync()) return _err('权重文件不存在：$path');
+        final requested = tag;
+        final exactPath = match
+            .where((v) => v['path'].toString() == requested)
+            .toList();
+        final path = (exactPath.isNotEmpty ? exactPath.first : match.first)
+            ['path']
+            .toString();
+        final File weight = File(path);
+        if (!weight.existsSync()) return _err('权重文件不存在：$path');
+        if (!path.toLowerCase().endsWith('.gguf')) {
+          return _err('只有真实 GGUF 权重可激活为聊天模型：$path');
+        }
+        final int size = await weight.length();
+        if (size < 32 * 1024) {
+          return _err('权重文件不完整（$size B），已拒绝激活：$path');
+        }
+        final String? magicError = await checkGgufMagicFile(weight);
+        if (magicError != null) return _err(magicError);
+        final String fileName = path.split(Platform.pathSeparator).last;
+        final bool fromModels = path.contains(
+          RegExp(r'[/\\]models[/\\]'),
+        );
+        final bool duplicateName = versions.where((v) =>
+            v['name'] == fileName && v['path'] != path).isNotEmpty;
+        final String selectedId = fromModels && duplicateName
+            ? 'local:models/$fileName'
+            : 'local:$fileName';
+        final Map<String, dynamic> registry = await store.readJson('model_registry.json');
+        registry['selected_id'] = selectedId;
+        registry['selected_path'] = path;
+        registry['updated_at'] = DateTime.now().toIso8601String();
+        await store.writeJson('model_registry.json', registry);
         await store.writeJson('active.json', <String, dynamic>{
           'active': <String, dynamic>{'base': path, 'chat': path},
           'active_tag': tag,
           'active_path': path,
+          'selected_id': selectedId,
           'activated_at': DateTime.now().toIso8601String(),
         });
-        return _ok(<String, dynamic>{'activated': tag, 'path': path});
+        _emit('model_changed', <String, dynamic>{
+          'selected_id': selectedId,
+          'path': path,
+        });
+        return _ok(<String, dynamic>{
+          'activated': tag,
+          'path': path,
+          'selected_id': selectedId,
+          'requires_model_reload': true,
+        });
       case 'rollback':
         return _err('版本回滚需要真实的历史权重文件；当前版本池里无可回滚版本');
       default:
@@ -7447,6 +7511,7 @@ class EmbeddedBackend implements QqShellRunner {
               // 真实可蒸馏问答对数与门槛，供 UI 显示按钮可用状态。
               'distill_pairs': pairs.length,
               'distill_min_pairs': _minDistillPairs,
+              'trainer': proot.trainerStatus(),
               'tools': tools.names,
               'backend': 'pure-dart-in-process',
             },
@@ -7538,6 +7603,12 @@ class EmbeddedBackend implements QqShellRunner {
       case 'run':
         // 知识蒸馏：对 turns 表的真实对话语料做统计抽取，产出知识蒸馏包。
         return await _distillRun();
+      case 'install_trainer':
+        return await proot.ensureTrainer(
+          timeoutSeconds: _asInt(p['timeout_seconds'], 1800),
+        );
+      case 'train_sft':
+        return await _distillTrainSft(p);
       case 'distill':
         // 真实蒸馏需要模型权重与教师输出；不具备时明确拒绝，不产出假模型。
         final traces = await store.readRecords('work_traces');
@@ -7687,6 +7758,60 @@ class EmbeddedBackend implements QqShellRunner {
       }
     }
     return pairs;
+  }
+
+  /// 真实神经网络 SFT：只使用当前已选择的本地 GGUF 和真实问答记录。
+  Future<Map<String, dynamic>> _distillTrainSft(Map<String, dynamic> p) async {
+    final selected = await _selectedChatParams();
+    final String modelPath = (p['model_path'] ?? selected['local_model_path'] ?? '').toString();
+    if (modelPath.isEmpty ||
+        (p['model_path'] == null && selected['model_kind'] != 'local')) {
+      return _err('神经网络训练需要本地 GGUF 基底模型；云端模型无权重可训练');
+    }
+    final List<Map<String, dynamic>> pairs;
+    final dynamic supplied = p['samples'];
+    if (supplied is List) {
+      pairs = supplied.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+    } else {
+      pairs = _qaPairsFrom(await store.readRecords('turns')).map((pair) {
+        return <String, dynamic>{
+          'prompt': pair['question'],
+          'completion': pair['answer'],
+        };
+      }).toList();
+    }
+    if (pairs.length < _minDistillPairs) {
+      return _err('可训练问答不足：至少需要 $_minDistillPairs 条真实样本');
+    }
+    final File corpus = await writeTrainingCorpus(store, pairs);
+    final LocalTrainer trainer = LocalTrainer(store: store, sandbox: proot);
+    final result = await trainer.run(
+      modelPath: modelPath,
+      corpusPath: corpus.path,
+      epochs: _asInt(p['epochs'], 1),
+      contextSize: _asInt(p['context_size'], 128),
+      batchSize: _asInt(p['batch_size'], 16),
+      timeoutSeconds: _asInt(p['timeout_seconds'], 900),
+      installTimeoutSeconds: _asInt(p['install_timeout_seconds'], 1800),
+      activate: p['activate'] == true,
+    );
+    if (result['ok'] == true && p['activate'] == true) {
+      final activated = await _modelRoute(<String, dynamic>{
+        'action': 'activate',
+        'path': result['model_path'],
+        'tag': result['model_name'],
+      });
+      if (activated['ok'] != true) {
+        return <String, dynamic>{
+          ...result,
+          'ok': false,
+          'error': '训练产物已生成，但激活被拒绝：${activated['error']}',
+        };
+      }
+      result['activated'] = true;
+      result['selected_id'] = activated['selected_id'];
+    }
+    return <String, dynamic>{...result, 'action': 'train_sft'};
   }
 
   Future<Map<String, dynamic>> _distillRun() async {
@@ -9416,6 +9541,9 @@ class EmbeddedBackend implements QqShellRunner {
 
   /// 从 model_registry.json 读取「当前选中模型」的真实推理参数。
   /// 与 UI 侧 ModelRegistry.chatParams() 语义保持一致。
+  /// 测试专用：验证 IM/agent 与 UI 使用同一份当前模型解析结果。
+  Future<Map<String, dynamic>> selectedChatParamsForTest() => _selectedChatParams();
+
   Future<Map<String, dynamic>> _selectedChatParams() async {
     try {
       final cfg = await store.readJson('model_registry.json');
@@ -9447,19 +9575,44 @@ class EmbeddedBackend implements QqShellRunner {
           };
         }
       }
-      // 选中本地权重：扫描 downloads/ 下真实存在的 .gguf 文件。
+      // active.json 由 model_route 在激活时同步，保存完整路径，避免两个
+      // 目录存在同名 GGUF 时按 basename 选中旧权重。旧配置没有该字段时
+      // 仍按 ModelRegistry 的 downloads → models 顺序回退。
+      final active = await store.readJson('active.json');
+      final String activePath = (active['active_path'] ?? '').toString();
+      final String selectedPath = (cfg['selected_path'] ?? '').toString();
       if (selectedId.startsWith('local:')) {
-        final files = store.scanFiles(
-          'downloads',
-          extensions: <String>{'.gguf', '.bin'},
-        );
-        final name = selectedId.substring('local:'.length);
-        for (final f in files) {
-          if ((f['name'] ?? '').toString() == name) {
+        final String localId = selectedId.substring('local:'.length);
+        final bool fromModels = localId.startsWith('models/');
+        final String name = fromModels
+            ? localId.substring('models/'.length)
+            : localId;
+        for (final String candidate in <String>[selectedPath, activePath]) {
+          if (candidate.isNotEmpty &&
+              File(candidate).existsSync() &&
+              File(candidate).uri.pathSegments.last == name &&
+              (!fromModels || candidate.contains(RegExp(r'[/\\]models[/\\]')))) {
             return <String, dynamic>{
               'model_kind': 'local',
-              'local_model_path': (f['path'] ?? '').toString(),
+              'local_model_path': candidate,
+              'model_name': name,
             };
+          }
+        }
+        final String preferredDir = fromModels ? 'models' : 'downloads';
+        final List<String> dirs = fromModels
+            ? <String>['models']
+            : <String>[preferredDir, 'models'];
+        for (final dir in dirs) {
+          final files = store.scanFiles(dir, extensions: <String>{'.gguf', '.bin'});
+          for (final f in files) {
+            if ((f['name'] ?? '').toString() == name) {
+              return <String, dynamic>{
+                'model_kind': 'local',
+                'local_model_path': (f['path'] ?? '').toString(),
+                'model_name': f['name'] ?? name,
+              };
+            }
           }
         }
       }

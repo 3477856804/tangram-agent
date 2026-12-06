@@ -178,7 +178,11 @@ class BackendClient {
       // 让流式逐字到达，而不是被整体超时掐断后回退成一次性长等待。
       final Duration budget = (topic == 'agent_command' || topic == 'chat')
           ? const Duration(minutes: 10)
-          : requestTimeout;
+          : (topic == 'distill' &&
+                  (payload['action'] == 'train_sft' ||
+                      payload['action'] == 'install_trainer')
+              ? const Duration(minutes: 40)
+              : requestTimeout);
       final reply = await backend.dispatch(topic, payload).timeout(budget);
       // 轨迹 / 下载进度 / 流式 token 等事件已在 connect 里经 onHotPath
       // 实时投递，不再二次批量投递，避免重复。

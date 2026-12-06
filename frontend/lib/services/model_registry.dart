@@ -34,6 +34,7 @@ class ModelEntry {
     this.size,
     this.builtin = false,
     this.free = false,
+    this.legacyId,
   });
 
   final String id;
@@ -50,6 +51,9 @@ class ModelEntry {
   /// 本地：权重文件真实路径与字节数。
   final String? path;
   final int? size;
+
+  /// 旧版本只有 `local:文件名`；重名文件需要保留该别名以恢复旧选择。
+  final String? legacyId;
 
   /// 是否为内置兜底引擎（不可删除）。
   final bool builtin;
@@ -180,6 +184,7 @@ class ModelRegistry extends ChangeNotifier {
   List<ModelEntry> _cloud = <ModelEntry>[];
   List<ModelEntry> _local = <ModelEntry>[];
   String _selectedId = kBuiltinEngine.id;
+  String _selectedPath = '';
   bool _loaded = false;
 
   static Future<ModelRegistry> load() async {
@@ -217,8 +222,25 @@ class ModelRegistry extends ChangeNotifier {
   String get selectedId => _selectedId;
 
   ModelEntry? byId(String id) {
+    // 路径优先级最高：旧版 selected_id 可能只是 local:同名文件，不能让
+    // 下载目录的同文件名抢先命中。
+    if (_selectedPath.isNotEmpty) {
+      for (final e in _local) {
+        if (e.path == _selectedPath &&
+            (e.id == id || e.legacyId == id)) {
+          return e;
+        }
+      }
+    }
     for (final e in entries) {
       if (e.id == id) return e;
+    }
+    // 没有精确路径时，仅在旧 ID 唯一的情况下恢复；重名不猜测。
+    for (final e in entries) {
+      if (e.legacyId == id &&
+          _local.where((m) => m.legacyId == id).length == 1) {
+        return e;
+      }
     }
     return null;
   }
@@ -239,10 +261,17 @@ class ModelRegistry extends ChangeNotifier {
       }
     }
     final sel = (cfg['selected_id'] ?? kBuiltinEngine.id).toString();
+    _selectedPath = (cfg['selected_path'] ?? '').toString();
 
     // 真实磁盘扫描：只有合并完成的权重文件才会出现（.partN / sidecar 不匹配）。
     final local = <ModelEntry>[];
     final seenPaths = <String>{};
+    final usedNames = <String>{};
+    final downloadNames = store
+        .scanFiles('downloads', extensions: <String>{'.gguf', '.bin'})
+        .map((f) => (f['name'] ?? '').toString())
+        .where((name) => name.isNotEmpty)
+        .toSet();
     for (final dir in <String>['downloads', 'models']) {
       for (final f in store.scanFiles(dir,
           extensions: <String>{'.gguf', '.bin'})) {
@@ -252,8 +281,11 @@ class ModelRegistry extends ChangeNotifier {
         final fileName = (f['name'] ?? '').toString();
         final friendly = fileName.replaceAll(RegExp(r'\.(gguf|bin)$',
             caseSensitive: false), '');
+        final bool duplicateName = !usedNames.add(fileName) ||
+            (dir == 'models' && downloadNames.contains(fileName));
         local.add(ModelEntry(
-          id: 'local:$fileName',
+          id: duplicateName ? 'local:models/$fileName' : 'local:$fileName',
+          legacyId: 'local:$fileName',
           name: friendly.isEmpty ? fileName : friendly,
           kind: ModelKind.local,
           path: path,
@@ -276,16 +308,32 @@ class ModelRegistry extends ChangeNotifier {
                 (candidate.apiKey ?? '').trim().isEmpty)
         ? candidate.id
         : kBuiltinEngine.id;
+    _selectedPath = candidate?.path ?? '';
     _loaded = true;
     // refresh 内部不能调用 byId 之前 _cloud/_local 已赋值，上面顺序正确。
     notifyListeners();
   }
 
   Future<void> _persist() async {
+    final ModelEntry? entry = byId(_selectedId);
+    final String localPath = entry != null &&
+            entry.kind == ModelKind.local &&
+            !entry.builtin
+        ? (entry.path ?? '')
+        : '';
+    final String now = DateTime.now().toIso8601String();
     await store.writeJson(_file, <String, dynamic>{
       'cloud': _cloud.map((ModelEntry e) => e.toJson()).toList(),
       'selected_id': _selectedId,
-      'updated_at': DateTime.now().toIso8601String(),
+      if (_selectedPath.isNotEmpty) 'selected_path': _selectedPath,
+      'updated_at': now,
+    });
+    await store.writeJson('active.json', <String, dynamic>{
+      'active': <String, dynamic>{'base': localPath, 'chat': localPath},
+      if (localPath.isNotEmpty) 'active_tag': entry!.name,
+      'active_path': localPath,
+      'selected_id': _selectedId,
+      'updated_at': now,
     });
   }
 
@@ -318,6 +366,7 @@ class ModelRegistry extends ChangeNotifier {
     _cloud.insert(0, entry);
     // 首次添加自动选中，让用户立刻能在右下角看到并使用。
     _selectedId = id;
+    _selectedPath = '';
     await _persist();
     await refresh();
     return null;
@@ -325,13 +374,18 @@ class ModelRegistry extends ChangeNotifier {
 
   Future<void> removeCloud(String id) async {
     _cloud.removeWhere((ModelEntry e) => e.id == id);
-    if (_selectedId == id) _selectedId = kBuiltinEngine.id;
+    if (_selectedId == id) {
+      _selectedId = kBuiltinEngine.id;
+      _selectedPath = '';
+    }
     await _persist();
     await refresh();
   }
 
   Future<void> setSelected(String id) async {
-    _selectedId = byId(id) != null ? id : kBuiltinEngine.id;
+    final ModelEntry? entry = byId(id);
+    _selectedId = entry?.id ?? kBuiltinEngine.id;
+    _selectedPath = entry?.path ?? '';
     await _persist();
     notifyListeners();
   }
