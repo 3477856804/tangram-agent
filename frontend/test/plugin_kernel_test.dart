@@ -93,7 +93,7 @@ void main() {
 
     test('boot 后内核就绪、空 profile 不谎称已挂载', () async {
       final Map<String, dynamic> s =
-          await kernel.handle('status', <String, dynamic>{});
+          await kernel.handle('status', <String, dynamic>{}, trustedRoot: true);
       expect(s['ok'], true);
       expect(s['booted'], true);
       expect(s['mounted'], 0);
@@ -105,11 +105,11 @@ void main() {
       expect(tools.contains('test.double'), isTrue);
       expect(kernel.mountedCount, 1);
       final Map<String, dynamic> seams =
-          await kernel.handle('seams', <String, dynamic>{});
+          await kernel.handle('seams', <String, dynamic>{}, trustedRoot: true);
       final List<dynamic> list = seams['seams'] as List;
       expect(list.any((dynamic e) => (e as Map)['name'] == 'test/echo'), isTrue);
       final Map<String, dynamic> prompt =
-          await kernel.handle('compose_prompt', <String, dynamic>{});
+          await kernel.handle('compose_prompt', <String, dynamic>{}, trustedRoot: true);
       expect(prompt['prompt'].toString(), contains('ECHO-SECTION'));
     });
 
@@ -119,7 +119,7 @@ void main() {
       expect(r['ok'], true);
       expect(tools.contains('test.double'), isFalse);
       final Map<String, dynamic> prompt =
-          await kernel.handle('compose_prompt', <String, dynamic>{});
+          await kernel.handle('compose_prompt', <String, dynamic>{}, trustedRoot: true);
       expect(prompt['prompt'].toString(), isNot(contains('ECHO-SECTION')));
       expect(kernel.mountedCount, 0);
     });
@@ -141,7 +141,7 @@ void main() {
     test('接缝 invoke 走当前激活 provider（真实执行）', () async {
       await kernel.mount('test.echo');
       final Map<String, dynamic> r = await kernel.invoke(
-          'test/echo', 'echo', <String, dynamic>{'text': 'tangram'});
+          'test/echo', 'echo', <String, dynamic>{'text': 'tangram'}, trustedRoot: true);
       expect(r['ok'], true);
       expect((r['result'] as Map)['value'], 'TANGRAM');
     });
@@ -157,7 +157,7 @@ void main() {
       expect(sw['ok'], true);
       expect((sw['affected_consumers'] as List), contains('test-consumer'));
       final Map<String, dynamic> r = await kernel.invoke(
-          'test/echo', 'echo', <String, dynamic>{'text': 'ABC'});
+          'test/echo', 'echo', <String, dynamic>{'text': 'ABC'}, trustedRoot: true);
       expect((r['result'] as Map)['value'], 'abc');
     });
 
@@ -174,7 +174,7 @@ void main() {
       await kernel.mount('test.echo');
       await kernel.unmount('test.echo');
       final Map<String, dynamic> evs =
-          await kernel.handle('events', <String, dynamic>{});
+          await kernel.handle('events', <String, dynamic>{}, trustedRoot: true);
       expect((evs['events'] as List).length, greaterThanOrEqualTo(3));
       final List<KernelEvent> mounted =
           await kernel.replay(topic: 'plugin.mounted');
@@ -182,7 +182,7 @@ void main() {
       final List<KernelEvent> found = await kernel.search('test.echo');
       expect(found, isNotEmpty);
       final Map<String, dynamic> fork =
-          await kernel.handle('fork', <String, dynamic>{'from_seq': 1});
+          await kernel.handle('fork', <String, dynamic>{'from_seq': 1}, trustedRoot: true);
       expect(fork['fork_seq'], greaterThan(0));
     });
 
@@ -203,16 +203,16 @@ void main() {
       final Map<String, dynamic> home = await layered.handle(
           'set_patch', <String, dynamic>{
         'layer': 'home', 'key': 'k', 'value': 'from_home',
-      });
+      }, trustedRoot: true);
       expect((home['entry'] as Map)['layer'], 'home');
       final Map<String, dynamic> runtime = await layered.handle(
           'set_patch', <String, dynamic>{
         'layer': 'runtime', 'key': 'k', 'value': 'from_runtime',
-      });
+      }, trustedRoot: true);
       expect((runtime['entry'] as Map)['layer'], 'runtime');
       expect((runtime['entry'] as Map)['value'], 'from_runtime');
       final Map<String, dynamic> dump =
-          await layered.handle('dump_config', <String, dynamic>{});
+          await layered.handle('dump_config', <String, dynamic>{}, trustedRoot: true);
       expect((dump['layers'] as List).length, greaterThanOrEqualTo(4));
       // 后层覆盖前层：最终生效值来源 runtime，而不是 bundle/profile/home。
       final List<dynamic> entries = dump['entries'] as List;
@@ -253,14 +253,14 @@ void main() {
 
     test('切 minimal 真实卸载裁剪掉的插件', () async {
       final Map<String, dynamic> r = await kernel.handle(
-          'set_mode', <String, dynamic>{'mode': 'minimal'});
+          'set_mode', <String, dynamic>{'mode': 'minimal'}, trustedRoot: true);
       expect(r['ok'], true);
       expect(kernel.mountedCount, 1);
     });
 
     test('切回 standard 重新挂载', () async {
-      await kernel.handle('set_mode', <String, dynamic>{'mode': 'minimal'});
-      await kernel.handle('set_mode', <String, dynamic>{'mode': 'standard'});
+      await kernel.handle('set_mode', <String, dynamic>{'mode': 'minimal'}, trustedRoot: true);
+      await kernel.handle('set_mode', <String, dynamic>{'mode': 'standard'}, trustedRoot: true);
       expect(kernel.mountedCount, 2);
     });
   });
@@ -291,7 +291,7 @@ void main() {
 
     test('全部内建插件挂载成功、无依赖失败', () async {
       final Map<String, dynamic> tree =
-          await kernel.handle('tree', <String, dynamic>{});
+          await kernel.handle('tree', <String, dynamic>{}, trustedRoot: true);
       final List<dynamic> nodes = tree['nodes'] as List;
       final List<dynamic> failed = nodes
           .where((dynamic n) => (n as Map)['state'] == 'failed')
@@ -312,14 +312,14 @@ void main() {
 
     test('core/sandbox 两个 provider 切换真的走不同执行链', () async {
       final Map<String, dynamic> a = await kernel.invoke('core/sandbox', 'exec',
-          <String, dynamic>{'command': 'echo hi'});
+          <String, dynamic>{'command': 'echo hi'}, trustedRoot: true);
       expect(a['provider'], 'real-shell');
       expect((a['result'] as Map)['stdout'], contains('SHELL:'));
       final Map<String, dynamic> sw =
           await kernel.setProvider('core/sandbox', 'isolate-cube');
       expect(sw['ok'], true);
       final Map<String, dynamic> b = await kernel.invoke('core/sandbox', 'exec',
-          <String, dynamic>{'cube': 'eval_expression'});
+          <String, dynamic>{'cube': 'eval_expression'}, trustedRoot: true);
       expect(b['provider'], 'isolate-cube');
       expect((b['result'] as Map)['stdout'], contains('CUBE:'));
     });
@@ -331,13 +331,13 @@ void main() {
           <String, dynamic>{'name': 'evaluate', 'arguments': <String, dynamic>{}},
           <String, dynamic>{'name': 'evaluate', 'arguments': <String, dynamic>{}},
         ],
-      });
+      }, trustedRoot: true);
       expect((r['result'] as Map)['executed'], 2);
     });
 
     test('dump_config 四层叠加真实产生条目', () async {
       final Map<String, dynamic> dump =
-          await kernel.handle('dump_config', <String, dynamic>{});
+          await kernel.handle('dump_config', <String, dynamic>{}, trustedRoot: true);
       expect((dump['entries'] as List), isNotEmpty);
       expect((dump['profile'] as Map)['mode'], 'standard');
     });

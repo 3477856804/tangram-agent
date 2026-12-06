@@ -81,7 +81,7 @@ void main() {
       await boot(k);
       expect((await k.mount('hot.swap'))['ok'], true);
       final Map<String, dynamic> before =
-          await k.invoke('hot/swap', 'x', <String, dynamic>{});
+          await k.invoke('hot/swap', 'x', <String, dynamic>{}, trustedRoot: true);
       expect((before['result'] as Map)['value'], 'v1');
 
       final Map<String, dynamic> r =
@@ -89,7 +89,7 @@ void main() {
       expect(r['ok'], true);
       expect(r['to_version'], '2.0.0');
       final Map<String, dynamic> inv =
-          await k.invoke('hot/swap', 'x', <String, dynamic>{});
+          await k.invoke('hot/swap', 'x', <String, dynamic>{}, trustedRoot: true);
       expect((inv['result'] as Map)['value'], 'v2');
     });
 
@@ -106,7 +106,7 @@ void main() {
       expect(r['rollback_ok'], true);
       // 旧插件已挂回：仍能返回 v1，且槽位存在。
       final Map<String, dynamic> inv =
-          await k.invoke('hot/swap', 'x', <String, dynamic>{});
+          await k.invoke('hot/swap', 'x', <String, dynamic>{}, trustedRoot: true);
       expect((inv['result'] as Map)['value'], 'v1');
       expect(k.mountedCount, 1);
     });

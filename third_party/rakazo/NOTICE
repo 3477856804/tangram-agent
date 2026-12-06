@@ -27,3 +27,38 @@ Nous Research, used under the MIT License:
   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
+
+TGA adaptation notice
+=====================
+
+Reference source: https://github.com/elie222/rakazo
+Reference commit: 312b669119aa61e6b3bfc30a0368fb7f892a4eb4
+Reference license: Apache License, Version 2.0.
+
+On 2026-11-27, Tangram Agent (TGA) manually translated and adapted rules from
+`packages/core/src/primitives/retry-policy.ts` (Retry-After delta-seconds /
+HTTP-date parsing, five-minute server-wait cap, exponential backoff concepts)
+into Dart. The adapted Rakazo-derived material is present in:
+
+- `frontend/lib/harness/cloud_error.dart`
+  - `parseCloudRetryAfterMs`
+  - `cloudRateLimitBackoff`
+  - `cloudRateLimitAutoRetryDelay`
+- `frontend/lib/harness/embedded_backend.dart`
+  - case-insensitive `retry-after` response-header lookup and 429 retry wiring
+- `frontend/test/cloud_error_test.dart`
+  - deterministic parsing, cap, backoff and retry-delay vectors
+
+This is an adaptation rather than a verbatim copy: TGA uses deterministic
+mobile/foreground retry bounds, adds TGA-specific JSON envelope extraction and
+Chinese user-facing errors, and wires the helper into its embedded backend.
+The Rakazo-derived portions remain available under the Apache License,
+Version 2.0; the combined TGA distribution is conveyed under the repository's
+AGPL-3.0 terms while preserving this attribution and the upstream license text
+in `third_party/rakazo/LICENSE`.
+
+Architecture and interaction patterns from Rakazo's command palette, composer
+error treatment, voice dictation lifecycle, plugin/MCP safety model, approval
+cards and sandbox documentation were used only as independent design
+references unless a source file and adaptation are explicitly listed above.
+No Apple proprietary code, icons or assets were copied.

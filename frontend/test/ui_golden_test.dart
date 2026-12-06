@@ -42,8 +42,8 @@ import 'package:tangram/ui/panels/plugin_panel.dart';
 // 字体缺失时跳过注入（布局校验仍有效，只是中文会回退成方块）。
 final String _fontDir =
     Platform.environment['TGA_UI_FONT_DIR'] ?? '/workspace/tga_build/fonts';
-final String _outDir =
-    Platform.environment['TGA_UI_OUT_DIR'] ?? '/workspace/tga_build/screenshots';
+final String _outDir = Platform.environment['TGA_UI_OUT_DIR'] ??
+    '${Directory.systemTemp.path}/tga_ui_screenshots';
 
 /// 用 FontLoader 注册一个字体族（可含多个字重文件）。
 Future<void> _loadFamily(String family, List<String> files) async {

@@ -716,10 +716,13 @@ class EmbeddedBackend implements QqShellRunner {
       return _err('插件内核装配失败，请稍后重试');
     }
     // round13：dispatch 是进程内 UI 直连的唯一入口（TCP/stdio 桥接走
-    // 外部 Python 后端，不进这里），因此这里传 trustedRoot:true；
-    // payload 里的 caller 仍须是 'ui' 才能算 root——不可信路径上自称
-    // 'ui' 的调用在 handle/invoke 里会被降级为未表明身份。
-    return await k.handle(_action(p, 'describe'), p, trustedRoot: true);
+    // 外部 Python 后端，不进这里）。可信边界在本方法落地：复制 payload 并
+    // 由内核适配层固定 caller=ui，绝不把外部传入的 caller 当作鉴权身份。
+    final Map<String, dynamic> trustedPayload = Map<String, dynamic>.from(p)
+      ..['caller'] = kRootCaller;
+    return await k.handle(
+        _action(trustedPayload, 'describe'), trustedPayload,
+        trustedRoot: true);
   }
 
   Future<Map<String, dynamic>> _onSuperAgent(Map<String, dynamic> p) async {
@@ -3218,7 +3221,11 @@ class EmbeddedBackend implements QqShellRunner {
           // 免费端点 429 多为瞬时限流：短暂退避后自动重试一次（真模型），
           // 仍失败才把错误交给上层转译展示。最多重试一次，避免放大限流。
           if (resp.statusCode == 429 && rateLimitRetry < 1) {
-            await Future<void>.delayed(const Duration(milliseconds: 900));
+            final Duration delay = cloudRateLimitAutoRetryDelay(
+              retryAfterHeader: _headerValue(resp.headers, 'retry-after'),
+              attempt: rateLimitRetry,
+            );
+            await Future<void>.delayed(delay);
             return await _remoteChat(
               apiBase: apiBase,
               apiKey: apiKey,
@@ -3282,8 +3289,13 @@ class EmbeddedBackend implements QqShellRunner {
           )
           .timeout(const Duration(seconds: 90));
       if (plain.statusCode != 200) {
+        final String rawError = utf8.decode(plain.bodyBytes);
         if (plain.statusCode == 429 && rateLimitRetry < 1) {
-          await Future<void>.delayed(const Duration(milliseconds: 900));
+          final Duration delay = cloudRateLimitAutoRetryDelay(
+            retryAfterHeader: _headerValue(plain.headers, 'retry-after'),
+            attempt: rateLimitRetry,
+          );
+          await Future<void>.delayed(delay);
           return await _remoteChat(
             apiBase: apiBase,
             apiKey: apiKey,
@@ -3298,7 +3310,11 @@ class EmbeddedBackend implements QqShellRunner {
             rateLimitRetry: rateLimitRetry + 1,
           );
         }
-        return (ok: false, content: '', error: 'HTTP ${plain.statusCode}');
+        return (
+          ok: false,
+          content: '',
+          error: 'HTTP ${plain.statusCode}：${_brief(rawError)}',
+        );
       }
       final dynamic decoded = jsonDecode(utf8.decode(plain.bodyBytes));
       if (decoded is Map) {
@@ -3321,6 +3337,18 @@ class EmbeddedBackend implements QqShellRunner {
 
   static String _brief(String raw) =>
       raw.length > 120 ? raw.substring(0, 120) : raw;
+
+  /// package:http 的响应头为普通 Map；按大小写不敏感方式取 Retry-After 等头。
+  static String? _headerValue(Map<String, String> headers, String name) {
+    final String target = name.toLowerCase();
+    for (final MapEntry<String, String> entry in headers.entries) {
+      if (entry.key.toLowerCase() == target &&
+          entry.value.trim().isNotEmpty) {
+        return entry.value.trim();
+      }
+    }
+    return null;
+  }
 
   /// 内置 AgentLoop：先做意图路由，命中就调用真实工具，把工具观测结果
   /// 组织成回答；未命中时基于真实记忆做检索式回应。全程不编造事实。
@@ -9378,7 +9406,15 @@ class EmbeddedBackend implements QqShellRunner {
     // 释放 Team Computer 浏览器的 HTTP 连接。
     computer.dispose();
     integrations.dispose();
+    // SandboxedShell 是进程级单例，回调闭包绑定本后端；dispose 时先摘除，
+    // 避免测试实例释放后迟到的审计/审批回调继续写已删除的临时目录。
+    final cube_shell.SandboxedShell shell = cube_shell.SandboxedShell.instance;
+    shell.onAudit = null;
+    shell.denyCheck = null;
+    shell.askCheck = null;
+    shell.onAskApproval = null;
     await _kernel?.dispose();
+    await _audit.flush();
     await _hotController.close();
   }
 }

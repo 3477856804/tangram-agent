@@ -85,19 +85,19 @@ void main() {
       expect(mounted['ok'], true);
 
       final Map<String, dynamic> pages =
-          await kernel.handle('pages', <String, dynamic>{});
+          await kernel.handle('pages', <String, dynamic>{}, trustedRoot: true);
       expect(((pages['pages'] as List).first as Map)['id'], 'custom.page');
 
       final Map<String, dynamic> slots =
-          await kernel.handle('widget_slots', <String, dynamic>{});
+          await kernel.handle('widget_slots', <String, dynamic>{}, trustedRoot: true);
       expect(((slots['slots'] as List).first as Map)['id'], 'custom.slot');
 
       final Map<String, dynamic> texts = await kernel.handle(
-          'text_overrides', <String, dynamic>{'op': 'list'});
+          'text_overrides', <String, dynamic>{'op': 'list'}, trustedRoot: true);
       expect((texts['overrides'] as List).length, 1);
 
       final Map<String, dynamic> policies = await kernel.handle(
-          'permission_policies', <String, dynamic>{'op': 'list'});
+          'permission_policies', <String, dynamic>{'op': 'list'}, trustedRoot: true);
       expect((policies['policies'] as List).length, 1);
     });
 
@@ -107,16 +107,16 @@ void main() {
       expect(r['ok'], true);
 
       final Map<String, dynamic> pages =
-          await kernel.handle('pages', <String, dynamic>{});
+          await kernel.handle('pages', <String, dynamic>{}, trustedRoot: true);
       expect((pages['pages'] as List), isEmpty);
       final Map<String, dynamic> slots =
-          await kernel.handle('widget_slots', <String, dynamic>{});
+          await kernel.handle('widget_slots', <String, dynamic>{}, trustedRoot: true);
       expect((slots['slots'] as List), isEmpty);
       final Map<String, dynamic> texts = await kernel.handle(
-          'text_overrides', <String, dynamic>{'op': 'list'});
+          'text_overrides', <String, dynamic>{'op': 'list'}, trustedRoot: true);
       expect((texts['overrides'] as List), isEmpty);
       final Map<String, dynamic> policies = await kernel.handle(
-          'permission_policies', <String, dynamic>{'op': 'list'});
+          'permission_policies', <String, dynamic>{'op': 'list'}, trustedRoot: true);
       expect((policies['policies'] as List), isEmpty);
     });
 
@@ -125,45 +125,45 @@ void main() {
         'op': 'add',
         'id': 'p1',
         'meta': <String, dynamic>{'title': 'P1'},
-      });
+      }, trustedRoot: true);
       expect(r['ok'], true);
       final Map<String, dynamic> dup = await kernel.handle(
           'pages',
-          <String, dynamic>{'op': 'add', 'id': 'p1', 'meta': <String, dynamic>{}});
+          <String, dynamic>{'op': 'add', 'id': 'p1', 'meta': <String, dynamic>{}}, trustedRoot: true);
       expect(dup['ok'], false, reason: '重复 id 不应静默覆盖');
 
       r = await kernel.handle('pages', <String, dynamic>{
         'op': 'add',
         'id': 'p2',
         'meta': <String, dynamic>{'title': 'P2'},
-      });
+      }, trustedRoot: true);
       expect(r['ok'], true);
 
       r = await kernel.handle('pages', <String, dynamic>{
         'op': 'reorder',
         'ids': <String>['p2', 'p1'],
-      });
+      }, trustedRoot: true);
       expect(r['ok'], true);
       expect(
           (r['order'] as List).map((dynamic e) => (e as Map)['id']).toList(),
           <String>['p2', 'p1']);
 
       final Map<String, dynamic> listed =
-          await kernel.handle('pages', <String, dynamic>{});
+          await kernel.handle('pages', <String, dynamic>{}, trustedRoot: true);
       expect(((listed['pages'] as List).first as Map)['id'], 'p2');
 
       final Map<String, dynamic> bad = await kernel.handle(
           'pages',
-          <String, dynamic>{'op': 'reorder', 'ids': <String>['p1']});
+          <String, dynamic>{'op': 'reorder', 'ids': <String>['p1']}, trustedRoot: true);
       expect(bad['ok'], false);
 
       r = await kernel.handle('pages', <String, dynamic>{
         'op': 'remove',
         'id': 'p1',
-      });
+      }, trustedRoot: true);
       expect(r['ok'], true);
       final Map<String, dynamic> after =
-          await kernel.handle('pages', <String, dynamic>{});
+          await kernel.handle('pages', <String, dynamic>{}, trustedRoot: true);
       expect((after['pages'] as List).length, 1);
     });
 
@@ -173,14 +173,14 @@ void main() {
         'locale': 'zh',
         'key': 'k',
         'value': '覆盖值',
-      });
+      }, trustedRoot: true);
       expect(r['ok'], true);
 
       r = await kernel.handle('text_overrides', <String, dynamic>{
         'op': 'get',
         'locale': 'zh',
         'key': 'k',
-      });
+      }, trustedRoot: true);
       expect(r['found'], true);
       expect(r['value'], '覆盖值');
 
@@ -188,12 +188,12 @@ void main() {
         'op': 'get',
         'locale': 'en',
         'key': 'k',
-      });
+      }, trustedRoot: true);
       expect(r['found'], false);
       expect(r['value'], isNull);
 
       r = await kernel.handle(
-          'text_overrides', <String, dynamic>{'op': 'list'});
+          'text_overrides', <String, dynamic>{'op': 'list'}, trustedRoot: true);
       expect((r['overrides'] as List).length, 1);
     });
 
@@ -202,11 +202,11 @@ void main() {
         'op': 'set',
         'id': 'pol1',
         'policy': <String, dynamic>{'allow': <String>['read']},
-      });
+      }, trustedRoot: true);
       expect(r['ok'], true);
 
       r = await kernel.handle(
-          'permission_policies', <String, dynamic>{'op': 'list'});
+          'permission_policies', <String, dynamic>{'op': 'list'}, trustedRoot: true);
       final List<dynamic> list = r['policies'] as List;
       expect(list.length, 1);
       expect((list.first as Map)['id'], 'pol1');
@@ -241,7 +241,8 @@ void main() {
             'bundle': 'core',
             'key': 'k',
             'value': 'changed',
-          });
+          },
+          trustedRoot: true);
       expect(r['ok'], true);
       expect((r['entry'] as Map)['layer'], 'bundle:core');
       expect((r['entry'] as Map)['value'], 'changed');
@@ -262,7 +263,8 @@ void main() {
             'bundle': 'missing',
             'key': 'k',
             'value': 'x',
-          });
+          },
+          trustedRoot: true);
       expect(bad['ok'], false, reason: '未知 bundle 不得静默新建');
     });
   });
@@ -292,7 +294,7 @@ void main() {
 
     test('ui/pages list 区分真实导航基线与自定义注册表，add/remove 真实生效',
         () async {
-      var r = await kernel.invoke('ui/pages', 'list', <String, dynamic>{});
+      var r = await kernel.invoke('ui/pages', 'list', <String, dynamic>{}, trustedRoot: true);
       expect(r['ok'], true);
       final Map<String, dynamic> data = r['result'] as Map<String, dynamic>;
       expect(data['nav_pages'], contains('training'));
@@ -301,10 +303,10 @@ void main() {
       r = await kernel.invoke('ui/pages', 'add', <String, dynamic>{
         'id': 'custom.page',
         'meta': <String, dynamic>{'title': 'X'},
-      });
+      }, trustedRoot: true);
       expect((r['result'] as Map)['ok'], true);
 
-      r = await kernel.invoke('ui/pages', 'list', <String, dynamic>{});
+      r = await kernel.invoke('ui/pages', 'list', <String, dynamic>{}, trustedRoot: true);
       expect(((r['result'] as Map)['pages'] as List).length, 1);
       expect((r['result'] as Map)['all'], contains('custom.page'));
       // nav_pages 是只读真实基线，不因自定义页凭空新增导航入口。
@@ -312,9 +314,9 @@ void main() {
 
       r = await kernel.invoke('ui/pages', 'remove', <String, dynamic>{
         'id': 'custom.page',
-      });
+      }, trustedRoot: true);
       expect((r['result'] as Map)['ok'], true);
-      r = await kernel.invoke('ui/pages', 'list', <String, dynamic>{});
+      r = await kernel.invoke('ui/pages', 'list', <String, dynamic>{}, trustedRoot: true);
       expect(((r['result'] as Map)['pages'] as List), isEmpty);
     });
 
@@ -337,19 +339,19 @@ void main() {
       var r = await k.invoke('core/sandbox', 'configure', <String, dynamic>{
         'env': <String, dynamic>{'FOO': 'bar'},
         'timeout_ms': 5,
-      });
+      }, trustedRoot: true);
       expect((r['result'] as Map)['ok'], true);
       expect(((r['result'] as Map)['params'] as Map)['timeout_ms'], 5);
 
       r = await k.invoke('core/sandbox', 'exec', <String, dynamic>{
         'command': 'echo hi',
-      });
+      }, trustedRoot: true);
       // shell 延迟 60ms > 5ms：真实超时，绝不假绿。
       expect((r['result'] as Map)['ok'], false);
       expect((r['result'] as Map)['error'].toString(), contains('超时'));
       expect(seenCommand, contains("export FOO='bar';"));
 
-      r = await k.invoke('core/sandbox', 'config', <String, dynamic>{});
+      r = await k.invoke('core/sandbox', 'config', <String, dynamic>{}, trustedRoot: true);
       expect(((r['result'] as Map)['params'] as Map)['timeout_ms'], 5);
     });
   });

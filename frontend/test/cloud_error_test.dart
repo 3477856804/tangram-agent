@@ -65,4 +65,70 @@ void main() {
       expect(out, isNot(contains('"code"')));
     });
   });
+
+  group('provider JSON extraction', () {
+    test('解包 error.message envelope', () {
+      expect(
+        extractCloudProviderMessage(
+          'HTTP 429: {"error":{"message":"rate limit reached","code":429}}',
+        ),
+        'rate limit reached',
+      );
+    });
+
+    test('递归解包转义的双层 JSON message', () {
+      const raw = r'HTTP 429: {"error":{"message":"{\"error\":{\"message\":\"inner quota\"}}"}}';
+      expect(extractCloudProviderMessage(raw), 'inner quota');
+      expect(friendlyCloudError(raw), isNot(contains('inner quota')));
+      expect(friendlyCloudError(raw), contains('额度'));
+    });
+
+    test('提取包装文本中的 HTTP 状态码', () {
+      expect(extractCloudHttpStatus('HTTP 429 Too Many Requests'), 429);
+      expect(extractCloudHttpStatus('provider failed (503)'), 503);
+      expect(extractCloudHttpStatus('SocketException'), isNull);
+    });
+  });
+
+  group('Retry-After and backoff', () {
+    test('解析 delta-seconds 并钳顶到 5 分钟', () {
+      expect(parseCloudRetryAfterMs('120'), 120000);
+      expect(parseCloudRetryAfterMs('0'), 0);
+      expect(parseCloudRetryAfterMs('999999'), kCloudMaxRetryAfterMs);
+      expect(parseCloudRetryAfterMs('not-a-date'), isNull);
+      expect(parseCloudRetryAfterMs(null), isNull);
+    });
+
+    test('解析 HTTP-date 差值', () {
+      final now = DateTime.utc(2015, 10, 21, 7, 27, 50);
+      expect(
+        parseCloudRetryAfterMs('Wed, 21 Oct 2015 07:28:00 GMT', now: now),
+        10000,
+      );
+    });
+
+    test('指数退避有上限且负数 attempt 安全', () {
+      expect(cloudRateLimitBackoff(0).inMilliseconds, 900);
+      expect(cloudRateLimitBackoff(1).inMilliseconds, 1800);
+      expect(cloudRateLimitBackoff(10).inMilliseconds, 4000);
+      expect(cloudRateLimitBackoff(-3).inMilliseconds, 900);
+    });
+
+    test('自动重试等待优先使用短 Retry-After，长等待钳到前台上限', () {
+      expect(
+        cloudRateLimitAutoRetryDelay(retryAfterHeader: '1', attempt: 0)
+            .inMilliseconds,
+        1000,
+      );
+      expect(
+        cloudRateLimitAutoRetryDelay(retryAfterHeader: '999', attempt: 0)
+            .inMilliseconds,
+        2500,
+      );
+      expect(
+        cloudRateLimitAutoRetryDelay(attempt: 1).inMilliseconds,
+        1800,
+      );
+    });
+  });
 }

@@ -190,6 +190,9 @@ class AuditLog {
 
   Directory get _dir => Directory('${_root.path}/$_auditDirName');
 
+  /// 等待所有已入队的串行追加落盘；供后端 dispose / 测试清理前排空写链。
+  Future<void> flush() => _writeChain;
+
   Future<void> _ensureDir() async {
     if (!await _dir.exists()) await _dir.create(recursive: true);
   }

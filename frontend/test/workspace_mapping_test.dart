@@ -146,7 +146,7 @@ void main() {
     expect(resolved['link_target'], hostPath);
   }, skip: _symlinkSupported ? false : '测试环境不支持符号链接，跳过 link 用例');
 
-  test('只读 link 映射禁止写入，写前过 guard(write, host)', () async {
+  test('只读 link 映射禁止写入，写前过 guard(write, canonical guest)', () async {
     final List<String> guardedCalls = <String>[];
     final WorkspaceMappingService guarded = WorkspaceMappingService(
       store,
@@ -174,7 +174,8 @@ void main() {
     expect(back['ok'], false);
     expect(back['error'].toString(), contains('只读'));
 
-    // 读写的 link：写入前确实调用 guard('write', 宿主路径)，拒绝时不返回可写路径。
+    // 读写的 link：写入前确实调用 guard('write', canonical guest 路径)，
+    // 拒绝时不返回可写路径。round25 起 guard 与工具策略共用 /workspace 形。
     final Directory rwDir = Directory('${hostDir.path}/rw');
     await rwDir.create();
     final Map<String, dynamic> addedRw = await guarded.handle('add',
@@ -186,10 +187,9 @@ void main() {
         'open', <String, dynamic>{'id': mappingRw['id'], 'write': true});
     expect(denied['ok'], false);
     expect(denied['denied'], true);
-    expect(
-        guardedCalls.contains(
-            'write:${Directory(rwDir.path).absolute.path}'),
-        true);
+    final String expectedGuestPath =
+        '/workspace/mounts/${mappingRw['id']}';
+    expect(guardedCalls, <String>['write:$expectedGuestPath']);
   }, skip: _symlinkSupported ? false : '测试环境不支持符号链接，跳过 link 用例');
 
   test('link 模式仍拒绝敏感目录', () async {

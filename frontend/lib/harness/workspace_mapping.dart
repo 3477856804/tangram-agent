@@ -493,7 +493,7 @@ class WorkspaceMappingService {
   /// open / resolve：返回真实可访问路径。
   /// - link：沙箱链接路径 + 宿主真实路径（内容一致）；
   /// - copy：沙箱内复制目录路径。
-  /// 两者都带 mode 与 bind_supported；write=true 时先过 guard('write', host)。
+  /// 两者都带 mode 与 bind_supported；write=true 时先过 guard('write', guest)。
   Future<Map<String, dynamic>> _resolve(Map<String, dynamic> p) async {
     final Map<String, dynamic>? m = await _find(p);
     if (m == null) return <String, dynamic>{'ok': false, 'error': '映射不存在'};

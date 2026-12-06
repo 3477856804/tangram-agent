@@ -365,6 +365,9 @@ class _CallSheetState extends State<_CallSheet> {
   @override
   void dispose() {
     _timer?.cancel();
+    // 路由被直接销毁（而非按挂断按钮）时也要释放平台麦克风会话；
+    // stopConversation 自身幂等，正常挂断后再次调用会直接返回。
+    unawaited(_voice.stopConversation().catchError((Object _) {}));
     _sub?.cancel();
     _player.dispose();
     _typed.dispose();
