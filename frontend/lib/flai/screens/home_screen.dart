@@ -8,6 +8,7 @@ import '../../design/dsh_widgets.dart';
 import '../../services/pet_store.dart';
 import '../../services/presence_store.dart';
 import '../../ui/i18n/tga_strings.dart';
+import '../../ui/pages/tga_calls_page.dart';
 import '../../ui/pages/tga_profile_page.dart';
 import '../../ui/pages/tga_settings_page.dart';
 import '../../ui/panels/presence_sheet.dart';
@@ -19,6 +20,7 @@ import '../flows/sidebar/command_palette.dart';
 import '../flows/sidebar/screens/sidebar_drawer.dart';
 import '../flows/sidebar/settings_config.dart';
 import '../flows/sidebar/sidebar_config.dart';
+import '../flows/shell/doubao_bottom_nav.dart';
 import '../providers.dart';
 
 class FlaiHomeScreen extends StatefulWidget {
@@ -198,9 +200,9 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     final Widget? page = item.page;
     if (page == null) return;
     if (item.fullPage) {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (BuildContext _) => page),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (BuildContext _) => page));
       return;
     }
     final String label = context.t(item.labelKey);
@@ -282,6 +284,33 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
       amplitude: vc?.amplitude,
       onVoiceStart: vc != null ? () => vc.startRecording() : null,
       onVoiceStop: vc != null ? () => vc.stopRecording() : null,
+      onVoiceCancel: vc != null ? () => vc.cancelRecording() : null,
+      onCall: _openCallPage,
+    );
+  }
+
+  /// 底部导航：对话留在本页，其余 4 个主入口打开真实页面。
+  void _onBottomNav(String key) {
+    if (key == 'chat') return;
+    final NavItem? item = _navItemByKey(key);
+    if (item != null) _openNavItem(item);
+  }
+
+  NavItem? _navItemByKey(String key) {
+    for (final NavItem item in <NavItem>[
+      ..._effectiveSidebarConfig.navItems,
+      ..._effectiveSidebarConfig.commandItems,
+    ]) {
+      if (item.labelKey == key) return item;
+    }
+    return null;
+  }
+
+  void _openCallPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext _) => const TgaCallsPage(),
+      ),
     );
   }
 
@@ -296,6 +325,11 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
       // 透明让全局液态玻璃背景图透出；消息气泡 / 输入区自带表面保证可读。
       backgroundColor: Colors.transparent,
       drawerScrimColor: c.scrim,
+      // 豆包式底部导航：模型库 / 知识库 / 工作流 / 页面 全部从侧栏移到这里。
+      bottomNavigationBar: TgaDoubaoNav(
+        selectedKey: 'chat',
+        onSelect: _onBottomNav,
+      ),
       drawer: FlaiSidebarDrawer(
         config: effectiveConfig,
         userProfile: widget.userProfile,
@@ -330,35 +364,51 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
                       Expanded(
                         child: Semantics(
                           header: true,
-                          // 切换会话时标题淡入淡出，而不是硬生生换字。
-                          child: AnimatedSwitcher(
-                            duration: DshMotion.fast,
-                            switchInCurve: DshMotion.standard,
-                            layoutBuilder:
-                                (
-                                  Widget? currentChild,
-                                  List<Widget> previousChildren,
-                                ) {
-                                  return Stack(
-                                    alignment: Alignment.centerLeft,
-                                    children: <Widget>[
-                                      ...previousChildren,
-                                      if (currentChild != null) currentChild,
-                                    ],
-                                  );
-                                },
-                            child: Text(
-                              _activeTitle(),
-                              key: ValueKey<String>(_activeTitle()),
-                              style: DshType.s14m.copyWith(
-                                color: c.labelPrimary,
+                          child: GestureDetector(
+                            // 豆包式：点顶栏标题进入应用设置。
+                            onTap: () => _openSettings(context),
+                            behavior: HitTestBehavior.opaque,
+                            child: Tooltip(
+                              message: '应用设置',
+                              child: AnimatedSwitcher(
+                                duration: DshMotion.fast,
+                                switchInCurve: DshMotion.standard,
+                                layoutBuilder:
+                                    (
+                                      Widget? currentChild,
+                                      List<Widget> previousChildren,
+                                    ) {
+                                      return Stack(
+                                        alignment: Alignment.centerLeft,
+                                        children: <Widget>[
+                                          ...previousChildren,
+                                          if (currentChild != null)
+                                            currentChild,
+                                        ],
+                                      );
+                                    },
+                                child: Text(
+                                  _activeTitle(),
+                                  key: ValueKey<String>(_activeTitle()),
+                                  style: DshType.s14m.copyWith(
+                                    color: c.labelPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),
                       ),
+                      _CircleButton(
+                        icon: Icons.call_outlined,
+                        iconSize: 19,
+                        tooltip: '打电话',
+                        semanticsLabel: '打电话',
+                        onTap: _openCallPage,
+                      ),
+                      const SizedBox(width: DshSpace.x2),
                       _CircleButton(
                         icon: Icons.search_rounded,
                         iconSize: 19,
@@ -424,7 +474,8 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
                           DshSpace.x8,
                           0,
                           DshSpace.x8,
-                          MediaQuery.paddingOf(context).bottom + DshSpace.x10,
+                          // 底部安全区由底部导航统一承担，这里只留呼吸间距。
+                          DshSpace.x10,
                         ),
                         child: _composer(context),
                       ),

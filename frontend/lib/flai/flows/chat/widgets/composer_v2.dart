@@ -42,6 +42,12 @@ class FlaiComposerV2 extends StatefulWidget {
 
   final VoidCallback? onVoiceStop;
 
+  /// 上滑取消录音：丢弃本次转写，不写入输入框。
+  final VoidCallback? onVoiceCancel;
+
+  /// 打开真实语音通话（设备识别 + TTS），由 + 菜单与顶栏电话按钮共用。
+  final VoidCallback? onCall;
+
   final bool isRecording;
 
   final bool isTranscribing;
@@ -64,6 +70,8 @@ class FlaiComposerV2 extends StatefulWidget {
     this.onModelChanged,
     this.onVoiceStart,
     this.onVoiceStop,
+    this.onVoiceCancel,
+    this.onCall,
     this.isRecording = false,
     this.isTranscribing = false,
     this.voiceTranscript,
@@ -86,6 +94,14 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   /// 编辑器聚焦状态，用于给整张输入卡一个柔和的点亮反馈。
   final FocusNode _focusNode = FocusNode();
   bool _focused = false;
+
+  /// 按住输入框说话：上滑超过阈值即标记取消，松手时丢弃转写。
+  bool _voiceCancelArmed = false;
+
+  /// 本次录音是否由「按住输入框」发起。
+  /// 为 true 时保持输入框挂载，避免录音状态切换导致长按手势被销毁、
+  /// 收不到 onLongPressEnd（录音停不下来）。
+  bool _holdVoiceActive = false;
 
   // 已应用到输入框的转写序号：避免同一段转写在多次重建中被重复追加。
   int _appliedTranscriptSeq = 0;
@@ -293,6 +309,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
         setState(() => _pendingAttachments.add(picked));
       },
       onAudioPicked: _handleAudioForTranscription,
+      onCall: widget.onCall,
     );
   }
 
@@ -398,6 +415,35 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     if (widget.isRecording) widget.onVoiceStop?.call();
   }
 
+  /// 按住空输入框说话：按下开始、松手结束、上滑取消。
+  void _holdStart(LongPressStartDetails _) {
+    _focusNode.unfocus();
+    setState(() {
+      _voiceCancelArmed = false;
+      _holdVoiceActive = true;
+    });
+    if (!widget.isRecording) widget.onVoiceStart?.call();
+  }
+
+  void _holdMove(LongPressMoveUpdateDetails details) {
+    final bool armed = details.offsetFromOrigin.dy < -64;
+    if (armed == _voiceCancelArmed) return;
+    HapticFeedback.selectionClick();
+    setState(() => _voiceCancelArmed = armed);
+  }
+
+  void _holdEnd(LongPressEndDetails _) {
+    if (_voiceCancelArmed) {
+      widget.onVoiceCancel?.call();
+    } else {
+      widget.onVoiceStop?.call();
+    }
+    setState(() {
+      _voiceCancelArmed = false;
+      _holdVoiceActive = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final DshPalette c = DshPalette.of(context);
@@ -470,7 +516,8 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                       },
                     ),
                   if (_audioNotice != null) _buildAudioNotice(c),
-                  if (widget.isRecording || widget.isTranscribing)
+                  if ((widget.isRecording && !_holdVoiceActive) ||
+                      widget.isTranscribing)
                     _buildRecordingRow(c)
                   else ...<Widget>[
                     _buildEditorRow(c),
@@ -549,57 +596,113 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                 constraints: const BoxConstraints(
                   minHeight: DshComposerSpec.editorMinHeight,
                 ),
-                child: AnimatedContainer(
-                  duration: DshMotion.reduced(context)
-                      ? Duration.zero
-                      : DshMotion.fast,
-                  curve: DshMotion.standard,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: DshSpace.x12,
-                    vertical: DshSpace.x8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.bgModule,
-                    borderRadius: BorderRadius.circular(DshR.md),
-                    border: Border.all(
-                      color: _focused
-                          ? c.business.withValues(alpha: 0.16)
-                          : Colors.transparent,
-                      width: 0.8,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: <Widget>[
+                    AnimatedContainer(
+                      duration: DshMotion.reduced(context)
+                          ? Duration.zero
+                          : DshMotion.fast,
+                      curve: DshMotion.standard,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: DshSpace.x12,
+                        vertical: DshSpace.x8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.bgModule,
+                        borderRadius: BorderRadius.circular(DshR.md),
+                        border: Border.all(
+                          color: _focused
+                              ? c.business.withValues(alpha: 0.16)
+                              : Colors.transparent,
+                          width: 0.8,
+                        ),
+                      ),
+                      child: TextField(
+                        controller: _textController,
+                        focusNode: _focusNode,
+                        maxLines: 8,
+                        minLines: 1,
+                        onSubmitted: (_) => _handleSend(),
+                        textInputAction: TextInputAction.send,
+                        cursorColor: c.business,
+                        cursorWidth: 1.5,
+                        // 需求：深色模式输入文字纯白、浅色模式纯黑。
+                        // 使用专用对话前景令牌，不随次要文字色阶变化。
+                        style: DshType.s14.copyWith(color: c.chatText),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: widget.isRecording
+                              ? context.t('home.listening', zh: '正在听…')
+                              : (widget.config.enableVoice
+                                    ? context.t(
+                                        'home.voicePlaceholder',
+                                        zh: '发消息或按住说话',
+                                      )
+                                    : context.t(
+                                        'home.inputHint',
+                                        zh: widget.config.resolvedPlaceholder,
+                                      )),
+                          hintStyle: DshType.s14.copyWith(
+                            color: c.labelCaption,
+                          ),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
                     ),
-                  ),
-                  child: TextField(
-                    controller: _textController,
-                    focusNode: _focusNode,
-                    maxLines: 8,
-                    minLines: 1,
-                    onSubmitted: (_) => _handleSend(),
-                    textInputAction: TextInputAction.send,
-                    cursorColor: c.business,
-                    cursorWidth: 1.5,
-                    // 需求：深色模式输入文字纯白、浅色模式纯黑。
-                    // 使用专用对话前景令牌，不随次要文字色阶变化。
-                    style: DshType.s14.copyWith(color: c.chatText),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: widget.isRecording
-                          ? context.t('home.listening', zh: '正在听…')
-                          : (widget.config.enableVoice
-                                ? context.t(
-                                    'home.voicePlaceholder',
-                                    zh: '发消息或按住说话',
-                                  )
-                                : context.t(
-                                    'home.inputHint',
-                                    zh: widget.config.resolvedPlaceholder,
-                                  )),
-                      hintStyle: DshType.s14.copyWith(color: c.labelCaption),
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
+                    // 空输入框覆盖层：点一下进入文字输入，按住直接说话。
+                    // 只在未聚焦且无文字时出现，不抢正常编辑/选中手势。
+                    if (widget.config.enableVoice &&
+                        widget.onVoiceStart != null &&
+                        !hasText &&
+                        !_focused)
+                      Positioned.fill(
+                        key: const ValueKey<String>('hold-to-talk'),
+                        child: Semantics(
+                          button: true,
+                          label: '按住说话',
+                          hint: '按住说话，松开发送，上滑取消',
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _focusNode.requestFocus,
+                            onLongPressStart: _holdStart,
+                            onLongPressMoveUpdate: _holdMove,
+                            onLongPressEnd: _holdEnd,
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      ),
+                    if (_holdVoiceActive)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: -36,
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.inputMajor,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: c.borderL2, width: 0.6),
+                            ),
+                            child: Text(
+                              _voiceCancelArmed ? '松开取消' : '松开发送 · 上滑取消',
+                              style: DshType.xxxs11m.copyWith(
+                                color: _voiceCancelArmed
+                                    ? c.link
+                                    : c.labelSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -836,10 +939,23 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                         ),
                       ],
                     )
-                  : _InlineWaveform(
-                      color: c.labelPrimary,
-                      dim: c.labelCaption,
-                      amplitude: widget.amplitude,
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        _InlineWaveform(
+                          color: c.labelPrimary,
+                          dim: c.labelCaption,
+                          amplitude: widget.amplitude,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.isTranscribing ? '正在识别…' : '松开结束',
+                          style: DshType.xxxs11m.copyWith(
+                            color: c.labelTertiary,
+                          ),
+                        ),
+                      ],
                     ),
             ),
             const SizedBox(width: DshSpace.x8),

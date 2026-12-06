@@ -20,6 +20,7 @@ const List<_QuickPrompt> _quickPrompts = <_QuickPrompt>[
   _QuickPrompt(Icons.auto_awesome_rounded, '帮我梳理这段内容'),
   _QuickPrompt(Icons.lightbulb_outline_rounded, '用一句话解释这个概念'),
   _QuickPrompt(Icons.edit_note_rounded, '帮我起草一段文案'),
+  _QuickPrompt(Icons.checklist_rounded, '帮我做个本周计划'),
 ];
 
 /// 空会话态（设计稿 2026-11-12）：居中的品牌组合（七巧板鹿标 + 问候语），
@@ -63,42 +64,19 @@ class FlaiEmptyChatState extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: DshSpace.x16),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          minHeight: MediaQuery.sizeOf(context).height * 0.55,
+          minHeight: MediaQuery.sizeOf(context).height * 0.42,
         ),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          // 豆包首页：问候语从上部开始，而不是整块垂直居中。
+          mainAxisAlignment: MainAxisAlignment.start,
           children: <Widget>[
-            // 品牌标、问候语、副标题、快捷指令依次错落淡入；品牌标外加
-            // 一层蓝紫径向光晕，弱化机械感（豆包式柔和背景）。
-            // 系统开启「减少动态效果」时 DshFadeSlideIn 会自动退化为直出。
+            SizedBox(height: MediaQuery.sizeOf(context).height * 0.10),
             DshFadeSlideIn(
               duration: DshMotion.entrance,
-              offsetY: 10,
-              child: SizedBox(
-                width: 132,
-                height: 132,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: <Widget>[
-                    Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: <Color>[
-                            c.brandPrimary.withValues(alpha: 0.18),
-                            c.brandPrimary.withValues(alpha: 0.05),
-                            Colors.transparent,
-                          ],
-                          stops: const <double>[0, 0.55, 1],
-                        ),
-                      ),
-                    ),
-                    TangramGlyph(size: 56, color: c.labelPrimary),
-                  ],
-                ),
-              ),
+              offsetY: 8,
+              child: TangramGlyph(size: 30, color: c.labelPrimary),
             ),
-            const SizedBox(height: DshSpace.x24),
+            const SizedBox(height: DshSpace.x16),
             DshFadeSlideIn(
               delay: const Duration(milliseconds: 70),
               duration: DshMotion.normal,
@@ -143,6 +121,11 @@ class FlaiEmptyChatState extends StatelessWidget {
               ),
             if (onSuggestion != null) ...<Widget>[
               const SizedBox(height: DshSpace.x20),
+              Text(
+                '试试这样问',
+                style: DshType.xxxs11m.copyWith(color: c.labelTertiary),
+              ),
+              const SizedBox(height: DshSpace.x8),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: DshSpace.x16),
                 child: Wrap(

@@ -25,6 +25,7 @@ class FlaiVoiceController extends ChangeNotifier {
   bool _isRecording = false;
   bool _isTranscribing = false;
   String? _lastTranscript;
+  bool _discardNextTranscript = false;
 
   /// 转写序号：每收到一次非空最终转写就 +1。
   /// UI 用它判断「是否有新转写」，而不是比较文本字符串——
@@ -51,6 +52,7 @@ class FlaiVoiceController extends ChangeNotifier {
     if (_isRecording) return;
 
     _isRecording = true;
+    _discardNextTranscript = false;
     amplitude.value = 0.0;
     notifyListeners();
 
@@ -84,17 +86,26 @@ class FlaiVoiceController extends ChangeNotifier {
     if (!_isRecording) return;
 
     _isRecording = false;
+    // 上滑取消后，平台仍可能回调最后一段转写；这一条必须丢弃，
+    // 否则「取消」等于还是把话说进了输入框。
+    _discardNextTranscript = true;
+    amplitude.value = 0.0;
     notifyListeners();
 
     try {
       await provider.stopConversation();
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   void _onVoiceEvent(VoiceEvent event) {
     switch (event) {
       case VoiceTranscript(:final text):
+        if (_discardNextTranscript) {
+          _discardNextTranscript = false;
+          _isTranscribing = false;
+          notifyListeners();
+          break;
+        }
         if (text.trim().isNotEmpty) {
           _lastTranscript = text.trim();
           _transcriptSeq++;

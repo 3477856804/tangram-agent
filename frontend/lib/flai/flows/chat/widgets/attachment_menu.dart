@@ -9,6 +9,7 @@ Future<void> showAttachmentMenu({
   required ComposerConfig config,
   ValueChanged<PickedAttachment>? onAttachmentPicked,
   ValueChanged<PickedAttachment>? onAudioPicked,
+  VoidCallback? onCall,
 }) {
   final theme = FlaiTheme.of(context);
   return showModalBottomSheet<void>(
@@ -23,6 +24,7 @@ Future<void> showAttachmentMenu({
         config: config,
         onAttachmentPicked: onAttachmentPicked,
         onAudioPicked: onAudioPicked,
+        onCall: onCall,
       ),
     ),
   );
@@ -33,10 +35,14 @@ class _AttachmentMenuSheet extends StatefulWidget {
   final ValueChanged<PickedAttachment>? onAttachmentPicked;
   final ValueChanged<PickedAttachment>? onAudioPicked;
 
+  /// 真实语音通话入口（设备识别 + TTS）；为空时不显示该行。
+  final VoidCallback? onCall;
+
   const _AttachmentMenuSheet({
     required this.config,
     this.onAttachmentPicked,
     this.onAudioPicked,
+    this.onCall,
   });
 
   @override
@@ -165,6 +171,68 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
               ),
             ),
             SizedBox(height: theme.spacing.xs),
+            if (widget.onCall != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  theme.spacing.md,
+                  0,
+                  theme.spacing.md,
+                  theme.spacing.sm,
+                ),
+                child: Material(
+                  color: theme.colors.muted,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      widget.onCall!.call();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Icon(
+                            Icons.call_outlined,
+                            size: 20,
+                            color: theme.colors.foreground,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  '打电话',
+                                  style: theme.typography.base.copyWith(
+                                    color: theme.colors.foreground,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '与鹿灵实时语音对话（麦克风识别 + 语音回复）',
+                                  style: theme.typography.sm.copyWith(
+                                    color: theme.colors.mutedForeground,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: theme.colors.mutedForeground,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ...widget.config.attachmentSections.map(
               (section) => _buildSection(context, theme, section),
             ),
@@ -203,9 +271,7 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
           return Expanded(
             child: Padding(
               padding: EdgeInsets.only(
-                right: index < section.items.length - 1
-                    ? theme.spacing.sm
-                    : 0,
+                right: index < section.items.length - 1 ? theme.spacing.sm : 0,
               ),
               child: GestureDetector(
                 onTap: () => _handleAttachTap(item),
@@ -218,11 +284,7 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        item.icon,
-                        size: 28,
-                        color: theme.colors.foreground,
-                      ),
+                      Icon(item.icon, size: 28, color: theme.colors.foreground),
                       SizedBox(height: theme.spacing.sm),
                       Text(
                         item.label,
