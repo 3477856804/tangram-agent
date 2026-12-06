@@ -3733,56 +3733,179 @@ class EmbeddedBackend implements QqShellRunner {
     String session,
     Map<String, dynamic> p,
   ) async {
-    final String trimmed = text.trim();
-    if (trimmed.contains('[附件]')) {
-      return _summarizeAttachments(trimmed);
-    }
-    if (trimmed.startsWith('/')) {
-      final List<String> parts = trimmed.substring(1).split(RegExp(r'\s+'));
-      final String cmd = parts.first.toLowerCase();
-      final String rest = parts.length > 1 ? parts.sublist(1).join(' ') : '';
-      if (cmd == 'help') {
-        return '**TGA 极简 Harness**\n\n'
-            '模型只拥有一个真实工具：`shell`（在沙箱里执行命令）。\n'
-            '需要执行时输出 tga-shell 代码块：\n'
-            '```tga-shell\necho hello\n```\n\n'
-            '上下文由模型主动用 tga-context 块维护，不再按固定阈值自动压缩。';
-      }
-      if (cmd == 'remember') {
-        if (rest.isEmpty) return '用法：`/remember 要记住的内容`';
-        final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
-          'action': 'save',
-          'text': rest,
-        });
-        if (r['ok'] != true) return '记忆保存失败：${r['error'] ?? '未知原因'}';
-        final Map<dynamic, dynamic> fact = r['fact'] as Map;
-        return '已记住：${fact['text']}';
-      }
-      if (cmd == 'recall') {
-        final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
-          'action': 'search',
-          'query': rest,
-        });
-        if (r['ok'] != true) return '记忆检索失败：${r['error'] ?? '未知原因'}';
-        final List<dynamic> facts = (r['facts'] as List?) ?? const <dynamic>[];
-        if (facts.isEmpty) return '没有匹配的长期记忆。';
-        return '**长期记忆**\n${facts.map((dynamic f) => '- ${f['text']}').join('\n')}';
-      }
-      return '未知命令 `/$cmd`。可用：`/help`、`/remember`、`/recall`。';
-    }
+    final trace = TrajectorySnapshot(
+      text,
+    ).append(TrajectoryCellKind.user, text);
 
-    final String? expr = _extractExpression(trimmed);
+    // 1) 纯表达式（含常见数学问法）→ 真实求值工具
+    final expr = _extractExpression(text);
     if (expr != null) {
-      try {
-        return '计算结果：`$expr` = **${_formatValue(SafeExpression.eval(expr))}**';
-      } on Object {
-        // 落到下面的诚实提示，不编造结果。
-      }
+      final r = await tools.run('evaluate', <String, dynamic>{
+        'expression': expr,
+      });
+      final snap = trace
+          .append(TrajectoryCellKind.tool, 'evaluate($expr)')
+          .append(TrajectoryCellKind.result, r.content);
+      _emit('trajectory', snap.toJson());
+      return r.ok
+          ? '计算结果：`$expr` = **${r.content}**\n\n'
+                '（由内置安全表达式求值器真实计算，沙箱内无 I/O、无副作用。）'
+          : '这个表达式没能求值：${r.error}';
     }
 
-    return '当前没有配置语言模型。TGA 的极简 Harness 只给模型一个 `shell` '
-        '工具，任务由模型在运行时写脚本完成；请先在模型设置里配置 OpenAI '
-        '兼容 API 或下载本地 GGUF。没有模型时我不会用模板冒充回答。';
+    // 2) 显式工具指令 / 关键词路由
+    final route = _routeIntent(text);
+    if (route != null) {
+      final r = await tools.run(route.$1, route.$2);
+      final snap = trace
+          .append(TrajectoryCellKind.tool, '${route.$1}(${route.$2})')
+          .append(TrajectoryCellKind.result, r.content);
+      _emit('trajectory', snap.toJson());
+      return r.ok ? r.content : '工具执行失败：${r.error}';
+    }
+
+    // 未知斜杠命令：明确告知可用命令，不落到通用兜底。
+    final trimmed = text.trim();
+    if (trimmed.startsWith('/')) {
+      final cmd = trimmed
+          .substring(1)
+          .split(RegExp(r'\s+'))
+          .first
+          .toLowerCase();
+      return '未知命令 `/$cmd`。可用：`/help`、`/status`、`/models`、'
+          '`/memory`、`/remember`、`/recall`、`/selftest`、`/time`、'
+          '`/sandbox`。';
+    }
+
+    // 3) 记忆检索式回应：用真实落盘的对话轮次做词项打分
+    final turns = await store.readRecords('turns');
+    final hits = _retrieve(text, turns);
+    final snap = trace.append(
+      TrajectoryCellKind.context,
+      hits.isEmpty ? '无相关记忆' : '命中 ${hits.length} 条记忆',
+    );
+    _emit('trajectory', snap.toJson());
+
+    final buf = StringBuffer();
+    buf.writeln(
+      '我是 **TGA 内置本地引擎**（纯 Dart AgentLoop），'
+      '当前没有加载外部大模型，所以不会编造一个看似聪明的答案。',
+    );
+    buf.writeln();
+    if (hits.isNotEmpty) {
+      buf.writeln('我在本地记忆里找到这些相关记录：');
+      for (final h in hits.take(3)) {
+        buf.writeln('- ${_preview(h)}');
+      }
+      buf.writeln();
+    } else {
+      buf.writeln('本地记忆里暂时没有与这句话相关的内容。');
+      buf.writeln();
+    }
+    buf.writeln('现在就能真实做到的事（直接在对话框输入即可）：');
+    buf.writeln('- **算数**：输入 `2 + 3 * 4` 或 `计算 sqrt(144)`');
+    buf.writeln('- **能力清单**：输入 `/help` 或 `你能做什么`');
+    buf.writeln('- **本地状态**：输入 `/status`、`/models`、`/memory`');
+    buf.writeln('- **记住事情**：输入 `/remember 项目X的截止日是周五`');
+    buf.writeln('- **运行自测**：输入 `/selftest` 或 `运行测试`');
+    buf.writeln();
+    buf.writeln(
+      '需要真正的语言模型对话，请在蒸馏面板配置 OpenAI 兼容 API 凭据，'
+      '或下载本地 GGUF 模型；配置后我会真实调用，绝不伪造回复。',
+    );
+    return buf.toString();
+  }
+
+  (String, Map<String, dynamic>)? _routeIntent(String text) {
+    final t = text.trim();
+    // 随消息附上的真实文件内容，优先交给附件解析工具处理。
+    if (t.contains('[附件]')) {
+      return ('attachment_summary', <String, dynamic>{'text': t});
+    }
+    if (t.startsWith('/')) {
+      final parts = t.substring(1).split(RegExp(r'\s+'));
+      final cmd = parts.first.toLowerCase();
+      final rest = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+      switch (cmd) {
+        case 'help':
+          return ('capabilities', <String, dynamic>{});
+        case 'status':
+          return ('self_test', <String, dynamic>{});
+        case 'selftest':
+          return ('self_test', <String, dynamic>{});
+        case 'time':
+          return ('current_time', <String, dynamic>{});
+        case 'models':
+          return ('list_models', <String, dynamic>{});
+        case 'memory':
+          return ('recall', <String, dynamic>{'query': rest});
+        case 'recall':
+          return ('recall', <String, dynamic>{'query': rest});
+        case 'remember':
+          return ('remember', <String, dynamic>{'text': rest});
+        case 'sandbox':
+          return ('sandbox_eval', <String, dynamic>{'expression': rest});
+      }
+    }
+    if (RegExp(r'你能做什么|有什么功能|能力|帮助|help', caseSensitive: false).hasMatch(t) &&
+        t.length < 24) {
+      return ('capabilities', <String, dynamic>{});
+    }
+    if (RegExp(r'运行测试|自测|自检|selftest', caseSensitive: false).hasMatch(t) &&
+        t.length < 20) {
+      return ('self_test', <String, dynamic>{});
+    }
+    if (RegExp(r'几点|现在时间|当前时间|今天几号|日期', caseSensitive: false).hasMatch(t) &&
+        t.length < 20) {
+      return ('current_time', <String, dynamic>{});
+    }
+    if (RegExp(r'有哪些模型|模型列表|已下载模型', caseSensitive: false).hasMatch(t) &&
+        t.length < 20) {
+      return ('list_models', <String, dynamic>{});
+    }
+    if (RegExp(r'记住|记一下|备忘', caseSensitive: false).hasMatch(t) &&
+        t.length < 80) {
+      return ('remember', <String, dynamic>{'text': t});
+    }
+    // MCP 已注册工具：消息里出现工具名即真实调用（key=value 传参）。
+    // tools.run 对未注册名返回 ToolResult.error 而不抛异常，见 core.dart。
+    for (final fullName in _mcpToolNames) {
+      final short = fullName.split('.').last;
+      if (short.length > 2 && t.contains(short.toLowerCase())) {
+        final args = <String, dynamic>{};
+        for (final m in RegExp(r'(\w+)=([^\s]+)').allMatches(text)) {
+          args[m.group(1)!] = m.group(2)!;
+        }
+        return (fullName, args);
+      }
+    }
+    return null;
+  }
+
+  List<String> _retrieve(String query, List<Map<String, dynamic>> turns) {
+    final q = <String>{
+      ...RegExp(
+        r'[\u4e00-\u9fa5]{2,}|[A-Za-z]{3,}|\d{2,}',
+      ).allMatches(query).map((m) => m.group(0)!.toLowerCase()),
+    };
+    if (q.isEmpty) return <String>[];
+    final scored = <(String, int)>[];
+    for (final t in turns) {
+      final text = (t['text'] ?? '').toString();
+      if (text.length > 600) continue;
+      var score = 0;
+      for (final term in q) {
+        if (text.toLowerCase().contains(term)) score++;
+      }
+      if (score > 0) scored.add((text, score));
+    }
+    scored.sort((a, b) => b.$2.compareTo(a.$2));
+    return scored.map((e) => e.$1).toList();
+  }
+
+  String _preview(String s) {
+    final one = s.replaceAll('\n', ' ').trim();
+    return one.length > 90 ? '${one.substring(0, 90)}…' : one;
   }
 
   String? _extractExpression(String text) {
@@ -3995,6 +4118,260 @@ class EmbeddedBackend implements QqShellRunner {
   void _registerTools() {
     tools.registerAll(<AgentTool>[
       AgentTool(
+        name: 'evaluate',
+        description: '安全求值算术/逻辑表达式，无 I/O、无副作用',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'expression': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['expression'],
+        },
+        execute: (args, _) async {
+          try {
+            final v = SafeExpression.eval(args['expression'].toString());
+            return ToolResult.ok(_formatValue(v));
+          } on Object catch (e) {
+            return ToolResult.error('$e');
+          }
+        },
+      ),
+      AgentTool(
+        name: 'capabilities',
+        description: '列出内置 AgentLoop 的全部真实工具与控制域',
+        tier: ApprovalTier.read,
+        execute: (args, _) async {
+          final buf = StringBuffer('**TGA 内置能力清单（全部真实可用）**\n\n');
+          for (final t in tools.tools) {
+            buf.writeln('- `${t.name}`（${t.tier.name}）：${t.description}');
+          }
+          buf.writeln(
+            '\n控制域 ${controlDomains.length} 个：'
+            '${controlDomains.join('、')}',
+          );
+          return ToolResult.ok(buf.toString());
+        },
+      ),
+      AgentTool(
+        name: 'self_test',
+        description: '运行内置真实自检并逐项报告结果',
+        tier: ApprovalTier.read,
+        execute: (args, _) async {
+          final r = await _selfTestAsync();
+          final checks = r['checks'] as Map<String, dynamic>;
+          final buf = StringBuffer(
+            '**内置自检：${r['status'] == 'ok' ? '全部通过' : '存在失败项'}**\n\n',
+          );
+          checks.forEach(
+            (k, v) => buf.writeln('- $k: ${v == true ? "通过" : "失败"}'),
+          );
+          buf.writeln(
+            '\n沙箱 cube：${cube_shell.SandboxedShell.instance.cubeNames.join('、')}',
+          );
+          return ToolResult.ok(buf.toString());
+        },
+      ),
+      AgentTool(
+        name: 'attachment_summary',
+        description: '真实解析随消息附上的附件内容并报告行数、字符数与开头预览',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'text': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['text'],
+        },
+        execute: (args, _) async {
+          return ToolResult.ok(_summarizeAttachments(args['text'].toString()));
+        },
+      ),
+      AgentTool(
+        name: 'current_time',
+        description: '返回设备当前本地时间与 UTC 时间',
+        tier: ApprovalTier.read,
+        execute: (args, _) async {
+          final now = DateTime.now();
+          return ToolResult.ok('本地时间：${now.toLocal()}\nUTC：${now.toUtc()}');
+        },
+      ),
+      AgentTool(
+        name: 'list_models',
+        description: '扫描本地真实已下载的模型文件',
+        tier: ApprovalTier.read,
+        execute: (args, _) async {
+          final files = store.scanFiles(
+            'models',
+            extensions: <String>{'.gguf'},
+          );
+          final downloads = store.scanFiles(
+            'downloads',
+            extensions: <String>{'.gguf', '.bin'},
+          );
+          final buf = StringBuffer();
+          buf.writeln('**本地模型（真实文件扫描）**');
+          if (files.isEmpty) {
+            buf.writeln('模型目录：暂无 .gguf 文件');
+          } else {
+            for (final f in files) {
+              buf.writeln('- ${f['name']} · ${_humanSize(f['size'] as int)}');
+            }
+          }
+          final pending = downloads.length;
+          buf.writeln('下载目录：$pending 个文件');
+          return ToolResult.ok(buf.toString());
+        },
+      ),
+      AgentTool(
+        name: 'remember',
+        description: '把一段文本真实写入本地记忆（重启可恢复）',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'text': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['text'],
+        },
+        execute: (args, _) async {
+          final text = args['text'].toString().trim();
+          if (text.isEmpty) return ToolResult.error('记忆内容为空');
+          // 复用控制域 _memoryControl（MemoryStore 事实库），与既有
+          // /remember 入口同一写入路径；种子版直接写 turns 原始记录，
+          // 新树 /remember 已改走事实库，直接写 turns 会使 /recall 查不到。
+          final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
+            'action': 'save',
+            'text': text,
+          });
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '记忆保存失败'}');
+          }
+          final Map<dynamic, dynamic> fact = r['fact'] as Map;
+          return ToolResult.ok('已写入本地记忆：\n> ${fact['text']}');
+        },
+      ),
+      AgentTool(
+        name: 'recall',
+        description: '检索本地记忆中真实存在的相关记录',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'query': <String, dynamic>{'type': 'string'},
+          },
+        },
+        execute: (args, _) async {
+          final q = (args['query'] ?? '').toString();
+          final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
+            'action': 'search',
+            'query': q,
+          });
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '记忆检索失败'}');
+          }
+          final List<dynamic> facts =
+              (r['facts'] as List?) ?? const <dynamic>[];
+          if (facts.isEmpty) {
+            return ToolResult.ok(
+              '本地记忆中没有与「${q.isEmpty ? '最近记录' : q}」'
+              '相关的内容。',
+            );
+          }
+          final buf = StringBuffer('**检索到 ${facts.length} 条相关记忆**\n\n');
+          for (final f in facts.take(8)) {
+            if (f is! Map) continue;
+            buf.writeln('- ${f['text']}');
+          }
+          return ToolResult.ok(buf.toString());
+        },
+      ),
+      AgentTool(
+        name: 'web_search',
+        description:
+            '联网搜索真实网页（DuckDuckGo HTML 优先，失败时回退中文维基百科），'
+            '返回真实标题、链接与摘要；无结果时如实返回空，绝不编造来源',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'query': <String, dynamic>{
+              'type': 'string',
+              'description': '搜索关键词',
+            },
+            'limit': <String, dynamic>{
+              'type': 'integer',
+              'minimum': 1,
+              'maximum': 20,
+              'description': '返回条数，默认 8',
+            },
+          },
+          'required': <String>['query'],
+        },
+        execute: (args, _) async {
+          final String query = (args['query'] ?? '').toString().trim();
+          if (query.isEmpty) return ToolResult.error('搜索关键词为空');
+          final Object? rawLimit = args['limit'];
+          final int limit = rawLimit is num
+              ? rawLimit.toInt()
+              : (int.tryParse(rawLimit?.toString() ?? '') ?? 8);
+          final Map<String, dynamic> r = await webSearch.search(
+            query,
+            limit: limit,
+          );
+          if (r['ok'] != true) {
+            return ToolResult.error((r['error'] ?? '联网搜索失败').toString());
+          }
+          final List<dynamic> results =
+              (r['results'] as List<dynamic>?) ?? const <dynamic>[];
+          if (results.isEmpty) {
+            return ToolResult.ok(
+              '未搜索到「$query」的真实结果（来源：${r['provider']}）。',
+              data: r,
+            );
+          }
+          final StringBuffer buf = StringBuffer(
+            '**联网搜索「$query」**（provider=${r['provider']}'
+            '${r['degraded'] == true ? '，已降级' : ''}）\n',
+          );
+          if ((r['note'] ?? '').toString().isNotEmpty) {
+            buf.writeln('说明：${r['note']}\n');
+          }
+          for (int i = 0; i < results.length; i++) {
+            final Object? item = results[i];
+            if (item is! Map) continue;
+            buf.writeln('${i + 1}. [${item['title']}](${item['url']})');
+            final String snippet = (item['snippet'] ?? '').toString();
+            if (snippet.isNotEmpty) buf.writeln('   $snippet');
+          }
+          return ToolResult.ok(buf.toString().trim(), data: r);
+        },
+      ),
+      AgentTool(
+        name: 'sandbox_eval',
+        description: '在受限 Isolate 沙箱中求值表达式（cube 能力契约 + REFUSE）',
+        tier: ApprovalTier.exec,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'expression': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['expression'],
+        },
+        execute: (args, _) async {
+          await cube_shell.SandboxedShell.instance.ensureLoaded();
+          final r = await cube_shell.SandboxedShell.instance.exec(
+            'eval_expression',
+            <String, dynamic>{'expression': args['expression'].toString()},
+          );
+          return r.ok
+              ? ToolResult.ok(
+                  r.stdout.trim().isEmpty ? '(无输出)' : r.stdout.trim(),
+                )
+              : ToolResult.error(r.error ?? '沙箱执行失败');
+        },
+      ),
+      AgentTool(
         name: 'shell',
         description:
             '在真实 Linux 沙箱中执行命令（安装依赖、编译、读写文件、'
@@ -4048,6 +4425,15 @@ class EmbeddedBackend implements QqShellRunner {
           .replaceAll(RegExp(r'\.$'), '');
     }
     return v.toString();
+  }
+
+  String _humanSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
   }
 
   Future<Map<String, dynamic>> _codeTask(Map<String, dynamic> p) async {

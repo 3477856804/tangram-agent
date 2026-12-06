@@ -2088,3 +2088,110 @@ round30 建真源的目的，本轮第一次兑现。不动：`agent_manager.dar
    原样延续。
 
 
+## 31. Round35：恢复无模型 AgentLoop 意图路由与 10 个内置工具（F-01 修复）
+
+### 31.1 设计依据与审计结论
+
+- 基线（HEAD `0e109cd9`，2026-12-06 18:55）：cosmo 的 `20e2911c`
+  把无模型意图路由（`_routeIntent`）与约 40 个内置工具注册整段删掉，
+  `_agentLoop` 只剩附件解析、`/help`、`/remember`、`/recall`、算式，
+  其余一律回"当前没有配置语言模型"；`_registerTools` 只剩 `shell`
+  一个（`AgentTool(` 全仓计数 46→7）。各工具的控制域 dispatch 仍在，
+  丢的只是调用通路。
+- 本轮只恢复 `_agentLoop` 路由用到的 10 个工具，不恢复其余约 30 个
+  （最小恢复；其余是否恢复由后轮定）。
+
+### 31.2 改动
+
+只改 `frontend/lib/harness/embedded_backend.dart`（+426/-40 行，
+8429→8815 行）与本文档一节：
+
+1. `_agentLoop` 恢复种子树三段式：① 纯表达式走 `evaluate` 工具；
+   ② `_routeIntent` 路由进 `tools.run`；③ 记忆检索式兜底（落盘
+   `turns` + `_retrieve` 词项打分）。三段各发 1 处 `trajectory`
+   事件。未知斜杠命令明确列出可用命令（新树已有 UX，保留）。
+   "当前没有配置语言模型"拒答文案已删。
+2. `_routeIntent` 精简版（种子树原文）：斜杠命令 `/help`、`/status`、
+   `/selftest`、`/time`、`/models`、`/memory`、`/recall`、`/remember`、
+   `/sandbox`；关键词路由（`你能做什么`、`几点`、`有哪些模型`、
+   `运行测试`、`记住…`，各带长度守卫防误触发）；附件 `[附件]`；
+   MCP 工具按名调用（`key=value` 传参；`tools.run` 对未注册名返回
+   `ToolResult.error` 而不抛，见 `core.dart`，不崩溃）。
+3. `_registerTools` 在 `shell` 之前恢复 10 个工具：
+   `evaluate`、`capabilities`、`current_time`、`list_models`、
+   `recall`、`remember`、`self_test`、`web_search`、`sandbox_eval`、
+   `attachment_summary`。执行体均为种子树原文，仅 `remember` /
+   `recall` 改走控制域 `_memoryControl`（`save` / `search`，事实库）——
+   新树 `/remember` 入口已改走事实库，若仍按种子版直接写 `turns`
+   原始记录，`/remember` 后 `/recall` 会查不到。其余 8 个复用既有
+   方法：`SafeExpression`、`_selfTestAsync`、`webSearch.search`、
+   cube `eval_expression`、`_summarizeAttachments`、
+   `store.scanFiles`、`_humanSize`（随本轮恢复，种子树原文）。
+4. 恢复 `_retrieve`、`_preview`（种子树原文，供步骤 3 与兜底用）。
+5. 未新增任何操作页面 / 路由；未动 `im/audit.py`、Pages #1、
+   `SubAgentRecord`、`TgaKernelPage` / `TgaSuperAgentPage`。
+
+### 31.3 两处基线回归的定性（与 S1 同一提交的前提条件）
+
+1. **`tga_glass.dart` 死文件——定性：保留文件，不删。** 依据：
+   `0e109cd9` 把 `composer_v2.dart:428` 的 `TgaGlass.glassFilter(18)`
+   调用连同 `BackdropFilter` 一并换成 Muse 式纯色胶囊（diff 注释
+   "不再叠玻璃模糊"），背景层亦改为纯色，是有意设计改动而非误删；
+   但文件按本文档 §19.4 约定"删须 cosmo 本人定"，且远程
+   `frontend/test/liquid_glass_test.dart` 仍真实使用 `TgaGlass`
+   （纯数值回归：`glassFilter` / `specularGradient` / 常量区间），
+   远程 `frontend/tool/card_perf_guard.dart` 仍读它做性能守卫——
+   删文件会同时弄坏两个远程文件，而测试文件按规则绝不上传。
+   处理：源码不动；本地检查脚本断言更新为"文件在、lib 内 0 引用、
+   composer 已有意去掉调用"（`check_sandbox_audit_backends_round18`
+   §6 两条、`check_voice_provider_kokoro_round16` 两条）。
+2. **askCheck / onAskApproval 重排版——定性：放宽断言，不动源码排版。**
+   依据：种子单行分别为 90 与 136 字符，超 dart format 80 列上限，
+   用本机 `dart format`（SDK 3.14.0）实测会把两行都重新拆开，
+   恢复单行无意义。处理：放宽 4 处本地断言为跨行匹配（本地
+   conformance 1 处 + `check_sandbox_audit_phase2_round15` 2 处 +
+   `check_sandbox_audit_backends_round18` §7 1 处）；源码接线一字未动。
+
+### 31.4 验证（全部在 -impl 副本里实测）
+
+- 新增本地 VM 测试 `check_no_model_agentloop_round35.dart`
+  （`~/workspace/tangram-agent-work/`，只在本地、不进补丁）：
+  **84 passed / 0 failed**；同一脚本在修复前基线树上 **29/55、rc=1**
+  （先复现失败再通过）。路由表 18 个输入 + 参数透传 + 长度守卫 +
+  MCP 按名调用均断言；源码字面量限定在 `_routeIntent` 函数体内核对。
+- `PYTHONNOUSERSITE=0 python3 -m pytest`：**282 passed / 6 skipped**。
+- `flutter analyze` 全量：**0 issues**；改动文件 `dart format`
+  检查 0 改动（格式化器只动过本轮新增的 4 处，已合入）。
+- conformance 本地版（`CONF_ROOT` 指 -impl 树）：**53 passed / 0 failed**；
+  远程版（树内文件）：**30 passed / 0 failed**。
+- 全量 VM 回归 sweep：**31/31 rc=0**（`r35_impl/run_sweep_impl.sh`）。
+- round31 检查脚本：**47 passed / 0 failed**；round32：
+  **37 passed / 1 failed**，唯一失败 §5.21 是 round32 时代的守卫
+  （断言 `embedded_backend.dart` 与远程 blob 一致、未动），本轮有意
+  改动该文件所致，其余 4 个禁区文件仍与远程一致。
+- round21–27 的 13 个脚本：**92/91/43/27/43/92/43/27/26/91/92/43/43**，
+  全 rc=0，与基线逐项一致。
+- 既有 Dart 测试直接 `dart` 运行（-impl 树）：
+  `agent_manager_round11` 7/7、`approval_gate` 7/7、`pages_approval`
+  6/6、`skill_recorder_round11` 16/16（skill stub 跑法）、
+  `memory_layers_round10` 13/1（已知测试文件缺陷；失败为同一处
+  `PathNotFoundException`，非回归）。
+- 补丁文件清单恰为 2 个源码/文档文件、零测试文件（新测试文件与任何
+  测试改动都不进补丁）。
+
+### 31.5 诚实边界
+
+1. 未编译、未真机运行（同往轮）；`flutter test` 未跑（llamadart arm64
+   原生库与 x64 宿主不匹配，历史环境问题；本轮在 -impl 树抽查
+   `forma3d_test.dart`，仍为同一 `libmtmd.so is built for arm64`
+   失败）。
+2. `_agentLoop` 的端到端执行未在本机直接跑到（`embedded_backend.dart`
+   import Flutter，纯 Dart VM 无法加载本体）：行为由路由表镜像断言 +
+   `flutter analyze` 0 issues + 代码对照覆盖；无模型输入 `/status` 等
+   的真实执行断言以源码结构 + 路由镜像为准，不谎称跑过 UI。
+3. `web_search` 工具未做联网实测（本机 VM 脚本不发网）；执行体为
+   种子树原文 + 既有 `WebSearchService`，与控制域 `_webSearchControl`
+   同一调用。
+4. 其余约 30 个被删工具（`page_*`、`routine_*`、`computer_*` 等）未恢复，
+   留给后轮决定；命令面板方向键导航缺口、`im/audit.py` 落差、
+   memory_layers 13/1 已知缺陷、round25/26 遗留原样延续。
