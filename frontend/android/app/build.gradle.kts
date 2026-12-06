@@ -1,6 +1,13 @@
 import java.io.FileInputStream
 import java.util.Properties
 
+// AGP 9.x 把 Project.android(Action<BaseAppModuleExtension>) 标记为编译级 ERROR，
+// 即使 android.newDsl=false 也无法通过脚本编译。改用公共 DSL 接口 ApplicationExtension，
+// 显式 configure 绕开已废弃的旧访问器重载；配置文件里的属性名与新 DSL 一一对应。
+import com.android.build.api.dsl.ApplicationExtension
+import org.gradle.api.execution.TaskExecutionGraph
+import org.gradle.api.execution.TaskExecutionGraphListener
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -112,7 +119,7 @@ val vName = if (propsInitialized) {
 // versionCode 必须是正整数：全 0 的旧配置会让 assembleRelease 直接失败。
 val vCode = maxOf(vMajor * 10_000_000 + vMinor * 100_000 + vPatch * 1_000 + vBuild, 1)
 
-android {
+configure<ApplicationExtension> {
     namespace = "com.tangram.agent.tangram"
     compileSdk = 36 // tangram:compile-sdk-app
     ndkVersion = flutter.ndkVersion
@@ -202,14 +209,18 @@ if (!hasReleaseSigning && gradle.startParameter.taskNames.any {
 }
 
 // 兜底：即使通过 `gradle build` 等聚合任务间接触发 release，也在执行前失败。
-gradle.taskGraph.whenReady { graph ->
-    val releaseTask = graph.allTasks.firstOrNull { task ->
-        task.project == project && task.name in releaseBuildTaskNames
+// Gradle 9 的 whenReady 只暴露 Closure 重载（Action 重载已被移除），Kotlin lambda
+// 无法匹配；改用类型明确的 TaskExecutionGraphListener，行为等价且可编译。
+gradle.taskGraph.addTaskExecutionGraphListener(object : TaskExecutionGraphListener {
+    override fun graphPopulated(graph: TaskExecutionGraph) {
+        val releaseTask = graph.allTasks.firstOrNull { task ->
+            task.project == project && task.name in releaseBuildTaskNames
+        }
+        if (!hasReleaseSigning && releaseTask != null) {
+            throw GradleException(signingHelp)
+        }
     }
-    if (!hasReleaseSigning && releaseTask != null) {
-        throw GradleException(signingHelp)
-    }
-}
+})
 
 tasks.matching { it.name in releaseBuildTaskNames }.configureEach {
     doFirst {
