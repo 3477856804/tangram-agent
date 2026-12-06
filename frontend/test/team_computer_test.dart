@@ -70,8 +70,9 @@ void main() {
       expect(form.action, '/session');
       expect(form.fields.length, 5);
       expect(form.fields[0].hidden, isTrue);
-      final HtmlField pass =
-          form.fields.firstWhere((HtmlField f) => f.name == 'pass');
+      final HtmlField pass = form.fields.firstWhere(
+        (HtmlField f) => f.name == 'pass',
+      );
       expect(pass.isPassword, isTrue);
       expect(pass.toJson()['value'], '');
       expect(snap.render(), isNot(contains('secret')));
@@ -94,11 +95,11 @@ void main() {
     });
 
     MockClient client() => MockClient((http.Request req) async {
-          requests.add(req);
-          final String path = req.url.path;
-          if (path == '/' || path == '/page') {
-            return http.Response(
-              '''
+      requests.add(req);
+      final String path = req.url.path;
+      if (path == '/' || path == '/page') {
+        return http.Response(
+          '''
 <html><head><title>首页</title></head><body>
 <p>你好</p>
 <a href="/next">下一页</a>
@@ -107,40 +108,42 @@ void main() {
   <button type="submit">搜索</button>
 </form>
 </body></html>''',
-              200,
-              headers: <String, String>{
-                'content-type': 'text/html; charset=utf-8',
-                'set-cookie': 'sid=abc123; Path=/',
-              },
-            );
-          }
-          if (path == '/next') {
-            return http.Response(
-              '<html><head><title>第二页</title></head><body>内容</body></html>',
-              200,
-              headers: <String, String>{
-                'content-type': 'text/html; charset=utf-8',
-              },
-            );
-          }
-          if (path == '/search') {
-            return http.Response(
-              '<html><head><title>搜索结果</title></head><body>找到</body></html>',
-              200,
-              headers: <String, String>{
-                'content-type': 'text/html; charset=utf-8',
-              },
-            );
-          }
-          return http.Response('not found', 404,
-              headers: <String, String>{'content-type': 'text/plain'});
-        });
+          200,
+          headers: <String, String>{
+            'content-type': 'text/html; charset=utf-8',
+            'set-cookie': 'sid=abc123; Path=/',
+          },
+        );
+      }
+      if (path == '/next') {
+        return http.Response(
+          '<html><head><title>第二页</title></head><body>内容</body></html>',
+          200,
+          headers: <String, String>{'content-type': 'text/html; charset=utf-8'},
+        );
+      }
+      if (path == '/search') {
+        return http.Response(
+          '<html><head><title>搜索结果</title></head><body>找到</body></html>',
+          200,
+          headers: <String, String>{'content-type': 'text/html; charset=utf-8'},
+        );
+      }
+      return http.Response(
+        'not found',
+        404,
+        headers: <String, String>{'content-type': 'text/plain'},
+      );
+    });
 
     test('打开页面、保存 Cookie 并在后续请求携带', () async {
-      final BrowserSession session =
-          BrowserSession(profileDir: tmp, client: client());
-      final Map<String, dynamic> r =
-          await session.navigate('https://example.com/');
+      final BrowserSession session = BrowserSession(
+        profileDir: tmp,
+        client: client(),
+      );
+      final Map<String, dynamic> r = await session.navigate(
+        'https://example.com/',
+      );
       expect(r['ok'], isTrue, reason: '${r['error']}');
       expect(r['status'], 200);
       expect(r['js'], isFalse);
@@ -157,11 +160,15 @@ void main() {
     });
 
     test('click 使用快照 ref 解析链接', () async {
-      final BrowserSession session =
-          BrowserSession(profileDir: tmp, client: client());
+      final BrowserSession session = BrowserSession(
+        profileDir: tmp,
+        client: client(),
+      );
       await session.navigate('https://example.com/');
-      final Map<String, dynamic> r =
-          await session.act(action: 'click', ref: 'L1');
+      final Map<String, dynamic> r = await session.act(
+        action: 'click',
+        ref: 'L1',
+      );
       expect(r['ok'], isTrue, reason: '${r['error']}');
       expect(requests.last.url.path, '/next');
       expect(session.snapshot?.title, '第二页');
@@ -169,8 +176,10 @@ void main() {
     });
 
     test('fill + submit 发起真实 POST', () async {
-      final BrowserSession session =
-          BrowserSession(profileDir: tmp, client: client());
+      final BrowserSession session = BrowserSession(
+        profileDir: tmp,
+        client: client(),
+      );
       await session.navigate('https://example.com/');
       final Map<String, dynamic> filled = await session.act(
         action: 'fill',
@@ -178,8 +187,10 @@ void main() {
         value: '模板',
       );
       expect(filled['ok'], isTrue, reason: '${filled['error']}');
-      final Map<String, dynamic> r =
-          await session.act(action: 'submit', ref: 'F1');
+      final Map<String, dynamic> r = await session.act(
+        action: 'submit',
+        ref: 'F1',
+      );
       expect(r['ok'], isTrue, reason: '${r['error']}');
       expect(requests.last.method, 'POST');
       expect(Uri.decodeComponent(requests.last.body), contains('q=模板'));
@@ -188,8 +199,10 @@ void main() {
     });
 
     test('后退 / 前进走真实历史', () async {
-      final BrowserSession session =
-          BrowserSession(profileDir: tmp, client: client());
+      final BrowserSession session = BrowserSession(
+        profileDir: tmp,
+        client: client(),
+      );
       await session.navigate('https://example.com/');
       await session.navigate('https://example.com/next');
       expect(session.canBack, isTrue);
@@ -202,18 +215,23 @@ void main() {
       session.close();
 
       // 新实例能从磁盘恢复历史游标。
-      final BrowserSession restored =
-          BrowserSession(profileDir: tmp, client: client());
+      final BrowserSession restored = BrowserSession(
+        profileDir: tmp,
+        client: client(),
+      );
       await restored.load();
       expect(restored.currentUrl, 'https://example.com/next');
       restored.close();
     });
 
     test('非 http/https 地址被拒绝', () async {
-      final BrowserSession session =
-          BrowserSession(profileDir: tmp, client: client());
-      final Map<String, dynamic> r =
-          await session.navigate('file:///etc/passwd');
+      final BrowserSession session = BrowserSession(
+        profileDir: tmp,
+        client: client(),
+      );
+      final Map<String, dynamic> r = await session.navigate(
+        'file:///etc/passwd',
+      );
       expect(r['ok'], isFalse);
       expect(requests, isEmpty);
       session.close();
@@ -229,8 +247,10 @@ void main() {
     setUp(() async {
       tmp = await Directory.systemTemp.createTemp('tangram_computer_');
       service = TeamComputerService(tmp);
-      final Map<String, dynamic> list =
-          await service.handle('list', <String, dynamic>{});
+      final Map<String, dynamic> list = await service.handle(
+        'list',
+        <String, dynamic>{},
+      );
       final Map<dynamic, dynamic> computer =
           (list['computers'] as List).first as Map;
       computerId = '${computer['id']}';
@@ -247,8 +267,10 @@ void main() {
     });
 
     test('默认电脑自带智能体，添加共享 / 独立智能体', () async {
-      final Map<String, dynamic> list =
-          await service.handle('list', <String, dynamic>{});
+      final Map<String, dynamic> list = await service.handle(
+        'list',
+        <String, dynamic>{},
+      );
       final List<dynamic> computers = list['computers'] as List;
       expect(computers.length, 1);
       expect(computers.first['bot_count'], 1);
@@ -270,8 +292,10 @@ void main() {
       expect(private['ok'], isTrue, reason: '${private['error']}');
       expect(private['computer']['kind'], 'private');
 
-      final Map<String, dynamic> again =
-          await service.handle('list', <String, dynamic>{});
+      final Map<String, dynamic> again = await service.handle(
+        'list',
+        <String, dynamic>{},
+      );
       expect((again['computers'] as List).length, 2);
     });
 
@@ -299,22 +323,17 @@ void main() {
 
       final Map<String, dynamic> escape = await service.handle(
         'read',
-        <String, dynamic>{
-          'computer_id': computerId,
-          'path': '../outside.txt',
-        },
+        <String, dynamic>{'computer_id': computerId, 'path': '../outside.txt'},
       );
       expect(escape['ok'], isFalse);
       expect('${escape['error']}', contains('越界'));
 
-      final Map<String, dynamic> profile = await service.handle(
-        'write',
-        <String, dynamic>{
-          'computer_id': computerId,
-          'path': '.browser-profiles/$botId/cookies.json',
-          'text': 'x',
-        },
-      );
+      final Map<String, dynamic> profile = await service
+          .handle('write', <String, dynamic>{
+            'computer_id': computerId,
+            'path': '.browser-profiles/$botId/cookies.json',
+            'text': 'x',
+          });
       expect(profile['ok'], isFalse);
 
       final Map<String, dynamic> files = await service.handle(
@@ -356,10 +375,7 @@ void main() {
       expect(restored['ok'], isTrue, reason: '${restored['error']}');
       final Map<String, dynamic> read = await service.handle(
         'read',
-        <String, dynamic>{
-          'computer_id': computerId,
-          'path': 'shared/a.txt',
-        },
+        <String, dynamic>{'computer_id': computerId, 'path': 'shared/a.txt'},
       );
       expect(read['text'], 'v1');
 
@@ -445,31 +461,22 @@ void main() {
       return reply.payload;
     }
 
-    test('能力声明包含 computer 与浏览器工具', () async {
-      final Map<String, dynamic> caps =
-          await call('capability_negotiation');
+    test('能力声明包含 computer 域；模型只保留 shell 工具', () async {
+      final Map<String, dynamic> caps = await call('capability_negotiation');
       expect(caps['ok'], isTrue);
       expect((caps['control_domains'] as List).contains('computer'), isTrue);
       expect(caps['computer'], isNotNull);
       expect(caps['computer']['js'], isFalse);
       final List<dynamic> tools = caps['tools'] as List;
-      for (final String name in <String>[
-        'computer_list',
-        'computer_files',
-        'computer_write',
-        'browser_open',
-        'browser_snapshot',
-        'browser_act',
-        'computer_checkpoint',
-        'computer_restore',
-      ]) {
-        expect(tools, contains(name), reason: name);
-      }
+      expect(tools, contains('shell'));
+      expect(tools, isNot(contains('computer_list')));
     });
 
     test('computer 控制域可列出默认电脑并写入工作区', () async {
-      final Map<String, dynamic> list =
-          await call('computer', <String, dynamic>{'action': 'list'});
+      final Map<String, dynamic> list = await call(
+        'computer',
+        <String, dynamic>{'action': 'list'},
+      );
       expect(list['ok'], isTrue);
       final Map<dynamic, dynamic> computer =
           (list['computers'] as List).first as Map;
@@ -482,27 +489,23 @@ void main() {
       );
       final Map<dynamic, dynamic> bot = (bots['bots'] as List).first as Map;
 
-      final Map<String, dynamic> written = await call(
-        'computer',
-        <String, dynamic>{
-          'action': 'write',
-          'computer_id': computerId,
-          'bot_id': '${bot['id']}',
-          'path': 'notes.md',
-          'text': 'hello',
-        },
-      );
+      final Map<String, dynamic> written =
+          await call('computer', <String, dynamic>{
+            'action': 'write',
+            'computer_id': computerId,
+            'bot_id': '${bot['id']}',
+            'path': 'notes.md',
+            'text': 'hello',
+          });
       expect(written['ok'], isTrue, reason: '${written['error']}');
 
-      final Map<String, dynamic> read = await call(
-        'computer',
-        <String, dynamic>{
-          'action': 'read',
-          'computer_id': computerId,
-          'bot_id': '${bot['id']}',
-          'path': 'notes.md',
-        },
-      );
+      final Map<String, dynamic> read =
+          await call('computer', <String, dynamic>{
+            'action': 'read',
+            'computer_id': computerId,
+            'bot_id': '${bot['id']}',
+            'path': 'notes.md',
+          });
       expect(read['ok'], isTrue);
       expect(read['text'], 'hello');
     });

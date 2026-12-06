@@ -130,7 +130,10 @@ void main() {
     });
     await writeText('work/notes.txt', '工作产物：会议纪要');
     await writeText('computer/homes/pc/bots/b1/out.md', '# 输出\n内容');
-    await writeText('computer/homes/pc/.browser-profiles/b1/cookies.json', '{}');
+    await writeText(
+      'computer/homes/pc/.browser-profiles/b1/cookies.json',
+      '{}',
+    );
   });
 
   tearDown(() async {
@@ -159,7 +162,10 @@ void main() {
         <String, dynamic>{'query': '安装'},
       );
       expect((install['results'] as List).first['type'], 'knowledge');
-      expect('${(install['results'] as List).first['snippet']}', contains('安装'));
+      expect(
+        '${(install['results'] as List).first['snippet']}',
+        contains('安装'),
+      );
 
       final Map<String, dynamic> callback = await search.handle(
         'query',
@@ -173,7 +179,10 @@ void main() {
 
       final Map<String, dynamic> filtered = await search.handle(
         'query',
-        <String, dynamic>{'query': '季度', 'types': <String>['page']},
+        <String, dynamic>{
+          'query': '季度',
+          'types': <String>['page'],
+        },
       );
       expect((filtered['results'] as List).length, 1);
       expect((filtered['results'] as List).first['type'], 'page');
@@ -181,8 +190,10 @@ void main() {
 
     test('空关键字如实拒绝，大小写不敏感', () async {
       final LocalSearchService search = LocalSearchService(root);
-      final Map<String, dynamic> empty =
-          await search.handle('query', <String, dynamic>{});
+      final Map<String, dynamic> empty = await search.handle(
+        'query',
+        <String, dynamic>{},
+      );
       expect(empty['ok'], isFalse);
       await writeJson('turns.json', <String, dynamic>{
         'turns': <Map<String, dynamic>>[
@@ -206,12 +217,15 @@ void main() {
   group('本地产物', () {
     test('列出来源、读取文本、排除浏览器 profile', () async {
       final ArtifactService artifacts = ArtifactService(root);
-      final Map<String, dynamic> list =
-          await artifacts.handle('list', <String, dynamic>{});
+      final Map<String, dynamic> list = await artifacts.handle(
+        'list',
+        <String, dynamic>{},
+      );
       expect(list['ok'], isTrue);
       final List<dynamic> items = list['artifacts'] as List;
-      final Set<String> ids =
-          items.map((dynamic a) => '${(a as Map)['id']}').toSet();
+      final Set<String> ids = items
+          .map((dynamic a) => '${(a as Map)['id']}')
+          .toSet();
       expect(ids, contains('work/notes.txt'));
       expect(ids, contains('pages/p1/v1.html'));
       expect(ids, contains('computer/homes/pc/bots/b1/out.md'));
@@ -289,25 +303,27 @@ void main() {
     });
 
     test('能力声明与搜索 / 产物控制域', () async {
-      final reply =
-          await backend.dispatch('capability_negotiation', <String, dynamic>{});
+      final reply = await backend.dispatch(
+        'capability_negotiation',
+        <String, dynamic>{},
+      );
       final Map<String, dynamic> caps = reply.payload;
       expect((caps['control_domains'] as List).contains('search'), isTrue);
       expect((caps['control_domains'] as List).contains('artifact'), isTrue);
       expect(caps['search'], isNotNull);
       expect(caps['artifact'], isNotNull);
       final List<dynamic> tools = caps['tools'] as List;
-      expect(tools, contains('search_all'));
-      expect(tools, contains('artifact_list'));
-      expect(tools, contains('artifact_read'));
+      expect(tools, contains('shell'));
+      expect(tools, isNot(contains('search_all')));
 
       final reply2 = await backend.dispatch('search', <String, dynamic>{
         'action': 'query',
         'query': '会议',
       });
       expect(reply2.payload['ok'], isTrue);
-      final reply3 =
-          await backend.dispatch('artifact', <String, dynamic>{'action': 'list'});
+      final reply3 = await backend.dispatch('artifact', <String, dynamic>{
+        'action': 'list',
+      });
       expect(reply3.payload['ok'], isTrue);
     });
   });

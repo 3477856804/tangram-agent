@@ -3,7 +3,6 @@
 /// 遵守参考 harness 的验证规范：test/ 镜像实现、真实落盘、逐域断言，
 /// 不使用任何 mock 数据冒充响应。
 
-
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -23,8 +22,14 @@ void main() {
 
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('tangram_harness_test_');
-    for (final sub in <String>['models', 'cards', 'plugins', 'work',
-        'downloads', 'sandbox']) {
+    for (final sub in <String>[
+      'models',
+      'cards',
+      'plugins',
+      'work',
+      'downloads',
+      'sandbox',
+    ]) {
       await Directory('${tmp.path}/$sub').create(recursive: true);
     }
     HarnessStore.overrideForTest(tmp);
@@ -37,8 +42,10 @@ void main() {
     if (await tmp.exists()) await tmp.delete(recursive: true);
   });
 
-  Future<Map<String, dynamic>> call(String topic,
-      [Map<String, dynamic> payload = const <String, dynamic>{}]) async {
+  Future<Map<String, dynamic>> call(
+    String topic, [
+    Map<String, dynamic> payload = const <String, dynamic>{},
+  ]) async {
     final reply = await backend.dispatch(topic, payload);
     return reply.payload;
   }
@@ -65,11 +72,22 @@ void main() {
     });
 
     test('拒绝副作用语法', () {
-      expect(() => SafeExpression.eval('import os'), throwsA(isA<ExpressionException>()));
-      expect(() => SafeExpression.eval('__import__("os")'),
-          throwsA(isA<ExpressionException>()));
-      expect(() => SafeExpression.eval('1; 2'), throwsA(isA<ExpressionException>()));
-      expect(() => SafeExpression.eval('1 / 0'), throwsA(isA<ExpressionException>()));
+      expect(
+        () => SafeExpression.eval('import os'),
+        throwsA(isA<ExpressionException>()),
+      );
+      expect(
+        () => SafeExpression.eval('__import__("os")'),
+        throwsA(isA<ExpressionException>()),
+      );
+      expect(
+        () => SafeExpression.eval('1; 2'),
+        throwsA(isA<ExpressionException>()),
+      );
+      expect(
+        () => SafeExpression.eval('1 / 0'),
+        throwsA(isA<ExpressionException>()),
+      );
     });
   });
 
@@ -80,8 +98,10 @@ void main() {
       src.cancel('stop');
       expect(src.token.isCancelled, isTrue);
       expect(src.token.cancelReason, 'stop');
-      expect(() => src.token.throwIfCancelled(),
-          throwsA(isA<CancelledException>()));
+      expect(
+        () => src.token.throwIfCancelled(),
+        throwsA(isA<CancelledException>()),
+      );
     });
 
     test('三段式：未知工具 / 参数校验 / 执行，异常不逃逸', () async {
@@ -96,16 +116,22 @@ void main() {
             },
             'required': <String>['n'],
           },
-          execute: (args, _) async => ToolResult.ok('${(args['n'] as int) * 2}'),
+          execute: (args, _) async =>
+              ToolResult.ok('${(args['n'] as int) * 2}'),
         ),
       ]);
-      expect((await registry.run('double', <String, dynamic>{'n': 21})).content, '42');
+      expect(
+        (await registry.run('double', <String, dynamic>{'n': 21})).content,
+        '42',
+      );
       // 缺参数：转成 error 结果，而不是抛异常逃逸。
       final missing = await registry.run('double', <String, dynamic>{});
       expect(missing.ok, isFalse);
       expect(missing.error, contains('必填参数'));
       // 类型错误：同样转成 error。
-      final wrongType = await registry.run('double', <String, dynamic>{'n': 'x'});
+      final wrongType = await registry.run('double', <String, dynamic>{
+        'n': 'x',
+      });
       expect(wrongType.ok, isFalse);
       // 未知工具：转成 error，循环不崩溃。
       expect((await registry.run('nope', <String, dynamic>{})).ok, isFalse);
@@ -132,7 +158,9 @@ void main() {
     });
 
     test('rpc: sandbox_policy 有真实 gates', () async {
-      final r = await call('rpc', <String, dynamic>{'action': 'sandbox_policy'});
+      final r = await call('rpc', <String, dynamic>{
+        'action': 'sandbox_policy',
+      });
       expect(r['gates'], isA<Map>());
     });
 
@@ -159,15 +187,20 @@ void main() {
     });
 
     test('chat: 表达式问法真实求值', () async {
-      final r = await call('agent_command', <String, dynamic>{'text': '计算 12 * (3 + 4)'});
+      final r = await call('agent_command', <String, dynamic>{
+        'text': '计算 12 * (3 + 4)',
+      });
       expect(r['ok'], true);
       expect(r['reply'].toString(), contains('84'));
       expect(r['engine'], 'builtin-agent-loop');
     });
 
-    test('chat: /help 列出真实工具', () async {
+    test('chat: /help 列出唯一真实工具 shell', () async {
       final r = await call('chat', <String, dynamic>{'text': '/help'});
-      expect(r['reply'].toString(), contains('evaluate'));
+      final String reply = r['reply'].toString();
+      expect(reply, contains('shell'));
+      expect(reply, contains('tga-shell'));
+      expect(reply, isNot(contains('page_publish')));
     });
 
     test('chat: 记忆真实落盘并可检索', () async {
@@ -182,7 +215,8 @@ void main() {
     });
 
     test('chat: 附件内容真实解析并统计，不伪造', () async {
-      const String text = '[附件] note.txt（text/plain，36 B）\n'
+      const String text =
+          '[附件] note.txt（text/plain，36 B）\n'
           '--- 文件内容 ---\n'
           '第一行\n第二行\n第三行\n'
           '--- 内容结束 ---';
@@ -195,7 +229,8 @@ void main() {
     });
 
     test('chat: 二进制附件只登记元信息，不伪造文本', () async {
-      const String text = '[附件] photo.jpg（image/jpeg，2.0 MB）\n'
+      const String text =
+          '[附件] photo.jpg（image/jpeg，2.0 MB）\n'
           '（二进制或不可解码附件：仅登记元信息，不伪造文本内容。）';
       final r = await call('chat', <String, dynamic>{'text': text});
       final String reply = r['reply'].toString();
@@ -205,34 +240,46 @@ void main() {
 
     test('memory_event: 日记按天聚合真实轮次', () async {
       await call('chat', <String, dynamic>{'text': '/remember 今天做了自检'});
-      final r = await call('memory_event', <String, dynamic>{'action': 'diary'});
+      final r = await call('memory_event', <String, dynamic>{
+        'action': 'diary',
+      });
       expect((r['days'] as List), isNotEmpty);
     });
 
     test('proactive_task: 增删改查真实持久化', () async {
       final added = await call('proactive_task', <String, dynamic>{
-        'action': 'add', 'title': '每小时检查'
+        'action': 'add',
+        'title': '每小时检查',
       });
       expect(added['ok'], true);
-      final list = await call('proactive_task', <String, dynamic>{'action': 'list'});
+      final list = await call('proactive_task', <String, dynamic>{
+        'action': 'list',
+      });
       expect((list['rules'] as List).any((x) => x['name'] == '每小时检查'), true);
     });
 
     test('security_approval: 审批真实落盘', () async {
       final req = await call('security_approval', <String, dynamic>{
-        'action': 'request', 'name': '删除文件'
+        'action': 'request',
+        'name': '删除文件',
       });
       final id = req['id'];
       final done = await call('security_approval', <String, dynamic>{
-        'action': 'approve', 'id': id,
+        'action': 'approve',
+        'id': id,
       });
       expect(done['ok'], true);
-      final list = await call('security_approval', <String, dynamic>{'action': 'list'});
+      final list = await call('security_approval', <String, dynamic>{
+        'action': 'list',
+      });
       expect((list['approvals'] as List).first['status'], 'approved');
     });
 
     test('im_event: 未配置凭据时不谎称已连接', () async {
-      final r = await call('im_event', <String, dynamic>{'action': 'connect', 'connector': 'QQ'});
+      final r = await call('im_event', <String, dynamic>{
+        'action': 'connect',
+        'connector': 'QQ',
+      });
       expect(r['ok'], isFalse);
       expect(r['error'].toString(), contains('未配置'));
     });
@@ -272,22 +319,32 @@ void main() {
     });
 
     test('model_store: catalog 是真实内置目录', () async {
-      final r = await call('model_store', <String, dynamic>{'action': 'catalog'});
+      final r = await call('model_store', <String, dynamic>{
+        'action': 'catalog',
+      });
       expect((r['models'] as List), isNotEmpty);
-      expect((r['models'] as List).first['url'].toString(), startsWith('https://'));
+      expect(
+        (r['models'] as List).first['url'].toString(),
+        startsWith('https://'),
+      );
     });
 
     test('model_route: 空版本池如实返回空，激活不存在的版本失败', () async {
-      final list = await call('model_route', <String, dynamic>{'action': 'list'});
+      final list = await call('model_route', <String, dynamic>{
+        'action': 'list',
+      });
       expect(list['versions'], isA<List>());
       final act = await call('model_route', <String, dynamic>{
-        'action': 'activate', 'tag': 'not-exist',
+        'action': 'activate',
+        'tag': 'not-exist',
       });
       expect(act['ok'], isFalse);
     });
 
     test('plugin_community: 内置技能目录真实可读', () async {
-      final r = await call('plugin_community', <String, dynamic>{'action': 'catalog'});
+      final r = await call('plugin_community', <String, dynamic>{
+        'action': 'catalog',
+      });
       expect((r['items'] as List), isNotEmpty);
     });
 
@@ -312,10 +369,9 @@ void main() {
     test('exec(eval_expression) 正确求值算术/括号/比较', () async {
       final shell = SandboxedShell.instance;
       await shell.ensureLoaded();
-      final r = await shell.exec(
-        'eval_expression',
-        <String, dynamic>{'expression': '(2+3)*4'},
-      );
+      final r = await shell.exec('eval_expression', <String, dynamic>{
+        'expression': '(2+3)*4',
+      });
       expect(r.ok, isTrue, reason: r.error.toString());
       expect(r.stdout, contains('20'));
     });
@@ -331,8 +387,7 @@ void main() {
       expect(reg.chatParams()['model_kind'], 'builtin');
     });
 
-    test('内置免费模型可选：chatParams 带真实 base/model、free 标记且无需密钥',
-        () async {
+    test('内置免费模型可选：chatParams 带真实 base/model、free 标记且无需密钥', () async {
       final reg = await ModelRegistry.forTest(store);
       final free = kBuiltinFreeModels.first;
       await reg.setSelected(free.id);
@@ -380,34 +435,52 @@ void main() {
 
     test('可添加多个厂商云端模型，互不覆盖', () async {
       final reg = await ModelRegistry.forTest(store);
-      await reg.addCloud(name: 'a', apiBase: 'https://a.example/v1',
-          apiKey: 'k', modelId: 'm1');
-      await reg.addCloud(name: 'b', apiBase: 'https://b.example/v1',
-          apiKey: 'k', modelId: 'm2');
+      await reg.addCloud(
+        name: 'a',
+        apiBase: 'https://a.example/v1',
+        apiKey: 'k',
+        modelId: 'm1',
+      );
+      await reg.addCloud(
+        name: 'b',
+        apiBase: 'https://b.example/v1',
+        apiKey: 'k',
+        modelId: 'm2',
+      );
       expect(reg.cloudEntries.length, 2);
-      expect(reg.cloudEntries.map((e) => e.displayName),
-          everyElement(contains('（云端）')));
+      expect(
+        reg.cloudEntries.map((e) => e.displayName),
+        everyElement(contains('（云端）')),
+      );
     });
 
     test('已下载 GGUF/BIN 真实文件 →（本地）；.part 分片不计入', () async {
-      await File('${tmp.path}/downloads/qwen.gguf')
-          .writeAsBytes(List<int>.filled(1024, 0));
-      await File('${tmp.path}/downloads/big.gguf.part0')
-          .writeAsBytes(List<int>.filled(512, 0));
-      await File('${tmp.path}/models/tiny.bin')
-          .writeAsBytes(List<int>.filled(2048, 0));
+      await File(
+        '${tmp.path}/downloads/qwen.gguf',
+      ).writeAsBytes(List<int>.filled(1024, 0));
+      await File(
+        '${tmp.path}/downloads/big.gguf.part0',
+      ).writeAsBytes(List<int>.filled(512, 0));
+      await File(
+        '${tmp.path}/models/tiny.bin',
+      ).writeAsBytes(List<int>.filled(2048, 0));
       final reg = await ModelRegistry.forTest(store);
       expect(reg.localEntries.length, 2);
-      expect(reg.localEntries.map((e) => e.displayName),
-          everyElement(contains('（本地）')));
-      expect(reg.localEntries.map((e) => e.name).join(),
-          isNot(contains('.part')));
+      expect(
+        reg.localEntries.map((e) => e.displayName),
+        everyElement(contains('（本地）')),
+      );
+      expect(
+        reg.localEntries.map((e) => e.name).join(),
+        isNot(contains('.part')),
+      );
       expect(reg.localEntries.first.kind, ModelKind.local);
     });
 
     test('选中本地权重 → chatParams 带真实路径，绝不带 API 凭据', () async {
-      await File('${tmp.path}/downloads/qwen.gguf')
-          .writeAsBytes(List<int>.filled(10, 0));
+      await File(
+        '${tmp.path}/downloads/qwen.gguf',
+      ).writeAsBytes(List<int>.filled(10, 0));
       final reg = await ModelRegistry.forTest(store);
       final local = reg.localEntries.single;
       await reg.setSelected(local.id);
@@ -420,8 +493,12 @@ void main() {
 
     test('删除云端模型后诚实回退内置引擎', () async {
       final reg = await ModelRegistry.forTest(store);
-      await reg.addCloud(name: 'x', apiBase: 'https://x.example/v1',
-          apiKey: 'k', modelId: 'm');
+      await reg.addCloud(
+        name: 'x',
+        apiBase: 'https://x.example/v1',
+        apiKey: 'k',
+        modelId: 'm',
+      );
       final id = reg.cloudEntries.single.id;
       await reg.removeCloud(id);
       expect(reg.cloudEntries, isEmpty);
@@ -446,8 +523,7 @@ void main() {
       expect(reg.cloudEntries, isEmpty);
     });
 
-    test('chat 携带云端凭据 → 真实进入 HTTP 推理分支（失败也如实回报）',
-        () async {
+    test('chat 携带云端凭据 → 真实进入 HTTP 推理分支（失败也如实回报）', () async {
       // 127.0.0.1:1 会立即拒绝连接，验证确实发起了真实网络调用，
       // 而不是悄悄回退到内置引擎；同时不产生 30s 等待。
       final r = await call('chat', <String, dynamic>{

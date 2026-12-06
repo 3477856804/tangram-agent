@@ -49,21 +49,17 @@ void main() {
   }
 
   test('能力声明包含 memory 与记忆工具', () async {
-    final reply =
-        await backend.dispatch('capability_negotiation', <String, dynamic>{});
+    final reply = await backend.dispatch(
+      'capability_negotiation',
+      <String, dynamic>{},
+    );
     final Map<String, dynamic> caps = reply.payload;
     expect((caps['control_domains'] as List).contains('memory'), isTrue);
     expect(caps['memory'], isNotNull);
     expect(caps['memory']['secret_rejected'], isTrue);
     final List<dynamic> tools = caps['tools'] as List;
-    for (final String name in <String>[
-      'memory_save',
-      'memory_search',
-      'memory_summary',
-      'memory_forget',
-    ]) {
-      expect(tools, contains(name), reason: name);
-    }
+    expect(tools, contains('shell'));
+    expect(tools, isNot(contains('memory_save')));
   });
 
   test('事实保存 / 搜索 / 共享作用域 / 删除', () async {
@@ -87,8 +83,7 @@ void main() {
     final Map<String, dynamic> private1 = await call('save', <String, dynamic>{
       'text': '测试凭据 password=abc123456',
     });
-    expect(private1['ok'], isFalse,
-        reason: '凭据类内容必须被拒绝');
+    expect(private1['ok'], isFalse, reason: '凭据类内容必须被拒绝');
 
     final Map<String, dynamic> private2 = await call('save', <String, dynamic>{
       'text': '私有事实：喜欢喝乌龙茶',
@@ -105,8 +100,10 @@ void main() {
     );
     expect(privateOnly['total'], 1);
 
-    final Map<String, dynamic> forgotten =
-        await call('forget', <String, dynamic>{'query': '乌龙茶'});
+    final Map<String, dynamic> forgotten = await call(
+      'forget',
+      <String, dynamic>{'query': '乌龙茶'},
+    );
     expect(forgotten['ok'], isTrue);
     expect(forgotten['deleted'], 1);
     expect((await call('facts'))['total'], 1);
@@ -114,8 +111,9 @@ void main() {
 
   test('开关真实影响保存与会话要点', () async {
     await call('remember', <String, dynamic>{'enabled': false});
-    final Map<String, dynamic> blocked =
-        await call('save', <String, dynamic>{'text': '关闭时不应写入'});
+    final Map<String, dynamic> blocked = await call('save', <String, dynamic>{
+      'text': '关闭时不应写入',
+    });
     expect(blocked['ok'], isFalse);
     expect('${blocked['error']}', contains('已关闭'));
 
@@ -126,26 +124,27 @@ void main() {
     );
 
     await call('learn', <String, dynamic>{'enabled': false});
-    expect(
-      await backend.memory.learnTurn('s1', 'user', '不应学习'),
-      isFalse,
-    );
+    expect(await backend.memory.learnTurn('s1', 'user', '不应学习'), isFalse);
     await call('learn', <String, dynamic>{'enabled': true});
-    expect(await backend.memory.learnTurn('s1', 'user', '我喜欢简洁的界面'),
-        isTrue);
-    expect(await backend.memory.learnTurn('s1', 'assistant', '已记下'),
-        isTrue);
+    expect(await backend.memory.learnTurn('s1', 'user', '我喜欢简洁的界面'), isTrue);
+    expect(await backend.memory.learnTurn('s1', 'assistant', '已记下'), isTrue);
 
-    final Map<String, dynamic> summary =
-        await call('summary', <String, dynamic>{'session': 's1'});
+    final Map<String, dynamic> summary = await call(
+      'summary',
+      <String, dynamic>{'session': 's1'},
+    );
     expect(summary['count'], 2);
     expect((summary['points'] as List).first, contains('简洁'));
 
-    final Map<String, dynamic> cleared =
-        await call('clear_summary', <String, dynamic>{'session': 's1'});
+    final Map<String, dynamic> cleared = await call(
+      'clear_summary',
+      <String, dynamic>{'session': 's1'},
+    );
     expect(cleared['cleared'], isTrue);
-    expect((await call('summary', <String, dynamic>{'session': 's1'}))['count'],
-        0);
+    expect(
+      (await call('summary', <String, dynamic>{'session': 's1'}))['count'],
+      0,
+    );
   });
 
   test('状态返回真实计数与落盘路径', () async {

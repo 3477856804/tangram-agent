@@ -63,17 +63,14 @@ void main() {
     });
   }
 
-  test('能力声明包含 routine，且 Agent 工具已注册', () async {
-    final Map<String, dynamic> caps =
-        await call('capability_negotiation');
+  test('能力声明包含 routine 域；模型只保留 shell 工具', () async {
+    final Map<String, dynamic> caps = await call('capability_negotiation');
     expect(caps['ok'], isTrue);
     expect((caps['control_domains'] as List).contains('routine'), isTrue);
     expect(caps['routine'], isNotNull);
     final List<dynamic> tools = caps['tools'] as List;
-    expect(tools, contains('routine_list'));
-    expect(tools, contains('routine_create'));
-    expect(tools, contains('routine_run'));
-    expect(tools, contains('routine_history'));
+    expect(tools, contains('shell'));
+    expect(tools, isNot(contains('routine_list')));
   });
 
   test('创建 / 列表 / 更新 / 切换 / 复制 / 删除走真实控制域', () async {
@@ -88,18 +85,19 @@ void main() {
     expect((list['routines'] as List).length, 1);
     expect('${(list['routines'] as List).first['name']}', '每日简报');
 
-    final Map<String, dynamic> updated =
-        await call('routine', <String, dynamic>{
-      'action': 'update',
-      'id': id,
-      'name': '改名后',
-      'crons': <String>['*/20 * * * *'],
-    });
+    final Map<String, dynamic> updated = await call(
+      'routine',
+      <String, dynamic>{
+        'action': 'update',
+        'id': id,
+        'name': '改名后',
+        'crons': <String>['*/20 * * * *'],
+      },
+    );
     expect(updated['ok'], isTrue, reason: '${updated['error']}');
     expect('${(updated['routine'] as Map)['name']}', '改名后');
 
-    final Map<String, dynamic> paused =
-        await call('routine', <String, dynamic>{
+    final Map<String, dynamic> paused = await call('routine', <String, dynamic>{
       'action': 'toggle',
       'id': id,
       'enabled': false,
@@ -107,19 +105,17 @@ void main() {
     expect(paused['ok'], isTrue);
     expect((paused['routine'] as Map)['next_run_at'], isNull);
 
-    final Map<String, dynamic> copied =
-        await call('routine', <String, dynamic>{
+    final Map<String, dynamic> copied = await call('routine', <String, dynamic>{
       'action': 'duplicate',
       'id': id,
     });
     expect(copied['ok'], isTrue);
     expect((copied['routine'] as Map)['active'], isFalse);
 
-    final Map<String, dynamic> deleted =
-        await call('routine', <String, dynamic>{
-      'action': 'delete',
-      'id': id,
-    });
+    final Map<String, dynamic> deleted = await call(
+      'routine',
+      <String, dynamic>{'action': 'delete', 'id': id},
+    );
     expect(deleted['ok'], isTrue);
     final Map<String, dynamic> after = await call('routine', <String, dynamic>{
       'action': 'list',
@@ -168,29 +164,31 @@ void main() {
   });
 
   test('旧版 schedules.json 自动迁移为 Routine，只迁移一次', () async {
-    await File('${tmp.path}/schedules.json').writeAsString(jsonEncode(<dynamic>[
-      <String, dynamic>{
-        'id': 1,
-        'title': '旧每日任务',
-        'prompt': '旧提示词',
-        'cron': '08:30',
-        'enabled': true,
-      },
-      <String, dynamic>{
-        'id': 2,
-        'title': '旧间隔任务',
-        'prompt': '每 30 分钟',
-        'cron': 'every:30',
-        'enabled': false,
-      },
-      <String, dynamic>{
-        'id': 3,
-        'title': '无效表达式',
-        'prompt': '不应导入',
-        'cron': 'not-a-cron',
-        'enabled': true,
-      },
-    ]));
+    await File('${tmp.path}/schedules.json').writeAsString(
+      jsonEncode(<dynamic>[
+        <String, dynamic>{
+          'id': 1,
+          'title': '旧每日任务',
+          'prompt': '旧提示词',
+          'cron': '08:30',
+          'enabled': true,
+        },
+        <String, dynamic>{
+          'id': 2,
+          'title': '旧间隔任务',
+          'prompt': '每 30 分钟',
+          'cron': 'every:30',
+          'enabled': false,
+        },
+        <String, dynamic>{
+          'id': 3,
+          'title': '无效表达式',
+          'prompt': '不应导入',
+          'cron': 'not-a-cron',
+          'enabled': true,
+        },
+      ]),
+    );
 
     final Map<String, dynamic> first = await call('routine', <String, dynamic>{
       'action': 'list',
@@ -208,10 +206,7 @@ void main() {
           .toList(),
       containsAll(<String>['30 8 * * *', '*/30 * * * *']),
     );
-    expect(
-      File('${tmp.path}/schedules.json.migrated').existsSync(),
-      isTrue,
-    );
+    expect(File('${tmp.path}/schedules.json.migrated').existsSync(), isTrue);
 
     // 再次 list 不会重复导入。
     final Map<String, dynamic> second = await call('routine', <String, dynamic>{

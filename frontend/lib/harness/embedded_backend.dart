@@ -51,6 +51,7 @@ import 'package:tangram/harness/core.dart';
 import 'package:tangram/harness/downloader.dart';
 import 'package:tangram/harness/explanation_level.dart';
 import 'package:tangram/harness/experience_transfer.dart';
+import 'package:tangram/harness/freehand.dart';
 import 'package:tangram/harness/account_ops.dart';
 import 'package:tangram/harness/creator_runtime.dart';
 import 'package:tangram/harness/hardware_scheduler.dart';
@@ -101,13 +102,18 @@ class BackendReply {
 
 /// cube ask 预检（round15 第二阶段，与 sandboxed_shell.dart 的约定契约）：
 /// 策略判为 ask 时返回命中规则 id，否则返回 null（allow/deny 不走 ask 链路）。
-typedef SandboxAskCheck = Future<String?> Function(String cube, String expression);
+typedef SandboxAskCheck =
+    Future<String?> Function(String cube, String expression);
 
 /// cube ask 审批入口：ask 命中时调用，返回 true＝已获批（一次性凭据已消费），
 /// false＝已建审批单待人工确认。
-typedef SandboxAskApproval = Future<bool> Function(String cube, String expression);
+typedef SandboxAskApproval =
+    Future<bool> Function(String cube, String expression);
 
 class EmbeddedBackend implements QqShellRunner {
+  /// 仅供测试注入真实/可控 HTTP 客户端；生产默认 package:http。
+  static http.Client Function() httpClientFactory = http.Client.new;
+
   EmbeddedBackend._(this.store, this.downloads) {
     _registerTools();
     // round13：ToolRegistry 的 exec/write 级工具过策略——策略引擎与
@@ -121,22 +127,24 @@ class EmbeddedBackend implements QqShellRunner {
     // 'ask_approved' → allowed；其余（deny / ask_denied）→ denied，
     // action 保持 tool_dispatch_<decision> 原形。
     tools.onPolicyDecision = (ToolPolicyAuditEvent event) {
-      unawaited(_auditLog().append(
-        category: 'security',
-        action: switch (event.decision) {
-          'error' => 'tool_dispatch_error',
-          'allow' => 'tool_dispatch_allow',
-          _ => 'tool_dispatch_${event.decision}',
-        },
-        decision: switch (event.decision) {
-          'error' => 'failed',
-          'allow' => 'allowed',
-          'ask_approved' => 'allowed',
-          _ => 'denied',
-        },
-        actor: 'policy',
-        detail: event.detail,
-      ));
+      unawaited(
+        _auditLog().append(
+          category: 'security',
+          action: switch (event.decision) {
+            'error' => 'tool_dispatch_error',
+            'allow' => 'tool_dispatch_allow',
+            _ => 'tool_dispatch_${event.decision}',
+          },
+          decision: switch (event.decision) {
+            'error' => 'failed',
+            'allow' => 'allowed',
+            'ask_approved' => 'allowed',
+            _ => 'denied',
+          },
+          actor: 'policy',
+          detail: event.detail,
+        ),
+      );
     };
     // round14 第一阶段：cube 执行的 deny 预检 + 审计回调挂在
     // SandboxedShell 单例本身（静态单例，hotSwap 只换插件节点、不重建
@@ -144,25 +152,33 @@ class EmbeddedBackend implements QqShellRunner {
     // 进程级单例，构造时接线一次即覆盖全部 cube 调用点）。
     // round15 第二阶段：deny 预检之外补上 ask 接线——ask 命中时查规则 id
     // 建审批单并消费一次性凭据（与 ToolRegistry 的 ask 链路同款语义）。
-    cube_shell.SandboxedShell.instance.denyCheck = (String cube, String expression) async {
-      final PermissionPolicy policy = await _ensurePolicy();
-      if (policy.evaluate(tool: 'cube', args: expression) !=
-          PolicyDecision.deny) {
-        return null;
-      }
-      return policy.matchedRuleId(tool: 'cube', args: expression);
-    };
-    cube_shell.SandboxedShell.instance.onAudit = (cube_shell.SandboxAuditEvent event) {
-      unawaited(_auditCubeEvent(event));
-    };
+    cube_shell.SandboxedShell.instance.denyCheck =
+        (String cube, String expression) async {
+          final PermissionPolicy policy = await _ensurePolicy();
+          if (policy.evaluate(tool: 'cube', args: expression) !=
+              PolicyDecision.deny) {
+            return null;
+          }
+          return policy.matchedRuleId(tool: 'cube', args: expression);
+        };
+    cube_shell.SandboxedShell.instance.onAudit =
+        (cube_shell.SandboxAuditEvent event) {
+          unawaited(_auditCubeEvent(event));
+        };
     // round15 第二阶段：cube ask 接线（askCheck 只查 ask，不碰 deny/allow；
     // onAskApproval 建单并消费一次性凭据；成员由 sandboxed_shell.dart 定义）。
-    cube_shell.SandboxedShell.instance.askCheck = (String cube, String expression) async {
+    cube_shell
+        .SandboxedShell
+        .instance
+        .askCheck = (String cube, String expression) async {
       final PermissionPolicy policy = await _ensurePolicy();
-      if (policy.evaluate(tool: 'cube', args: expression) != PolicyDecision.ask) return null;
+      if (policy.evaluate(tool: 'cube', args: expression) != PolicyDecision.ask)
+        return null;
       return policy.matchedRuleId(tool: 'cube', args: expression);
     };
-    cube_shell.SandboxedShell.instance.onAskApproval = (String cube, String expression) async => _requestCubeApproval(cube, expression);
+    cube_shell.SandboxedShell.instance.onAskApproval =
+        (String cube, String expression) async =>
+            _requestCubeApproval(cube, expression);
     // round19：生产接线缺口修复（设计见
     // ~/workspace/tangram-agent-work/round19_wiring_design.md；缺口见
     // docs/CODE-AUDIT-0.0.41.md §13.4 第 1 条）——构造时建注册表并注入
@@ -297,13 +313,15 @@ class EmbeddedBackend implements QqShellRunner {
     store.root,
     botId: 'tangram',
     onAudit: (String action, String decision, String detail) {
-      unawaited(_auditLog().append(
-        category: 'memory',
-        action: action,
-        decision: decision,
-        actor: 'memory',
-        detail: detail,
-      ));
+      unawaited(
+        _auditLog().append(
+          category: 'memory',
+          action: action,
+          decision: decision,
+          actor: 'memory',
+          detail: detail,
+        ),
+      );
     },
   );
 
@@ -622,54 +640,59 @@ class EmbeddedBackend implements QqShellRunner {
     // 纵深防御：未表明身份的调用方（省略 caller）一律拒绝，哪怕某条
     // 路径漏走了能力令牌检查；非 root 调用只记审计元数据（不记 args
     // 内容，避免把密钥/消息内容写进审计日志），审计写失败绝不阻断调用。
-    kernel.invokeGuard = (String seam, String method,
-        Map<String, dynamic> args, String caller) async {
-      if (caller == kUntrustedCaller) {
-        try {
-          await _audit.append(
-            category: 'invoke_guard',
-            action: 'deny',
-            decision: 'denied',
-            actor: caller,
-            detail: '未表明身份的调用方：$seam.$method',
-          );
-        } on Object {
-          // 审计写失败不阻断仲裁。
-        }
-        return false;
-      }
-      // round13：未知 caller 名直接拒绝——只认已登记的插件 id 与 root，
-      // 不再放行任何拼出来的名字（纵深防御：invoke 登记身份查漏过的
-      // 无令牌接缝，在这里兜底）。
-      if (caller != kRootCaller && kernel.pluginOf(caller) == null) {
-        try {
-          await _audit.append(
-            category: 'invoke_guard',
-            action: 'deny',
-            decision: 'denied',
-            actor: caller,
-            detail: '未知调用方：$seam.$method',
-          );
-        } on Object {
-          // 审计写失败不阻断仲裁。
-        }
-        return false;
-      }
-      if (caller != kRootCaller) {
-        try {
-          await _audit.append(
-            category: 'invoke_guard',
-            action: 'invoke',
-            decision: 'allowed',
-            actor: caller,
-            detail: '$seam.$method',
-          );
-        } on Object {
-          // 审计写失败不阻断调用。
-        }
-      }
-      return true;
-    };
+    kernel.invokeGuard =
+        (
+          String seam,
+          String method,
+          Map<String, dynamic> args,
+          String caller,
+        ) async {
+          if (caller == kUntrustedCaller) {
+            try {
+              await _audit.append(
+                category: 'invoke_guard',
+                action: 'deny',
+                decision: 'denied',
+                actor: caller,
+                detail: '未表明身份的调用方：$seam.$method',
+              );
+            } on Object {
+              // 审计写失败不阻断仲裁。
+            }
+            return false;
+          }
+          // round13：未知 caller 名直接拒绝——只认已登记的插件 id 与 root，
+          // 不再放行任何拼出来的名字（纵深防御：invoke 登记身份查漏过的
+          // 无令牌接缝，在这里兜底）。
+          if (caller != kRootCaller && kernel.pluginOf(caller) == null) {
+            try {
+              await _audit.append(
+                category: 'invoke_guard',
+                action: 'deny',
+                decision: 'denied',
+                actor: caller,
+                detail: '未知调用方：$seam.$method',
+              );
+            } on Object {
+              // 审计写失败不阻断仲裁。
+            }
+            return false;
+          }
+          if (caller != kRootCaller) {
+            try {
+              await _audit.append(
+                category: 'invoke_guard',
+                action: 'invoke',
+                decision: 'allowed',
+                actor: caller,
+                detail: '$seam.$method',
+              );
+            } on Object {
+              // 审计写失败不阻断调用。
+            }
+          }
+          return true;
+        };
     for (final MapEntry<RunMode, Set<String>?> e
         in BuiltinPlugins.modePlugins().entries) {
       kernel.defineModePlugins(e.key, e.value);
@@ -687,19 +710,19 @@ class EmbeddedBackend implements QqShellRunner {
     _agentManager = AgentManager(
       registry: AgentRegistry(superAgentId: 'super'),
       gate: _agentApprovalGate,
-      audit: ({
-        required String action,
-        required String decision,
-        required String actor,
-        required String detail,
-      }) =>
-          _audit.append(
-        category: 'agent_manager',
-        action: action,
-        decision: decision,
-        actor: actor,
-        detail: detail,
-      ),
+      audit:
+          ({
+            required String action,
+            required String decision,
+            required String actor,
+            required String detail,
+          }) => _audit.append(
+            category: 'agent_manager',
+            action: action,
+            decision: decision,
+            actor: actor,
+            detail: detail,
+          ),
       scheduler: _RoutineSchedulerAdapter(routines),
       superAgentId: 'super',
     );
@@ -721,8 +744,10 @@ class EmbeddedBackend implements QqShellRunner {
     final Map<String, dynamic> trustedPayload = Map<String, dynamic>.from(p)
       ..['caller'] = kRootCaller;
     return await k.handle(
-        _action(trustedPayload, 'describe'), trustedPayload,
-        trustedRoot: true);
+      _action(trustedPayload, 'describe'),
+      trustedPayload,
+      trustedRoot: true,
+    );
   }
 
   Future<Map<String, dynamic>> _onSuperAgent(Map<String, dynamic> p) async {
@@ -747,16 +772,16 @@ class EmbeddedBackend implements QqShellRunner {
   Future<void> _restoreAgentRegistry() async {
     final AgentManager? m = _agentManager;
     if (m == null) return;
-    final Map<String, dynamic> raw =
-        await store.readJson(_agentRegistryFile);
+    final Map<String, dynamic> raw = await store.readJson(_agentRegistryFile);
     final dynamic list = raw['agents'];
     if (list is List) {
       m.registry.loadJson(
         list
             .whereType<Map>()
-            .map((Map<dynamic, dynamic> e) => e.map(
-                  (dynamic k, dynamic v) => MapEntry(k.toString(), v),
-                ))
+            .map(
+              (Map<dynamic, dynamic> e) =>
+                  e.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
+            )
             .toList(),
       );
     }
@@ -781,10 +806,9 @@ class EmbeddedBackend implements QqShellRunner {
     final AgentManager? m = _agentManager;
     if (m == null) return;
     try {
-      await store.writeJson(
-        _agentRegistryFile,
-        <String, dynamic>{'agents': m.registry.toJson()},
-      );
+      await store.writeJson(_agentRegistryFile, <String, dynamic>{
+        'agents': m.registry.toJson(),
+      });
     } on Object catch (e) {
       debugPrint('TGA_AGENT_REGISTRY_PERSIST_FAIL: $e');
     }
@@ -901,8 +925,8 @@ class EmbeddedBackend implements QqShellRunner {
 
   Future<Map<String, dynamic>> _memoryControl(Map<String, dynamic> p) async {
     final String action = _action(p, 'status');
-    final String session =
-        (p['session'] ?? p['session_id'] ?? 'default').toString();
+    final String session = (p['session'] ?? p['session_id'] ?? 'default')
+        .toString();
     switch (action) {
       case 'status':
         return _ok(await memory.stats());
@@ -954,15 +978,17 @@ class EmbeddedBackend implements QqShellRunner {
           'total': facts.length,
         });
       case 'search':
-        final List<MemoryFact> facts = await memory
-            .searchFacts((p['query'] ?? p['text'] ?? '').toString());
+        final List<MemoryFact> facts = await memory.searchFacts(
+          (p['query'] ?? p['text'] ?? '').toString(),
+        );
         return _ok(<String, dynamic>{
           'facts': facts.map((MemoryFact f) => f.toJson()).toList(),
           'total': facts.length,
         });
       case 'forget':
-        final MemoryForgetResult r =
-            await memory.forgetFact((p['query'] ?? p['id'] ?? '').toString());
+        final MemoryForgetResult r = await memory.forgetFact(
+          (p['query'] ?? p['id'] ?? '').toString(),
+        );
         if (!r.ok) return _err('没有匹配的记忆事实');
         return _ok(<String, dynamic>{'deleted': r.deleted, 'ids': r.ids});
       default:
@@ -971,13 +997,13 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   static String _memoryReason(String reason) => switch (reason) {
-        'empty' => '内容为空',
-        'too-long' => '超过单条长度上限',
-        'secret-rejected' => '检测到凭据/密钥内容，已拒绝保存',
-        'remember-off' => '长期记忆已关闭',
-        'fact-store-full' => '事实库已满',
-        _ => reason,
-      };
+    'empty' => '内容为空',
+    'too-long' => '超过单条长度上限',
+    'secret-rejected' => '检测到凭据/密钥内容，已拒绝保存',
+    'remember-off' => '长期记忆已关闭',
+    'fact-store-full' => '事实库已满',
+    _ => reason,
+  };
 
   /// 把本会话要点与相关长期事实注入 system。只注入真实存在的内容；
   /// 没有就返回空串，不生成任何「记忆」。
@@ -985,10 +1011,12 @@ class EmbeddedBackend implements QqShellRunner {
     try {
       final bool learn = memory.learn;
       final bool remember = memory.remember;
-      final List<String> points =
-          learn ? await memory.sessionSummary(session) : <String>[];
-      final List<MemoryFact> facts =
-          remember ? await memory.searchFacts(query) : <MemoryFact>[];
+      final List<String> points = learn
+          ? await memory.sessionSummary(session)
+          : <String>[];
+      final List<MemoryFact> facts = remember
+          ? await memory.searchFacts(query)
+          : <MemoryFact>[];
       if (points.isEmpty && facts.isEmpty) return '';
       final StringBuffer buf = StringBuffer('\n\n【分层记忆（本机真实保存）】');
       if (facts.isNotEmpty) {
@@ -1001,8 +1029,9 @@ class EmbeddedBackend implements QqShellRunner {
       }
       if (points.isNotEmpty) {
         buf.writeln('\n本会话要点：');
-        final List<String> recent =
-            points.length > 8 ? points.sublist(points.length - 8) : points;
+        final List<String> recent = points.length > 8
+            ? points.sublist(points.length - 8)
+            : points;
         for (final String point in recent) {
           buf.writeln('- $point');
         }
@@ -1088,8 +1117,9 @@ class EmbeddedBackend implements QqShellRunner {
         _pagesServer ??= PagesHttpServer(pages);
         final Map<String, dynamic> started = await _pagesServer!.start();
         if (started['ok'] != true) return started;
-        final Map<String, dynamic> shared =
-            await _pagesServer!.shareUrl((p['id'] ?? '').toString());
+        final Map<String, dynamic> shared = await _pagesServer!.shareUrl(
+          (p['id'] ?? '').toString(),
+        );
         if (shared['ok'] != true) return shared;
         return <String, dynamic>{...started, ...shared};
       case 'stop':
@@ -1197,9 +1227,7 @@ class EmbeddedBackend implements QqShellRunner {
         return routines.historyDetailed(
           id,
           before: cursor is Map
-              ? cursor.map(
-                  (dynamic k, dynamic v) => MapEntry(k.toString(), v),
-                )
+              ? cursor.map((dynamic k, dynamic v) => MapEntry(k.toString(), v))
               : null,
           limit: p['limit'] is num ? (p['limit'] as num).toInt() : 30,
         );
@@ -1255,8 +1283,7 @@ class EmbeddedBackend implements QqShellRunner {
     if (scheduled) {
       // 双重检查：内置调度器与页面可能同时 tick，只有真正到期才执行。
       final Map<String, dynamic> due = await routines.due(now: now);
-      final List<dynamic> items =
-          (due['due'] as List?) ?? const <dynamic>[];
+      final List<dynamic> items = (due['due'] as List?) ?? const <dynamic>[];
       final bool isDue = items.whereType<Map>().any(
         (Map r) => '${r['id']}' == id,
       );
@@ -1325,8 +1352,10 @@ class EmbeddedBackend implements QqShellRunner {
     }
     _routineRunning.add(routineId);
     try {
-      final Map<String, dynamic> resumed =
-          await routines.resumeRun(runId, now: now);
+      final Map<String, dynamic> resumed = await routines.resumeRun(
+        runId,
+        now: now,
+      );
       if (resumed['ok'] != true) return resumed;
       // 必须 await：理由同 _runRoutine，finally 必须等 chat 跑完才摘 guard。
       return await _executeRoutineRun(
@@ -1377,8 +1406,7 @@ class EmbeddedBackend implements QqShellRunner {
         routine: routine,
         now: now,
         trigger: 'webhook',
-        triggerNote:
-            payloadSummary == null || payloadSummary.trim().isEmpty
+        triggerNote: payloadSummary == null || payloadSummary.trim().isEmpty
             ? null
             : 'Webhook 载荷摘要：${payloadSummary.trim()}',
       );
@@ -1493,13 +1521,15 @@ class EmbeddedBackend implements QqShellRunner {
       final Map<String, dynamic> existing = await routines.list();
       final dynamic list = existing['routines'];
       if (list is List && list.isNotEmpty) return;
-      final List<Map<String, dynamic>> records =
-          await store.readRecords('schedules');
+      final List<Map<String, dynamic>> records = await store.readRecords(
+        'schedules',
+      );
       if (records.isEmpty) return;
       bool migratedAny = false;
       for (final Map<String, dynamic> record in records) {
-        final String name =
-            (record['title'] ?? record['name'] ?? '').toString().trim();
+        final String name = (record['title'] ?? record['name'] ?? '')
+            .toString()
+            .trim();
         final String prompt = (record['prompt'] ?? '').toString().trim();
         final String? cron = _legacyCron('${record['cron'] ?? ''}');
         if (name.isEmpty || prompt.isEmpty || cron == null) continue;
@@ -1524,16 +1554,14 @@ class EmbeddedBackend implements QqShellRunner {
 
   static String? _legacyCron(String raw) {
     final String text = raw.trim();
-    final RegExpMatch? daily =
-        RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(text);
+    final RegExpMatch? daily = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(text);
     if (daily != null) {
       final int h = int.tryParse(daily.group(1)!) ?? -1;
       final int m = int.tryParse(daily.group(2)!) ?? -1;
       if (h < 0 || h > 23 || m < 0 || m > 59) return null;
       return '$m $h * * *';
     }
-    final RegExpMatch? interval =
-        RegExp(r'^every:(\d{1,4})$').firstMatch(text);
+    final RegExpMatch? interval = RegExp(r'^every:(\d{1,4})$').firstMatch(text);
     if (interval != null) {
       final int n = int.tryParse(interval.group(1)!) ?? 0;
       if (n >= 1 && n <= 59) return '*/$n * * * *';
@@ -1576,11 +1604,14 @@ class EmbeddedBackend implements QqShellRunner {
     try {
       final RoutineZone tz = RoutineZone.parse(zone);
       if (isOneShotCrons(crons)) return null;
-      final DateTime? anchor =
-          nextCronDateAcrossStrict(crons, now, tz);
+      final DateTime? anchor = nextCronDateAcrossStrict(crons, now, tz);
       if (anchor == null) return null;
-      return nextRoutineRunDateAcross(crons, anchor, now, tz)
-          ?.toIso8601String();
+      return nextRoutineRunDateAcross(
+        crons,
+        anchor,
+        now,
+        tz,
+      )?.toIso8601String();
     } on FormatException {
       return null;
     }
@@ -1624,20 +1655,14 @@ class EmbeddedBackend implements QqShellRunner {
           payload,
         ),
         'team_space' => await team.handle(_action(payload, 'list'), payload),
-        'computer' => await computer.handle(
-          _action(payload, 'list'),
-          payload,
-        ),
+        'computer' => await computer.handle(_action(payload, 'list'), payload),
         'integration' => await integrations.handle(
           _action(payload, 'list'),
           payload,
         ),
         'call' => await calls.handle(_action(payload, 'list'), payload),
         'search' => await search.handle(_action(payload, 'query'), payload),
-        'artifact' => await artifacts.handle(
-          _action(payload, 'list'),
-          payload,
-        ),
+        'artifact' => await artifacts.handle(_action(payload, 'list'), payload),
         'memory' => await _memoryControl(payload),
         'compute' => await _onCompute(payload),
         'workspace_mapping' => await _workspaceMapping(payload),
@@ -1752,7 +1777,8 @@ class EmbeddedBackend implements QqShellRunner {
       'history_limit': RoutineStore.maxRuns,
       'one_shot': true,
       'background': false,
-      'note': 'App 进程存活期间由内置调度器按时间表触发；'
+      'note':
+          'App 进程存活期间由内置调度器按时间表触发；'
           'webhook 由外部投递触发（须开启且未暂停，同一 delivery_id 只执行一次）；'
           '变化检测由调用方喂文本快照触发（仓储只比对 sha256，不做网络轮询）',
     },
@@ -1799,7 +1825,8 @@ class EmbeddedBackend implements QqShellRunner {
         'backoff_initial_s': 30,
         'backoff_max_s': 300,
       },
-      'note': '凭据只存系统安全存储，不进入模型上下文；OAuth 登录流程未实现，'
+      'note':
+          '凭据只存系统安全存储，不进入模型上下文；OAuth 登录流程未实现，'
           '仅提供已有 refresh_token 的自动刷新入口，失败标记需重绑定。',
     },
     'call': <String, dynamic>{
@@ -2474,9 +2501,23 @@ class EmbeddedBackend implements QqShellRunner {
     final bool freeApi = p['free'] == true;
     // 底座提示词单一真源：用户/人格未提供 system 时用 PromptKit 的结构化底座，
     // 而不是各处手写的单句「你是 TGA…」，保证行为要求一致且前缀稳定可缓存。
-    String effectiveSystem = system.trim().isEmpty
-        ? PromptKit.defaultSystem
-        : system;
+    String effectiveSystem;
+    final bool freehandMode =
+        p['freehand'] != false &&
+        apiBase.isNotEmpty &&
+        model.isNotEmpty &&
+        (apiKey.isNotEmpty || freeApi);
+    if (freehandMode) {
+      // 极简 Harness：约 200 词运行时提示，只说明 shell 单工具与自管理上下文。
+      effectiveSystem = system.trim().isEmpty
+          ? kFreehandSystemPrompt
+          : '$kFreehandSystemPrompt\n\nUser persona / extra instructions:\n'
+                '${system.trim()}';
+    } else {
+      effectiveSystem = system.trim().isEmpty
+          ? PromptKit.defaultSystem
+          : system;
+    }
     String modeSuffix = '';
     if (wantSearch) {
       // 问题 #4b：检索过程经 chat_status 热点事件真实上报，前端在
@@ -2498,51 +2539,60 @@ class EmbeddedBackend implements QqShellRunner {
       modeSuffix += '+web-search';
     }
     if (wantThinking) modeSuffix += '+deep-think';
-    // 问题 #25：真实技能池——已启用的本地技能注入对话 system prompt；
-    // 停用的技能被过滤，不进对话（云端与本地推理两条路径都生效）。
-    final skillPool = await _enabledSkillPool();
-    if (skillPool.isNotEmpty) {
-      effectiveSystem += '\n\n【本地技能池（已启用，可在回答中运用）】\n$skillPool';
-    }
-    // 问题 #8：工作区真实可见——枚举 sandbox/ 根目录（与 device_file 同源）
-    // 的真实文件树注入 system，让模型如实回答「工作区里有什么/能不能看见
-    // 文件」。枚举失败静默跳过，不报错也不编造。
-    final workspaceTree = _workspaceTreeBlock();
-    if (workspaceTree.isNotEmpty) {
+    if (freehandMode) {
+      // 上下文由模型自己维护：只加载它上次主动写下的摘要，不注入固定流程。
+      final String summary = await _loadFreehandContext(session);
+      if (summary.isNotEmpty) {
+        effectiveSystem +=
+            '\n\nEarlier conversation summary you wrote:\n$summary';
+      }
       effectiveSystem +=
-          '\n\n【用户工作区文件（真实枚举）】\n$workspaceTree\n'
-          '当用户问"工作区里有什么/能不能看见文件"时，依据此列表如实回答；'
-          '可用 read_file 工具读取其中文件。';
+          '\n\nWorkspace: sandbox root on '
+          '${Platform.operatingSystem}.';
+    } else {
+      // 问题 #25：真实技能池——已启用的本地技能注入对话 system prompt；
+      // 停用的技能被过滤，不进对话（云端与本地推理两条路径都生效）。
+      final skillPool = await _enabledSkillPool();
+      if (skillPool.isNotEmpty) {
+        effectiveSystem += '\n\n【本地技能池（已启用，可在回答中运用）】\n$skillPool';
+      }
+      // 问题 #8：工作区真实可见——枚举 sandbox/ 根目录（与 device_file 同源）
+      // 的真实文件树注入 system，让模型如实回答「工作区里有什么/能不能看见
+      // 文件」。枚举失败静默跳过，不报错也不编造。
+      final workspaceTree = _workspaceTreeBlock();
+      if (workspaceTree.isNotEmpty) {
+        effectiveSystem +=
+            '\n\n【用户工作区文件（真实枚举）】\n$workspaceTree\n'
+            '当用户问"工作区里有什么/能不能看见文件"时，依据此列表如实回答；'
+            '可用 read_file 工具读取其中文件。';
+      }
+      // 让模型知道自己有一台 Linux：能力说明随当前沙箱模式如实给出。
+      effectiveSystem += await _linuxCapabilityBlock();
+      // 跨会话持久记忆：turns 表真实落盘，按最近性 + 词项相关度注入，
+      // 新会话也能召回长期事实；按会话边界与当轮历史去重。
+      effectiveSystem += await _persistentMemoryBlock(text, session, history);
+      // 三层记忆：显式事实库 + 本会话要点（真实落盘，没有就不注入）。
+      effectiveSystem += await _layeredMemoryBlock(text, session);
+      // 私有知识库：仅注入真实命中的片段，并要求模型标注来源；无命中不注入。
+      try {
+        final String kbBlock = await knowledge.contextBlock(
+          text,
+          personaId: (p['persona_id'] ?? '').toString(),
+        );
+        if (kbBlock.isNotEmpty) effectiveSystem += '\n\n$kbBlock';
+      } on Object {
+        // 知识库文件损坏/不可读时不影响本轮对话，也不编造引用。
+      }
+      // 分层解释：用户偏好优先，自动模式按本轮提问关键词判断水平。
+      AudienceLevel audience = AudienceLevel.auto;
+      try {
+        final AudienceLevel pref = await ExplanationLevelPref.load(store);
+        audience = AudienceDetector.detect(text, preferred: pref);
+      } on Object {
+        audience = AudienceLevel.auto;
+      }
+      effectiveSystem += '\n\n${ExplanationStyle.hint(audience)}';
     }
-    // 让模型知道自己有一台 Linux：能力说明随当前沙箱模式如实给出。
-    // tools 由 ChatRequest 携带，shell 工具经 tool_call 回环真实执行。
-    effectiveSystem += await _linuxCapabilityBlock();
-    // 跨会话持久记忆：turns 表真实落盘，按最近性 + 词项相关度注入，
-    // 新会话也能召回长期事实；按会话边界与当轮历史去重。
-    effectiveSystem += await _persistentMemoryBlock(text, session, history);
-    // 三层记忆：显式事实库 + 本会话要点（真实落盘，没有就不注入）。
-    effectiveSystem += await _layeredMemoryBlock(text, session);
-    // 私有知识库：仅注入真实命中的片段，并要求模型标注来源；无命中不注入。
-    try {
-      final String kbBlock = await knowledge.contextBlock(
-        text,
-        personaId: (p['persona_id'] ?? '').toString(),
-      );
-      if (kbBlock.isNotEmpty) effectiveSystem += '\n\n$kbBlock';
-    } on Object {
-      // 知识库文件损坏/不可读时不影响本轮对话，也不编造引用。
-    }
-    // 分层解释：用户偏好优先，自动模式按本轮提问关键词判断水平，
-    // 只把讲解方式追加到人格提示词末尾，不覆盖原有 system。
-    // 偏好读取失败时静默按 auto 处理，不影响本轮对话。
-    AudienceLevel audience = AudienceLevel.auto;
-    try {
-      final AudienceLevel pref = await ExplanationLevelPref.load(store);
-      audience = AudienceDetector.detect(text, preferred: pref);
-    } on Object {
-      audience = AudienceLevel.auto;
-    }
-    effectiveSystem += '\n\n${ExplanationStyle.hint(audience)}';
 
     String reply;
     String engine;
@@ -2630,7 +2680,8 @@ class EmbeddedBackend implements QqShellRunner {
       } else {
         // 裸网关 JSON（尤其 429 带模型名）直接丢给用户非常难看，统一转译成人话。
         // 429 限流已被 _remoteChat 自动重试过一次仍失败，这里给出明确可操作提示。
-        reply = '外部推理调用失败：${friendlyCloudError(remote.error)}\n\n'
+        reply =
+            '外部推理调用失败：${friendlyCloudError(remote.error)}\n\n'
             '（已如实记录，未编造回答。可在模型选择器里切回内置引擎。）';
         engine = 'remote-failed';
       }
@@ -2678,6 +2729,15 @@ class EmbeddedBackend implements QqShellRunner {
       engine = 'builtin-agent-loop$modeSuffix';
     }
 
+    if (freehandMode) {
+      final String summary = freehandContextFrom(reply);
+      if (summary.isNotEmpty) {
+        // 模型主动维护上下文：摘要落盘，下一轮取代更早的历史。
+        await _saveFreehandContext(session, summary);
+      }
+      reply = stripFreehandContextBlocks(reply);
+      if (reply.isEmpty) reply = '（已更新上下文摘要）';
+    }
     await store.insert('turns', <String, dynamic>{
       'session_id': session,
       'role': 'assistant',
@@ -2820,15 +2880,39 @@ class EmbeddedBackend implements QqShellRunner {
         out.last['content'] == text) {
       out.removeLast();
     }
-    const int budget = 12000;
-    int used = 0;
-    int start = out.length;
-    for (int i = out.length - 1; i >= 0; i--) {
-      used += (out[i]['content'] as String).length;
-      if (used > budget) break;
-      start = i;
+    // 不在宿主侧按固定字符阈值自动裁剪：上下文由模型用 tga-context 块
+    // 主动摘要（见 kFreehandSystemPrompt），宿主不再替它做决定。
+    return out;
+  }
+
+  File _freehandContextFile(String session) {
+    final String safe = session.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
+    return File(
+      '${store.root.path}/sandbox/.tga/context/'
+      '${safe.isEmpty ? 'default' : safe}.md',
+    );
+  }
+
+  Future<String> _loadFreehandContext(String session) async {
+    try {
+      final File f = _freehandContextFile(session);
+      if (!await f.exists()) return '';
+      return (await f.readAsString()).trim();
+    } on Object {
+      return '';
     }
-    return out.sublist(start);
+  }
+
+  Future<void> _saveFreehandContext(String session, String summary) async {
+    final String text = summary.trim();
+    if (text.isEmpty) return;
+    try {
+      final File f = _freehandContextFile(session);
+      await f.parent.create(recursive: true);
+      await f.writeAsString(text);
+    } on Object {
+      // 摘要落盘失败不影响本轮回复；下次模型可重新摘要。
+    }
   }
 
   /// 跨会话长期记忆：turns 表真实落盘，取与本轮词项相关 / 最近的记录，
@@ -2939,6 +3023,7 @@ class EmbeddedBackend implements QqShellRunner {
     final StringBuffer transcript = StringBuffer(first);
     final List<Map<String, dynamic>> loopHistory = <Map<String, dynamic>>[
       ...history,
+      <String, dynamic>{'role': 'user', 'content': text},
     ];
     String pending = first;
     for (int round = 0; round < 3; round++) {
@@ -2969,6 +3054,12 @@ class EmbeddedBackend implements QqShellRunner {
         'role': 'assistant',
         'content': pending,
       });
+      // 真实执行结果必须进入下一轮 messages；此前只写进展示 transcript，
+      // 模型看不到输出，只能凭想象继续（AI 输出异常/编造的根因之一）。
+      loopHistory.add(<String, dynamic>{
+        'role': 'user',
+        'content': observationText,
+      });
       const String toolMsg =
           '以上是你刚才在沙箱里执行命令的真实输出。'
           '请据此继续完成任务并给出最终回答；如无必要，不要重复执行相同命令，'
@@ -2992,6 +3083,16 @@ class EmbeddedBackend implements QqShellRunner {
           : '（工具结果回灌后推理失败：${follow.error}）';
       transcript.write(answer);
       pending = answer;
+      final String summary = freehandContextFrom(answer);
+      if (summary.isNotEmpty) {
+        // 模型主动摘要：后续轮次只带摘要，不再累积全部旧消息。
+        loopHistory
+          ..clear()
+          ..add(<String, dynamic>{
+            'role': 'user',
+            'content': 'Earlier conversation summary:\n$summary',
+          });
+      }
       if (!follow.ok) break;
     }
     return transcript.toString();
@@ -3208,7 +3309,7 @@ class EmbeddedBackend implements QqShellRunner {
     try {
       // 流式请求用底层 Client.send 拿增量字节，按 SSE 行解析 delta，
       // 边收边上报，避免 http.post 必须等整段生成完导致的数十秒白屏。
-      final http.Client client = http.Client();
+      final http.Client client = httpClientFactory();
       try {
         final http.Request req = http.Request('POST', uri)
           ..headers.addAll(headers)
@@ -3248,35 +3349,80 @@ class EmbeddedBackend implements QqShellRunner {
         }
         final StringBuffer buf = StringBuffer();
         String carry = '';
-        await for (final String chunk
-            in utf8.decoder
-                .bind(resp.stream)
-                .timeout(const Duration(seconds: 90))) {
+        bool done = false;
+        String streamError = '';
+        void handleLine(String rawLine) {
+          final String line = rawLine.trim();
+          if (line.isEmpty || !line.startsWith('data:')) return;
+          final String data = line.substring(5).trim();
+          if (data.isEmpty) return;
+          if (data == '[DONE]') {
+            done = true;
+            return;
+          }
+          dynamic decoded;
+          try {
+            decoded = jsonDecode(data);
+          } on FormatException {
+            // 网关的 keepalive / 非 JSON 行不应中断整段回复。
+            return;
+          }
+          if (decoded is! Map) return;
+          final dynamic error = decoded['error'];
+          if (error != null) {
+            streamError = error is Map
+                ? '${error['message'] ?? error}'
+                : '$error';
+            return;
+          }
+          final dynamic choices = decoded['choices'];
+          if (choices is! List || choices.isEmpty) return;
+          final dynamic first = choices.first;
+          if (first is! Map) return;
+          final dynamic delta = first['delta'];
+          String piece = '';
+          if (delta is Map) {
+            final dynamic rawContent = delta['content'];
+            if (rawContent is List) {
+              piece = rawContent
+                  .whereType<Map>()
+                  .map((Map e) => '${e['text'] ?? ''}')
+                  .join();
+            } else if (rawContent != null) {
+              piece = rawContent.toString();
+            }
+          }
+          if (piece.isEmpty) {
+            // 兼容旧式 completions 的 choices[0].text。
+            final dynamic legacy = first['text'];
+            if (legacy != null) piece = legacy.toString();
+          }
+          if (piece.isEmpty) return;
+          buf.write(piece);
+          _streamedRemoteTokens++;
+          onDelta?.call(piece);
+        }
+
+        await for (final String chunk in const Utf8Decoder(
+          allowMalformed: true,
+        ).bind(resp.stream).timeout(const Duration(seconds: 90))) {
           carry += chunk;
           int nl;
           while ((nl = carry.indexOf('\n')) >= 0) {
-            final String line = carry.substring(0, nl).trim();
+            handleLine(carry.substring(0, nl));
             carry = carry.substring(nl + 1);
-            if (line.isEmpty || !line.startsWith('data:')) continue;
-            final String data = line.substring(5).trim();
-            if (data == '[DONE]') break;
-            final dynamic decoded = jsonDecode(data);
-            if (decoded is! Map) continue;
-            final dynamic choices = decoded['choices'];
-            if (choices is! List || choices.isEmpty) continue;
-            final dynamic first = choices.first;
-            if (first is! Map) continue;
-            final dynamic delta = first['delta'];
-            if (delta is! Map) continue;
-            final String piece = (delta['content'] ?? '').toString();
-            if (piece.isEmpty) continue;
-            buf.write(piece);
-            _streamedRemoteTokens++;
-            onDelta?.call(piece);
+            if (done) break;
           }
+          if (done) break;
         }
+        // SSE 最后一行可能没有换行符；不补处理会丢掉最后一个 token。
+        if (!done && carry.trim().isNotEmpty) handleLine(carry);
         final String content = buf.toString();
         if (content.isNotEmpty) return (ok: true, content: content, error: '');
+        if (streamError.isNotEmpty) {
+          return (ok: false, content: '', error: streamError);
+        }
+        // 网关返回 200 但没给增量（不支持 stream）：回退一次性请求。
         // 网关返回 200 但没给增量（不支持 stream）：回退一次性请求。
       } finally {
         client.close();
@@ -3342,8 +3488,7 @@ class EmbeddedBackend implements QqShellRunner {
   static String? _headerValue(Map<String, String> headers, String name) {
     final String target = name.toLowerCase();
     for (final MapEntry<String, String> entry in headers.entries) {
-      if (entry.key.toLowerCase() == target &&
-          entry.value.trim().isNotEmpty) {
+      if (entry.key.toLowerCase() == target && entry.value.trim().isNotEmpty) {
         return entry.value.trim();
       }
     }
@@ -3352,79 +3497,65 @@ class EmbeddedBackend implements QqShellRunner {
 
   /// 内置 AgentLoop：先做意图路由，命中就调用真实工具，把工具观测结果
   /// 组织成回答；未命中时基于真实记忆做检索式回应。全程不编造事实。
+  /// 无模型时的最小兜底：不再编排固定工具流程。
+  ///
+  /// 只保留输入预处理（附件解析、斜杠命令、纯算式）和一条诚实提示；
+  /// 真正的任务规划交给模型通过唯一的 shell 工具完成（Freehand）。
   Future<String> _agentLoop(
     String text,
     String session,
     Map<String, dynamic> p,
   ) async {
-    final trace = TrajectorySnapshot(
-      text,
-    ).append(TrajectoryCellKind.user, text);
-
-    // 1) 纯表达式（含常见数学问法）→ 真实求值工具
-    final expr = _extractExpression(text);
-    if (expr != null) {
-      final r = await tools.run('evaluate', <String, dynamic>{
-        'expression': expr,
-      });
-      final snap = trace
-          .append(TrajectoryCellKind.tool, 'evaluate($expr)')
-          .append(TrajectoryCellKind.result, r.content);
-      _emit('trajectory', snap.toJson());
-      return r.ok
-          ? '计算结果：`$expr` = **${r.content}**\n\n'
-                '（由内置安全表达式求值器真实计算，沙箱内无 I/O、无副作用。）'
-          : '这个表达式没能求值：${r.error}';
+    final String trimmed = text.trim();
+    if (trimmed.contains('[附件]')) {
+      return _summarizeAttachments(trimmed);
     }
-
-    // 2) 显式工具指令 / 关键词路由
-    final route = _routeIntent(text);
-    if (route != null) {
-      final r = await tools.run(route.$1, route.$2);
-      final snap = trace
-          .append(TrajectoryCellKind.tool, '${route.$1}(${route.$2})')
-          .append(TrajectoryCellKind.result, r.content);
-      _emit('trajectory', snap.toJson());
-      return r.ok ? r.content : '工具执行失败：${r.error}';
-    }
-
-    // 3) 记忆检索式回应：用真实落盘的对话轮次做词项打分
-    final turns = await store.readRecords('turns');
-    final hits = _retrieve(text, turns);
-    final snap = trace.append(
-      TrajectoryCellKind.context,
-      hits.isEmpty ? '无相关记忆' : '命中 ${hits.length} 条记忆',
-    );
-    _emit('trajectory', snap.toJson());
-
-    final buf = StringBuffer();
-    buf.writeln(
-      '我是 **TGA 内置本地引擎**（纯 Dart AgentLoop），'
-      '当前没有加载外部大模型，所以不会编造一个看似聪明的答案。',
-    );
-    buf.writeln();
-    if (hits.isNotEmpty) {
-      buf.writeln('我在本地记忆里找到这些相关记录：');
-      for (final h in hits.take(3)) {
-        buf.writeln('- ${_preview(h)}');
+    if (trimmed.startsWith('/')) {
+      final List<String> parts = trimmed.substring(1).split(RegExp(r'\s+'));
+      final String cmd = parts.first.toLowerCase();
+      final String rest = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+      if (cmd == 'help') {
+        return '**TGA 极简 Harness**\n\n'
+            '模型只拥有一个真实工具：`shell`（在沙箱里执行命令）。\n'
+            '需要执行时输出 tga-shell 代码块：\n'
+            '```tga-shell\necho hello\n```\n\n'
+            '上下文由模型主动用 tga-context 块维护，不再按固定阈值自动压缩。';
       }
-      buf.writeln();
-    } else {
-      buf.writeln('本地记忆里暂时没有与这句话相关的内容。');
-      buf.writeln();
+      if (cmd == 'remember') {
+        if (rest.isEmpty) return '用法：`/remember 要记住的内容`';
+        final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
+          'action': 'save',
+          'text': rest,
+        });
+        if (r['ok'] != true) return '记忆保存失败：${r['error'] ?? '未知原因'}';
+        final Map<dynamic, dynamic> fact = r['fact'] as Map;
+        return '已记住：${fact['text']}';
+      }
+      if (cmd == 'recall') {
+        final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
+          'action': 'search',
+          'query': rest,
+        });
+        if (r['ok'] != true) return '记忆检索失败：${r['error'] ?? '未知原因'}';
+        final List<dynamic> facts = (r['facts'] as List?) ?? const <dynamic>[];
+        if (facts.isEmpty) return '没有匹配的长期记忆。';
+        return '**长期记忆**\n${facts.map((dynamic f) => '- ${f['text']}').join('\n')}';
+      }
+      return '未知命令 `/$cmd`。可用：`/help`、`/remember`、`/recall`。';
     }
-    buf.writeln('现在就能真实做到的事（直接在对话框输入即可）：');
-    buf.writeln('- **算数**：输入 `2 + 3 * 4` 或 `计算 sqrt(144)`');
-    buf.writeln('- **能力清单**：输入 `/help` 或 `你能做什么`');
-    buf.writeln('- **本地状态**：输入 `/status`、`/models`、`/memory`');
-    buf.writeln('- **记住事情**：输入 `/remember 项目X的截止日是周五`');
-    buf.writeln('- **运行自测**：输入 `/selftest` 或 `运行测试`');
-    buf.writeln();
-    buf.writeln(
-      '需要真正的语言模型对话，请在蒸馏面板配置 OpenAI 兼容 API 凭据，'
-      '或下载本地 GGUF 模型；配置后我会真实调用，绝不伪造回复。',
-    );
-    return buf.toString();
+
+    final String? expr = _extractExpression(trimmed);
+    if (expr != null) {
+      try {
+        return '计算结果：`$expr` = **${_formatValue(SafeExpression.eval(expr))}**';
+      } on Object {
+        // 落到下面的诚实提示，不编造结果。
+      }
+    }
+
+    return '当前没有配置语言模型。TGA 的极简 Harness 只给模型一个 `shell` '
+        '工具，任务由模型在运行时写脚本完成；请先在模型设置里配置 OpenAI '
+        '兼容 API 或下载本地 GGUF。没有模型时我不会用模板冒充回答。';
   }
 
   String? _extractExpression(String text) {
@@ -3599,73 +3730,6 @@ class EmbeddedBackend implements QqShellRunner {
     return s.trim();
   }
 
-  (String, Map<String, dynamic>)? _routeIntent(String text) {
-    final t = text.trim();
-    // 随消息附上的真实文件内容，优先交给附件解析工具处理。
-    if (t.contains('[附件]')) {
-      return ('attachment_summary', <String, dynamic>{'text': t});
-    }
-    if (t.startsWith('/')) {
-      final parts = t.substring(1).split(RegExp(r'\s+'));
-      final cmd = parts.first.toLowerCase();
-      final rest = parts.length > 1 ? parts.sublist(1).join(' ') : '';
-      switch (cmd) {
-        case 'help':
-          return ('capabilities', <String, dynamic>{});
-        case 'status':
-          return ('self_test', <String, dynamic>{});
-        case 'selftest':
-          return ('self_test', <String, dynamic>{});
-        case 'time':
-          return ('current_time', <String, dynamic>{});
-        case 'models':
-          return ('list_models', <String, dynamic>{});
-        case 'memory':
-          return ('recall', <String, dynamic>{'query': rest});
-        case 'recall':
-          return ('recall', <String, dynamic>{'query': rest});
-        case 'remember':
-          return ('remember', <String, dynamic>{'text': rest});
-        case 'sandbox':
-          return ('sandbox_eval', <String, dynamic>{'expression': rest});
-      }
-    }
-    if (RegExp(r'你能做什么|有什么功能|能力|帮助|help', caseSensitive: false).hasMatch(t) &&
-        t.length < 24) {
-      return ('capabilities', <String, dynamic>{});
-    }
-    if (RegExp(r'运行测试|自测|自检|selftest', caseSensitive: false).hasMatch(t) &&
-        t.length < 20) {
-      return ('self_test', <String, dynamic>{});
-    }
-    if (RegExp(r'几点|现在时间|当前时间|今天几号|日期', caseSensitive: false).hasMatch(t) &&
-        t.length < 20) {
-      return ('current_time', <String, dynamic>{});
-    }
-    if (RegExp(r'有哪些模型|模型列表|已下载模型', caseSensitive: false).hasMatch(t) &&
-        t.length < 20) {
-      return ('list_models', <String, dynamic>{});
-    }
-    if (RegExp(r'记住|记一下|备忘', caseSensitive: false).hasMatch(t) &&
-        t.length < 80) {
-      return ('remember', <String, dynamic>{'text': t});
-    }
-    // MCP 已注册工具：消息里出现工具名即真实调用（key=value 传参）。
-    for (final fullName in _mcpToolNames) {
-      final short = fullName.split('.').last;
-      if (short.length > 2 && t.contains(short.toLowerCase())) {
-        final args = <String, dynamic>{};
-        for (final m in RegExp(r'(\w+)=([^\s]+)').allMatches(text)) {
-          args[m.group(1)!] = m.group(2)!;
-        }
-        return (fullName, args);
-      }
-    }
-    return null;
-  }
-
-  /// 真实解析消息里的附件块：统计行数、字符数并给出开头预览。
-  /// 只读用户随消息附上的文本，不编造任何不存在的内容。
   String _summarizeAttachments(String raw) {
     final parts = raw.split(RegExp(r'(?=\[附件\])'));
     final buf = StringBuffer('**附件已接收并真实解析**\n\n');
@@ -3697,1354 +3761,12 @@ class EmbeddedBackend implements QqShellRunner {
     return buf.toString();
   }
 
-  List<String> _retrieve(String query, List<Map<String, dynamic>> turns) {
-    final q = <String>{
-      ...RegExp(
-        r'[\u4e00-\u9fa5]{2,}|[A-Za-z]{3,}|\d{2,}',
-      ).allMatches(query).map((m) => m.group(0)!.toLowerCase()),
-    };
-    if (q.isEmpty) return <String>[];
-    final scored = <(String, int)>[];
-    for (final t in turns) {
-      final text = (t['text'] ?? '').toString();
-      if (text.length > 600) continue;
-      var score = 0;
-      for (final term in q) {
-        if (text.toLowerCase().contains(term)) score++;
-      }
-      if (score > 0) scored.add((text, score));
-    }
-    scored.sort((a, b) => b.$2.compareTo(a.$2));
-    return scored.map((e) => e.$1).toList();
-  }
-
-  String _preview(String s) {
-    final one = s.replaceAll('\n', ' ').trim();
-    return one.length > 90 ? '${one.substring(0, 90)}…' : one;
-  }
-
   // ---- 工具注册（真实执行体）----
 
   /// 浏览器工具未显式指定智能体时：优先用给定电脑上的第一个智能体，
   /// 没有则真实创建一个名为「助手」的智能体（工作区与 profile 都会落盘）。
-  Future<Map<String, dynamic>> _resolveComputerBot(
-    String botId,
-    String computerId,
-  ) async {
-    if (botId.isNotEmpty) {
-      return <String, dynamic>{'ok': true, 'bot_id': botId};
-    }
-    final Map<String, dynamic> list =
-        await computer.handle('list', <String, dynamic>{});
-    if (list['ok'] != true) {
-      return <String, dynamic>{'ok': false, 'error': '读取 Team Computer 失败'};
-    }
-    final List<dynamic> comps =
-        (list['computers'] as List?) ?? const <dynamic>[];
-    if (comps.isEmpty) {
-      return <String, dynamic>{'ok': false, 'error': '本机没有 Team Computer'};
-    }
-    Map<dynamic, dynamic>? target;
-    for (final dynamic raw in comps) {
-      if (raw is! Map) continue;
-      if (computerId.isNotEmpty && '${raw['id']}' == computerId) {
-        target = raw;
-        break;
-      }
-    }
-    target ??= comps.first as Map;
-    final String cid = '${target['id']}';
-    final Map<String, dynamic> bots = await computer.handle(
-      'bots',
-      <String, dynamic>{'computer_id': cid},
-    );
-    final List<dynamic> existing =
-        (bots['bots'] as List?) ?? const <dynamic>[];
-    if (existing.isNotEmpty && existing.first is Map) {
-      return <String, dynamic>{
-        'ok': true,
-        'bot_id': '${(existing.first as Map)['id']}',
-        'computer_id': cid,
-      };
-    }
-    final Map<String, dynamic> created = await computer.handle(
-      'add_bot',
-      <String, dynamic>{'computer_id': cid, 'name': '助手'},
-    );
-    if (created['ok'] != true) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '${created['error'] ?? '创建默认智能体失败'}',
-      };
-    }
-    final Map<dynamic, dynamic> bot = created['bot'] as Map;
-    return <String, dynamic>{
-      'ok': true,
-      'bot_id': '${bot['id']}',
-      'computer_id': cid,
-    };
-  }
-
   void _registerTools() {
     tools.registerAll(<AgentTool>[
-      AgentTool(
-        name: 'evaluate',
-        description: '安全求值算术/逻辑表达式，无 I/O、无副作用',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'expression': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['expression'],
-        },
-        execute: (args, _) async {
-          try {
-            final v = SafeExpression.eval(args['expression'].toString());
-            return ToolResult.ok(_formatValue(v));
-          } on Object catch (e) {
-            return ToolResult.error('$e');
-          }
-        },
-      ),
-      AgentTool(
-        name: 'capabilities',
-        description: '列出内置 AgentLoop 的全部真实工具与控制域',
-        tier: ApprovalTier.read,
-        execute: (args, _) async {
-          final buf = StringBuffer('**TGA 内置能力清单（全部真实可用）**\n\n');
-          for (final t in tools.tools) {
-            buf.writeln('- `${t.name}`（${t.tier.name}）：${t.description}');
-          }
-          buf.writeln(
-            '\n控制域 ${controlDomains.length} 个：'
-            '${controlDomains.join('、')}',
-          );
-          return ToolResult.ok(buf.toString());
-        },
-      ),
-      AgentTool(
-        name: 'page_list',
-        description: '列出本机 Agent Pages（可版本化的看板 / 文档）',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'query': <String, dynamic>{'type': 'string'},
-          },
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await pages.list(
-            query: (args['query'] ?? '').toString(),
-          );
-          final List<dynamic> items = r['pages'] is List
-              ? r['pages'] as List
-              : <dynamic>[];
-          if (items.isEmpty) return ToolResult.ok('本机还没有 Page。');
-          final StringBuffer buf = StringBuffer(
-            '**本机 Pages（${items.length}）**\n',
-          );
-          for (final dynamic raw in items) {
-            if (raw is! Map) continue;
-            buf.writeln(
-              '- `${raw['id']}` ${raw['title']}（v${raw['current_version']}'
-              '${raw['pinned'] == true ? '，置顶' : ''}）',
-            );
-          }
-          return ToolResult.ok(buf.toString());
-        },
-      ),
-      AgentTool(
-        name: 'page_publish',
-        description: '创建或更新一个 Page；每次更新追加新版本，HTML 上限 2MB',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'title': <String, dynamic>{'type': 'string'},
-            'html': <String, dynamic>{'type': 'string'},
-            'page_id': <String, dynamic>{
-              'type': 'string',
-              'description': '留空则新建；填写已有 id 则追加版本',
-            },
-          },
-          'required': <String>['title', 'html'],
-        },
-        execute: (args, _) async {
-          final String id = (args['page_id'] ?? '').toString().trim();
-          final Map<String, dynamic> r = id.isEmpty
-              ? await pages.create(
-                  title: (args['title'] ?? '').toString(),
-                  html: (args['html'] ?? '').toString(),
-                  botId: 'agent',
-                )
-              : await pages.save(
-                  id,
-                  (args['html'] ?? '').toString(),
-                  title: (args['title'] ?? '').toString().trim().isEmpty
-                      ? null
-                      : (args['title'] ?? '').toString(),
-                );
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '保存 Page 失败'}');
-          }
-          final Map<String, dynamic> page = Map<String, dynamic>.from(
-            r['page'] as Map,
-          );
-          return ToolResult.ok(
-            '已保存 Page「${page['title']}」v${page['current_version']}\n'
-            'tga://pages/${page['id']}',
-            data: page,
-          );
-        },
-      ),
-      AgentTool(
-        name: 'routine_list',
-        description: '列出本机 Routine（定时例程）及其下次运行时间',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'query': <String, dynamic>{'type': 'string'},
-            'active_only': <String, dynamic>{'type': 'boolean'},
-          },
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await _routine(<String, dynamic>{
-            'action': 'list',
-            'query': (args['query'] ?? '').toString(),
-            'active_only': args['active_only'] == true,
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '读取 Routine 失败'}');
-          }
-          final List<dynamic> items =
-              (r['routines'] as List?) ?? const <dynamic>[];
-          if (items.isEmpty) return ToolResult.ok('本机还没有 Routine。');
-          final StringBuffer buf = StringBuffer(
-            '**本机 Routine（${items.length}）**\n',
-          );
-          for (final dynamic raw in items) {
-            if (raw is! Map) continue;
-            final String next = (raw['next_run_at'] ?? '').toString();
-            buf.writeln(
-              '- `${raw['id']}` ${raw['name']}'
-              '（${raw['active'] == true ? '启用' : '暂停'}，'
-              '${formatCrons(
-                (raw['crons'] as List? ?? const <dynamic>[])
-                    .map((dynamic e) => e.toString())
-                    .toList(),
-              )}'
-              '${next.isEmpty ? '' : '，下次 ${formatRunAt(DateTime.parse(next))}'}）',
-            );
-          }
-          return ToolResult.ok(buf.toString());
-        },
-      ),
-      AgentTool(
-        name: 'routine_create',
-        description: '创建定时 Routine（cron + 时区），到点自动执行提示词',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'name': <String, dynamic>{'type': 'string'},
-            'prompt': <String, dynamic>{'type': 'string'},
-            'crons': <String, dynamic>{
-              'type': 'array',
-              'items': <String, dynamic>{'type': 'string'},
-              'description': '5 段 cron，如 "30 9 * * 1-5"；一次性用 @once + once_at',
-            },
-            'timezone': <String, dynamic>{
-              'type': 'string',
-              'description': 'local / UTC / Asia/Shanghai / UTC+8',
-            },
-            'once_at': <String, dynamic>{
-              'type': 'string',
-              'description': 'ISO 时间；仅 @once 使用',
-            },
-            'active': <String, dynamic>{'type': 'boolean'},
-          },
-          'required': <String>['name', 'prompt', 'crons'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await _routine(<String, dynamic>{
-            'action': 'create',
-            'name': (args['name'] ?? '').toString(),
-            'prompt': (args['prompt'] ?? '').toString(),
-            'crons': args['crons'] is List ? args['crons'] : <dynamic>[],
-            'timezone': (args['timezone'] ?? 'local').toString(),
-            'once_at': args['once_at'],
-            'active': args['active'] != false,
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '创建 Routine 失败'}');
-          }
-          final Map<dynamic, dynamic> routine = r['routine'] as Map;
-          return ToolResult.ok(
-            '已创建 Routine「${routine['name']}」\n'
-            '时间表：${formatCrons(
-              (routine['crons'] as List? ?? const <dynamic>[])
-                  .map((dynamic e) => e.toString())
-                  .toList(),
-            )}\n'
-            '时区：${routine['timezone']}',
-            data: Map<String, dynamic>.from(routine),
-          );
-        },
-      ),
-      AgentTool(
-        name: 'routine_run',
-        description: '立即执行一条 Routine 并返回真实结果',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'id': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['id'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await _routine(<String, dynamic>{
-            'action': 'run',
-            'id': (args['id'] ?? '').toString(),
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '执行 Routine 失败'}');
-          }
-          final String result = (r['result'] ?? '').toString().trim();
-          return ToolResult.ok(
-            result.isEmpty ? 'Routine 已执行（后端未返回文本）' : result,
-            data: Map<String, dynamic>.from(r),
-          );
-        },
-      ),
-      AgentTool(
-        name: 'routine_history',
-        description: '查看一条 Routine 的最近运行记录',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'id': <String, dynamic>{'type': 'string'},
-            'limit': <String, dynamic>{'type': 'integer'},
-          },
-          'required': <String>['id'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await _routine(<String, dynamic>{
-            'action': 'history',
-            'id': (args['id'] ?? '').toString(),
-            'limit': args['limit'] ?? 10,
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '读取运行历史失败'}');
-          }
-          final List<dynamic> runs =
-              (r['runs'] as List?) ?? const <dynamic>[];
-          if (runs.isEmpty) return ToolResult.ok('这条 Routine 还没有运行记录。');
-          final StringBuffer buf = StringBuffer('**最近运行**\n');
-          for (final dynamic raw in runs) {
-            if (raw is! Map) continue;
-            final String errText = (raw['error'] ?? '').toString();
-            final String duration =
-                (raw['duration_label'] ?? '').toString();
-            buf.writeln(
-              '- ${formatRunAt(DateTime.parse('${raw['created_at']}'))} '
-              '${raw['status']}'
-              '${duration.isEmpty ? '' : '（$duration）'}'
-              '${errText.isEmpty ? '' : '：$errText'}',
-            );
-          }
-          return ToolResult.ok(buf.toString());
-        },
-      ),
-      AgentTool(
-        name: 'computer_list',
-        description: '列出本机 Team Computer、智能体与工作区统计（真实目录）',
-        tier: ApprovalTier.read,
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await computer.handle(
-            'list',
-            <String, dynamic>{},
-          );
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '读取电脑失败'}');
-          }
-          final List<dynamic> comps =
-              (r['computers'] as List?) ?? const <dynamic>[];
-          if (comps.isEmpty) return ToolResult.ok('本机还没有 Team Computer。');
-          final StringBuffer buf = StringBuffer('**Team Computer**\n');
-          for (final dynamic raw in comps) {
-            if (raw is! Map) continue;
-            buf.writeln(
-              '- `${raw['id']}` ${raw['name']}（${raw['kind']}，'
-              '${raw['bot_count']} 个智能体，${raw['file_count']} 个文件）',
-            );
-            final Map<String, dynamic> bots = await computer.handle(
-              'bots',
-              <String, dynamic>{'computer_id': '${raw['id']}'},
-            );
-            for (final dynamic b
-                in (bots['bots'] as List?) ?? const <dynamic>[]) {
-              if (b is! Map) continue;
-              buf.writeln('  - `${b['id']}` ${b['name']} · ${b['file_count']} 文件');
-            }
-          }
-          buf.writeln('\n浏览器：HTTP 模式，不执行 JavaScript。');
-          return ToolResult.ok(buf.toString());
-        },
-      ),
-      AgentTool(
-        name: 'computer_files',
-        description: '列出 Team Computer 工作区文件（可限定智能体目录）',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'computer_id': <String, dynamic>{'type': 'string'},
-            'bot_id': <String, dynamic>{'type': 'string'},
-            'path': <String, dynamic>{'type': 'string'},
-          },
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await computer.handle(
-            'files',
-            <String, dynamic>{
-              'computer_id': (args['computer_id'] ?? '').toString(),
-              'bot_id': (args['bot_id'] ?? '').toString(),
-              'path': (args['path'] ?? '').toString(),
-            },
-          );
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '读取文件失败'}');
-          }
-          final List<dynamic> files =
-              (r['files'] as List?) ?? const <dynamic>[];
-          if (files.isEmpty) return ToolResult.ok('工作区里还没有文件。');
-          final StringBuffer buf = StringBuffer('**工作区文件**\n');
-          for (final dynamic raw in files.take(100)) {
-            if (raw is! Map) continue;
-            buf.writeln('- ${raw['path']}（${raw['size']} B）');
-          }
-          return ToolResult.ok(buf.toString());
-        },
-      ),
-      AgentTool(
-        name: 'computer_write',
-        description: '把文本写入 Team Computer 工作区（限制在电脑目录内）',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'path': <String, dynamic>{'type': 'string'},
-            'text': <String, dynamic>{'type': 'string'},
-            'computer_id': <String, dynamic>{'type': 'string'},
-            'bot_id': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['path', 'text'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await computer.handle(
-            'write',
-            <String, dynamic>{
-              'computer_id': (args['computer_id'] ?? '').toString(),
-              'bot_id': (args['bot_id'] ?? '').toString(),
-              'path': (args['path'] ?? '').toString(),
-              'text': (args['text'] ?? '').toString(),
-            },
-          );
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '写入失败'}');
-          }
-          return ToolResult.ok('已写入 ${r['path']}', data: r);
-        },
-      ),
-      AgentTool(
-        name: 'browser_open',
-        description:
-            '用 HTTP 模式打开网页并返回可操作快照（不执行 JavaScript，'
-            '仅 http/https）',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'url': <String, dynamic>{'type': 'string'},
-            'bot_id': <String, dynamic>{'type': 'string'},
-            'computer_id': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['url'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> bot = await _resolveComputerBot(
-            (args['bot_id'] ?? '').toString(),
-            (args['computer_id'] ?? '').toString(),
-          );
-          if (bot['ok'] != true) {
-            return ToolResult.error('${bot['error'] ?? '没有可用智能体'}');
-          }
-          final Map<String, dynamic> r = await computer.handle(
-            'navigate',
-            <String, dynamic>{
-              'bot_id': bot['bot_id'],
-              'url': (args['url'] ?? '').toString(),
-            },
-          );
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '打开失败'}');
-          }
-          return ToolResult.ok(
-            '${r['display'] ?? ''}\n\n（HTTP 模式，不执行 JavaScript）',
-            data: <String, dynamic>{
-              ...r,
-              'bot_id': bot['bot_id'],
-              'computer_id': bot['computer_id'],
-            },
-          );
-        },
-      ),
-      AgentTool(
-        name: 'browser_snapshot',
-        description: '读取当前网页快照（链接 ref / 表单字段 ref）',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'bot_id': <String, dynamic>{'type': 'string'},
-            'computer_id': <String, dynamic>{'type': 'string'},
-          },
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> bot = await _resolveComputerBot(
-            (args['bot_id'] ?? '').toString(),
-            (args['computer_id'] ?? '').toString(),
-          );
-          if (bot['ok'] != true) {
-            return ToolResult.error('${bot['error'] ?? '没有可用智能体'}');
-          }
-          final Map<String, dynamic> r = await computer.handle(
-            'snapshot',
-            <String, dynamic>{'bot_id': bot['bot_id']},
-          );
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '读取快照失败'}');
-          }
-          if (r['snapshot'] == null) {
-            return ToolResult.ok('该智能体还没有打开网页。');
-          }
-          return ToolResult.ok('${r['display'] ?? ''}');
-        },
-      ),
-      AgentTool(
-        name: 'browser_act',
-        description:
-            '操作网页：click/fill/submit/back/forward/reload；ref 来自快照',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'action': <String, dynamic>{'type': 'string'},
-            'ref': <String, dynamic>{'type': 'string'},
-            'value': <String, dynamic>{'type': 'string'},
-            'bot_id': <String, dynamic>{'type': 'string'},
-            'computer_id': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['action'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> bot = await _resolveComputerBot(
-            (args['bot_id'] ?? '').toString(),
-            (args['computer_id'] ?? '').toString(),
-          );
-          if (bot['ok'] != true) {
-            return ToolResult.error('${bot['error'] ?? '没有可用智能体'}');
-          }
-          final Map<String, dynamic> r = await computer.handle(
-            'act',
-            <String, dynamic>{
-              'bot_id': bot['bot_id'],
-              'action': (args['action'] ?? '').toString(),
-              'ref': (args['ref'] ?? '').toString(),
-              'value': (args['value'] ?? '').toString(),
-            },
-          );
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '页面操作失败'}');
-          }
-          final String display = (r['display'] ?? '').toString();
-          return ToolResult.ok(
-            display.isEmpty ? '操作已执行' : display,
-            data: r,
-          );
-        },
-      ),
-      AgentTool(
-        name: 'computer_checkpoint',
-        description: '为 Team Computer 创建真实工作区检查点（目录副本 + SHA256 清单）',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'computer_id': <String, dynamic>{'type': 'string'},
-            'note': <String, dynamic>{'type': 'string'},
-          },
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await computer.handle(
-            'checkpoint',
-            <String, dynamic>{
-              'computer_id': (args['computer_id'] ?? '').toString(),
-              'note': (args['note'] ?? '').toString(),
-            },
-          );
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '创建检查点失败'}');
-          }
-          final Map<dynamic, dynamic> cp = r['checkpoint'] as Map;
-          return ToolResult.ok(
-            '已创建检查点 ${cp['rev']}（${cp['entries']} 个文件，'
-            '${cp['total_bytes']} 字节）',
-            data: Map<String, dynamic>.from(cp),
-          );
-        },
-      ),
-      AgentTool(
-        name: 'computer_restore',
-        description: '恢复 Team Computer 检查点（恢复前自动备份当前工作区）',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'computer_id': <String, dynamic>{'type': 'string'},
-            'rev': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['rev'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await computer.handle(
-            'restore',
-            <String, dynamic>{
-              'computer_id': (args['computer_id'] ?? '').toString(),
-              'rev': (args['rev'] ?? '').toString(),
-            },
-          );
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '恢复检查点失败'}');
-          }
-          return ToolResult.ok('${r['note'] ?? '已恢复检查点'}');
-        },
-      ),
-      AgentTool(
-        name: 'integration_list',
-        description: '列出已接入的 MCP / OpenAPI / GraphQL 集成（不含凭据）',
-        tier: ApprovalTier.read,
-        execute: (args, _) async {
-          final Map<String, dynamic> r =
-              await integrations.handle('list', <String, dynamic>{});
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '读取集成失败'}');
-          }
-          final List<dynamic> items =
-              (r['integrations'] as List?) ?? const <dynamic>[];
-          if (items.isEmpty) return ToolResult.ok('还没有接入任何集成。');
-          final StringBuffer buf = StringBuffer('**已接入集成**\n');
-          for (final dynamic raw in items) {
-            if (raw is! Map) continue;
-            buf.writeln(
-              '- `${raw['id']}` ${raw['name']}（${raw['kind']}'
-              '${raw['enabled'] == true ? '' : '，已停用'}'
-              '${raw['last_test_ok'] == true ? '，连接正常' : ''}）',
-            );
-            for (final dynamic t
-                in (raw['tools'] as List?) ?? const <dynamic>[]) {
-              if (t is Map) buf.writeln('  - ${t['name']}');
-            }
-          }
-          return ToolResult.ok(buf.toString());
-        },
-      ),
-      AgentTool(
-        name: 'integration_tools',
-        description: '读取某个集成的工具 / 操作列表（refresh=true 时真实重连刷新）',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'id': <String, dynamic>{'type': 'string'},
-            'refresh': <String, dynamic>{'type': 'boolean'},
-          },
-          'required': <String>['id'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r =
-              await integrations.handle('tools', <String, dynamic>{
-            'id': (args['id'] ?? '').toString(),
-            'refresh': args['refresh'] == true,
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '读取工具失败'}');
-          }
-          final List<dynamic> tools =
-              (r['tools'] as List?) ?? const <dynamic>[];
-          if (tools.isEmpty) return ToolResult.ok('该集成没有可用工具。');
-          final StringBuffer buf = StringBuffer('**工具**\n');
-          for (final dynamic raw in tools) {
-            if (raw is! Map) continue;
-            buf.writeln('- `${raw['name']}` ${raw['description'] ?? ''}');
-            final dynamic schema = raw['input_schema'];
-            if (schema is Map && schema['properties'] is Map) {
-              buf.writeln('  参数：${(schema['properties'] as Map).keys.join('、')}');
-            }
-          }
-          return ToolResult.ok(buf.toString());
-        },
-      ),
-      AgentTool(
-        name: 'integration_call',
-        description: '调用集成工具：MCP tools/call、OpenAPI 操作或 GraphQL 查询',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'id': <String, dynamic>{'type': 'string'},
-            'tool': <String, dynamic>{'type': 'string'},
-            'arguments': <String, dynamic>{
-              'type': 'object',
-              'description': '工具参数；GraphQL 可用 query / variables',
-            },
-          },
-          'required': <String>['id'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r =
-              await integrations.handle('call', <String, dynamic>{
-            'id': (args['id'] ?? '').toString(),
-            'tool': (args['tool'] ?? '').toString(),
-            'arguments': args['arguments'] is Map
-                ? args['arguments']
-                : <String, dynamic>{},
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error(
-              '${r['error'] ?? '调用失败'}${'${r['text'] ?? ''}'.isEmpty ? '' : '\n${r['text']}'}',
-            );
-          }
-          final String text = '${r['text'] ?? ''}'.trim();
-          return ToolResult.ok(text.isEmpty ? '调用成功（无文本返回）' : text, data: r);
-        },
-      ),
-      AgentTool(
-        name: 'integration_test',
-        description: '真实重连并刷新某个集成的工具列表',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'id': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['id'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r =
-              await integrations.handle('test', <String, dynamic>{
-            'id': (args['id'] ?? '').toString(),
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '连接失败'}');
-          }
-          return ToolResult.ok(
-            '连接成功，${(r['tools'] as List?)?.length ?? 0} 个工具'
-            '${'${r['note'] ?? ''}'.isEmpty ? '' : '；${r['note']}'}',
-          );
-        },
-      ),
-      AgentTool(
-        name: 'integration_add',
-        description: '接入一个 HTTP MCP / OpenAPI / GraphQL 服务（凭据进安全存储）',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'name': <String, dynamic>{'type': 'string'},
-            'kind': <String, dynamic>{'type': 'string'},
-            'url': <String, dynamic>{'type': 'string'},
-            'auth_type': <String, dynamic>{'type': 'string'},
-            'token': <String, dynamic>{'type': 'string'},
-            'header_name': <String, dynamic>{'type': 'string'},
-            'query_name': <String, dynamic>{'type': 'string'},
-            'spec_url': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['name', 'kind', 'url'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r =
-              await integrations.handle('add', <String, dynamic>{
-            'name': (args['name'] ?? '').toString(),
-            'kind': (args['kind'] ?? '').toString(),
-            'url': (args['url'] ?? '').toString(),
-            'auth_type': (args['auth_type'] ?? 'none').toString(),
-            'token': (args['token'] ?? '').toString(),
-            'header_name': (args['header_name'] ?? 'X-API-Key').toString(),
-            'query_name': (args['query_name'] ?? 'api_key').toString(),
-            'spec_url': (args['spec_url'] ?? '').toString(),
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '接入失败'}');
-          }
-          final Map<dynamic, dynamic> item = r['integration'] as Map;
-          return ToolResult.ok(
-            '已接入「${item['name']}」'
-            '${r['tested'] == true ? '，连接成功' : '，但连接测试失败：${r['error'] ?? ''}'}',
-            data: Map<String, dynamic>.from(item),
-          );
-        },
-      ),
-      AgentTool(
-        name: 'call_history',
-        description: '查看真实语音通话记录与逐句转写',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'limit': <String, dynamic>{'type': 'integer'},
-            'query': <String, dynamic>{'type': 'string'},
-            'id': <String, dynamic>{'type': 'string'},
-          },
-        },
-        execute: (args, _) async {
-          final String id = (args['id'] ?? '').toString();
-          if (id.isNotEmpty) {
-            final Map<String, dynamic> r = await calls.handle(
-              'get',
-              <String, dynamic>{'id': id},
-            );
-            if (r['ok'] != true) {
-              return ToolResult.error('${r['error'] ?? '通话不存在'}');
-            }
-            final Map<dynamic, dynamic> call = r['call'] as Map;
-            final StringBuffer buf = StringBuffer(
-              '**${call['bot_name']}** · ${call['status']} · '
-              '${(call['duration_ms'] as num? ?? 0) ~/ 1000} 秒\n',
-            );
-            for (final dynamic e in (call['transcript'] as List? ?? <dynamic>[])) {
-              if (e is! Map) continue;
-              final String who = '${e['speaker']}' == 'user' ? '你' : '对方';
-              buf.writeln('$who：${e['text']}');
-            }
-            return ToolResult.ok(buf.toString(), data: Map<String, dynamic>.from(call));
-          }
-          final Map<String, dynamic> r = await calls.handle('list', <String, dynamic>{
-            'limit': args['limit'] ?? 20,
-            'query': (args['query'] ?? '').toString(),
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '读取通话记录失败'}');
-          }
-          final List<dynamic> list =
-              (r['calls'] as List?) ?? const <dynamic>[];
-          if (list.isEmpty) return ToolResult.ok('还没有语音通话记录。');
-          final StringBuffer buf = StringBuffer('**最近通话**\n');
-          for (final dynamic raw in list) {
-            if (raw is! Map) continue;
-            final int seconds =
-                (raw['duration_ms'] as num? ?? 0).toInt() ~/ 1000;
-            buf.writeln(
-              '- `${raw['id']}` ${raw['bot_name']} · ${raw['status']} · '
-              '$seconds 秒 · ${raw['entry_count']} 句 · ${raw['started_at']}',
-            );
-          }
-          return ToolResult.ok(buf.toString());
-        },
-      ),
-      AgentTool(
-        name: 'search_all',
-        description:
-            '在本机真实数据里搜索对话、页面、知识库、通话、Routine、工作流与集成',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'query': <String, dynamic>{'type': 'string'},
-            'limit': <String, dynamic>{'type': 'integer'},
-            'types': <String, dynamic>{
-              'type': 'array',
-              'items': <String, dynamic>{'type': 'string'},
-            },
-          },
-          'required': <String>['query'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await search.handle(
-            'query',
-            <String, dynamic>{
-              'query': (args['query'] ?? '').toString(),
-              'limit': args['limit'] ?? 30,
-              'types': args['types'] is List ? args['types'] : <dynamic>[],
-            },
-          );
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '搜索失败'}');
-          }
-          final List<dynamic> results =
-              (r['results'] as List?) ?? const <dynamic>[];
-          if (results.isEmpty) {
-            return ToolResult.ok('没有找到与「${r['query']}」匹配的本机内容。');
-          }
-          final StringBuffer buf = StringBuffer(
-            '**搜索「${r['query']}」：${r['total']} 条**\n',
-          );
-          for (final dynamic raw in results) {
-            if (raw is! Map) continue;
-            buf.writeln('- [${raw['type']}] ${raw['title']}：${raw['snippet']}');
-          }
-          return ToolResult.ok(buf.toString(), data: r);
-        },
-      ),
-      AgentTool(
-        name: 'artifact_list',
-        description: '列出本机真实产物（工作区 / Pages 版本 / Team Computer 文件）',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'source': <String, dynamic>{'type': 'string'},
-            'query': <String, dynamic>{'type': 'string'},
-          },
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await artifacts.handle(
-            'list',
-            <String, dynamic>{
-              'source': (args['source'] ?? '').toString(),
-              'query': (args['query'] ?? '').toString(),
-            },
-          );
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '读取产物失败'}');
-          }
-          final List<dynamic> list =
-              (r['artifacts'] as List?) ?? const <dynamic>[];
-          if (list.isEmpty) return ToolResult.ok('本机还没有产物文件。');
-          final StringBuffer buf = StringBuffer(
-            '**产物（${r['total']}）**\n',
-          );
-          for (final dynamic raw in list.take(80)) {
-            if (raw is! Map) continue;
-            buf.writeln('- ${raw['id']}（${raw['kind']}，${raw['size']} B）');
-          }
-          return ToolResult.ok(buf.toString(), data: r);
-        },
-      ),
-      AgentTool(
-        name: 'artifact_read',
-        description: '读取本机产物的 UTF-8 文本（图片/音视频不支持）',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'id': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['id'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await artifacts.handle(
-            'read',
-            <String, dynamic>{'id': (args['id'] ?? '').toString()},
-          );
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '读取失败'}');
-          }
-          return ToolResult.ok('${r['text']}', data: r);
-        },
-      ),
-      AgentTool(
-        name: 'memory_save',
-        description: '把一条事实显式写入长期记忆（凭据类内容会被拒绝）',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'text': <String, dynamic>{'type': 'string'},
-            'source': <String, dynamic>{'type': 'string'},
-            'tags': <String, dynamic>{
-              'type': 'array',
-              'items': <String, dynamic>{'type': 'string'},
-            },
-            'shared': <String, dynamic>{'type': 'boolean'},
-          },
-          'required': <String>['text'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
-            'action': 'save',
-            'text': (args['text'] ?? '').toString(),
-            'source': (args['source'] ?? 'agent').toString(),
-            'tags': args['tags'] is List ? args['tags'] : <dynamic>[],
-            'shared': args['shared'] == true,
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '保存失败'}');
-          }
-          final Map<dynamic, dynamic> fact = r['fact'] as Map;
-          return ToolResult.ok('已记住：${fact['text']}', data: r);
-        },
-      ),
-      AgentTool(
-        name: 'memory_search',
-        description: '按关键字检索长期记忆事实',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'query': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['query'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
-            'action': 'search',
-            'query': (args['query'] ?? '').toString(),
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '检索失败'}');
-          }
-          final List<dynamic> facts =
-              (r['facts'] as List?) ?? const <dynamic>[];
-          if (facts.isEmpty) return ToolResult.ok('没有匹配的长期记忆。');
-          final StringBuffer buf = StringBuffer('**长期记忆**\n');
-          for (final dynamic raw in facts) {
-            if (raw is! Map) continue;
-            buf.writeln(
-              '- `${raw['id']}` ${raw['text']}'
-              '${raw['scope'] == 'shared' ? '（shared）' : ''}',
-            );
-          }
-          return ToolResult.ok(buf.toString(), data: r);
-        },
-      ),
-      AgentTool(
-        name: 'memory_summary',
-        description: '读取某个会话的短期要点摘要',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'session': <String, dynamic>{'type': 'string'},
-          },
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
-            'action': 'summary',
-            'session': (args['session'] ?? 'default').toString(),
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '读取摘要失败'}');
-          }
-          final List<dynamic> points =
-              (r['points'] as List?) ?? const <dynamic>[];
-          if (points.isEmpty) return ToolResult.ok('这个会话还没有要点。');
-          return ToolResult.ok('**会话要点**\n- ${points.join('\n- ')}', data: r);
-        },
-      ),
-      AgentTool(
-        name: 'memory_forget',
-        description: '按 id 或文本删除长期记忆事实（不可恢复）',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'query': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['query'],
-        },
-        execute: (args, _) async {
-          final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
-            'action': 'forget',
-            'query': (args['query'] ?? '').toString(),
-          });
-          if (r['ok'] != true) {
-            return ToolResult.error('${r['error'] ?? '删除失败'}');
-          }
-          return ToolResult.ok('已删除 ${r['deleted']} 条记忆', data: r);
-        },
-      ),
-      AgentTool(
-        name: 'self_test',
-        description: '运行内置真实自检并逐项报告结果',
-        tier: ApprovalTier.read,
-        execute: (args, _) async {
-          final r = await _selfTestAsync();
-          final checks = r['checks'] as Map<String, dynamic>;
-          final buf = StringBuffer(
-            '**内置自检：${r['status'] == 'ok' ? '全部通过' : '存在失败项'}**\n\n',
-          );
-          checks.forEach(
-            (k, v) => buf.writeln('- $k: ${v == true ? "通过" : "失败"}'),
-          );
-          buf.writeln(
-            '\n沙箱 cube：${cube_shell.SandboxedShell.instance.cubeNames.join('、')}',
-          );
-          return ToolResult.ok(buf.toString());
-        },
-      ),
-      AgentTool(
-        name: 'attachment_summary',
-        description: '真实解析随消息附上的附件内容并报告行数、字符数与开头预览',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'text': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['text'],
-        },
-        execute: (args, _) async {
-          return ToolResult.ok(_summarizeAttachments(args['text'].toString()));
-        },
-      ),
-      AgentTool(
-        name: 'current_time',
-        description: '返回设备当前本地时间与 UTC 时间',
-        tier: ApprovalTier.read,
-        execute: (args, _) async {
-          final now = DateTime.now();
-          return ToolResult.ok('本地时间：${now.toLocal()}\nUTC：${now.toUtc()}');
-        },
-      ),
-      AgentTool(
-        name: 'list_models',
-        description: '扫描本地真实已下载的模型文件',
-        tier: ApprovalTier.read,
-        execute: (args, _) async {
-          final files = store.scanFiles(
-            'models',
-            extensions: <String>{'.gguf'},
-          );
-          final downloads = store.scanFiles(
-            'downloads',
-            extensions: <String>{'.gguf', '.bin'},
-          );
-          final buf = StringBuffer();
-          buf.writeln('**本地模型（真实文件扫描）**');
-          if (files.isEmpty) {
-            buf.writeln('模型目录：暂无 .gguf 文件');
-          } else {
-            for (final f in files) {
-              buf.writeln('- ${f['name']} · ${_humanSize(f['size'] as int)}');
-            }
-          }
-          final pending = downloads.length;
-          buf.writeln('下载目录：$pending 个文件');
-          return ToolResult.ok(buf.toString());
-        },
-      ),
-      AgentTool(
-        name: 'model3d_generate',
-        description:
-            '按用户描述生成 3D 模型并真实导出到沙箱 models3d/。'
-            '当前支持 cube（立方体）与 deer（品牌低模鹿），可导出 obj/stl；'
-            '生成后会同时更新 3D 建模页当前模型。',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'kind': <String, dynamic>{
-              'type': 'string',
-              'enum': <String>['cube', 'deer'],
-            },
-            'scale': <String, dynamic>{'type': 'number'},
-            'format': <String, dynamic>{
-              'type': 'string',
-              'enum': <String>['obj', 'stl'],
-            },
-            'name': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['kind'],
-        },
-        execute: (args, _) async {
-          try {
-            final String kind = (args['kind'] ?? 'cube').toString();
-            final double scale = double.tryParse('${args['scale'] ?? 1}') ?? 1;
-            final String format = (args['format'] ?? 'stl').toString();
-            final Map<String, dynamic> generated = await _model3dPrimitive(
-              <String, dynamic>{'kind': kind, 'scale': scale},
-            );
-            if (generated['ok'] != true) {
-              return ToolResult.error(
-                (generated['error'] ?? '模型生成失败').toString(),
-              );
-            }
-            final Map<String, dynamic> exported = await _model3dExport(
-              <String, dynamic>{
-                'format': format,
-                'name': (args['name'] ?? 'ai-$kind').toString(),
-              },
-            );
-            if (exported['ok'] != true) {
-              return ToolResult.error(
-                (exported['error'] ?? '模型导出失败').toString(),
-              );
-            }
-            return ToolResult.ok(
-              '已生成 $kind 模型并导出 ${exported['format']}：'
-              '${exported['path']}（${exported['bytes']} 字节）。'
-              '可在「3D 建模」页查看/继续导出。',
-              data: exported,
-            );
-          } on Object catch (e) {
-            return ToolResult.error('3D 生成失败：$e');
-          }
-        },
-      ),
-      AgentTool(
-        name: 'remember',
-        description: '把一段文本真实写入本地记忆（重启可恢复）',
-        tier: ApprovalTier.write,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'text': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['text'],
-        },
-        execute: (args, _) async {
-          final text = args['text'].toString().trim();
-          if (text.isEmpty) return ToolResult.error('记忆内容为空');
-          final id = await store.insert('turns', <String, dynamic>{
-            'session_id': 'memory',
-            'role': 'memory',
-            'text': text,
-            'ts': _now(),
-          });
-          return ToolResult.ok('已写入本地记忆（记录 #$id）：\n> $text');
-        },
-      ),
-      AgentTool(
-        name: 'recall',
-        description: '检索本地记忆中真实存在的相关记录',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'query': <String, dynamic>{'type': 'string'},
-          },
-        },
-        execute: (args, _) async {
-          final q = (args['query'] ?? '').toString();
-          final turns = await store.readRecords('turns');
-          final hits = _retrieve(q, turns);
-          if (hits.isEmpty) {
-            return ToolResult.ok(
-              '本地记忆中没有与「${q.isEmpty ? '最近记录' : q}」'
-              '相关的内容。',
-            );
-          }
-          final buf = StringBuffer('**检索到 ${hits.length} 条相关记忆**\n\n');
-          for (final h in hits.take(8)) {
-            buf.writeln('- ${_preview(h)}');
-          }
-          return ToolResult.ok(buf.toString());
-        },
-      ),
-      AgentTool(
-        name: 'web_search',
-        description:
-            '联网搜索真实网页（DuckDuckGo HTML 优先，失败时回退中文维基百科），'
-            '返回真实标题、链接与摘要；无结果时如实返回空，绝不编造来源',
-        tier: ApprovalTier.read,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'query': <String, dynamic>{
-              'type': 'string',
-              'description': '搜索关键词',
-            },
-            'limit': <String, dynamic>{
-              'type': 'integer',
-              'minimum': 1,
-              'maximum': 20,
-              'description': '返回条数，默认 8',
-            },
-          },
-          'required': <String>['query'],
-        },
-        execute: (args, _) async {
-          final String query = (args['query'] ?? '').toString().trim();
-          if (query.isEmpty) return ToolResult.error('搜索关键词为空');
-          final Object? rawLimit = args['limit'];
-          final int limit = rawLimit is num
-              ? rawLimit.toInt()
-              : (int.tryParse(rawLimit?.toString() ?? '') ?? 8);
-          final Map<String, dynamic> r = await webSearch.search(
-            query,
-            limit: limit,
-          );
-          if (r['ok'] != true) {
-            return ToolResult.error((r['error'] ?? '联网搜索失败').toString());
-          }
-          final List<dynamic> results =
-              (r['results'] as List<dynamic>?) ?? const <dynamic>[];
-          if (results.isEmpty) {
-            return ToolResult.ok(
-              '未搜索到「$query」的真实结果（来源：${r['provider']}）。',
-              data: r,
-            );
-          }
-          final StringBuffer buf = StringBuffer(
-            '**联网搜索「$query」**（provider=${r['provider']}'
-            '${r['degraded'] == true ? '，已降级' : ''}）\n',
-          );
-          if ((r['note'] ?? '').toString().isNotEmpty) {
-            buf.writeln('说明：${r['note']}\n');
-          }
-          for (int i = 0; i < results.length; i++) {
-            final Object? item = results[i];
-            if (item is! Map) continue;
-            buf.writeln('${i + 1}. [${item['title']}](${item['url']})');
-            final String snippet = (item['snippet'] ?? '').toString();
-            if (snippet.isNotEmpty) buf.writeln('   $snippet');
-          }
-          return ToolResult.ok(buf.toString().trim(), data: r);
-        },
-      ),
-      AgentTool(
-        name: 'sandbox_eval',
-        description: '在受限 Isolate 沙箱中求值表达式（cube 能力契约 + REFUSE）',
-        tier: ApprovalTier.exec,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            'expression': <String, dynamic>{'type': 'string'},
-          },
-          'required': <String>['expression'],
-        },
-        execute: (args, _) async {
-          await cube_shell.SandboxedShell.instance.ensureLoaded();
-          final r = await cube_shell.SandboxedShell.instance.exec(
-            'eval_expression',
-            <String, dynamic>{'expression': args['expression'].toString()},
-          );
-          return r.ok
-              ? ToolResult.ok(
-                  r.stdout.trim().isEmpty ? '(无输出)' : r.stdout.trim(),
-                )
-              : ToolResult.error(r.error ?? '沙箱执行失败');
-        },
-      ),
-      AgentTool(
-        name: 'run_sandbox_tests',
-        description: '运行内置沙箱真实测试套件',
-        tier: ApprovalTier.exec,
-        execute: (args, _) async {
-          await cube_shell.SandboxedShell.instance.ensureLoaded();
-          final r = await cube_shell.SandboxedShell.instance.exec('run_test');
-          return r.ok
-              ? ToolResult.ok(
-                  r.stdout.trim().isEmpty ? '测试通过' : r.stdout.trim(),
-                )
-              : ToolResult.error(r.error ?? '沙箱执行失败');
-        },
-      ),
       AgentTool(
         name: 'shell',
         description:
@@ -5101,17 +3823,6 @@ class EmbeddedBackend implements QqShellRunner {
     return v.toString();
   }
 
-  String _humanSize(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    if (bytes < 1024 * 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-    }
-    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
-  }
-
-  // ---- code_task：真实沙箱 ----
-
   Future<Map<String, dynamic>> _codeTask(Map<String, dynamic> p) async {
     final action = _action(p, 'query');
     await cube_shell.SandboxedShell.instance.ensureLoaded();
@@ -5159,10 +3870,11 @@ class EmbeddedBackend implements QqShellRunner {
     if (action == 'model3d_export') return _model3dExport(p);
     if (action == 'model3d_primitive') return _model3dPrimitive(p);
     if (cube == null) return _err('未知 code_task 动作：$action');
-    final r = await cube_shell.SandboxedShell.instance.exec(cube, <String, dynamic>{
-      if (p['expression'] != null) 'expression': p['expression'].toString(),
-      if (p['code'] != null) 'expression': p['code'].toString(),
-    });
+    final r = await cube_shell.SandboxedShell.instance
+        .exec(cube, <String, dynamic>{
+          if (p['expression'] != null) 'expression': p['expression'].toString(),
+          if (p['code'] != null) 'expression': p['code'].toString(),
+        });
     _emit('sandbox_result', r.toJson());
     return <String, dynamic>{
       'ok': r.ok,
@@ -5365,8 +4077,10 @@ class EmbeddedBackend implements QqShellRunner {
           // 环境不可用：落到内置解释器（与 _realShellExec 返回 null 同款；
           // 不调转换、不以 local/provider 记审计，审计 provider 记 'builtin'）。
         } else {
-          final Map<String, dynamic> viaLocal =
-              _providerExecToLegacy(viaRegistry, cwd: cwd);
+          final Map<String, dynamic> viaLocal = _providerExecToLegacy(
+            viaRegistry,
+            cwd: cwd,
+          );
           _auditShellExec(
             raw: raw,
             cwd: cwd,
@@ -6022,15 +4736,17 @@ class EmbeddedBackend implements QqShellRunner {
       out = File('${dir.path}/$safe.ply');
       await out.writeAsBytes(mesh.toPlyBinary(name: safe), flush: true);
     } else {
-      return _err('不支持的导出格式：$format（支持 obj / stl / stl_ascii / ply / ply_binary）');
+      return _err(
+        '不支持的导出格式：$format（支持 obj / stl / stl_ascii / ply / ply_binary）',
+      );
     }
     return _ok(<String, dynamic>{
       'format': format,
       'ext': format == 'stl_ascii'
           ? 'stl'
           : format == 'ply_binary'
-              ? 'ply'
-              : format,
+          ? 'ply'
+          : format,
       'path': out.path,
       'bytes': out.lengthSync(),
       'name': safe,
@@ -6307,10 +5023,10 @@ class EmbeddedBackend implements QqShellRunner {
       // out 尾部多一个 printf 分隔换行）。newCwd 的 root 相对化仍在本处。
       final ({String out, String newCwd, int exitCode}) parsed =
           SandboxProvider.parseCwdTracking(
-        stdoutAll,
-        marker,
-        fallbackExitCode: exitCode,
-      );
+            stdoutAll,
+            marker,
+            fallbackExitCode: exitCode,
+          );
       out = parsed.out;
       exitCode = parsed.exitCode;
       final String pwd = parsed.newCwd;
@@ -6339,12 +5055,12 @@ class EmbeddedBackend implements QqShellRunner {
   /// round20：委托 `SandboxProvider.pickHostShell`（行为不变；与 Local
   /// 后端共用同一选择逻辑，`startDaemon` 的 shell 选择随之统一）。
   String? _pickShell() => SandboxProvider.pickHostShell(
-        isWindows: Platform.isWindows,
-        isAndroid: Platform.isAndroid,
-        bashExists: File('/bin/bash').existsSync(),
-        shExists: File('/bin/sh').existsSync(),
-        systemShExists: File('/system/bin/sh').existsSync(),
-      );
+    isWindows: Platform.isWindows,
+    isAndroid: Platform.isAndroid,
+    bashExists: File('/bin/bash').existsSync(),
+    shExists: File('/bin/sh').existsSync(),
+    systemShExists: File('/system/bin/sh').existsSync(),
+  );
 
   final Map<String, _ManagedProc> _qqProcs = <String, _ManagedProc>{};
 
@@ -6558,16 +5274,20 @@ class EmbeddedBackend implements QqShellRunner {
     // Integrations 里的 MCP 服务同样真实注册进 AgentLoop；凭据由
     // IntegrationRegistry 从系统安全存储读取，工具名用 int.<集成>.<工具>。
     try {
-      final Map<String, dynamic> reg =
-          await integrations.handle('list', <String, dynamic>{});
+      final Map<String, dynamic> reg = await integrations.handle(
+        'list',
+        <String, dynamic>{},
+      );
       for (final dynamic raw
           in (reg['integrations'] as List?) ?? const <dynamic>[]) {
         if (raw is! Map) continue;
         if ('${raw['kind']}' != 'mcp' || raw['enabled'] != true) continue;
         final String id = '${raw['id']}';
         final String name = '${raw['name']}';
-        final Map<String, dynamic> toolsRes =
-            await integrations.handle('tools', <String, dynamic>{'id': id});
+        final Map<String, dynamic> toolsRes = await integrations.handle(
+          'tools',
+          <String, dynamic>{'id': id},
+        );
         if (toolsRes['ok'] != true) {
           failed.add(<String, dynamic>{
             'name': name,
@@ -7785,12 +6505,15 @@ class EmbeddedBackend implements QqShellRunner {
           final String rel = f.path == root
               ? ''
               : (f.path.startsWith('$root/')
-                  ? f.path.substring(root.length + 1)
-                  : f.path.replaceFirst(RegExp(r'^/+'), ''));
-          final String guestPath =
-              rel.isEmpty ? '/workspace' : '/workspace/$rel';
+                    ? f.path.substring(root.length + 1)
+                    : f.path.replaceFirst(RegExp(r'^/+'), ''));
+          final String guestPath = rel.isEmpty
+              ? '/workspace'
+              : '/workspace/$rel';
           final Map<String, dynamic> w = await sandboxWrite(
-              guestPath, (args['content'] ?? '').toString());
+            guestPath,
+            (args['content'] ?? '').toString(),
+          );
           if (w['ok'] != true) return _err('${w['error']}');
           data = <String, dynamic>{'path': f.path, 'written': f.lengthSync()};
         case 'mkdir':
@@ -8074,7 +6797,9 @@ class EmbeddedBackend implements QqShellRunner {
   /// shell 与 workspace.* 工具不在 run() 层过策略（它们在 execute 内
   /// 自己过策略并消费凭据），这里不会收到它们的回调。
   Future<bool> _requestToolApproval(
-      String tool, Map<String, dynamic> args) async {
+    String tool,
+    Map<String, dynamic> args,
+  ) async {
     String argsText;
     try {
       argsText = jsonEncode(args);
@@ -8084,8 +6809,9 @@ class EmbeddedBackend implements QqShellRunner {
     if (argsText.length > 160) argsText = argsText.substring(0, 160);
     final String grantKey = 'tool|$tool|$argsText';
     if (await _consumeGrant(grantKey)) return true;
-    final String preview =
-        argsText.length > 80 ? '${argsText.substring(0, 80)}…' : argsText;
+    final String preview = argsText.length > 80
+        ? '${argsText.substring(0, 80)}…'
+        : argsText;
     final int id = await store.insert('approvals', <String, dynamic>{
       'action': '执行工具: $tool $preview',
       'status': 'pending',
@@ -8107,12 +6833,14 @@ class EmbeddedBackend implements QqShellRunner {
   /// 的结构——grantKey 用表达式前 160 字符；批准后重试同一表达式直接放行，
   /// 未批准则建审批单并返回 false。
   Future<bool> _requestCubeApproval(String cube, String expression) async {
-    final String truncated =
-        expression.length > 160 ? expression.substring(0, 160) : expression;
+    final String truncated = expression.length > 160
+        ? expression.substring(0, 160)
+        : expression;
     final String grantKey = 'cube|$truncated';
     if (await _consumeGrant(grantKey)) return true;
-    final String preview =
-        expression.length > 80 ? expression.substring(0, 80) : expression;
+    final String preview = expression.length > 80
+        ? expression.substring(0, 80)
+        : expression;
     final int id = await store.insert('approvals', <String, dynamic>{
       'action': '执行表达式: $cube $preview',
       'status': 'pending',
@@ -9449,12 +8177,11 @@ class _RoutineSchedulerAdapter implements RoutineScheduler {
     required List<String> crons,
     String? modelId,
     String timezone = 'local',
-  }) =>
-      _routines.create(
-        name: name,
-        prompt: prompt,
-        crons: crons,
-        modelId: modelId,
-        timezone: timezone,
-      );
+  }) => _routines.create(
+    name: name,
+    prompt: prompt,
+    crons: crons,
+    modelId: modelId,
+    timezone: timezone,
+  );
 }
