@@ -2195,3 +2195,205 @@ round30 建真源的目的，本轮第一次兑现。不动：`agent_manager.dar
 4. 其余约 30 个被删工具（`page_*`、`routine_*`、`computer_*` 等）未恢复，
    留给后轮决定；命令面板方向键导航缺口、`im/audit.py` 落差、
    memory_layers 13/1 已知缺陷、round25/26 遗留原样延续。
+
+## 32. Round36：恢复 A 档 24 个被删工具（F-01 补完）+ Forma3D 路径守卫（F-05 修复）+ memory_layers 空文档契约
+
+### 32.1 设计依据与审计结论
+
+- 基线（HEAD `d42ef5c2`，2026-12-06 23:13）：round35 恢复了无模型
+  AgentLoop 路由与 10 个核心工具，但 20e2911c 删掉的 40 个工具注册中
+  仍有 29 个缺失，路由过去大半是死路（`/routines`、`/pages`、
+  `/computer`、`/integrations`、`/calls` 等域的模型工具全无）。
+  切片报告（`run_2026-12-07_0500_slice_r36.md` §1.1）逐项核对：
+  29 个工具的执行体除 1 个辅助函数外全部在位（9 个服务文件与种子树
+  逐字节相同），但其中 5 个被 5 处远程测试断言锁定，不能无条件恢复。
+- 本轮恢复 A 档 24 个（逐字取自种子树 `tangram-agent-75bfb82b` 的
+  `_registerTools`，种子行号见 §32.2 表），并逐字恢复唯一缺失的
+  执行体 `_resolveComputerBot`（种子 3702–3758，57 行）。B 档 5 个
+  不恢复，原因与请 cosmo 改断言的请求见 §32.4。
+
+### 32.2 改动
+
+只改 3 个文件：`frontend/lib/harness/embedded_backend.dart`
+（8815→9702 行，+887 净行）与
+`frontend/lib/harness/memory_store.dart`（536→542 行，+6 净行）
+及本文档一节：
+
+1. `_resolveComputerBot`（种子 3702–3758，57 行 + 空行 1 行，
+   逐字复制）：浏览器工具未显式指定 bot 时，调
+   `computer.handle('list')` 取首台电脑 → `handle('bots')` →
+   无 bot 则 `handle('add_bot', name: '助手')` 真实创建。它调用的
+   3 个动作在新树全在；新树位置 `:4127`（原有文档注释之上，
+   round35 删函数时留下了注释）。
+2. `_registerTools` 在 `sandbox_eval` 之后、`shell` 之前按种子顺序
+   插回 A 档 24 个工具（820 行，逐字取自种子树，新树 `:4442`–
+   `:5261`），Tier 分布 read 11 / write 12 / exec 1：
+
+   | 工具 | 种子行 | Tier | 执行体（既有服务，未新写逻辑） |
+   |---|---|---|---|
+   | page_list | 3798–3828 | read | pages.list |
+   | page_publish | 3829–3872 | write | pages.create/save |
+   | routine_create | 3916–3967 | write | _routine create |
+   | routine_run | 3968–3993 | write | _routine run |
+   | routine_history | 3994–4033 | read | _routine history |
+   | computer_files | 4070–4104 | read | computer.handle files |
+   | computer_write | 4105–4134 | write | computer.handle write |
+   | browser_open | 4135–4177 | read | _resolveComputerBot + navigate |
+   | browser_snapshot | 4178–4209 | read | _resolveComputerBot + snapshot |
+   | browser_act | 4210–4252 | write | _resolveComputerBot + act |
+   | computer_checkpoint | 4253–4282 | write | computer.handle checkpoint |
+   | computer_restore | 4283–4308 | write | computer.handle restore |
+   | integration_tools | 4338–4373 | read | integrations.handle tools |
+   | integration_call | 4374–4407 | write | integrations.handle call |
+   | integration_test | 4408–4432 | write | integrations.handle test |
+   | integration_add | 4433–4473 | write | integrations.handle add |
+   | search_all | 4531–4574 | read | search.handle query |
+   | artifact_list | 4575–4609 | read | artifacts.handle list |
+   | artifact_read | 4610–4631 | read | artifacts.handle read |
+   | memory_search | 4664–4696 | read | _memoryControl search |
+   | memory_summary | 4697–4720 | read | _memoryControl summary |
+   | memory_forget | 4721–4742 | write | _memoryControl forget |
+   | model3d_generate | 4813–4870 | write | _model3dPrimitive/_model3dExport |
+   | run_sandbox_tests | 5006–5019 | exec | SandboxedShell.exec('run_test') |
+
+   恢复后 `_registerTools` 内共 35 个工具（10 已恢复 + 24 本轮 +
+   `shell`）；`capability_negotiation`（`:1760`）返回
+   `'tools': tools.names`，即全部 35 名。
+3. write/exec tier 的 13 个工具（A 档 write 12 + exec 1）走既有
+   `ApprovalGate` 默认 Ask，不新增审批语义（与 round35 恢复的
+   `remember` write tier 同款处理）。`integration_add` 的参数含
+   `token`——那是模型在运行时由用户提供的集成凭据，执行体原样
+   透传给既有 `IntegrationRegistry.handle('add', …)`，走其既有
+   存储路径；本轮不改存储逻辑、不存入任何密钥（见 §32.5）。
+4. Forma3D transform 路径守卫（F-05 修复，`:2397`–`:2410`，净 +9
+   行）：旧守卫 `src.path.startsWith(root.absolute.path)` 未加分隔
+   符，`/tmp/f3d-evil/victim.obj` 可前缀命中 `/tmp/f3d`，基线已实测
+   绕过并在越界目录写出产物；且 `File.absolute` 不归一化 `..`。
+   改为"规范化 + 分隔符"两步：exists → `resolveSymbolicLinksSync()`
+   规范化（折叠 `..`、解符号链接）→ `canonical == rootPath ||
+   canonical.startsWith('$rootPath${Platform.pathSeparator}')`。
+   仓库内同款先例见本文件 `_realShellExec` 的 `resolve()`（
+   `joined.startsWith('$root/') || joined == root`）。`forma3d.mjs`
+   不动（其 `:651` 自查是空洞的恒真式，`outDir` 即 `src.parent`，
+   改它修不了根因）。
+5. memory_layers 空文档契约（`memory_store.dart` `_load()`，
+   `:217`–`:228`，+6/-1 行）：文件不存在时走既有 `_save()` 链写
+   一份空文档，复用 `_saveNow` 的原子写 + 0600 权限逻辑。被拒的
+   保存仍不落任何秘密内容，但"用过 store 就有文件"的文件契约
+   成立，外部直接读 `memory_layers.json` 不再抛
+   `PathNotFoundException`。不改测试文件（测试是本地-only，改了
+   也进不了补丁；且修测试是掩盖，修源码才是修缺陷）。
+6. 未新增任何操作页面 / 路由；未动 `im/audit.py`、Pages #1、
+   `SubAgentRecord`、`TgaKernelPage` / `TgaSuperAgentPage`；
+   S2/S3（工作区默认、命令面板方向键）未动，见 §32.6。
+
+### 32.3 验证结果（全部在 -impl 副本里实测）
+
+- 新 Dart VM 断言脚本
+  `~/workspace/tangram-agent-work/check_restore_tools_round36.dart`
+  （不进补丁）：修复前（基线树）**39 passed / 67 failed，rc=1**；
+  修复后（-impl 树）**106 passed / 0 failed，rc=0**。断言含：24
+  个工具名逐一注册、35 个工具总数、Tier 分布 read 19 / write 13 /
+  exec 3；每个执行体符号在位（控制域动作逐项核对）；24 个工具块
+  与 `_resolveComputerBot` 与种子逐字一致；caps 含 24 新名且不含
+  B 档 5 名；5 处远程锁定断言原文仍在；Forma3D 守卫真实文件系统
+  用例 7 个（根内合法放行、`/tmp/f3d-evil` 越界拒绝、两处 `..`
+  绕过拒绝、不存在文件拒绝、根内符号链接出逃拒绝、根内符号链接
+  指向根内文件放行）；memory_layers 真实测试子进程实跑 14/0。
+- pytest 全套：**282 passed / 6 skipped**（288 collected），rc=0。
+- `flutter analyze` 全量：**No issues found!（0 issues）**。
+- conformance 本地版 **53/0**、远程版 **30/0**，rc=0。
+- VM 全量 sweep **31/31 rc=0**（OVERALL fail=0）。
+- round31 检查脚本 **47/0**；round32 检查脚本更新 §5.21 后
+  **38/0**（更新前 37/1，唯一失败即 §5.21；见 §32.7）。
+- 既有 Dart 测试：agent_manager **7/7**、approval_gate **7/7**、
+  pages_approval **6/6**、skill_recorder **16/16**、
+  memory_layers_round10 **14/0**（基线 13/1 rc=255，本轮修复
+  生效）；round35 检查脚本 **84/0**。
+- forma3d.mjs 与基线树逐字节相同（sha256
+  `ab2a64169aa870874c71bd9ee21bc7e48429ec77300ed18ce044afec1d7e15ac`）；
+  node 直跑正常路径仍能产出：generate 立方体 8 顶点 / 12 三角面、
+  水密、四视角自检通过；transform scale=2 后体积 32.768 =
+  4.096 × 2³，产出 obj/stl/json + 4 张预览图。
+- 补丁：`~/workspace/tangram-agent-work/round36_sourceonly_d42ef5c2.patch`
+  （3 个源码/文档文件，零测试文件），以 `d42ef5c2` 为 pre-image
+  生成；验证方法见 §32.7。
+
+### 32.4 B 档 5 个工具未恢复——原因与请 cosmo 改断言的请求
+
+`capability_negotiation` 返回全部已注册工具名。以下 5 处远程测试
+（cosmo 的，种子树里没有这些断言）断言对应名字**不在**
+`caps['tools']` 里，测试标题均为"模型只保留 shell 工具"；恢复
+B 档会让这 5 个远程测试变红，违反"测试全部通过后才推"，故本轮
+不恢复。改法极小，各 1 行——把 `isNot(contains('…'))` 改为
+`contains('…')`；测试文件按规则绝不能由我方推送，请 cosmo 改：
+
+| 工具 | 远程测试文件:行 | 改法（1 行） |
+|---|---|---|
+| `routine_list` | `frontend/test/routine_backend_test.dart:73` | `expect(tools, isNot(contains('routine_list')))` → `expect(tools, contains('routine_list'))` |
+| `computer_list` | `frontend/test/team_computer_test.dart:472` | `expect(tools, isNot(contains('computer_list')))` → `expect(tools, contains('computer_list'))` |
+| `integration_list` | `frontend/test/integration_registry_test.dart:439` | `expect(tools, isNot(contains('integration_list')))` → `expect(tools, contains('integration_list'))` |
+| `call_history` | `frontend/test/call_store_test.dart:208` | `expect(tools, isNot(contains('call_history')))` → `expect(tools, contains('call_history'))` |
+| `memory_save` | `frontend/test/memory_integration_test.dart:62` | `expect(tools, isNot(contains('memory_save')))` → `expect(tools, contains('memory_save'))` |
+
+B 档缺失的功能代价有限：5 个域的其余工具仍可恢复，且各域的控制域
+dispatch（`dispatch('routine'/'computer'/'integration'/'call'/
+'memory', …)`）本就可用；缺的主要是模型侧的"列出"入口（可发现性
+缺口，不是能力缺口）。其中 `memory_save` 与 round35 已恢复的
+`remember` 功能重叠（都走 `_memoryControl` save），缺它影响最小。
+cosmo 改掉 5 处断言后，下一轮即可恢复 B 档 5 个（逐字取自种子树
+对应行：routine_list 3873–3915、computer_list 4034–4069、
+integration_list 4309–4337、call_history 4474–4530、
+memory_save 4632–4663）。
+
+### 32.5 integration_add token 说明
+
+`integration_add` 的 `token` 参数是模型在运行时由用户提供的集成
+凭据（例如用户让模型接入一个需鉴权的 MCP / OpenAPI 服务时随指令
+给出的 token），执行体只是把它随 `name` / `kind` / `url` 一并传给
+既有 `IntegrationRegistry.handle('add', …)`，由注册表既有存储路径
+落盘（描述文字亦写明"凭据进安全存储"）。本轮没有改动任何存储逻辑，
+没有存入、没有复用任何密钥；聊天里发过的密钥不许存、不许用——本轮
+未用、未存任何密钥。
+
+### 32.6 诚实边界
+
+1. 未编译、未真机运行（同往轮）；`flutter test` 未跑（llamadart
+   arm64 原生库与 x64 宿主不匹配，历史环境问题；本轮抽查
+   `forma3d_test.dart` 仍为 rc=254 `dart:ui` 不可用，
+   `deer_pet_test.dart` 经 `flutter test` 仍为 rc=1 同一
+   llamadart 报错）。cosmo 新增的 8 个 Dart 测试本机跑不起来，
+   其执行未被验证（仅代码对照 + analyze 0 issues）。
+2. 工具的端到端执行未在本机直接跑到（`embedded_backend.dart`
+   import Flutter，纯 Dart VM 无法加载本体）：行为由注册表断言 +
+   执行体符号核对 + 守卫真实文件系统用例 + analyze 0 issues +
+   代码对照覆盖；`web_search` / `integration_call` 等工具不做联网
+   实测（执行体为种子树原文 + 既有服务）。
+3. B 档 5 个工具未恢复（见 §32.4）；5 处锁定断言靠读码判定
+   （已在 -impl 树逐行核对原文仍在，行号与 §32.4 表一致）。
+4. 恢复的工具块是种子树原文（dart format 3.14.0 会重排其中若干长
+   行，与 round35 同款格式漂移）；为保"逐字取自种子树"可验证，本
+   轮不做全文件 `dart format`，新增的 S5 守卫行与 memory_store
+   改动行本身是 format-clean 的。基线 `memory_store.dart` 本身
+   亦非 format-clean（既有漂移）。
+5. S2 工作区默认改回沙箱、S3 命令面板方向键、SubAgentRecord 字段
+   对齐、im/audit.py、Pages #1、round26 PLY 用例同步均未动（原因
+   见切片报告 §1.2/§1.3/§1.6/§1.8/§1.9）。
+
+### 32.7 补丁与 round32 §5.21 同步
+
+- 补丁生成：`~/workspace/tangram-agent-work/gen_patch_round36.py`
+  （仿 round35 做法），以远程 `d42ef5c2` 的 blob 为 pre-image 在
+  /tmp scratch 仓库里重建原始树、叠加 -impl 改动、产出源码-only
+  补丁；验证：`git apply --check --index` 通过、应用后文件与
+  -impl 工作树逐字节一致、blob SHA 一致；补丁只含 3 个文件、零
+  测试文件。
+- post-image blob：`embedded_backend.dart`
+  `0dd4a1f40d9d8dff95f96841926cdccabdafc33f`；
+  `memory_store.dart`
+  `a41cc619f700614d72506cf9124d1ab71e9479a0`。
+- round32 检查脚本 §5.21 同步更新（只改本地脚本
+  `check_round32_secret_escalation_r36impl.dart`，不进补丁）：
+  `embedded_backend.dart` 移出 untouched 清单，改为"其余 4 文件
+  与远程 blob 一致 + `embedded_backend.dart` 与本轮 post-image
+  blob 一致"；改后重跑 **38/0**（r36 原件对基线树仍为 38/0）。

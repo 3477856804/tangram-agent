@@ -2394,10 +2394,19 @@ class EmbeddedBackend implements QqShellRunner {
     if (action == 'transform') {
       final String source = (p['source'] ?? '').toString();
       final File src = File(source).absolute;
-      if (!src.path.startsWith(root.absolute.path)) {
+      if (!await src.exists()) return _err('源 OBJ 不存在：$source');
+      // F-05（round36）：先 exists 再规范化（折叠 `..`、解符号链接），再用
+      // 「分隔符前缀」比对。裸 startsWith 可被 /tmp/f3d-evil 这类越界前缀
+      // 绕过，File.absolute 又不归一化 `..`；仓库内同款先例见本文件
+      // _realShellExec 的 resolve()（`joined.startsWith('$root/')`）。
+      final String canonical = src.resolveSymbolicLinksSync();
+      final String rootPath = Directory(root.absolute.path).existsSync()
+          ? Directory(root.absolute.path).resolveSymbolicLinksSync()
+          : root.absolute.path;
+      if (canonical != rootPath &&
+          !canonical.startsWith('$rootPath${Platform.pathSeparator}')) {
         return _err('source 必须位于 Forma3D 产物目录内');
       }
-      if (!await src.exists()) return _err('源 OBJ 不存在：$source');
       final String outDir = src.parent.path;
       final Map<String, dynamic> r = await Forma3DService.call(
         <String, dynamic>{
@@ -4115,6 +4124,64 @@ class EmbeddedBackend implements QqShellRunner {
 
   /// 浏览器工具未显式指定智能体时：优先用给定电脑上的第一个智能体，
   /// 没有则真实创建一个名为「助手」的智能体（工作区与 profile 都会落盘）。
+  Future<Map<String, dynamic>> _resolveComputerBot(
+    String botId,
+    String computerId,
+  ) async {
+    if (botId.isNotEmpty) {
+      return <String, dynamic>{'ok': true, 'bot_id': botId};
+    }
+    final Map<String, dynamic> list =
+        await computer.handle('list', <String, dynamic>{});
+    if (list['ok'] != true) {
+      return <String, dynamic>{'ok': false, 'error': '读取 Team Computer 失败'};
+    }
+    final List<dynamic> comps =
+        (list['computers'] as List?) ?? const <dynamic>[];
+    if (comps.isEmpty) {
+      return <String, dynamic>{'ok': false, 'error': '本机没有 Team Computer'};
+    }
+    Map<dynamic, dynamic>? target;
+    for (final dynamic raw in comps) {
+      if (raw is! Map) continue;
+      if (computerId.isNotEmpty && '${raw['id']}' == computerId) {
+        target = raw;
+        break;
+      }
+    }
+    target ??= comps.first as Map;
+    final String cid = '${target['id']}';
+    final Map<String, dynamic> bots = await computer.handle(
+      'bots',
+      <String, dynamic>{'computer_id': cid},
+    );
+    final List<dynamic> existing =
+        (bots['bots'] as List?) ?? const <dynamic>[];
+    if (existing.isNotEmpty && existing.first is Map) {
+      return <String, dynamic>{
+        'ok': true,
+        'bot_id': '${(existing.first as Map)['id']}',
+        'computer_id': cid,
+      };
+    }
+    final Map<String, dynamic> created = await computer.handle(
+      'add_bot',
+      <String, dynamic>{'computer_id': cid, 'name': '助手'},
+    );
+    if (created['ok'] != true) {
+      return <String, dynamic>{
+        'ok': false,
+        'error': '${created['error'] ?? '创建默认智能体失败'}',
+      };
+    }
+    final Map<dynamic, dynamic> bot = created['bot'] as Map;
+    return <String, dynamic>{
+      'ok': true,
+      'bot_id': '${bot['id']}',
+      'computer_id': cid,
+    };
+  }
+
   void _registerTools() {
     tools.registerAll(<AgentTool>[
       AgentTool(
@@ -4367,6 +4434,826 @@ class EmbeddedBackend implements QqShellRunner {
           return r.ok
               ? ToolResult.ok(
                   r.stdout.trim().isEmpty ? '(无输出)' : r.stdout.trim(),
+                )
+              : ToolResult.error(r.error ?? '沙箱执行失败');
+        },
+      ),
+      AgentTool(
+        name: 'page_list',
+        description: '列出本机 Agent Pages（可版本化的看板 / 文档）',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'query': <String, dynamic>{'type': 'string'},
+          },
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await pages.list(
+            query: (args['query'] ?? '').toString(),
+          );
+          final List<dynamic> items = r['pages'] is List
+              ? r['pages'] as List
+              : <dynamic>[];
+          if (items.isEmpty) return ToolResult.ok('本机还没有 Page。');
+          final StringBuffer buf = StringBuffer(
+            '**本机 Pages（${items.length}）**\n',
+          );
+          for (final dynamic raw in items) {
+            if (raw is! Map) continue;
+            buf.writeln(
+              '- `${raw['id']}` ${raw['title']}（v${raw['current_version']}'
+              '${raw['pinned'] == true ? '，置顶' : ''}）',
+            );
+          }
+          return ToolResult.ok(buf.toString());
+        },
+      ),
+      AgentTool(
+        name: 'page_publish',
+        description: '创建或更新一个 Page；每次更新追加新版本，HTML 上限 2MB',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'title': <String, dynamic>{'type': 'string'},
+            'html': <String, dynamic>{'type': 'string'},
+            'page_id': <String, dynamic>{
+              'type': 'string',
+              'description': '留空则新建；填写已有 id 则追加版本',
+            },
+          },
+          'required': <String>['title', 'html'],
+        },
+        execute: (args, _) async {
+          final String id = (args['page_id'] ?? '').toString().trim();
+          final Map<String, dynamic> r = id.isEmpty
+              ? await pages.create(
+                  title: (args['title'] ?? '').toString(),
+                  html: (args['html'] ?? '').toString(),
+                  botId: 'agent',
+                )
+              : await pages.save(
+                  id,
+                  (args['html'] ?? '').toString(),
+                  title: (args['title'] ?? '').toString().trim().isEmpty
+                      ? null
+                      : (args['title'] ?? '').toString(),
+                );
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '保存 Page 失败'}');
+          }
+          final Map<String, dynamic> page = Map<String, dynamic>.from(
+            r['page'] as Map,
+          );
+          return ToolResult.ok(
+            '已保存 Page「${page['title']}」v${page['current_version']}\n'
+            'tga://pages/${page['id']}',
+            data: page,
+          );
+        },
+      ),
+      AgentTool(
+        name: 'routine_create',
+        description: '创建定时 Routine（cron + 时区），到点自动执行提示词',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'name': <String, dynamic>{'type': 'string'},
+            'prompt': <String, dynamic>{'type': 'string'},
+            'crons': <String, dynamic>{
+              'type': 'array',
+              'items': <String, dynamic>{'type': 'string'},
+              'description': '5 段 cron，如 "30 9 * * 1-5"；一次性用 @once + once_at',
+            },
+            'timezone': <String, dynamic>{
+              'type': 'string',
+              'description': 'local / UTC / Asia/Shanghai / UTC+8',
+            },
+            'once_at': <String, dynamic>{
+              'type': 'string',
+              'description': 'ISO 时间；仅 @once 使用',
+            },
+            'active': <String, dynamic>{'type': 'boolean'},
+          },
+          'required': <String>['name', 'prompt', 'crons'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await _routine(<String, dynamic>{
+            'action': 'create',
+            'name': (args['name'] ?? '').toString(),
+            'prompt': (args['prompt'] ?? '').toString(),
+            'crons': args['crons'] is List ? args['crons'] : <dynamic>[],
+            'timezone': (args['timezone'] ?? 'local').toString(),
+            'once_at': args['once_at'],
+            'active': args['active'] != false,
+          });
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '创建 Routine 失败'}');
+          }
+          final Map<dynamic, dynamic> routine = r['routine'] as Map;
+          return ToolResult.ok(
+            '已创建 Routine「${routine['name']}」\n'
+            '时间表：${formatCrons(
+              (routine['crons'] as List? ?? const <dynamic>[])
+                  .map((dynamic e) => e.toString())
+                  .toList(),
+            )}\n'
+            '时区：${routine['timezone']}',
+            data: Map<String, dynamic>.from(routine),
+          );
+        },
+      ),
+      AgentTool(
+        name: 'routine_run',
+        description: '立即执行一条 Routine 并返回真实结果',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'id': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['id'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await _routine(<String, dynamic>{
+            'action': 'run',
+            'id': (args['id'] ?? '').toString(),
+          });
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '执行 Routine 失败'}');
+          }
+          final String result = (r['result'] ?? '').toString().trim();
+          return ToolResult.ok(
+            result.isEmpty ? 'Routine 已执行（后端未返回文本）' : result,
+            data: Map<String, dynamic>.from(r),
+          );
+        },
+      ),
+      AgentTool(
+        name: 'routine_history',
+        description: '查看一条 Routine 的最近运行记录',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'id': <String, dynamic>{'type': 'string'},
+            'limit': <String, dynamic>{'type': 'integer'},
+          },
+          'required': <String>['id'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await _routine(<String, dynamic>{
+            'action': 'history',
+            'id': (args['id'] ?? '').toString(),
+            'limit': args['limit'] ?? 10,
+          });
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '读取运行历史失败'}');
+          }
+          final List<dynamic> runs =
+              (r['runs'] as List?) ?? const <dynamic>[];
+          if (runs.isEmpty) return ToolResult.ok('这条 Routine 还没有运行记录。');
+          final StringBuffer buf = StringBuffer('**最近运行**\n');
+          for (final dynamic raw in runs) {
+            if (raw is! Map) continue;
+            final String errText = (raw['error'] ?? '').toString();
+            final String duration =
+                (raw['duration_label'] ?? '').toString();
+            buf.writeln(
+              '- ${formatRunAt(DateTime.parse('${raw['created_at']}'))} '
+              '${raw['status']}'
+              '${duration.isEmpty ? '' : '（$duration）'}'
+              '${errText.isEmpty ? '' : '：$errText'}',
+            );
+          }
+          return ToolResult.ok(buf.toString());
+        },
+      ),
+      AgentTool(
+        name: 'computer_files',
+        description: '列出 Team Computer 工作区文件（可限定智能体目录）',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'computer_id': <String, dynamic>{'type': 'string'},
+            'bot_id': <String, dynamic>{'type': 'string'},
+            'path': <String, dynamic>{'type': 'string'},
+          },
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await computer.handle(
+            'files',
+            <String, dynamic>{
+              'computer_id': (args['computer_id'] ?? '').toString(),
+              'bot_id': (args['bot_id'] ?? '').toString(),
+              'path': (args['path'] ?? '').toString(),
+            },
+          );
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '读取文件失败'}');
+          }
+          final List<dynamic> files =
+              (r['files'] as List?) ?? const <dynamic>[];
+          if (files.isEmpty) return ToolResult.ok('工作区里还没有文件。');
+          final StringBuffer buf = StringBuffer('**工作区文件**\n');
+          for (final dynamic raw in files.take(100)) {
+            if (raw is! Map) continue;
+            buf.writeln('- ${raw['path']}（${raw['size']} B）');
+          }
+          return ToolResult.ok(buf.toString());
+        },
+      ),
+      AgentTool(
+        name: 'computer_write',
+        description: '把文本写入 Team Computer 工作区（限制在电脑目录内）',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'path': <String, dynamic>{'type': 'string'},
+            'text': <String, dynamic>{'type': 'string'},
+            'computer_id': <String, dynamic>{'type': 'string'},
+            'bot_id': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['path', 'text'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await computer.handle(
+            'write',
+            <String, dynamic>{
+              'computer_id': (args['computer_id'] ?? '').toString(),
+              'bot_id': (args['bot_id'] ?? '').toString(),
+              'path': (args['path'] ?? '').toString(),
+              'text': (args['text'] ?? '').toString(),
+            },
+          );
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '写入失败'}');
+          }
+          return ToolResult.ok('已写入 ${r['path']}', data: r);
+        },
+      ),
+      AgentTool(
+        name: 'browser_open',
+        description:
+            '用 HTTP 模式打开网页并返回可操作快照（不执行 JavaScript，'
+            '仅 http/https）',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'url': <String, dynamic>{'type': 'string'},
+            'bot_id': <String, dynamic>{'type': 'string'},
+            'computer_id': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['url'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> bot = await _resolveComputerBot(
+            (args['bot_id'] ?? '').toString(),
+            (args['computer_id'] ?? '').toString(),
+          );
+          if (bot['ok'] != true) {
+            return ToolResult.error('${bot['error'] ?? '没有可用智能体'}');
+          }
+          final Map<String, dynamic> r = await computer.handle(
+            'navigate',
+            <String, dynamic>{
+              'bot_id': bot['bot_id'],
+              'url': (args['url'] ?? '').toString(),
+            },
+          );
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '打开失败'}');
+          }
+          return ToolResult.ok(
+            '${r['display'] ?? ''}\n\n（HTTP 模式，不执行 JavaScript）',
+            data: <String, dynamic>{
+              ...r,
+              'bot_id': bot['bot_id'],
+              'computer_id': bot['computer_id'],
+            },
+          );
+        },
+      ),
+      AgentTool(
+        name: 'browser_snapshot',
+        description: '读取当前网页快照（链接 ref / 表单字段 ref）',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'bot_id': <String, dynamic>{'type': 'string'},
+            'computer_id': <String, dynamic>{'type': 'string'},
+          },
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> bot = await _resolveComputerBot(
+            (args['bot_id'] ?? '').toString(),
+            (args['computer_id'] ?? '').toString(),
+          );
+          if (bot['ok'] != true) {
+            return ToolResult.error('${bot['error'] ?? '没有可用智能体'}');
+          }
+          final Map<String, dynamic> r = await computer.handle(
+            'snapshot',
+            <String, dynamic>{'bot_id': bot['bot_id']},
+          );
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '读取快照失败'}');
+          }
+          if (r['snapshot'] == null) {
+            return ToolResult.ok('该智能体还没有打开网页。');
+          }
+          return ToolResult.ok('${r['display'] ?? ''}');
+        },
+      ),
+      AgentTool(
+        name: 'browser_act',
+        description:
+            '操作网页：click/fill/submit/back/forward/reload；ref 来自快照',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'action': <String, dynamic>{'type': 'string'},
+            'ref': <String, dynamic>{'type': 'string'},
+            'value': <String, dynamic>{'type': 'string'},
+            'bot_id': <String, dynamic>{'type': 'string'},
+            'computer_id': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['action'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> bot = await _resolveComputerBot(
+            (args['bot_id'] ?? '').toString(),
+            (args['computer_id'] ?? '').toString(),
+          );
+          if (bot['ok'] != true) {
+            return ToolResult.error('${bot['error'] ?? '没有可用智能体'}');
+          }
+          final Map<String, dynamic> r = await computer.handle(
+            'act',
+            <String, dynamic>{
+              'bot_id': bot['bot_id'],
+              'action': (args['action'] ?? '').toString(),
+              'ref': (args['ref'] ?? '').toString(),
+              'value': (args['value'] ?? '').toString(),
+            },
+          );
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '页面操作失败'}');
+          }
+          final String display = (r['display'] ?? '').toString();
+          return ToolResult.ok(
+            display.isEmpty ? '操作已执行' : display,
+            data: r,
+          );
+        },
+      ),
+      AgentTool(
+        name: 'computer_checkpoint',
+        description: '为 Team Computer 创建真实工作区检查点（目录副本 + SHA256 清单）',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'computer_id': <String, dynamic>{'type': 'string'},
+            'note': <String, dynamic>{'type': 'string'},
+          },
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await computer.handle(
+            'checkpoint',
+            <String, dynamic>{
+              'computer_id': (args['computer_id'] ?? '').toString(),
+              'note': (args['note'] ?? '').toString(),
+            },
+          );
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '创建检查点失败'}');
+          }
+          final Map<dynamic, dynamic> cp = r['checkpoint'] as Map;
+          return ToolResult.ok(
+            '已创建检查点 ${cp['rev']}（${cp['entries']} 个文件，'
+            '${cp['total_bytes']} 字节）',
+            data: Map<String, dynamic>.from(cp),
+          );
+        },
+      ),
+      AgentTool(
+        name: 'computer_restore',
+        description: '恢复 Team Computer 检查点（恢复前自动备份当前工作区）',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'computer_id': <String, dynamic>{'type': 'string'},
+            'rev': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['rev'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await computer.handle(
+            'restore',
+            <String, dynamic>{
+              'computer_id': (args['computer_id'] ?? '').toString(),
+              'rev': (args['rev'] ?? '').toString(),
+            },
+          );
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '恢复检查点失败'}');
+          }
+          return ToolResult.ok('${r['note'] ?? '已恢复检查点'}');
+        },
+      ),
+      AgentTool(
+        name: 'integration_tools',
+        description: '读取某个集成的工具 / 操作列表（refresh=true 时真实重连刷新）',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'id': <String, dynamic>{'type': 'string'},
+            'refresh': <String, dynamic>{'type': 'boolean'},
+          },
+          'required': <String>['id'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r =
+              await integrations.handle('tools', <String, dynamic>{
+            'id': (args['id'] ?? '').toString(),
+            'refresh': args['refresh'] == true,
+          });
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '读取工具失败'}');
+          }
+          final List<dynamic> tools =
+              (r['tools'] as List?) ?? const <dynamic>[];
+          if (tools.isEmpty) return ToolResult.ok('该集成没有可用工具。');
+          final StringBuffer buf = StringBuffer('**工具**\n');
+          for (final dynamic raw in tools) {
+            if (raw is! Map) continue;
+            buf.writeln('- `${raw['name']}` ${raw['description'] ?? ''}');
+            final dynamic schema = raw['input_schema'];
+            if (schema is Map && schema['properties'] is Map) {
+              buf.writeln('  参数：${(schema['properties'] as Map).keys.join('、')}');
+            }
+          }
+          return ToolResult.ok(buf.toString());
+        },
+      ),
+      AgentTool(
+        name: 'integration_call',
+        description: '调用集成工具：MCP tools/call、OpenAPI 操作或 GraphQL 查询',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'id': <String, dynamic>{'type': 'string'},
+            'tool': <String, dynamic>{'type': 'string'},
+            'arguments': <String, dynamic>{
+              'type': 'object',
+              'description': '工具参数；GraphQL 可用 query / variables',
+            },
+          },
+          'required': <String>['id'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r =
+              await integrations.handle('call', <String, dynamic>{
+            'id': (args['id'] ?? '').toString(),
+            'tool': (args['tool'] ?? '').toString(),
+            'arguments': args['arguments'] is Map
+                ? args['arguments']
+                : <String, dynamic>{},
+          });
+          if (r['ok'] != true) {
+            return ToolResult.error(
+              '${r['error'] ?? '调用失败'}${'${r['text'] ?? ''}'.isEmpty ? '' : '\n${r['text']}'}',
+            );
+          }
+          final String text = '${r['text'] ?? ''}'.trim();
+          return ToolResult.ok(text.isEmpty ? '调用成功（无文本返回）' : text, data: r);
+        },
+      ),
+      AgentTool(
+        name: 'integration_test',
+        description: '真实重连并刷新某个集成的工具列表',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'id': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['id'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r =
+              await integrations.handle('test', <String, dynamic>{
+            'id': (args['id'] ?? '').toString(),
+          });
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '连接失败'}');
+          }
+          return ToolResult.ok(
+            '连接成功，${(r['tools'] as List?)?.length ?? 0} 个工具'
+            '${'${r['note'] ?? ''}'.isEmpty ? '' : '；${r['note']}'}',
+          );
+        },
+      ),
+      AgentTool(
+        name: 'integration_add',
+        description: '接入一个 HTTP MCP / OpenAPI / GraphQL 服务（凭据进安全存储）',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'name': <String, dynamic>{'type': 'string'},
+            'kind': <String, dynamic>{'type': 'string'},
+            'url': <String, dynamic>{'type': 'string'},
+            'auth_type': <String, dynamic>{'type': 'string'},
+            'token': <String, dynamic>{'type': 'string'},
+            'header_name': <String, dynamic>{'type': 'string'},
+            'query_name': <String, dynamic>{'type': 'string'},
+            'spec_url': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['name', 'kind', 'url'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r =
+              await integrations.handle('add', <String, dynamic>{
+            'name': (args['name'] ?? '').toString(),
+            'kind': (args['kind'] ?? '').toString(),
+            'url': (args['url'] ?? '').toString(),
+            'auth_type': (args['auth_type'] ?? 'none').toString(),
+            'token': (args['token'] ?? '').toString(),
+            'header_name': (args['header_name'] ?? 'X-API-Key').toString(),
+            'query_name': (args['query_name'] ?? 'api_key').toString(),
+            'spec_url': (args['spec_url'] ?? '').toString(),
+          });
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '接入失败'}');
+          }
+          final Map<dynamic, dynamic> item = r['integration'] as Map;
+          return ToolResult.ok(
+            '已接入「${item['name']}」'
+            '${r['tested'] == true ? '，连接成功' : '，但连接测试失败：${r['error'] ?? ''}'}',
+            data: Map<String, dynamic>.from(item),
+          );
+        },
+      ),
+      AgentTool(
+        name: 'search_all',
+        description:
+            '在本机真实数据里搜索对话、页面、知识库、通话、Routine、工作流与集成',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'query': <String, dynamic>{'type': 'string'},
+            'limit': <String, dynamic>{'type': 'integer'},
+            'types': <String, dynamic>{
+              'type': 'array',
+              'items': <String, dynamic>{'type': 'string'},
+            },
+          },
+          'required': <String>['query'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await search.handle(
+            'query',
+            <String, dynamic>{
+              'query': (args['query'] ?? '').toString(),
+              'limit': args['limit'] ?? 30,
+              'types': args['types'] is List ? args['types'] : <dynamic>[],
+            },
+          );
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '搜索失败'}');
+          }
+          final List<dynamic> results =
+              (r['results'] as List?) ?? const <dynamic>[];
+          if (results.isEmpty) {
+            return ToolResult.ok('没有找到与「${r['query']}」匹配的本机内容。');
+          }
+          final StringBuffer buf = StringBuffer(
+            '**搜索「${r['query']}」：${r['total']} 条**\n',
+          );
+          for (final dynamic raw in results) {
+            if (raw is! Map) continue;
+            buf.writeln('- [${raw['type']}] ${raw['title']}：${raw['snippet']}');
+          }
+          return ToolResult.ok(buf.toString(), data: r);
+        },
+      ),
+      AgentTool(
+        name: 'artifact_list',
+        description: '列出本机真实产物（工作区 / Pages 版本 / Team Computer 文件）',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'source': <String, dynamic>{'type': 'string'},
+            'query': <String, dynamic>{'type': 'string'},
+          },
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await artifacts.handle(
+            'list',
+            <String, dynamic>{
+              'source': (args['source'] ?? '').toString(),
+              'query': (args['query'] ?? '').toString(),
+            },
+          );
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '读取产物失败'}');
+          }
+          final List<dynamic> list =
+              (r['artifacts'] as List?) ?? const <dynamic>[];
+          if (list.isEmpty) return ToolResult.ok('本机还没有产物文件。');
+          final StringBuffer buf = StringBuffer(
+            '**产物（${r['total']}）**\n',
+          );
+          for (final dynamic raw in list.take(80)) {
+            if (raw is! Map) continue;
+            buf.writeln('- ${raw['id']}（${raw['kind']}，${raw['size']} B）');
+          }
+          return ToolResult.ok(buf.toString(), data: r);
+        },
+      ),
+      AgentTool(
+        name: 'artifact_read',
+        description: '读取本机产物的 UTF-8 文本（图片/音视频不支持）',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'id': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['id'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await artifacts.handle(
+            'read',
+            <String, dynamic>{'id': (args['id'] ?? '').toString()},
+          );
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '读取失败'}');
+          }
+          return ToolResult.ok('${r['text']}', data: r);
+        },
+      ),
+      AgentTool(
+        name: 'memory_search',
+        description: '按关键字检索长期记忆事实',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'query': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['query'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
+            'action': 'search',
+            'query': (args['query'] ?? '').toString(),
+          });
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '检索失败'}');
+          }
+          final List<dynamic> facts =
+              (r['facts'] as List?) ?? const <dynamic>[];
+          if (facts.isEmpty) return ToolResult.ok('没有匹配的长期记忆。');
+          final StringBuffer buf = StringBuffer('**长期记忆**\n');
+          for (final dynamic raw in facts) {
+            if (raw is! Map) continue;
+            buf.writeln(
+              '- `${raw['id']}` ${raw['text']}'
+              '${raw['scope'] == 'shared' ? '（shared）' : ''}',
+            );
+          }
+          return ToolResult.ok(buf.toString(), data: r);
+        },
+      ),
+      AgentTool(
+        name: 'memory_summary',
+        description: '读取某个会话的短期要点摘要',
+        tier: ApprovalTier.read,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'session': <String, dynamic>{'type': 'string'},
+          },
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
+            'action': 'summary',
+            'session': (args['session'] ?? 'default').toString(),
+          });
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '读取摘要失败'}');
+          }
+          final List<dynamic> points =
+              (r['points'] as List?) ?? const <dynamic>[];
+          if (points.isEmpty) return ToolResult.ok('这个会话还没有要点。');
+          return ToolResult.ok('**会话要点**\n- ${points.join('\n- ')}', data: r);
+        },
+      ),
+      AgentTool(
+        name: 'memory_forget',
+        description: '按 id 或文本删除长期记忆事实（不可恢复）',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'query': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['query'],
+        },
+        execute: (args, _) async {
+          final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
+            'action': 'forget',
+            'query': (args['query'] ?? '').toString(),
+          });
+          if (r['ok'] != true) {
+            return ToolResult.error('${r['error'] ?? '删除失败'}');
+          }
+          return ToolResult.ok('已删除 ${r['deleted']} 条记忆', data: r);
+        },
+      ),
+      AgentTool(
+        name: 'model3d_generate',
+        description:
+            '按用户描述生成 3D 模型并真实导出到沙箱 models3d/。'
+            '当前支持 cube（立方体）与 deer（品牌低模鹿），可导出 obj/stl；'
+            '生成后会同时更新 3D 建模页当前模型。',
+        tier: ApprovalTier.write,
+        parameters: <String, dynamic>{
+          'type': 'object',
+          'properties': <String, dynamic>{
+            'kind': <String, dynamic>{
+              'type': 'string',
+              'enum': <String>['cube', 'deer'],
+            },
+            'scale': <String, dynamic>{'type': 'number'},
+            'format': <String, dynamic>{
+              'type': 'string',
+              'enum': <String>['obj', 'stl'],
+            },
+            'name': <String, dynamic>{'type': 'string'},
+          },
+          'required': <String>['kind'],
+        },
+        execute: (args, _) async {
+          try {
+            final String kind = (args['kind'] ?? 'cube').toString();
+            final double scale = double.tryParse('${args['scale'] ?? 1}') ?? 1;
+            final String format = (args['format'] ?? 'stl').toString();
+            final Map<String, dynamic> generated = await _model3dPrimitive(
+              <String, dynamic>{'kind': kind, 'scale': scale},
+            );
+            if (generated['ok'] != true) {
+              return ToolResult.error(
+                (generated['error'] ?? '模型生成失败').toString(),
+              );
+            }
+            final Map<String, dynamic> exported = await _model3dExport(
+              <String, dynamic>{
+                'format': format,
+                'name': (args['name'] ?? 'ai-$kind').toString(),
+              },
+            );
+            if (exported['ok'] != true) {
+              return ToolResult.error(
+                (exported['error'] ?? '模型导出失败').toString(),
+              );
+            }
+            return ToolResult.ok(
+              '已生成 $kind 模型并导出 ${exported['format']}：'
+              '${exported['path']}（${exported['bytes']} 字节）。'
+              '可在「3D 建模」页查看/继续导出。',
+              data: exported,
+            );
+          } on Object catch (e) {
+            return ToolResult.error('3D 生成失败：$e');
+          }
+        },
+      ),
+      AgentTool(
+        name: 'run_sandbox_tests',
+        description: '运行内置沙箱真实测试套件',
+        tier: ApprovalTier.exec,
+        execute: (args, _) async {
+          await cube_shell.SandboxedShell.instance.ensureLoaded();
+          final r = await cube_shell.SandboxedShell.instance.exec('run_test');
+          return r.ok
+              ? ToolResult.ok(
+                  r.stdout.trim().isEmpty ? '测试通过' : r.stdout.trim(),
                 )
               : ToolResult.error(r.error ?? '沙箱执行失败');
         },

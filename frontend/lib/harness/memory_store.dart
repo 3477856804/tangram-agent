@@ -219,7 +219,13 @@ class MemoryStore {
     _loaded = true;
     final File file = _dataFile;
     try {
-      if (!await file.exists()) return;
+      if (!await file.exists()) {
+        // round36：用过 store 就有文件（空文档契约）。被拒的保存仍不落
+        // 任何秘密内容，但外部直接读文件不再抛 PathNotFoundException。
+        // 走既有 _save() 链，复用 _saveNow 的原子写 + 0600 权限逻辑。
+        await _save();
+        return;
+      }
       final Object? decoded = jsonDecode(await file.readAsString());
       if (decoded is! Map) return;
       final Map<String, dynamic> raw =
