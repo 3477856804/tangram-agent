@@ -60,7 +60,7 @@ jobs:
           AH="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BT=$(ls -d "$AH"/build-tools/*/ | sort -V | tail -1)
           "$BT"apksigner verify --verbose --print-certs "$APK" | tee /tmp/sig.txt
-          grep -qF "v1 scheme (JAR signing): true" /tmp/sig.txt
+          # AGP 9 + minSdk>=24 不产出 v1 签名，只强制 v2+v3（对齐 build-all.yml）
           grep -qF "v2 scheme (APK Signature Scheme v2): true" /tmp/sig.txt
           grep -qF "v3 scheme (APK Signature Scheme v3): true" /tmp/sig.txt
           "$BT"zipalign -c -v 4 "$APK"

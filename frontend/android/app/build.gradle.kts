@@ -162,9 +162,8 @@ configure<ApplicationExtension> {
                 storePassword = ksStorePassword
                 keyAlias = ksKeyAlias
                 keyPassword = ksKeyPassword
-                // v1(META-INF 签名文件) + v2 + v3 全开：部分 ROM/安装器只认
-                // META-INF 里的 v1 签名文件，缺失就报「安装包没有签名文件」。
-                enableV1Signing = true
+                // v2 + v3 全开：AGP 9 + minSdk>=24 不产出 v1(JAR) 签名，
+                // v1 在 API 24+ 无意义且弱，CI 校验同步只强制 v2+v3。
                 enableV2Signing = true
                 enableV3Signing = true
             }
