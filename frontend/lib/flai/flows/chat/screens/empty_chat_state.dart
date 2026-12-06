@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../../../../design/dsh_motion.dart';
 import '../../../../design/dsh_tokens.dart';
-import '../../../../design/dsh_widgets.dart';
 import '../../../../ui/i18n/tga_strings.dart';
 import '../chat_experience_config.dart';
 
@@ -61,99 +60,74 @@ class FlaiEmptyChatState extends StatelessWidget {
     final String title = context.t(_greetKey());
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: DshSpace.x16),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: MediaQuery.sizeOf(context).height * 0.42,
-        ),
-        child: Column(
-          // 豆包首页：问候语从上部开始，而不是整块垂直居中。
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: <Widget>[
-            SizedBox(height: MediaQuery.sizeOf(context).height * 0.10),
-            DshFadeSlideIn(
-              duration: DshMotion.entrance,
-              offsetY: 8,
-              child: TangramGlyph(size: 30, color: c.labelPrimary),
+      padding: const EdgeInsets.fromLTRB(
+        DshSpace.x24,
+        DshSpace.x8,
+        DshSpace.x24,
+        DshSpace.x16,
+      ),
+      child: Column(
+        // Muse 式：大标题左对齐，头像/名字留在顶栏，正文从左上角起排。
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          DshFadeSlideIn(
+            duration: DshMotion.entrance,
+            offsetY: 8,
+            child: Text(
+              title,
+              style: DshType.display34.copyWith(color: c.labelPrimary),
             ),
-            const SizedBox(height: DshSpace.x16),
+          ),
+          if (config.resolvedGreetingSubtitle.isNotEmpty)
             DshFadeSlideIn(
               delay: const Duration(milliseconds: 70),
               duration: DshMotion.normal,
               offsetY: 8,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: DshSpace.x16),
+                padding: const EdgeInsets.only(top: DshSpace.x8),
                 child: Text(
-                  title,
-                  style: DshType.s14m.copyWith(
-                    fontSize: 26,
-                    height: 34 / 26,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    color: c.labelPrimary,
+                  config.resolvedGreetingSubtitle,
+                  style: DshType.body15.copyWith(
+                    color: c.labelSecondary,
+                    height: 1.45,
                   ),
-                  textAlign: TextAlign.center,
                 ),
               ),
             ),
-            if (config.resolvedGreetingSubtitle.isNotEmpty)
-              DshFadeSlideIn(
-                delay: const Duration(milliseconds: 130),
-                duration: DshMotion.normal,
-                offsetY: 8,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    DshSpace.x24,
-                    DshSpace.x8,
-                    DshSpace.x24,
-                    0,
-                  ),
-                  child: Text(
-                    config.resolvedGreetingSubtitle,
-                    style: DshType.xs13.copyWith(
-                      fontSize: 13,
-                      color: c.labelSecondary,
-                      height: 1.5,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-            if (onSuggestion != null) ...<Widget>[
-              const SizedBox(height: DshSpace.x20),
-              Text(
-                '试试这样问',
-                style: DshType.xxxs11m.copyWith(color: c.labelTertiary),
-              ),
-              const SizedBox(height: DshSpace.x8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: DshSpace.x16),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: DshSpace.x8,
-                  runSpacing: DshSpace.x8,
-                  children: _quickPrompts
-                      .asMap()
-                      .entries
-                      .map(
-                        (MapEntry<int, _QuickPrompt> e) => DshFadeSlideIn(
-                          delay: Duration(milliseconds: 180 + e.key * 55),
-                          duration: DshMotion.normal,
-                          offsetY: 10,
-                          child: _QuickPromptChip(
-                            prompt: e.value,
-                            onTap: () => onSuggestion!(e.value.label),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                ),
-              ),
-            ],
+          if (onSuggestion != null) ...<Widget>[
             const SizedBox(height: DshSpace.x24),
-            if (footer != null) footer!,
+            Text(
+              '试试这样问',
+              style: DshType.xxs12m.copyWith(
+                color: c.labelTertiary,
+                letterSpacing: 0.2,
+              ),
+            ),
+            const SizedBox(height: DshSpace.x12),
+            Wrap(
+              alignment: WrapAlignment.start,
+              spacing: DshSpace.x8,
+              runSpacing: DshSpace.x8,
+              children: _quickPrompts
+                  .asMap()
+                  .entries
+                  .map(
+                    (MapEntry<int, _QuickPrompt> e) => DshFadeSlideIn(
+                      delay: Duration(milliseconds: 120 + e.key * 45),
+                      duration: DshMotion.normal,
+                      offsetY: 8,
+                      child: _QuickPromptChip(
+                        prompt: e.value,
+                        onTap: () => onSuggestion!(e.value.label),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
           ],
-        ),
+          const SizedBox(height: DshSpace.x24),
+          if (footer != null) footer!,
+        ],
       ),
     );
   }
@@ -175,9 +149,11 @@ class _QuickPromptChip extends StatelessWidget {
         color: Colors.transparent,
         child: Ink(
           decoration: BoxDecoration(
-            color: c.inputMajor,
+            color: c.bgLayer3,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: c.borderL3, width: 0.8),
+            border: c.isDark
+                ? null
+                : Border.all(color: c.borderL2, width: 0.8),
           ),
           child: InkWell(
             onTap: () {
@@ -189,18 +165,19 @@ class _QuickPromptChip extends StatelessWidget {
             highlightColor: c.hover,
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: DshSpace.x10,
-                vertical: DshSpace.x6,
+                horizontal: DshSpace.x12,
+                vertical: 9,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Icon(prompt.icon, size: 14, color: c.labelSecondary),
+                  Icon(prompt.icon, size: 15, color: c.labelSecondary),
                   const SizedBox(width: DshSpace.x6),
                   Text(
                     prompt.label,
                     style: DshType.xxs12.copyWith(
-                      fontSize: 12.5,
+                      fontSize: 13,
+                      height: 18 / 13,
                       color: c.labelPrimary,
                     ),
                   ),

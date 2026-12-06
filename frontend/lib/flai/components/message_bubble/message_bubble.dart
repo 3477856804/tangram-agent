@@ -101,13 +101,13 @@ class _ChatLayout extends StatelessWidget {
         alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width * 0.82,
+            maxWidth: MediaQuery.of(context).size.width * 0.80,
           ),
           child: Padding(
             padding: EdgeInsets.only(
-              left: isUser ? theme.spacing.xl : theme.spacing.md,
+              left: isUser ? theme.spacing.xl : theme.spacing.xl,
               right: isUser ? theme.spacing.md : theme.spacing.xl,
-              bottom: theme.spacing.sm,
+              bottom: theme.spacing.xs + 2,
             ),
             child: Column(
               crossAxisAlignment: isUser
@@ -140,14 +140,14 @@ class _ChatLayout extends StatelessWidget {
                     padding: isUser
                         ? const EdgeInsets.symmetric(
                             horizontal: 14,
-                            vertical: 10,
+                            vertical: 9,
                           )
                         : EdgeInsets.zero,
                     decoration: BoxDecoration(
                       color: isUser
                           ? theme.colors.userBubble
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(DshR.xl),
+                      borderRadius: BorderRadius.circular(20),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

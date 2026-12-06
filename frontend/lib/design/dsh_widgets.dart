@@ -495,11 +495,8 @@ class DshSendButton extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: <Color>[c.business, c.business.withValues(alpha: 0.88)],
-            ),
+            // 品牌渐变直接取自 Muse APK 启动图标，避免发送键与主色脱节。
+            gradient: DshBrand.gradient,
             shape: BoxShape.circle,
             boxShadow: on
                 ? dshLayeredShadow(c, blur: 12, lift: 2, alpha: 0.10)

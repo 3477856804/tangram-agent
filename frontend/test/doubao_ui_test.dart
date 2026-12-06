@@ -21,12 +21,13 @@ void main() {
         ),
       ),
     );
-    for (final String label in <String>['对话', '模型库', '知识库', '工作流', '页面']) {
-      expect(find.text(label), findsOneWidget);
+    // Muse 基准导航为图标主导，文字只作为无障碍标签。
+    for (final String label in <String>['对话', '动态', '灵感', '目标', '资料库']) {
+      expect(find.bySemanticsLabel(label), findsOneWidget);
     }
-    await tester.tap(find.text('知识库'));
-    await tester.tap(find.text('页面'));
-    expect(taps, <String>['sidebar.knowledge', 'sidebar.pages']);
+    await tester.tap(find.byKey(const ValueKey<String>('bottom-nav-sidebar.schedule')));
+    await tester.tap(find.byKey(const ValueKey<String>('bottom-nav-sidebar.artifacts')));
+    expect(taps, <String>['sidebar.schedule', 'sidebar.artifacts']);
   });
 
   testWidgets('背景层不再渲染任何壁纸图片', (WidgetTester tester) async {

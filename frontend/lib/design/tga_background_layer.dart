@@ -16,25 +16,10 @@ class TgaBackgroundLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<BackgroundStore>(
       builder: (BuildContext context, BackgroundStore store, Widget? child) {
+        // Muse 基准：画布是纯色（浅色纯白 / 深色纯黑），
+        // 不再叠径向渐变，避免把黑底抬成蓝灰、与参考截图产生色差。
         final DshPalette c = DshPalette.of(context);
-        if (!store.enabled) return ColoredBox(color: c.bgBase);
-        // 深色：近黑蓝；浅色：雾白蓝。差异很小，仍是「纯色感」。
-        final Color base = c.isDark
-            ? const Color(0xFF0D1117)
-            : const Color(0xFFF1F4F8);
-        final Color lift = c.isDark
-            ? const Color(0xFF17202E)
-            : const Color(0xFFE3E9F2);
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(-0.55, -0.75),
-              radius: 1.35,
-              colors: <Color>[lift, base],
-              stops: const <double>[0.0, 0.72],
-            ),
-          ),
-        );
+        return ColoredBox(color: c.bgBase);
       },
     );
   }

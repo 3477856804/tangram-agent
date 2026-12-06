@@ -288,13 +288,13 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
     final List<ConversationItem> recents = _filtered(widget.recents);
 
     return Drawer(
-      // rakazo 移动端抽屉：屏幕宽 - 48，最大 316；桌面仍保持紧凑。
-      width: (MediaQuery.sizeOf(context).width - 48).clamp(260.0, 316.0).toDouble(),
+      // Muse 式抽屉：屏幕宽 - 56，最大 340；留出右侧对话内容的可见边缘。
+      width: (MediaQuery.sizeOf(context).width - 56).clamp(272.0, 340.0).toDouble(),
       backgroundColor: c.sidebar,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.horizontal(right: Radius.circular(DshR.xl)),
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(DshR.panel)),
       ),
       child: SafeArea(
         child: Column(
@@ -716,10 +716,10 @@ class _DrawerButton extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
           child: Container(
-            height: 40,
+            height: 44,
             decoration: BoxDecoration(
               color: ink,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(14),
             ),
             alignment: Alignment.center,
             child: Row(
@@ -759,7 +759,7 @@ class _NavRow extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
           child: Container(
-            height: 38,
+            height: 42,
             margin: const EdgeInsets.symmetric(horizontal: DshSpace.x6),
             padding: const EdgeInsets.symmetric(horizontal: DshSpace.x10),
             child: Row(

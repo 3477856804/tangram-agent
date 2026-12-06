@@ -11,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../design/dsh_motion.dart';
 import '../../../../design/dsh_tokens.dart';
 import '../../../../design/dsh_widgets.dart';
-import '../../../../design/tga_glass.dart';
 import '../../../../services/model_registry.dart';
 import '../../../../services/persona_store.dart';
 import '../../../../services/audio_transcribe_service.dart';
@@ -466,67 +465,47 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       },
       child: Transform.translate(
         offset: const Offset(0, DshComposerSpec.translateY),
-        // 液态玻璃输入卡：背景图经高斯模糊后透出，真实复刻
-        // CSS `backdrop-filter: blur(...) saturate(...)` 的观感。
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(DshComposerSpec.radius),
-          child: BackdropFilter(
-            filter: TgaGlass.glassFilter(18),
-            child: AnimatedContainer(
-              duration: DshMotion.reduced(context)
-                  ? Duration.zero
-                  : DshMotion.fast,
-              curve: DshMotion.standard,
-              decoration: BoxDecoration(
-                // 降低填充不透明度，让模糊后的背景纹理透出（玻璃质感）。
-                color: c.isDark
-                    ? c.inputMajor.withValues(alpha: 0.52)
-                    : c.inputMajor.withValues(alpha: 0.58),
-                borderRadius: BorderRadius.circular(DshComposerSpec.radius),
-                // 聚焦时描边点亮、投影略抬升，明确告诉用户「现在在输入」。
-                border: Border.all(
-                  color: _focused
-                      ? c.business.withValues(alpha: 0.45)
-                      : c.borderL2,
-                  width: _focused ? 1.2 : DshComposerSpec.borderWidth,
-                ),
-                boxShadow: dshLayeredShadow(
-                  c,
-                  blur: DshComposerSpec.shadowBlur,
-                  lift: DshComposerSpec.shadowLift,
-                  alpha: _focused
-                      ? DshComposerSpec.shadowAlpha * 1.6
-                      : DshComposerSpec.shadowAlpha,
-                ),
-              ),
-              padding: const EdgeInsets.fromLTRB(
-                DshSpace.x12,
-                DshSpace.x10,
-                DshSpace.x12,
-                DshSpace.x10,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (_pendingAttachments.isNotEmpty)
-                    _AttachmentPreviewRow(
-                      attachments: _pendingAttachments,
-                      onRemove: (int index) {
-                        setState(() => _pendingAttachments.removeAt(index));
-                      },
-                    ),
-                  if (_audioNotice != null) _buildAudioNotice(c),
-                  if ((widget.isRecording && !_holdVoiceActive) ||
-                      widget.isTranscribing)
-                    _buildRecordingRow(c)
-                  else ...<Widget>[
-                    _buildEditorRow(c),
-                    const SizedBox(height: DshSpace.x10),
-                    _buildFeatureRow(c),
-                  ],
-                ],
-              ),
+        // Muse 式输入胶囊：纯色表面 + 大圆角 + 一道发丝描边，不再叠玻璃模糊。
+        child: AnimatedContainer(
+          duration: DshMotion.reduced(context) ? Duration.zero : DshMotion.fast,
+          curve: DshMotion.standard,
+          decoration: BoxDecoration(
+            color: c.isDark ? c.bgLayer1 : c.bgBase,
+            borderRadius: BorderRadius.circular(DshComposerSpec.radius),
+            border: Border.all(
+              color: _focused ? c.brandPrimary : c.borderL3,
+              width: _focused ? 1.2 : 0.8,
             ),
+            boxShadow: c.isDark
+                ? const <BoxShadow>[]
+                : dshLayeredShadow(
+                    c,
+                    blur: 20,
+                    lift: 4,
+                    alpha: _focused ? 0.12 : 0.08,
+                  ),
+          ),
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 3),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (_pendingAttachments.isNotEmpty)
+                _AttachmentPreviewRow(
+                  attachments: _pendingAttachments,
+                  onRemove: (int index) {
+                    setState(() => _pendingAttachments.removeAt(index));
+                  },
+                ),
+              if (_audioNotice != null) _buildAudioNotice(c),
+              if ((widget.isRecording && !_holdVoiceActive) ||
+                  widget.isTranscribing)
+                _buildRecordingRow(c)
+              else ...<Widget>[
+                _buildEditorRow(c),
+                const SizedBox(height: 2),
+                _buildFeatureRow(c),
+              ],
+            ],
           ),
         ),
       ),
@@ -591,6 +570,34 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: <Widget>[
+            // Muse 的「+」在输入胶囊最左侧；附件 / 工具都从这里进入。
+            Semantics(
+              button: true,
+              label: context.t('home.attach', zh: '添加附件'),
+              child: Tooltip(
+                message: context.t('home.attach', zh: '添加附件'),
+                child: InkWell(
+                  onTap: _openAttachmentMenu,
+                  customBorder: const CircleBorder(),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    margin: const EdgeInsets.only(bottom: 5),
+                    decoration: BoxDecoration(
+                      color: c.bgLayer3,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 21,
+                      color: c.labelPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
             Expanded(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
@@ -605,18 +612,11 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                           : DshMotion.fast,
                       curve: DshMotion.standard,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: DshSpace.x12,
-                        vertical: DshSpace.x8,
+                        horizontal: 8,
+                        vertical: 10,
                       ),
-                      decoration: BoxDecoration(
-                        color: c.bgModule,
-                        borderRadius: BorderRadius.circular(DshR.md),
-                        border: Border.all(
-                          color: _focused
-                              ? c.business.withValues(alpha: 0.16)
-                              : Colors.transparent,
-                          width: 0.8,
-                        ),
+                      decoration: const BoxDecoration(
+                        color: Colors.transparent,
                       ),
                       child: TextField(
                         controller: _textController,
@@ -629,7 +629,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                         cursorWidth: 1.5,
                         // 需求：深色模式输入文字纯白、浅色模式纯黑。
                         // 使用专用对话前景令牌，不随次要文字色阶变化。
-                        style: DshType.s14.copyWith(color: c.chatText),
+                        style: DshType.body15.copyWith(color: c.chatText),
                         decoration: InputDecoration(
                           isDense: true,
                           hintText: widget.isRecording
@@ -643,8 +643,8 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                                         'home.inputHint',
                                         zh: widget.config.resolvedPlaceholder,
                                       )),
-                          hintStyle: DshType.s14.copyWith(
-                            color: c.labelCaption,
+                          hintStyle: DshType.body15.copyWith(
+                            color: c.labelTertiary,
                           ),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
@@ -777,14 +777,13 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                 ? Duration.zero
                 : DshMotion.fast,
             curve: DshMotion.standard,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
             decoration: BoxDecoration(
-              color: active ? c.businessTertiary : c.inputMajor,
+              color: active ? c.businessTertiary : Colors.transparent,
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: active ? c.business.withValues(alpha: 0.36) : c.borderL3,
-                width: 0.8,
-              ),
+              border: active
+                  ? Border.all(color: c.business.withValues(alpha: 0.24))
+                  : null,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -809,47 +808,27 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       );
     }
 
-    return Row(
-      children: <Widget>[
-        // “[+]” 添加附件
-        Semantics(
-          button: true,
-          label: context.t('home.attach', zh: '添加附件'),
-          child: Tooltip(
-            message: context.t('home.attach', zh: '添加附件'),
-            child: InkWell(
-              onTap: _openAttachmentMenu,
-              customBorder: const CircleBorder(),
-              child: Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: c.selector,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Icon(Icons.add_rounded, size: 18, color: c.labelPrimary),
-              ),
-            ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
+      child: Row(
+        children: <Widget>[
+          pill(
+            label: context.t('home.deepThink', zh: '深度思考'),
+            icon: Icons.psychology_outlined,
+            active: _deepThink,
+            onTap: _toggleDeepThink,
           ),
-        ),
-        const SizedBox(width: DshSpace.x8),
-        pill(
-          label: context.t('home.deepThink', zh: '深度思考'),
-          icon: Icons.psychology_outlined,
-          active: _deepThink,
-          onTap: _toggleDeepThink,
-        ),
-        const SizedBox(width: DshSpace.x8),
-        pill(
-          label: context.t('home.smartSearch', zh: '智能搜索'),
-          icon: Icons.travel_explore_outlined,
-          active: _smartSearch,
-          onTap: _toggleSmartSearch,
-        ),
-        const Spacer(),
-        _buildModelEntry(c),
-      ],
+          const SizedBox(width: 2),
+          pill(
+            label: context.t('home.smartSearch', zh: '智能搜索'),
+            icon: Icons.travel_explore_outlined,
+            active: _smartSearch,
+            onTap: _toggleSmartSearch,
+          ),
+          const Spacer(),
+          _buildModelEntry(c),
+        ],
+      ),
     );
   }
 

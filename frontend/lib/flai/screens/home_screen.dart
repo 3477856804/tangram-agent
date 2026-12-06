@@ -1,10 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../design/dsh_motion.dart';
 import '../../design/dsh_tokens.dart';
 import '../../design/dsh_widgets.dart';
+import '../../services/persona_store.dart';
 import '../../services/pet_store.dart';
 import '../../services/presence_store.dart';
 import '../../ui/i18n/tga_strings.dart';
@@ -135,6 +137,117 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     }
   }
 
+  /// 顶栏中央的智能体名字：跟随 PersonaStore；测试/独立预览时回退 TGA。
+  String _agentName() {
+    try {
+      final PersonaStore p = Provider.of<PersonaStore>(context, listen: false);
+      final String name = p.aiName.trim();
+      return name.isEmpty ? 'TGA' : name;
+    } on Object {
+      return 'TGA';
+    }
+  }
+
+  /// 自定义头像文件路径；为空时回退内置鹿标。
+  String? _avatarPath() {
+    try {
+      final PersonaStore p = Provider.of<PersonaStore>(context, listen: false);
+      final String? path = p.avatarPath;
+      if (path == null || path.trim().isEmpty) return null;
+      return File(path).existsSync() ? path : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Muse 式顶栏右侧「更多」：把原来的电话 / 搜索 / 在场 / 新会话收进一个菜单，
+  /// 顶栏只保留一个圆形按钮，位置与参考客户端一致。
+  Future<void> _openTopMenu() async {
+    final DshPalette c = DshPalette.of(context);
+    final PresenceMode? mode = widget.presenceMode;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext ctx) {
+        final bool dark = Theme.of(ctx).brightness == Brightness.dark;
+        return SafeArea(
+          top: false,
+          child: Container(
+            margin: const EdgeInsets.all(DshSpace.x12),
+            padding: const EdgeInsets.symmetric(vertical: DshSpace.x8),
+            decoration: BoxDecoration(
+              color: c.bgLayer1,
+              borderRadius: BorderRadius.circular(DshR.panel),
+              border: Border.all(color: c.borderL2, width: 0.8),
+              boxShadow: dark
+                  ? null
+                  : dshLayeredShadow(c, blur: 24, lift: 6, alpha: 0.12),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _TopMenuRow(
+                  icon: Icons.search_rounded,
+                  label: '搜索与命令',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _openCommandPalette();
+                  },
+                ),
+                if (widget.onNewChat != null)
+                  _TopMenuRow(
+                    icon: Icons.add_comment_outlined,
+                    label: context.t('sidebar.newChat', zh: '新会话'),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      widget.onNewChat!();
+                    },
+                  ),
+                _TopMenuRow(
+                  icon: Icons.call_outlined,
+                  label: '打电话',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _openCallPage();
+                  },
+                ),
+                if (widget.onPresenceTap != null)
+                  _TopMenuRow(
+                    icon: presenceModeIcon(mode ?? PresenceMode.chat),
+                    label: context.t('presence.open', zh: '在场状态'),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      widget.onPresenceTap!();
+                    },
+                  ),
+                _TopMenuRow(
+                  icon: Icons.person_outline,
+                  label: '个人资料',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (BuildContext _) => const TgaProfilePage(),
+                      ),
+                    );
+                  },
+                ),
+                _TopMenuRow(
+                  icon: Icons.settings_outlined,
+                  label: context.t('sidebar.settings', zh: '设置'),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _openSettings(context);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   /// 命令面板：除内置核心外的全部真实页面 + 常用操作。
   Future<void> _openCommandPalette() async {
     if (!mounted) return;
@@ -259,19 +372,6 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     );
   }
 
-  /// 顶栏标题：当前会话的标题；空会话时展示产品名，避免标题区留白。
-  String _activeTitle() {
-    final String appName = widget.sidebarConfig.appName.trim().isEmpty
-        ? 'TGA'
-        : widget.sidebarConfig.appName.trim();
-    final String? id = widget.activeConversationId;
-    if (id == null) return appName;
-    for (final ConversationItem item in widget.conversations) {
-      if (item.id == id && item.title.trim().isNotEmpty) return item.title;
-    }
-    return appName;
-  }
-
   Widget _composer(BuildContext context) {
     final FlaiVoiceController? vc = _voiceController;
     return FlaiComposerV2(
@@ -344,113 +444,14 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
           color: Colors.transparent,
           child: Column(
             children: <Widget>[
-              // 顶栏（设计稿 2026-11-13）：白底圆形按钮 —— 菜单 · 标题 · 静音 · 新会话。
-              SizedBox(
-                height: 56,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: DshSpace.x12),
-                  child: Row(
-                    children: <Widget>[
-                      _CircleButton(
-                        icon: Icons.menu_rounded,
-                        tooltip: context.t('sidebar.openDrawer', zh: '打开侧边栏'),
-                        semanticsLabel: context.t(
-                          'sidebar.openDrawer',
-                          zh: '打开侧边栏',
-                        ),
-                        onTap: () => _scaffoldKey.currentState?.openDrawer(),
-                      ),
-                      const SizedBox(width: DshSpace.x4),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: GestureDetector(
-                            // 豆包式：点顶栏标题进入应用设置。
-                            onTap: () => _openSettings(context),
-                            behavior: HitTestBehavior.opaque,
-                            child: Tooltip(
-                              message: '应用设置',
-                              child: AnimatedSwitcher(
-                                duration: DshMotion.fast,
-                                switchInCurve: DshMotion.standard,
-                                layoutBuilder:
-                                    (
-                                      Widget? currentChild,
-                                      List<Widget> previousChildren,
-                                    ) {
-                                      return Stack(
-                                        alignment: Alignment.centerLeft,
-                                        children: <Widget>[
-                                          ...previousChildren,
-                                          if (currentChild != null)
-                                            currentChild,
-                                        ],
-                                      );
-                                    },
-                                child: Text(
-                                  _activeTitle(),
-                                  key: ValueKey<String>(_activeTitle()),
-                                  style: DshType.s14m.copyWith(
-                                    color: c.labelPrimary,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      _CircleButton(
-                        icon: Icons.call_outlined,
-                        iconSize: 19,
-                        tooltip: '打电话',
-                        semanticsLabel: '打电话',
-                        onTap: _openCallPage,
-                      ),
-                      const SizedBox(width: DshSpace.x2),
-                      _CircleButton(
-                        icon: Icons.search_rounded,
-                        iconSize: 19,
-                        tooltip: '搜索与命令（⌘/Ctrl+K）',
-                        semanticsLabel: '搜索与命令',
-                        onTap: _openCommandPalette,
-                      ),
-                      const SizedBox(width: DshSpace.x2),
-                      ...effectiveConfig.topNavActions,
-                      if (widget.onPresenceTap != null) ...<Widget>[
-                        const SizedBox(width: DshSpace.x6),
-                        _CircleButton(
-                          icon: presenceModeIcon(
-                            widget.presenceMode ?? PresenceMode.chat,
-                          ),
-                          iconSize: 19,
-                          tooltip: context.t('presence.open', zh: '在场状态'),
-                          semanticsLabel: context.t(
-                            'presence.open',
-                            zh: '在场状态',
-                          ),
-                          onTap: widget.onPresenceTap!,
-                        ),
-                      ],
-                      const SizedBox(width: DshSpace.x6),
-                      if (widget.onNewChat != null)
-                        _CircleButton(
-                          icon: Icons.add_rounded,
-                          iconSize: 20,
-                          tooltip: context.t('sidebar.newChat', zh: '新会话'),
-                          semanticsLabel: context.t(
-                            'sidebar.newChat',
-                            zh: '新会话',
-                          ),
-                          onTap: widget.onNewChat!,
-                        ),
-                    ],
-                  ),
-                ),
+              // Muse 式顶栏：左侧菜单 · 居中头像/名字 · 右侧「更多」。
+              _MuseHeader(
+                name: _agentName(),
+                avatarPath: _avatarPath(),
+                onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                onMore: _openTopMenu,
+                trailing: effectiveConfig.topNavActions,
               ),
-              // rakazo 式发丝分隔线：让顶栏与内容分层，不加阴影。
-              Container(height: 0.6, color: c.borderL2),
               if (hasActiveChat) ...<Widget>[
                 Expanded(child: widget.chatContent!),
               ] else
@@ -470,12 +471,11 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
                         ),
                       ),
                       Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          DshSpace.x8,
+                        padding: const EdgeInsets.fromLTRB(
+                          DshSpace.x16,
                           0,
-                          DshSpace.x8,
-                          // 底部安全区由底部导航统一承担，这里只留呼吸间距。
-                          DshSpace.x10,
+                          DshSpace.x16,
+                          DshSpace.x4,
                         ),
                         child: _composer(context),
                       ),
@@ -490,41 +490,210 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   }
 }
 
-/// 顶栏白底圆形图标按钮（设计稿 2026-11-13）：极淡投影，浮在蓝灰底上。
-class _CircleButton extends StatelessWidget {
-  const _CircleButton({
-    required this.icon,
-    required this.onTap,
-    this.iconSize = 18,
-    this.tooltip,
-    this.semanticsLabel,
+/// Muse 式顶栏：左菜单、居中头像 + 名字胶囊、右「更多」。
+class _MuseHeader extends StatelessWidget {
+  const _MuseHeader({
+    required this.name,
+    required this.avatarPath,
+    required this.onMenu,
+    required this.onMore,
+    this.trailing = const <Widget>[],
   });
 
-  final IconData icon;
-  final VoidCallback onTap;
-  final double iconSize;
-  final String? tooltip;
-  final String? semanticsLabel;
+  final String name;
+  final String? avatarPath;
+  final VoidCallback onMenu;
+  final VoidCallback onMore;
+  final List<Widget> trailing;
 
   @override
   Widget build(BuildContext context) {
     final DshPalette c = DshPalette.of(context);
-    return DshPressable(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      tooltip: tooltip,
-      semanticsLabel: semanticsLabel ?? tooltip,
-      haptic: true,
-      child: Container(
-        // rakazo 式扁平图标按钮：无圆形底、无投影，仅保留统一的点击热区。
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        DshSpace.x16,
+        DshSpace.x8,
+        DshSpace.x16,
+        DshSpace.x4,
+      ),
+      child: SizedBox(
+        height: 76,
+        child: Row(
+          children: <Widget>[
+            _HeaderCircle(
+              icon: Icons.menu_rounded,
+              tooltip: '打开侧边栏',
+              onTap: onMenu,
+            ),
+            Expanded(
+              child: Semantics(
+                header: true,
+                label: name,
+                child: Stack(
+                  alignment: Alignment.topCenter,
+                  children: <Widget>[
+                    _AgentAvatar(size: 52, avatarPath: avatarPath),
+                    Positioned(
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: DshSpace.x10,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.bgLayer1,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: c.borderL2,
+                            width: dshHairline,
+                          ),
+                        ),
+                        child: Text(
+                          name,
+                          style: DshType.xxs12m.copyWith(
+                            fontSize: 12.5,
+                            color: c.labelPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            ...trailing,
+            _HeaderCircle(
+              icon: Icons.more_horiz_rounded,
+              tooltip: '更多',
+              onTap: onMore,
+            ),
+          ],
         ),
-        alignment: Alignment.center,
-        child: Icon(icon, size: iconSize, color: c.labelSecondary),
+      ),
+    );
+  }
+}
+
+/// 圆形头像：有自定义头像用文件，否则用品牌鹿标（奶油底 + 墨色鹿）。
+class _AgentAvatar extends StatelessWidget {
+  const _AgentAvatar({required this.size, this.avatarPath});
+
+  final double size;
+  final String? avatarPath;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget fallback = Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      color: const Color(0xFFF2E4CE),
+      child: Padding(
+        padding: EdgeInsets.all(size * 0.17),
+        child: const Image(
+          image: AssetImage('assets/logo/tangram_deer.png'),
+          fit: BoxFit.contain,
+        ),
+      ),
+    );
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF3A3A3C)
+              : const Color(0xFFE5E5EA),
+          width: 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: avatarPath == null
+          ? fallback
+          : Image.file(
+              File(avatarPath!),
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => fallback,
+            ),
+    );
+  }
+}
+
+/// 顶栏 40dp 圆形按钮：深色用 #1C1C1E，浅色白底 + 发丝描边。
+class _HeaderCircle extends StatelessWidget {
+  const _HeaderCircle({
+    required this.icon,
+    required this.onTap,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final DshPalette c = DshPalette.of(context);
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip ?? '',
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: c.isDark ? c.bgLayer1 : c.bgBase,
+              shape: BoxShape.circle,
+              border: Border.all(color: c.borderL2, width: 0.8),
+            ),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 20, color: c.labelPrimary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 顶栏「更多」菜单的一行。
+class _TopMenuRow extends StatelessWidget {
+  const _TopMenuRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final DshPalette c = DshPalette.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 52,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: DshSpace.x20),
+          child: Row(
+            children: <Widget>[
+              Icon(icon, size: 20, color: c.labelSecondary),
+              const SizedBox(width: DshSpace.x12),
+              Text(
+                label,
+                style: DshType.body15.copyWith(color: c.labelPrimary),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

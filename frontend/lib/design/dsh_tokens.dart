@@ -113,7 +113,7 @@ class DshPalette {
   /// 对话正文专用前景色：深色模式纯白、浅色模式纯黑。
   /// 输入框与输出区直接使用该令牌，避免半透明/灰阶在特定背景上发灰。
   Color get chatText =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
+      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF111111);
 
   /// 开关（Switch）关闭态的轨道色。
   ///
@@ -133,100 +133,100 @@ class DshPalette {
   // 语义：成功 #059669/#10B981 · 错误 #DC2626/#EF4444
   //       警告 #D97706/#F59E0B · 信息 #2563EB/#3B82F6
 
+  // Muse 视觉基准（2026-12）：纯白/纯黑画布 + 系统灰阶 + 品牌蓝渐变。
+  // 品牌蓝取自 APK 启动图标 res/g0.xml：#0082FB → #0064E0 → #0040DC。
+  // 浅色：白底、#F5F5F5 次级表面、#D6E9FF 用户气泡、#0064E0 强调。
+  // 深色：纯黑底、#1C1C1E 卡片、#2C2C2E 次级表面、#0082FB 强调。
   static const DshPalette light = DshPalette(
     isDark: false,
-    labelPrimary: Color(0xFF000000),
-    labelSecondary: Color(0xFF000000),
-    labelTertiary: Color(0xFF000000),
-    labelCaption: Color(0xFF000000),
-    labelDimmed: Color(0xFF000000),
+    labelPrimary: Color(0xFF111111),
+    labelSecondary: Color(0xFF4B5563),
+    labelTertiary: Color(0xFF6B7280),
+    labelCaption: Color(0xFF6B7280),
+    labelDimmed: Color(0xFF8E8E93),
     labelOnPrimary: Color(0xFFFFFFFF),
-    // 冷白底 + 纯白卡 + 蓝紫强调，整体更接近豆包的清爽层叠。
-    bgBase: Color(0xFFF6F7FB),
+    bgBase: Color(0xFFFFFFFF),
     bgLayer1: Color(0xFFFFFFFF),
     bgLayer2: Color(0xFFFFFFFF),
-    bgLayer3: Color(0xFFF1F3F9),
-    bgModule: Color(0xFFF8F9FC),
-    sidebar: Color(0xFFF3F5FA),
-    sidebarActive: Color(0xFFE8ECFF),
-    bubble: Color(0xFFEAEEFF),
+    bgLayer3: Color(0xFFF2F2F7),
+    bgModule: Color(0xFFF2F2F7),
+    sidebar: Color(0xFFFFFFFF),
+    sidebarActive: Color(0xFFE5E5EA),
+    bubble: Color(0xFFD6E9FF),
     inputMajor: Color(0xFFFFFFFF),
-    selector: Color(0xFFF3F5FA),
-    codeBlock: Color(0xFFF6F7FA),
+    selector: Color(0xFFF5F5F5),
+    codeBlock: Color(0xFFF5F5F7),
     menuFill: Color(0xFFFFFFFF),
-    // 中性冷灰发丝线阶梯。
-    borderL1: Color(0xFFEFF1F6),
-    borderL2: Color(0xFFE7EAF2),
-    borderL3: Color(0xFFDDE1EB),
-    borderL4: Color(0xFFC9CFDE),
-    brandPrimary: Color(0xFF4D6BFE),
-    brandDimmed: Color(0xFFE8ECFF),
-    business: Color(0xFF4D6BFE),
-    businessTertiary: Color(0xFFE8ECFF),
-    link: Color(0xFF3D5AFE),
-    hover: Color(0x0A17181C),
-    pressed: Color(0x1417181C),
-    hoverSolid: Color(0xFFF1F3F9),
-    hoverDanger: Color(0x14DC2626),
-    success: Color(0xFF059669),
-    successTertiary: Color(0xFFE7F5EF),
-    warn: Color(0xFFD97706),
-    warnLabel: Color(0xFFD97706),
-    warnTertiary: Color(0xFFFBF0E1),
-    error: Color(0xFFDC2626),
-    idle: Color(0xFFCBD2D9),
-    scrim: Color(0x61000000),
-    kindSystem: Color(0xFF8A90A0),
-    kindTools: Color(0xFF7C5CFF),
-    kindMessages: Color(0xFF4D6BFE),
+    borderL1: Color(0xFFF5F5F5),
+    borderL2: Color(0xFFE5E5EA),
+    borderL3: Color(0xFFD1D1D6),
+    borderL4: Color(0xFFC7C7CC),
+    brandPrimary: Color(0xFF0064E0),
+    brandDimmed: Color(0xFFE6F2FF),
+    business: Color(0xFF0064E0),
+    businessTertiary: Color(0xFFE6F2FF),
+    link: Color(0xFF0064E0),
+    hover: Color(0x0A000000),
+    pressed: Color(0x14000000),
+    hoverSolid: Color(0xFFF2F2F7),
+    hoverDanger: Color(0x14FF3B30),
+    success: Color(0xFF34C759),
+    successTertiary: Color(0xFFE8F8ED),
+    warn: Color(0xFFFF9F0A),
+    warnLabel: Color(0xFFB45309),
+    warnTertiary: Color(0xFFFFF4E5),
+    error: Color(0xFFFF3B30),
+    idle: Color(0xFFC7C7CC),
+    scrim: Color(0x66000000),
+    kindSystem: Color(0xFF8E8E93),
+    kindTools: Color(0xFFAF52DE),
+    kindMessages: Color(0xFF0064E0),
   );
 
   static const DshPalette dark = DshPalette(
     isDark: true,
     labelPrimary: Color(0xFFFFFFFF),
-    labelSecondary: Color(0xFFFFFFFF),
-    labelTertiary: Color(0xFFFFFFFF),
-    labelCaption: Color(0xFFFFFFFF),
-    labelDimmed: Color(0xFFFFFFFF),
+    labelSecondary: Color(0xFFA1A1AA),
+    labelTertiary: Color(0xFF8E8E93),
+    labelCaption: Color(0xFF8E8E93),
+    labelDimmed: Color(0xFFA1A1AA),
     labelOnPrimary: Color(0xFFFFFFFF),
-    // 近黑打底，深蓝灰承载卡片 / 弹窗。
-    bgBase: Color(0xFF0E1014),
-    bgLayer1: Color(0xFF171A21),
-    bgLayer2: Color(0xFF1C2029),
-    bgLayer3: Color(0xFF232833),
-    bgModule: Color(0xFF12151B),
-    sidebar: Color(0xFF111318),
-    sidebarActive: Color(0xFF242C4A),
-    bubble: Color(0xFF232B4A),
-    inputMajor: Color(0xFF171A21),
-    selector: Color(0xFF222733),
-    codeBlock: Color(0xFF12151B),
-    menuFill: Color(0xFF1C2029),
-    // 深色中性描边阶梯。
-    borderL1: Color(0xFF232833),
-    borderL2: Color(0xFF2A3040),
-    borderL3: Color(0xFF333A4A),
-    borderL4: Color(0xFF414A5E),
-    brandPrimary: Color(0xFF4D6BFE),
-    brandDimmed: Color(0xFF262E4D),
-    business: Color(0xFF4D6BFE),
-    businessTertiary: Color(0xFF252D4D),
-    link: Color(0xFF9AA8FF),
+    bgBase: Color(0xFF000000),
+    bgLayer1: Color(0xFF1C1C1E),
+    bgLayer2: Color(0xFF1C1C1E),
+    bgLayer3: Color(0xFF2C2C2E),
+    bgModule: Color(0xFF1C1C1E),
+    sidebar: Color(0xFF000000),
+    sidebarActive: Color(0xFF2C2C2E),
+    bubble: Color(0xFF1E3A5F),
+    inputMajor: Color(0xFF1C1C1E),
+    selector: Color(0xFF2C2C2E),
+    codeBlock: Color(0xFF1C1C1E),
+    menuFill: Color(0xFF2C2C2E),
+    borderL1: Color(0xFF2C2C2E),
+    borderL2: Color(0xFF38383A),
+    borderL3: Color(0xFF48484A),
+    borderL4: Color(0xFF545458),
+    brandPrimary: Color(0xFF0082FB),
+    brandDimmed: Color(0xFF0B2A52),
+    business: Color(0xFF0082FB),
+    businessTertiary: Color(0xFF0B2A52),
+    link: Color(0xFF6E9BFF),
     hover: Color(0x14FFFFFF),
     pressed: Color(0x24FFFFFF),
-    hoverSolid: Color(0xFF222733),
-    hoverDanger: Color(0x26EF4444),
-    success: Color(0xFF10B981),
-    successTertiary: Color(0xFF14352A),
-    warn: Color(0xFFF59E0B),
-    warnLabel: Color(0xFFF59E0B),
-    warnTertiary: Color(0xFF352A14),
-    error: Color(0xFFEF4444),
-    idle: Color(0xFF414A5E),
+    hoverSolid: Color(0xFF2C2C2E),
+    hoverDanger: Color(0x26FF453A),
+    success: Color(0xFF30D158),
+    successTertiary: Color(0xFF12351F),
+    warn: Color(0xFFFF9F0A),
+    warnLabel: Color(0xFFFFB84D),
+    warnTertiary: Color(0xFF3A2A10),
+    error: Color(0xFFFF453A),
+    idle: Color(0xFF48484A),
     scrim: Color(0x99000000),
-    kindSystem: Color(0xFFA0A7B5),
-    kindTools: Color(0xFFB4A0FF),
-    kindMessages: Color(0xFF8C9BFF),
+    kindSystem: Color(0xFF8E8E93),
+    kindTools: Color(0xFFBF5AF2),
+    kindMessages: Color(0xFF6E9BFF),
   );
 
   /// 跟随 Theme 的亮暗：默认走浅色（dsh 的默认外观）。
@@ -236,10 +236,42 @@ class DshPalette {
   }
 }
 
+/// 品牌蓝渐变：色值/停靠点直接取自 Muse APK 的启动图标渐变
+/// （res/g0.xml: #0082FB 25.48% → #0064E0 69.71% → #0040DC 100%）。
+/// 只用于品牌标识与发送键等少量强调位，不铺大面积背景。
+class DshBrand {
+  const DshBrand._();
+
+  static const Color blueLight = Color(0xFF0082FB);
+  static const Color blueMid = Color(0xFF0064E0);
+  static const Color blueDeep = Color(0xFF0040DC);
+
+  static const LinearGradient gradient = LinearGradient(
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+    stops: <double>[0.2548, 0.6971, 1.0],
+    colors: <Color>[blueLight, blueMid, blueDeep],
+  );
+}
+
 /// dsh 的字号阶梯（--dsw-font-*），height 用行高/字号换算。
 class DshType {
   const DshType._();
 
+  /// Muse 大标题：首页问候 / 一级页面标题。
+  static const TextStyle display34 = TextStyle(
+    fontSize: 34,
+    height: 40 / 34,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.8,
+  );
+  static const TextStyle title28 = TextStyle(
+    fontSize: 28,
+    height: 34 / 28,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.5,
+  );
+  static const TextStyle body15 = TextStyle(fontSize: 15, height: 22 / 15);
   static const TextStyle xl24 = TextStyle(
     fontSize: 24,
     height: 32 / 24,
@@ -350,16 +382,16 @@ class DshComposerSpec {
   const DshComposerSpec._();
 
   /// 容器圆角（设计稿 2026-11-13：更柔和的大圆角卡片）。
-  static const double radius = 24;
+  static const double radius = 28;
 
   /// 描边宽度（= dshHairline）。
   static const double borderWidth = dshHairline;
 
   /// 整体下移，制造悬浮底栏的轻微抬升感。
-  static const double translateY = 8;
+  static const double translateY = 0;
 
   /// 编辑器最小高度。
-  static const double editorMinHeight = 40;
+  static const double editorMinHeight = 44;
 
   /// 极淡投影参数（蓝灰底上白卡需要更明显的抬升）。
   static const double shadowBlur = 18;

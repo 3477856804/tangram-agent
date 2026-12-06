@@ -19,7 +19,8 @@ class PersonaStore extends ChangeNotifier {
   int maxTokens = 2048;
 
   String language = '简体中文';
-  String themeMode = '浅色';
+  // Muse 基准：跟随系统深浅色（深色下是纯黑画布）。
+  String themeMode = '跟随系统';
   bool permissionFiles = false;
   bool permissionNotifications = false;
 

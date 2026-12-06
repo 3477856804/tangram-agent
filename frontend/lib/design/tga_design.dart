@@ -50,98 +50,98 @@ class TgaTokens {
     required this.shadowAlpha,
   });
 
-  // ---- 浅色：冷白底 + 纯白卡 + 蓝紫主色 #4D6BFE（豆包式清爽） ----
+  // ---- 浅色：纯白画布 + #F5F5F5 系统灰 + Muse 蓝 #0064E0 ----
   static const TgaTokens light = TgaTokens(
-    bg: Color(0xFFF6F7FB),
-    bgSoft: Color(0xFFF3F5FA),
+    bg: Color(0xFFFFFFFF),
+    bgSoft: Color(0xFFF2F2F7),
     card: Color(0xFFFFFFFF),
-    cardAlt: Color(0xFFFBFCFE),
-    primary: Color(0xFF4D6BFE),
-    primaryDeep: Color(0xFF3D5AFE),
-    groupTitle: Color(0xFF000000),
+    cardAlt: Color(0xFFF9F9FB),
+    primary: Color(0xFF0064E0),
+    primaryDeep: Color(0xFF0040DC),
+    groupTitle: Color(0xFF111111),
     onPrimary: Color(0xFFFFFFFF),
-    text: Color(0xFF000000),
-    textSub: Color(0xFF000000),
-    textDim: Color(0xFF000000),
-    divider: Color(0xFFEDEFF5),
-    border: Color(0xFFE5E8F0),
-    iconBlueBg: Color(0xFFE9EDFF),
-    iconBlue: Color(0xFF4D6BFE),
-    iconPurpleBg: Color(0xFFF0EBFF),
-    iconPurple: Color(0xFF7C5CFF),
-    iconCyanBg: Color(0xFFE6F7F8),
-    iconCyan: Color(0xFF14B8C4),
+    text: Color(0xFF111111),
+    textSub: Color(0xFF4B5563),
+    textDim: Color(0xFF6B7280),
+    divider: Color(0xFFF2F2F7),
+    border: Color(0xFFE5E5EA),
+    iconBlueBg: Color(0xFFE6F2FF),
+    iconBlue: Color(0xFF0064E0),
+    iconPurpleBg: Color(0xFFF5E9FF),
+    iconPurple: Color(0xFFAF52DE),
+    iconCyanBg: Color(0xFFE3F7FA),
+    iconCyan: Color(0xFF0A99B5),
     iconGoldBg: Color(0xFFFFF3DE),
-    iconGold: Color(0xFFF0A020),
+    iconGold: Color(0xFFFF9F0A),
     iconPinkBg: Color(0xFFFFEAF3),
-    iconPink: Color(0xFFF0559A),
-    iconGreenBg: Color(0xFFE6F8EF),
-    iconGreen: Color(0xFF12B76A),
-    iconRedBg: Color(0xFFFFECEC),
-    iconRed: Color(0xFFF04438),
-    green: Color(0xFF12B76A),
-    orange: Color(0xFFF0A020),
-    red: Color(0xFFF04438),
-    cyan: Color(0xFF14B8C4),
-    purple: Color(0xFF7C5CFF),
-    gold: Color(0xFFF0A020),
-    pink: Color(0xFFF0559A),
+    iconPink: Color(0xFFFF2D55),
+    iconGreenBg: Color(0xFFE8F8ED),
+    iconGreen: Color(0xFF34C759),
+    iconRedBg: Color(0xFFFFECEB),
+    iconRed: Color(0xFFFF3B30),
+    green: Color(0xFF34C759),
+    orange: Color(0xFFFF9F0A),
+    red: Color(0xFFFF3B30),
+    cyan: Color(0xFF0A99B5),
+    purple: Color(0xFFAF52DE),
+    gold: Color(0xFFFF9F0A),
+    pink: Color(0xFFFF2D55),
     sphereNodes: <Color>[
-      Color(0xFF4D6BFE), // 蓝
-      Color(0xFF7C5CFF), // 紫
-      Color(0xFF14B8C4), // 青
-      Color(0xFFF0559A), // 粉
-      Color(0xFFF0A020), // 金
+      Color(0xFF0064E0), // 蓝
+      Color(0xFFAF52DE), // 紫
+      Color(0xFF0A99B5), // 青
+      Color(0xFFFF2D55), // 粉
+      Color(0xFFFF9F0A), // 金
     ],
-    shadowBase: Color(0xFF1B2559),
-    shadowAlpha: 0.06,
+    shadowBase: Color(0xFF000000),
+    shadowAlpha: 0.08,
   );
 
-  // ---- 深色：近黑底 + 深蓝灰卡 + 柔光蓝紫主色 ----
+  // ---- 深色：纯黑画布 + #1C1C1E 卡片 + Muse 蓝 #0082FB ----
   static const TgaTokens dark = TgaTokens(
-    bg: Color(0xFF0E1014),
-    bgSoft: Color(0xFF12151B),
-    card: Color(0xFF171A21),
-    cardAlt: Color(0xFF1C2029),
-    primary: Color(0xFF4D6BFE),
-    primaryDeep: Color(0xFF3D5AFE),
+    bg: Color(0xFF000000),
+    bgSoft: Color(0xFF000000),
+    card: Color(0xFF1C1C1E),
+    cardAlt: Color(0xFF2C2C2E),
+    primary: Color(0xFF0082FB),
+    primaryDeep: Color(0xFF6E9BFF),
     groupTitle: Color(0xFFFFFFFF),
     onPrimary: Color(0xFFFFFFFF),
     text: Color(0xFFFFFFFF),
-    textSub: Color(0xFFFFFFFF),
-    textDim: Color(0xFFFFFFFF),
-    divider: Color(0xFF232833),
-    border: Color(0xFF2A3040),
-    iconBlueBg: Color(0xFF252D4D),
-    iconBlue: Color(0xFF8C9BFF),
-    iconPurpleBg: Color(0xFF2C2545),
-    iconPurple: Color(0xFFB4A0FF),
-    iconCyanBg: Color(0xFF16363A),
+    textSub: Color(0xFFA1A1AA),
+    textDim: Color(0xFF8E8E93),
+    divider: Color(0xFF2C2C2E),
+    border: Color(0xFF38383A),
+    iconBlueBg: Color(0xFF0B2A52),
+    iconBlue: Color(0xFF6E9BFF),
+    iconPurpleBg: Color(0xFF2C1D3D),
+    iconPurple: Color(0xFFBF5AF2),
+    iconCyanBg: Color(0xFF0E2F36),
     iconCyan: Color(0xFF5EE0E8),
-    iconGoldBg: Color(0xFF3A2E18),
-    iconGold: Color(0xFFF7C15C),
-    iconPinkBg: Color(0xFF3A2232),
-    iconPink: Color(0xFFF58AB8),
-    iconGreenBg: Color(0xFF14352A),
-    iconGreen: Color(0xFF34D399),
+    iconGoldBg: Color(0xFF3A2A10),
+    iconGold: Color(0xFFFFB84D),
+    iconPinkBg: Color(0xFF3A1F2B),
+    iconPink: Color(0xFFFF7A9E),
+    iconGreenBg: Color(0xFF12351F),
+    iconGreen: Color(0xFF30D158),
     iconRedBg: Color(0xFF3B1518),
-    iconRed: Color(0xFFF87171),
-    green: Color(0xFF10B981),
-    orange: Color(0xFFF59E0B),
-    red: Color(0xFFEF4444),
+    iconRed: Color(0xFFFF6961),
+    green: Color(0xFF30D158),
+    orange: Color(0xFFFF9F0A),
+    red: Color(0xFFFF453A),
     cyan: Color(0xFF5EE0E8),
-    purple: Color(0xFFB4A0FF),
-    gold: Color(0xFFF7C15C),
-    pink: Color(0xFFF58AB8),
+    purple: Color(0xFFBF5AF2),
+    gold: Color(0xFFFFB84D),
+    pink: Color(0xFFFF7A9E),
     sphereNodes: <Color>[
-      Color(0xFF8C9BFF), // 蓝
-      Color(0xFFB4A0FF), // 紫
+      Color(0xFF6E9BFF), // 蓝
+      Color(0xFFBF5AF2), // 紫
       Color(0xFF5EE0E8), // 青
-      Color(0xFFF58AB8), // 粉
-      Color(0xFFF7C15C), // 金
+      Color(0xFFFF7A9E), // 粉
+      Color(0xFFFFB84D), // 金
     ],
     shadowBase: Color(0xFF000000),
-    shadowAlpha: 0.45,
+    shadowAlpha: 0.5,
   );
 
   // ---- 背景与卡片 ----
@@ -343,39 +343,23 @@ class TgaPage extends StatelessWidget {
       // 透明让全局液态玻璃背景图透出；页面卡片各自带表面保证可读。
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        // 顶栏用半透明底色：既透出背景纹理，又保证标题文字对比度。
-        backgroundColor: Tga.bg.withValues(alpha: 0.55),
+        // Muse 式顶栏：与画布同色、无阴影、无彩色分隔线。
+        backgroundColor: Tga.bg,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        title: Text(title, style: Tga.h1),
-        actions: actions,
-        // 顶栏与内容之间加一条发丝线：滚动时标题区不再和内容糊在一起。
-        // 发丝线用主题强调色渐变（左实右淡），全页面统一且随深浅色自适应，
-        // 比纯灰线更有品牌辨识度；纯装饰，不影响交互与数据。
-        flexibleSpace: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: Colors.transparent, width: 0.6),
-            ),
-          ),
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: Container(
-              height: 0.8,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: <Color>[
-                    Tga.primary.withValues(alpha: 0.9),
-                    Tga.primary.withValues(alpha: 0.35),
-                    Tga.divider.withValues(alpha: 0.25),
-                  ],
-                  stops: const <double>[0.0, 0.35, 1.0],
-                ),
-              ),
-            ),
+        titleSpacing: 20,
+        title: Text(
+          title,
+          style: TextStyle(
+            fontSize: 26,
+            height: 32 / 26,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.5,
+            color: Tga.text,
           ),
         ),
+        actions: actions,
       ),
       bottomNavigationBar: bottom,
       // 页面首次进入时轻微上浮淡入，避免硬切；动画一次性结束，
@@ -405,21 +389,13 @@ class TgaGroupTitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
       child: Row(
         children: <Widget>[
-          Container(
-            width: 3,
-            height: 14,
-            decoration: BoxDecoration(
-              color: Tga.primary,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 8),
           Text(
             text,
             style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              color: Tga.groupTitle,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.2,
+              color: Tga.textDim,
             ),
           ),
           const Spacer(),
@@ -443,34 +419,24 @@ class TgaCard extends StatelessWidget {
     Tga.syncFrom(context);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final BorderRadius radius = BorderRadius.circular(Tga.rCard);
-    // 轻量玻璃观感：半透明填充 + 折射亮暗双描边 + 静态镜面高光 + 双层阴影。
-    //
-    // 性能关键：TgaCard 是全项目复用最广的容器（296 处、32 个页面）。
-    // 绝不能在这里放 BackdropFilter —— 每处合成模糊都会触发一次离屏渲染，
-    // 长列表同时构建几十个会把低端真机 GPU/主线程拖死（表现为「啥都点不动」）。
-    // 真正的合成模糊只保留在少数顶层大面板：TgaLiquidGlass / LgSurface /
-    // 聊天输入框。这里用静态半透明 + 内高光描边模拟玻璃，视觉几乎一致且零离屏。
+    // Muse 式平面卡片：纯色表面 + 一道发丝描边，深色下不再加投影，
+    // 避免纯黑画布上出现灰雾；浅色只保留极淡的环境阴影。
     final Widget inner = Container(
       width: double.infinity,
       padding: padding ?? const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Tga.card.withValues(alpha: isDark ? 0.72 : 0.92),
+        color: Tga.card,
         borderRadius: radius,
-        border: Border.all(
-          color: (isDark ? const Color(0xFFFFFFFF) : Tga.divider)
-              .withValues(alpha: isDark ? 0.16 : 0.7),
-          width: 0.6,
-        ),
-        // inset 高光用零模糊 BoxShadow 近似，成本远低于 CustomPainter/滤镜。
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.55),
-            offset: const Offset(1, 1),
-            blurRadius: 0,
-            spreadRadius: -1,
-          ),
-          ...Tga.cardShadow,
-        ],
+        border: Border.all(color: Tga.divider, width: 0.6),
+        boxShadow: isDark
+            ? const <BoxShadow>[]
+            : <BoxShadow>[
+                BoxShadow(
+                  color: Tga.tokens.shadowBase.withValues(alpha: 0.05),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: child,
     );
