@@ -43,6 +43,8 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
   /// 本地工作区校验状态：none / ready / missing / external。
   String _localState = 'none';
   bool _loading = true;
+  bool _modeBusy = false;
+  Map<String, dynamic> _workspaceStatus = <String, dynamic>{};
   String _loadError = '';
 
   /// 已保存的 SSH 配置，null 表示尚未配置。
@@ -72,16 +74,25 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
       final Map<String, dynamic> st = await client.deviceFile('status');
       if (st['ok'] == true && st['data'] is Map) {
         final dynamic roots = (st['data'] as Map)['roots'];
-        _sandboxRoot =
-            (roots is List && roots.isNotEmpty) ? roots.first.toString() : '';
+        _sandboxRoot = (roots is List && roots.isNotEmpty)
+            ? roots.first.toString()
+            : '';
       }
       // 2) 读 SSH 配置（安全存储）与别名。
       _ssh = await _sshWs.load();
+      final env = await client.sendControl('workspace', <String, dynamic>{
+        'action': 'status',
+      });
+      if (env.payload is Map) {
+        _workspaceStatus = Map<String, dynamic>.from(env.payload as Map);
+      }
       final String? aliasRaw = await _storage.read(key: _aliasKey);
       _aliases = (aliasRaw != null && aliasRaw.isNotEmpty)
           ? Map<String, String>.from(
               (jsonDecode(aliasRaw) as Map).map(
-                  (dynamic k, dynamic v) => MapEntry(k.toString(), v.toString())))
+                (dynamic k, dynamic v) => MapEntry(k.toString(), v.toString()),
+              ),
+            )
           : <String, String>{};
       // 3) 校验当前 workspaceRoot 指向的真实目录。
       await _verifyLocal(client);
@@ -89,6 +100,152 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
       _loadError = '后端未就绪：$e';
     }
     if (mounted) setState(() => _loading = false);
+  }
+
+  /// 桌面端切换「内置 Linux 沙箱 / 本机电脑」；失败原因如实弹出。
+  Future<void> _switchMode(String mode) async {
+    if (_modeBusy) return;
+    setState(() => _modeBusy = true);
+    final BackendClient client = context.read<BackendClient>();
+    try {
+      final env = await client.sendControl('workspace', <String, dynamic>{
+        'action': 'set',
+        'mode': mode,
+      });
+      final Map<String, dynamic> r = env.payload is Map
+          ? Map<String, dynamic>.from(env.payload as Map)
+          : <String, dynamic>{};
+      if (!mounted) return;
+      if (r['ok'] != true) {
+        final String reason = (r['error'] ?? '切换失败').toString();
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(reason.toString())));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(mode == 'local' ? '已切换到本机电脑' : '已切换到内置沙箱')),
+        );
+      }
+    } on Object catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('切换工作区失败：$e')));
+      }
+    } finally {
+      if (mounted) setState(() => _modeBusy = false);
+      await _load();
+    }
+  }
+
+  Widget _sourceTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool selected,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      leading: Icon(icon, color: selected ? Tga.primary : Tga.textSub),
+      title: Text(title, style: Tga.body),
+      subtitle: Text(subtitle, style: Tga.sub),
+      trailing: selected
+          ? Icon(Icons.check_circle_rounded, color: Tga.primary)
+          : (enabled ? const Icon(Icons.chevron_right_rounded) : null),
+      enabled: enabled && !_modeBusy,
+      onTap: enabled && !_modeBusy ? onTap : null,
+    );
+  }
+
+  /// 工作区来源（桌面可选；Android 明确说明固定沙箱 + 目录映射）。
+  Widget _workspaceSourceSection(bool sshCurrent) {
+    final Map<String, dynamic> platform =
+        (_workspaceStatus['platform'] as Map?)?.cast<String, dynamic>() ??
+        <String, dynamic>{};
+    final bool desktop =
+        platform['local_computer'] is Map &&
+        (platform['local_computer'] as Map)['supported'] == true;
+    final String mode = (_workspaceStatus['mode'] ?? '').toString();
+    final Map<String, dynamic> a11y =
+        (_workspaceStatus['accessibility'] as Map?)?.cast<String, dynamic>() ??
+        <String, dynamic>{};
+    final bool a11yReady =
+        a11y['supported'] == true && a11y['permission'] == 'granted';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const TgaGroupTitle('工作区来源'),
+        TgaCard(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            children: <Widget>[
+              if (desktop) ...<Widget>[
+                _sourceTile(
+                  icon: Icons.terminal_rounded,
+                  title: '内置 Linux 沙箱',
+                  subtitle: '隔离目录，命令只影响沙箱；首次使用需初始化 proot',
+                  selected: mode == 'sandbox',
+                  enabled: true,
+                  onTap: () => _switchMode('sandbox'),
+                ),
+                const TgaTileDivider(),
+                _sourceTile(
+                  icon: Icons.computer_rounded,
+                  title: '本机电脑',
+                  subtitle: '直接使用宿主 shell 与主目录，可读写本机文件、操作桌面软件',
+                  selected: mode == 'local',
+                  enabled: true,
+                  onTap: () => _switchMode('local'),
+                ),
+              ] else
+                _sourceTile(
+                  icon: Icons.android_rounded,
+                  title: '内置沙箱（Android 固定）',
+                  subtitle:
+                      '移动端没有宿主 shell 权限模型；在下方「目录映射」'
+                      '授权选定目录后，AI 可真实读写',
+                  selected: true,
+                  enabled: false,
+                  onTap: () {},
+                ),
+              if (sshCurrent)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+                  child: Text('当前使用 SSH 远程工作区，工作区来源选择暂不生效。', style: Tga.sub),
+                ),
+            ],
+          ),
+        ),
+        if (desktop) ...<Widget>[
+          const SizedBox(height: 8),
+          TgaCard(
+            child: Row(
+              children: <Widget>[
+                Icon(
+                  a11yReady
+                      ? Icons.accessibility_new_rounded
+                      : Icons.info_outline_rounded,
+                  color: a11yReady ? Tga.primary : Tga.textSub,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    a11yReady
+                        ? '桌面操控：无障碍树可用，后台读取，不抢占鼠标焦点。'
+                        : '桌面操控降级：${a11y['reason'] ?? '无障碍树不可用'}',
+                    style: Tga.sub,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+      ],
+    );
   }
 
   /// workspaceRoot 相对沙箱根的路径；不在沙箱内返回 null。
@@ -111,8 +268,10 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     final String? rel = _relOf(ws);
     if (rel != null) {
       try {
-        final Map<String, dynamic> r =
-            await client.deviceFile('list', args: <String, dynamic>{'path': rel});
+        final Map<String, dynamic> r = await client.deviceFile(
+          'list',
+          args: <String, dynamic>{'path': rel},
+        );
         _localState = r['ok'] == true ? 'ready' : 'missing';
       } on Object {
         _localState = 'missing';
@@ -134,8 +293,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
 
   void _toast(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   // ---------------------------------------------------------------------------
@@ -148,7 +306,9 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     try {
       // 1) 在 App 私有沙箱内真实创建 workspace 目录（幂等）。
       final Map<String, dynamic> r = await client.deviceFile(
-          'mkdir', args: <String, dynamic>{'path': _localRel});
+        'mkdir',
+        args: <String, dynamic>{'path': _localRel},
+      );
       if (r['ok'] != true) {
         _toast('创建失败：${r['error'] ?? '未知错误'}');
         return;
@@ -216,9 +376,9 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
       title: '删除工作区记录？',
       message: inside
           ? '将清空本条工作区记录，并删除 App 沙箱内的目录「$rel」。\n'
-              '不会删除 App 私有目录之外的任何内容。'
+                '不会删除 App 私有目录之外的任何内容。'
           : '将清空本条工作区记录。\n'
-              '「$ws」在 App 沙箱之外，不会被删除，磁盘内容原样保留。',
+                '「$ws」在 App 沙箱之外，不会被删除，磁盘内容原样保留。',
     );
     if (!ok || !mounted) return;
     final BackendClient client = context.read<BackendClient>();
@@ -288,10 +448,12 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
   }
 
   void _openSshBrowser(SshWorkspaceConfig cfg) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (BuildContext _) =>
-          _SshBrowserPage(config: cfg, workspace: _sshWs),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext _) =>
+            _SshBrowserPage(config: cfg, workspace: _sshWs),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -324,11 +486,13 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
         ),
         actions: <Widget>[
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-              child: Text('保存', style: TextStyle(color: Tga.primary))),
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+            child: Text('保存', style: TextStyle(color: Tga.primary)),
+          ),
         ],
       ),
     );
@@ -336,8 +500,10 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     return result;
   }
 
-  Future<bool> _confirm(
-      {required String title, required String message}) async {
+  Future<bool> _confirm({
+    required String title,
+    required String message,
+  }) async {
     final bool? r = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
@@ -346,11 +512,13 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
         content: Text(message, style: Tga.body),
         actions: <Widget>[
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text('确定', style: TextStyle(color: Tga.red))),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('确定', style: TextStyle(color: Tga.red)),
+          ),
         ],
       ),
     );
@@ -362,7 +530,8 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
       context: context,
       backgroundColor: Tga.card,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (BuildContext ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -370,8 +539,9 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
               child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('新建工作区', style: Tga.h2)),
+                alignment: Alignment.centerLeft,
+                child: Text('新建工作区', style: Tga.h2),
+              ),
             ),
             TgaIconTile(
               icon: Icons.computer_outlined,
@@ -426,25 +596,30 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(Tga.pagePad, 6, Tga.pagePad, 32),
           children: <Widget>[
+            _workspaceSourceSection(sshCurrent),
             const TgaGroupTitle('工作区'),
             if (_loading)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Center(
-                    child: SizedBox(
-                        width: 26,
-                        height: 26,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2.4, color: Tga.primary))),
+                  child: SizedBox(
+                    width: 26,
+                    height: 26,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: Tga.primary,
+                    ),
+                  ),
+                ),
               )
             else if (_loadError.isNotEmpty)
-              TgaCard(
-                child: Text(_loadError, style: Tga.sub),
-              )
+              TgaCard(child: Text(_loadError, style: Tga.sub))
             else if (ws.isEmpty && !hasSsh)
               TgaCard(
-                child: TgaEmpty('还没有工作区，点右上角「+」新建本地或 SSH 工作区',
-                    icon: Icons.folder_open_outlined),
+                child: TgaEmpty(
+                  '还没有工作区，点右上角「+」新建本地或 SSH 工作区',
+                  icon: Icons.folder_open_outlined,
+                ),
               )
             else ...<Widget>[
               if (ws.isNotEmpty) _localCard(persona, ws, sshCurrent),
@@ -510,9 +685,14 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-                color: Tga.iconBlueBg, borderRadius: BorderRadius.circular(11)),
-            child: Icon(Icons.folder_copy_outlined,
-                size: 22, color: Tga.iconBlue),
+              color: Tga.iconBlueBg,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(
+              Icons.folder_copy_outlined,
+              size: 22,
+              color: Tga.iconBlue,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -523,10 +703,13 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
                 Row(
                   children: <Widget>[
                     Expanded(
-                        child: Text(_displayName(ws),
-                            style: Tga.body,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis)),
+                      child: Text(
+                        _displayName(ws),
+                        style: Tga.body,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                     if (!sshCurrent)
                       TgaTag('当前', color: Tga.primary)
                     else
@@ -536,23 +719,27 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(ws,
-                    style: Tga.sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                Text(
+                  ws,
+                  style: Tga.sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
-          _MoreMenu(onSelected: (String v) {
-            switch (v) {
-              case 'current':
-                _setLocalCurrent();
-              case 'rename':
-                _renameLocal();
-              case 'delete':
-                _deleteLocal();
-            }
-          }),
+          _MoreMenu(
+            onSelected: (String v) {
+              switch (v) {
+                case 'current':
+                  _setLocalCurrent();
+                case 'rename':
+                  _renameLocal();
+                case 'delete':
+                  _deleteLocal();
+              }
+            },
+          ),
         ],
       ),
     );
@@ -561,8 +748,9 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
   Widget _sshCard(bool sshCurrent) {
     final SshWorkspaceConfig cfg = _ssh!;
     final bool verified = cfg.verifiedAt.isNotEmpty;
-    final String verifiedAt =
-        cfg.verifiedAt.length >= 16 ? cfg.verifiedAt.substring(0, 16).replaceAll('T', ' ') : cfg.verifiedAt;
+    final String verifiedAt = cfg.verifiedAt.length >= 16
+        ? cfg.verifiedAt.substring(0, 16).replaceAll('T', ' ')
+        : cfg.verifiedAt;
     return TgaCard(
       padding: const EdgeInsets.all(14),
       onTap: () => _openSshBrowser(cfg),
@@ -572,10 +760,10 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-                color: Tga.iconPurpleBg,
-                borderRadius: BorderRadius.circular(11)),
-            child: Icon(Icons.dns_outlined,
-                size: 22, color: Tga.iconPurple),
+              color: Tga.iconPurpleBg,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(Icons.dns_outlined, size: 22, color: Tga.iconPurple),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -586,46 +774,57 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
                 Row(
                   children: <Widget>[
                     Expanded(
-                        child: Text('SSH 远程工作区',
-                            style: Tga.body,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis)),
+                      child: Text(
+                        'SSH 远程工作区',
+                        style: Tga.body,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                     if (sshCurrent) TgaTag('当前', color: Tga.primary),
                     const SizedBox(width: 6),
                     TgaTag('远端', color: Tga.purple),
                     const SizedBox(width: 6),
-                    TgaTag(verified ? '已验证' : '未验证',
-                        color: verified ? Tga.green : Tga.orange),
+                    TgaTag(
+                      verified ? '已验证' : '未验证',
+                      color: verified ? Tga.green : Tga.orange,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
-                    '${cfg.user}@${cfg.host}:${cfg.port} · ${cfg.auth}认证'
-                    '${verified ? ' · 验证于 $verifiedAt' : ''}',
-                    style: Tga.sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                  '${cfg.user}@${cfg.host}:${cfg.port} · ${cfg.auth}认证'
+                  '${verified ? ' · 验证于 $verifiedAt' : ''}',
+                  style: Tga.sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 if (verified && cfg.remoteInfo.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
-                    child: Text(cfg.remoteInfo,
-                        style: Tga.caption,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
+                    child: Text(
+                      cfg.remoteInfo,
+                      style: Tga.caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
             ),
           ),
-          _MoreMenu(renameLabel: '编辑配置', onSelected: (String v) {
-            switch (v) {
-              case 'current':
-                _setSshCurrent();
-              case 'rename':
-                _createSshWorkspace(); // 重新编辑配置
-              case 'delete':
-                _deleteSsh();
-            }
-          }),
+          _MoreMenu(
+            renameLabel: '编辑配置',
+            onSelected: (String v) {
+              switch (v) {
+                case 'current':
+                  _setSshCurrent();
+                case 'rename':
+                  _createSshWorkspace(); // 重新编辑配置
+                case 'delete':
+                  _deleteSsh();
+              }
+            },
+          ),
         ],
       ),
     );
@@ -645,12 +844,17 @@ class _MoreMenu extends StatelessWidget {
       icon: Icon(Icons.more_vert_rounded, size: 20, color: Tga.textDim),
       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
         PopupMenuItem<String>(
-            value: 'current', child: Text('设为当前', style: Tga.body)),
+          value: 'current',
+          child: Text('设为当前', style: Tga.body),
+        ),
         PopupMenuItem<String>(
-            value: 'rename', child: Text(renameLabel, style: Tga.body)),
+          value: 'rename',
+          child: Text(renameLabel, style: Tga.body),
+        ),
         PopupMenuItem<String>(
-            value: 'delete',
-            child: Text('删除', style: TextStyle(color: Tga.red, fontSize: 14))),
+          value: 'delete',
+          child: Text('删除', style: TextStyle(color: Tga.red, fontSize: 14)),
+        ),
       ],
     );
   }
@@ -770,8 +974,13 @@ class _SshFormDialogState extends State<_SshFormDialog> {
     });
   }
 
-  Widget _field(String label, TextEditingController ctrl,
-      {String? hint, TextInputType? keyboard, bool obscure = false}) {
+  Widget _field(
+    String label,
+    TextEditingController ctrl, {
+    String? hint,
+    TextInputType? keyboard,
+    bool obscure = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: TextField(
@@ -779,7 +988,10 @@ class _SshFormDialogState extends State<_SshFormDialog> {
         keyboardType: keyboard,
         obscureText: obscure,
         decoration: InputDecoration(
-            labelText: label, hintText: hint, isDense: true),
+          labelText: label,
+          hintText: hint,
+          isDense: true,
+        ),
         style: Tga.body,
       ),
     );
@@ -811,8 +1023,14 @@ class _SshFormDialogState extends State<_SshFormDialog> {
                       value: _auth,
                       underline: const SizedBox.shrink(),
                       items: const <DropdownMenuItem<String>>[
-                        DropdownMenuItem<String>(value: '密码', child: Text('密码')),
-                        DropdownMenuItem<String>(value: '私钥', child: Text('私钥')),
+                        DropdownMenuItem<String>(
+                          value: '密码',
+                          child: Text('密码'),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: '私钥',
+                          child: Text('私钥'),
+                        ),
                       ],
                       onChanged: (String? v) => setState(() {
                         _auth = v ?? '密码';
@@ -830,9 +1048,10 @@ class _SshFormDialogState extends State<_SshFormDialog> {
                     controller: _secret,
                     maxLines: 4,
                     decoration: const InputDecoration(
-                        labelText: '私钥文本',
-                        hintText: '-----BEGIN OPENSSH PRIVATE KEY-----',
-                        isDense: true),
+                      labelText: '私钥文本',
+                      hintText: '-----BEGIN OPENSSH PRIVATE KEY-----',
+                      isDense: true,
+                    ),
                     style: TextStyle(fontSize: 12, color: Tga.text),
                   ),
                 ),
@@ -848,30 +1067,38 @@ class _SshFormDialogState extends State<_SshFormDialog> {
               ),
               if (_result.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 8),
-                Text(_result,
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: _ok ? Tga.green : Tga.red,
-                        height: 1.4)),
+                Text(
+                  _result,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: _ok ? Tga.green : Tga.red,
+                    height: 1.4,
+                  ),
+                ),
               ],
               const SizedBox(height: 12),
               Row(
                 children: <Widget>[
                   Expanded(
                     child: TgaButton(
-                        label: '取消',
-                        onTap: () => Navigator.of(context).pop(false),
-                        filled: false),
+                      label: '取消',
+                      onTap: () => Navigator.of(context).pop(false),
+                      filled: false,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: _testing
                         ? Center(
                             child: SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2.4, color: Tga.primary)))
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.4,
+                                color: Tga.primary,
+                              ),
+                            ),
+                          )
                         : TgaButton(
                             label: _ok ? '完成' : '连接测试',
                             onTap: () {
@@ -973,21 +1200,25 @@ class _SshBrowserPageState extends State<_SshBrowserPage> {
             child: Row(
               children: <Widget>[
                 IconButton(
-                  icon: Icon(Icons.arrow_upward_rounded,
-                      size: 20,
-                      color: (_path.isEmpty || _path == '/')
-                          ? Tga.textDim
-                          : Tga.primary),
+                  icon: Icon(
+                    Icons.arrow_upward_rounded,
+                    size: 20,
+                    color: (_path.isEmpty || _path == '/')
+                        ? Tga.textDim
+                        : Tga.primary,
+                  ),
                   tooltip: '上级目录',
                   onPressed: (_loading || _path.isEmpty || _path == '/')
                       ? null
                       : () => _load(_parent),
                 ),
                 Expanded(
-                  child: Text(_loading && _path.isEmpty ? '连接中…' : _path,
-                      style: Tga.sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    _loading && _path.isEmpty ? '连接中…' : _path,
+                    style: Tga.sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
@@ -1000,9 +1231,7 @@ class _SshBrowserPageState extends State<_SshBrowserPage> {
               style: Tga.caption,
             ),
           ),
-          Expanded(
-            child: _buildBody(),
-          ),
+          Expanded(child: _buildBody()),
         ],
       ),
     );
@@ -1012,10 +1241,13 @@ class _SshBrowserPageState extends State<_SshBrowserPage> {
     if (_loading) {
       return Center(
         child: SizedBox(
-            width: 26,
-            height: 26,
-            child:
-                CircularProgressIndicator(strokeWidth: 2.4, color: Tga.primary)),
+          width: 26,
+          height: 26,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.4,
+            color: Tga.primary,
+          ),
+        ),
       );
     }
     if (_error.isNotEmpty) {
@@ -1026,8 +1258,10 @@ class _SshBrowserPageState extends State<_SshBrowserPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(_error,
-                    style: TextStyle(fontSize: 13, color: Tga.red, height: 1.4)),
+                Text(
+                  _error,
+                  style: TextStyle(fontSize: 13, color: Tga.red, height: 1.4),
+                ),
                 const SizedBox(height: 10),
                 Align(
                   alignment: Alignment.centerRight,
@@ -1043,9 +1277,7 @@ class _SshBrowserPageState extends State<_SshBrowserPage> {
       return ListView(
         padding: const EdgeInsets.fromLTRB(Tga.pagePad, 6, Tga.pagePad, 32),
         children: const <Widget>[
-          TgaCard(
-            child: TgaEmpty('空目录', icon: Icons.folder_open_outlined),
-          ),
+          TgaCard(child: TgaEmpty('空目录', icon: Icons.folder_open_outlined)),
         ],
       );
     }

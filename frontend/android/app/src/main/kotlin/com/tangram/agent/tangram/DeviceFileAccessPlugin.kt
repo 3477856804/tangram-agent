@@ -25,9 +25,27 @@ class DeviceFileAccessPlugin(private val activity: Activity) {
                     "checkAccess" -> result.success(hasAllFilesAccess())
                     "requestAccess" -> { openAllFilesSettings(); result.success(hasAllFilesAccess()) }
                     "storageRoots" -> result.success(storageRoots())
+                    "launchApp" -> result.success(launchApp(
+                        call.argument<String>("package")))
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /** 通过系统 Launcher 拉起已安装应用；失败返回明确原因，不假装成功。 */
+    private fun launchApp(pkg: String?): Map<String, Any> {
+        if (pkg.isNullOrBlank()) {
+            return mapOf("ok" to false, "error" to "缺少 package 参数")
+        }
+        return try {
+            val intent = activity.packageManager.getLaunchIntentForPackage(pkg)
+                ?: return mapOf("ok" to false, "error" to "应用未安装：$pkg")
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            activity.startActivity(intent)
+            mapOf("ok" to true, "package" to pkg)
+        } catch (e: Exception) {
+            mapOf("ok" to false, "error" to "拉起应用失败：${e.message}")
+        }
     }
 
     /** Android 11+ 判定「所有文件访问」；旧版本回落到 READ/WRITE 权限。 */

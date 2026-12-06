@@ -52,6 +52,9 @@ import 'package:tangram/harness/downloader.dart';
 import 'package:tangram/harness/explanation_level.dart';
 import 'package:tangram/harness/experience_transfer.dart';
 import 'package:tangram/harness/freehand.dart';
+import 'package:tangram/harness/desktop_accessibility.dart';
+import 'package:tangram/services/device_file_platform.dart';
+import 'package:tangram/harness/workspace_mode.dart';
 import 'package:tangram/harness/account_ops.dart';
 import 'package:tangram/harness/creator_runtime.dart';
 import 'package:tangram/harness/hardware_scheduler.dart';
@@ -255,6 +258,22 @@ class EmbeddedBackend implements QqShellRunner {
 
   final HarnessStore store;
   final DownloadManager downloads;
+
+  /// 工作区来源：内置沙箱 / 本机电脑。平台差异由 WorkspacePlatform 收敛。
+  late final WorkspaceModeStore _workspaceModeStore = WorkspaceModeStore(store);
+  WorkspaceMode _workspaceMode = Platform.isAndroid
+      ? WorkspaceMode.sandbox
+      : WorkspaceMode.localComputer;
+  bool _workspaceModeLoaded = false;
+
+  /// 本机电脑模式下的宿主主目录（相对路径的落点）。
+  static String get hostHome {
+    final String home =
+        Platform.environment['HOME'] ??
+        Platform.environment['USERPROFILE'] ??
+        '';
+    return home.isEmpty ? Directory.current.path : home;
+  }
 
   /// 真实 IM 网关服务（配置落盘、连接状态可查、可热更新）。
   late final ImService im;
@@ -507,6 +526,8 @@ class EmbeddedBackend implements QqShellRunner {
     'memory',
     'compute',
     'workspace_mapping',
+    'workspace',
+    'shell',
     'web_search',
     'responsibility_trace',
     'update_status',
@@ -527,6 +548,7 @@ class EmbeddedBackend implements QqShellRunner {
 
   Future<void> _initDefaults() async {
     StartupTimeline.global.mark('defaults.start');
+    await _ensureWorkspaceMode();
     // MCP：启动时后台重连已配置的服务（网络失败不阻塞启动，状态可查）。
     unawaited(_mcpSync());
     // 插件内核 + Super Agent：后台预热装配（不阻塞启动，失败可重试、如实可查）。
@@ -1666,6 +1688,8 @@ class EmbeddedBackend implements QqShellRunner {
         'memory' => await _memoryControl(payload),
         'compute' => await _onCompute(payload),
         'workspace_mapping' => await _workspaceMapping(payload),
+        'workspace' => await _workspaceControl(payload),
+        'shell' => await _shellExec(payload),
         'web_search' => await _webSearchControl(payload),
         'im_event' => await im.handle(_action(payload), payload),
         'responsibility_trace' => await _responsibilityTrace(),
@@ -2167,18 +2191,24 @@ class EmbeddedBackend implements QqShellRunner {
   Future<String> _sandboxEnvironment() async {
     try {
       final raw = await store.readJson('sandbox_policy.json');
-      return (raw['environment'] ?? '内置沙箱').toString();
+      final String env = (raw['environment'] ?? '').toString();
+      if (env.contains('SSH')) return env;
     } on Object {
-      return '内置沙箱';
+      // 文件不存在/损坏时按工作区模式如实返回。
     }
+    await _ensureWorkspaceMode();
+    return _workspaceMode == WorkspaceMode.localComputer ? '本机电脑' : '内置沙箱';
   }
 
   Future<Map<String, dynamic>> _sandboxPolicy() async {
     final q = await _quota();
+    await _ensureWorkspaceMode();
     return <String, dynamic>{
       'ok': true,
       'version': version,
       'environment': await _sandboxEnvironment(),
+      'workspace_mode': _workspaceMode.wire,
+      'workspace_label': _workspaceMode.label,
       // round19：provider 注册表状态透出（不新增操作页面）。只读同步快照
       // （currentKind / availableKinds / takeover.isActive 均不构造后端、
       // 不跑自检、不发审计），不调 registry.status()（后者会构造当前后端
@@ -2211,6 +2241,125 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
+  Future<void> _ensureWorkspaceMode() async {
+    if (_workspaceModeLoaded) return;
+    _workspaceModeLoaded = true;
+    _workspaceMode = await _workspaceModeStore.load();
+    // 恢复上次选择；失败不抛错，状态接口会如实显示当前后端。
+    await _applyWorkspaceMode(_workspaceMode, persist: false);
+  }
+
+  Future<Map<String, dynamic>> _applyWorkspaceMode(
+    WorkspaceMode mode, {
+    bool persist = true,
+  }) async {
+    if (mode == WorkspaceMode.localComputer &&
+        !WorkspacePlatform.supportsLocalComputer) {
+      return _err(
+        '当前平台不支持「本机电脑」：移动端没有宿主 shell 权限模型；'
+        '请使用内置沙箱 + 目录映射。',
+      );
+    }
+    // 本机模式以用户主目录为相对路径落点；沙箱模式仍从 sandbox/ 起步。
+    final Directory localRoot = mode == WorkspaceMode.localComputer
+        ? Directory(hostHome)
+        : store.sub('sandbox');
+    registry.register(
+      SandboxProviderKind.local,
+      () => LocalSandboxProvider(localRoot),
+    );
+
+    final SandboxProviderKind expected =
+        (Platform.isAndroid || mode == WorkspaceMode.sandbox)
+        ? SandboxProviderKind.proot
+        : SandboxProviderKind.local;
+    Map<String, dynamic> switched = <String, dynamic>{'ok': true};
+    if (Platform.isAndroid) {
+      switched = await registry.switchTo(SandboxProviderKind.proot);
+    } else if (mode == WorkspaceMode.localComputer) {
+      switched = await registry.switchTo(SandboxProviderKind.local);
+    } else {
+      // 桌面「内置 Linux 沙箱」只走 proot；不可用时明确报错并保持原后端，
+      // 绝不在用户选择沙箱时悄悄回落到宿主 shell。
+      switched = await registry.switchTo(SandboxProviderKind.proot);
+    }
+    if (switched['ok'] != true) {
+      return _err(
+        '切换工作区失败：${switched['error'] ?? '后端不可用'}。'
+        '本机电脑模式仍可用。',
+      );
+    }
+    if (registry.currentKind != expected) {
+      return _err(
+        '切换工作区失败：请求的 ${expected.name} 后端未通过自检，'
+        '已回落到 ${registry.currentKind.name}；不会在未就绪时假装成功。',
+      );
+    }
+    _workspaceMode = mode;
+    _workspaceModeLoaded = true;
+    if (persist) await _workspaceModeStore.save(mode);
+    return _ok(<String, dynamic>{
+      'mode': mode.wire,
+      'label': mode.label,
+      'environment': await _sandboxEnvironment(),
+      'provider': registry.currentKind.name,
+    });
+  }
+
+  /// 工作区来源与桌面操控的只读/切换入口。
+  ///
+  /// 不是新的核心管理页：只暴露选择、能力与降级原因，页面仍在「工作区」。
+  Future<Map<String, dynamic>> _workspaceControl(Map<String, dynamic> p) async {
+    await _ensureWorkspaceMode();
+    final String action = (p['action'] ?? 'status').toString();
+    if (action == 'set') {
+      final WorkspaceMode mode = WorkspaceMode.parse(
+        (p['mode'] ?? '').toString(),
+      );
+      final Map<String, dynamic> r = await _applyWorkspaceMode(mode);
+      if (r['ok'] != true) return r;
+      return _ok(<String, dynamic>{
+        'mode': _workspaceMode.wire,
+        'label': _workspaceMode.label,
+        'status': await _workspaceStatus(),
+      });
+    }
+    if (action == 'desktop_capabilities') {
+      return _ok(await DesktopAccessibility.capabilities());
+    }
+    if (action == 'desktop_tree') {
+      final int max = _asInt(p['max_nodes'], 300).clamp(1, 800);
+      return _ok(await DesktopAccessibility.tree(maxNodes: max));
+    }
+    if (action == 'launch_app') {
+      final String pkg = (p['package'] ?? '').toString().trim();
+      if (pkg.isEmpty) return _err('缺少 package 参数');
+      return _ok(await launchAndroidApp(pkg));
+    }
+    return _ok(await _workspaceStatus());
+  }
+
+  Future<Map<String, dynamic>> _workspaceStatus() async {
+    Map<String, dynamic> mappings = <String, dynamic>{'ok': false};
+    try {
+      mappings = await workspaceMappings.handle('list', <String, dynamic>{});
+    } on Object {
+      // 映射服务异常不应阻断工作区状态；下方如实显示 0/未知。
+    }
+    final List<dynamic> items =
+        (mappings['mappings'] as List?) ?? const <dynamic>[];
+    return <String, dynamic>{
+      'mode': _workspaceMode.wire,
+      'label': _workspaceMode.label,
+      'environment': await _sandboxEnvironment(),
+      'provider': registry.currentKind.name,
+      'platform': WorkspacePlatform.capabilities(),
+      'accessibility': await DesktopAccessibility.capabilities(),
+      'mappings': items.length,
+      'mapping_supported': WorkspaceMappingService.bindSupported,
+    };
+  }
+
   Future<Map<String, dynamic>> _sandboxPolicySet(Map<String, dynamic> p) async {
     final cur = await _quota();
     final q = <String, dynamic>{
@@ -2232,15 +2381,24 @@ class EmbeddedBackend implements QqShellRunner {
     if (q['timeout_seconds'] < 1 || q['timeout_seconds'] > 300) {
       return _err('超时需在 1~300 秒之间');
     }
+    final String requestedMode = (p['workspace_mode'] ?? '').toString();
+    if (requestedMode.isNotEmpty) {
+      final Map<String, dynamic> switched = await _applyWorkspaceMode(
+        WorkspaceMode.parse(requestedMode),
+      );
+      if (switched['ok'] != true) return switched;
+    }
     final env = (p['environment'] ?? '').toString();
     await store.writeJson('sandbox_policy.json', <String, dynamic>{
       'quota': q,
       'environment': env.isEmpty ? await _sandboxEnvironment() : env,
+      'workspace_mode': _workspaceMode.wire,
       'updated_at': DateTime.now().toIso8601String(),
     });
     return _ok(<String, dynamic>{
       'quota': q,
       'environment': env.isEmpty ? await _sandboxEnvironment() : env,
+      'workspace_mode': _workspaceMode.wire,
     });
   }
 
@@ -2547,8 +2705,15 @@ class EmbeddedBackend implements QqShellRunner {
             '\n\nEarlier conversation summary you wrote:\n$summary';
       }
       effectiveSystem +=
-          '\n\nWorkspace: sandbox root on '
+          '\n\nWorkspace: ${await _sandboxEnvironment()} on '
           '${Platform.operatingSystem}.';
+      if (WorkspacePlatform.isDesktop &&
+          _workspaceMode == WorkspaceMode.localComputer) {
+        effectiveSystem +=
+            '\nDesktop UI: inspect the accessibility tree with the system '
+            'tooling (osascript / PowerShell UIAutomation / AT-SPI); query in '
+            'the background and do not steal mouse focus.';
+      }
     } else {
       // 问题 #25：真实技能池——已启用的本地技能注入对话 system prompt；
       // 停用的技能被过滤，不进对话（云端与本地推理两条路径都生效）。
@@ -3954,20 +4119,21 @@ class EmbeddedBackend implements QqShellRunner {
     // round14：执行耗时只从门禁通过后开始计（不含审批等待）。
     final Stopwatch auditSw = Stopwatch()..start();
 
-    // 沙箱根目录必须先存在：store.sub 只拼路径不建目录，全新安装时
-    // 该目录不存在会导致 _realShellExec 的 cwd 校验失败而回退内置解释器，
-    // 表现为「命令啥也用不了」。这里递归建好根，保证真 shell 路径可用。
+    await _ensureWorkspaceMode();
     final Directory sandboxDir = store.sub('sandbox');
     await sandboxDir.create(recursive: true);
-    final root = sandboxDir.path;
+    final bool desktop = WorkspacePlatform.isDesktop;
+    final bool localComputer =
+        desktop && _workspaceMode == WorkspaceMode.localComputer;
+    final root = localComputer ? hostHome : sandboxDir.path;
 
     final String env = await _sandboxEnvironment();
     final bool android = Platform.isAndroid;
     // 安卓端只有一套 Linux 用户态（proot + Ubuntu/Alpine）。
-    // 宿主 Android toybox shell（uid=10541、只读系统分区、无包管理器）永不参与
-    // 命令执行——否则同一台机器会同时冒出 uid=0 与 uid=10541 两套互相矛盾的
-    // 环境，正是旧版本被探测成「两台机器」的根因。
-    final bool linuxMode = android;
+    // 宿主 Android toybox shell 永不参与命令执行。
+    // 桌面端选「内置 Linux 沙箱」时同样只走 proot；选「本机电脑」才走宿主。
+    final bool linuxMode =
+        android || (desktop && _workspaceMode == WorkspaceMode.sandbox);
     final bool remoteSsh = !android && env.contains('SSH');
 
     // 远端/客户机的 cwd 是远端路径，不做本地磁盘存在性校验。
@@ -3997,6 +4163,20 @@ class EmbeddedBackend implements QqShellRunner {
       // ② 安卓：唯一那套 Linux 环境（proot 用户态）。未安装时真实触发下载，
       //    本次命令如实返回「初始化中」，绝不回落到宿主 shell 冒充 Linux。
       if (linuxMode) {
+        if (desktop &&
+            proot.installed &&
+            registry.currentKind != SandboxProviderKind.proot) {
+          final Map<String, dynamic> sw = await registry.switchTo(
+            SandboxProviderKind.proot,
+          );
+          if (sw['ok'] != true) {
+            return _err(
+              '内置 Linux 沙箱未就绪：'
+              '${sw['error'] ?? '无法切换执行后端'}。'
+              '可在「工作区」切回本机电脑，或完成沙箱初始化后重试。',
+            );
+          }
+        }
         if (!proot.installed) {
           final Map<String, dynamic> st = await _startLinuxInstall();
           final Map<String, dynamic> r = <String, dynamic>{

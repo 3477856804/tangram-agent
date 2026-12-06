@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../services/device_file_platform.dart';
+import '../../services/device_files.dart';
 
 /// 工作区域目录映射：授权宿主目录 → 沙箱文件同步映射。
 ///
@@ -23,6 +25,7 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
   bool _loading = true;
   bool _busy = false;
   String _error = '';
+  DeviceFileAccess _access = DeviceFileAccess.unknown;
 
   @override
   void initState() {
@@ -31,13 +34,14 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
   }
 
   Future<Map<String, dynamic>> _call(
-      String action, [Map<String, dynamic> payload = const <String, dynamic>{}]) async {
+    String action, [
+    Map<String, dynamic> payload = const <String, dynamic>{},
+  ]) async {
     final BackendClient backend = context.read<BackendClient>();
-    final envelope =
-        await backend.sendControl('workspace_mapping', <String, dynamic>{
-      'action': action,
-      ...payload,
-    });
+    final envelope = await backend.sendControl(
+      'workspace_mapping',
+      <String, dynamic>{'action': action, ...payload},
+    );
     final dynamic raw = envelope.payload;
     return raw is Map
         ? raw.map((dynamic k, dynamic v) => MapEntry(k.toString(), v))
@@ -46,14 +50,22 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
 
   Future<void> _load() async {
     try {
+      if (Platform.isAndroid) {
+        _access = await DeviceFileService(
+          gateway: buildPlatformGateway(),
+        ).accessState();
+      } else {
+        _access = DeviceFileAccess.granted;
+      }
       final Map<String, dynamic> r = await _call('list');
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _mappings = (r['mappings'] is List ? r['mappings'] as List : <dynamic>[])
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList();
+        _mappings =
+            (r['mappings'] is List ? r['mappings'] as List : <dynamic>[])
+                .whereType<Map>()
+                .map((Map e) => Map<String, dynamic>.from(e))
+                .toList();
       });
     } on Object catch (e) {
       if (!mounted) return;
@@ -64,14 +76,43 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
     }
   }
 
+  Future<void> _requestAccess() async {
+    setState(() => _busy = true);
+    try {
+      final DeviceFileAccess next = await DeviceFileService(
+        gateway: buildPlatformGateway(),
+      ).requestAccess();
+      if (!mounted) return;
+      setState(() => _access = next);
+      if (next != DeviceFileAccess.granted) {
+        _snack('未获得「所有文件访问」授权；目录映射仍不可用，请到系统设置手动开启');
+      } else {
+        _snack('已获得「所有文件访问」授权');
+      }
+    } on Object catch (e) {
+      if (mounted) _snack('申请授权失败：$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _snack(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
   Future<void> _add() async {
+    if (Platform.isAndroid && _access != DeviceFileAccess.granted) {
+      _snack('尚未获得「所有文件访问」授权：请先点上方「去授权」，否则无法读取宿主目录');
+      return;
+    }
     final String? dir = await FilePicker.platform.getDirectoryPath(
       dialogTitle: '选择要映射到沙箱的目录',
     );
     if (dir == null) return;
     if (!mounted) return;
     final TextEditingController name = TextEditingController(
-        text: dir.split(Platform.pathSeparator).last);
+      text: dir.split(Platform.pathSeparator).last,
+    );
     bool readOnly = false;
     final bool? ok = await showDialog<bool>(
       context: context,
@@ -95,16 +136,22 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
                 onChanged: (bool v) => setLocal(() => readOnly = v),
                 title: Text('只读（禁止回写宿主目录）', style: Tga.body),
               ),
-              Text('敏感目录（.ssh/.gnupg/系统目录）会被拒绝；'
-                  '同步上限 5000 个文件 / 200MB。', style: Tga.caption),
+              Text(
+                '敏感目录（.ssh/.gnupg/系统目录）会被拒绝；'
+                '同步上限 5000 个文件 / 200MB。',
+                style: Tga.caption,
+              ),
             ],
           ),
           actions: <Widget>[
             TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text('取消', style: TextStyle(color: Tga.textSub))),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text('取消', style: TextStyle(color: Tga.textSub)),
+            ),
             FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(true), child: const Text('映射')),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('映射'),
+            ),
           ],
         ),
       ),
@@ -137,11 +184,14 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (r['ok'] != true) {
-      final List<dynamic> errors =
-          r['errors'] is List ? r['errors'] as List : <dynamic>[];
-      _toast(errors.isEmpty
-          ? (r['error'] ?? '同步失败').toString()
-          : '同步失败：${errors.first}');
+      final List<dynamic> errors = r['errors'] is List
+          ? r['errors'] as List
+          : <dynamic>[];
+      _toast(
+        errors.isEmpty
+            ? (r['error'] ?? '同步失败').toString()
+            : '同步失败：${errors.first}',
+      );
     } else {
       _toast('同步完成：${r['files'] ?? 0} 个文件 / ${r['bytes'] ?? 0} 字节');
     }
@@ -149,15 +199,17 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
   }
 
   Future<void> _preview(Map<String, dynamic> m) async {
-    final Map<String, dynamic> r =
-        await _call('preview', <String, dynamic>{'id': m['id']});
+    final Map<String, dynamic> r = await _call('preview', <String, dynamic>{
+      'id': m['id'],
+    });
     if (!mounted) return;
     if (r['ok'] != true) {
       _toast((r['error'] ?? '预览失败').toString());
       return;
     }
-    final List<dynamic> entries =
-        r['entries'] is List ? r['entries'] as List : <dynamic>[];
+    final List<dynamic> entries = r['entries'] is List
+        ? r['entries'] as List
+        : <dynamic>[];
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -191,8 +243,7 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
                         ? null
                         : Text('${raw['size']} B', style: Tga.caption),
                   ),
-            if (r['truncated'] == true)
-              Text('仅展示前 200 项', style: Tga.caption),
+            if (r['truncated'] == true) Text('仅展示前 200 项', style: Tga.caption),
           ],
         ),
       ),
@@ -205,21 +256,23 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
       builder: (BuildContext ctx) => AlertDialog(
         backgroundColor: Tga.card,
         title: Text('移除映射「${m['name']}」？', style: Tga.h2),
-        content: Text('默认保留沙箱内已同步文件；可勾选同时删除。宿主源目录不会删除。',
-            style: Tga.body),
+        content: Text('默认保留沙箱内已同步文件；可勾选同时删除。宿主源目录不会删除。', style: Tga.body),
         actions: <Widget>[
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text('移除', style: TextStyle(color: Tga.red))),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('移除', style: TextStyle(color: Tga.red)),
+          ),
         ],
       ),
     );
     if (ok != true) return;
-    final Map<String, dynamic> r =
-        await _call('remove', <String, dynamic>{'id': m['id']});
+    final Map<String, dynamic> r = await _call('remove', <String, dynamic>{
+      'id': m['id'],
+    });
     if (!mounted) return;
     if (r['ok'] != true) {
       _toast((r['error'] ?? '移除失败').toString());
@@ -232,7 +285,51 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+      ..showSnackBar(
+        SnackBar(content: Text(text), duration: const Duration(seconds: 3)),
+      );
+  }
+
+  Widget _accessBanner() {
+    if (_access == DeviceFileAccess.granted) {
+      return TgaCard(
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.verified_rounded, color: Tga.primary, size: 18),
+            const SizedBox(width: 8),
+            Expanded(child: Text('已获得「所有文件访问」授权，可映射任意宿主目录。', style: Tga.sub)),
+          ],
+        ),
+      );
+    }
+    final bool needsSettings = _access == DeviceFileAccess.needsSystemSettings;
+    return TgaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.warning_amber_rounded, color: Tga.red, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  needsSettings
+                      ? '未授权「所有文件访问」：目录映射无法读取宿主文件。'
+                      : '设备文件权限状态未知：请先授权。',
+                  style: Tga.sub,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TgaButton(
+            label: '去授权',
+            icon: Icons.settings_rounded,
+            onTap: _busy ? () {} : _requestAccess,
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -254,14 +351,33 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
       child: _loading
           ? Center(
               child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Tga.primary)))
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Tga.primary,
+                ),
+              ),
+            )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
+                if (Platform.isAndroid) ...<Widget>[
+                  _accessBanner(),
+                  const SizedBox(height: 10),
+                ],
                 if (_error.isNotEmpty)
-                  TgaCard(child: Text(_error, style: Tga.body.copyWith(color: Tga.red)))
+                  TgaCard(
+                    child: Text(
+                      _error,
+                      style: Tga.body.copyWith(color: Tga.red),
+                    ),
+                  )
                 else
                   TgaCard(
                     child: Text(
@@ -273,8 +389,11 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
                 TgaGroupTitle('已映射目录（${_mappings.length}）'),
                 if (_mappings.isEmpty)
                   TgaCard(
-                      child: TgaEmpty('还没有目录映射\n点右上角 + 选择宿主目录',
-                          icon: Icons.folder_copy_outlined))
+                    child: TgaEmpty(
+                      '还没有目录映射\n点右上角 + 选择宿主目录',
+                      icon: Icons.folder_copy_outlined,
+                    ),
+                  )
                 else
                   for (final Map<String, dynamic> m in _mappings)
                     Padding(
@@ -285,15 +404,23 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
                           children: <Widget>[
                             Row(
                               children: <Widget>[
-                                Icon(Icons.folder_copy_outlined,
-                                    size: 18, color: Tga.primary),
+                                Icon(
+                                  Icons.folder_copy_outlined,
+                                  size: 18,
+                                  color: Tga.primary,
+                                ),
                                 const SizedBox(width: 8),
                                 Expanded(
-                                  child: Text(m['name'].toString(), style: Tga.h2),
+                                  child: Text(
+                                    m['name'].toString(),
+                                    style: Tga.h2,
+                                  ),
                                 ),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 2),
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Tga.bgSoft,
                                     borderRadius: BorderRadius.circular(999),
@@ -319,32 +446,40 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
                               runSpacing: 6,
                               children: <Widget>[
                                 TgaButton(
-                                    label: '同步到沙箱',
-                                    icon: Icons.download_rounded,
-                                    onTap: _busy ? () {} : () => _sync(m, true)),
+                                  label: '同步到沙箱',
+                                  icon: Icons.download_rounded,
+                                  onTap: _busy ? () {} : () => _sync(m, true),
+                                ),
                                 TgaButton(
-                                    label: '回写宿主',
-                                    icon: Icons.upload_rounded,
-                                    filled: false,
-                                    onTap: _busy || m['mode'] == 'ro'
-                                        ? () {}
-                                        : () => _sync(m, false)),
+                                  label: '回写宿主',
+                                  icon: Icons.upload_rounded,
+                                  filled: false,
+                                  onTap: _busy || m['mode'] == 'ro'
+                                      ? () {}
+                                      : () => _sync(m, false),
+                                ),
                                 TgaButton(
-                                    label: '预览',
-                                    filled: false,
-                                    onTap: () => _preview(m)),
+                                  label: '预览',
+                                  filled: false,
+                                  onTap: () => _preview(m),
+                                ),
                                 TgaButton(
-                                    label: '移除',
-                                    color: Tga.red,
-                                    filled: false,
-                                    onTap: () => _remove(m)),
+                                  label: '移除',
+                                  color: Tga.red,
+                                  filled: false,
+                                  onTap: () => _remove(m),
+                                ),
                               ],
                             ),
                             if (m['mode'] == 'ro')
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
-                                child: Text('只读映射禁止回写宿主目录',
-                                    style: Tga.caption.copyWith(color: Tga.orange)),
+                                child: Text(
+                                  '只读映射禁止回写宿主目录',
+                                  style: Tga.caption.copyWith(
+                                    color: Tga.orange,
+                                  ),
+                                ),
                               ),
                           ],
                         ),
