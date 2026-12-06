@@ -49,14 +49,23 @@ tmp/
 *credentials*
 *secret*.json
 
-# 构建交付物
+# 构建交付物（安装包一律不进仓库，产物只留在本地/CI）
 dist/
+out/
+tga-release/
 *.apk
+*.apk.idsig
+*.aab
 tangram-agent.apk
 *.zip
 
-# 签名密钥绝不入库（CI 从 Secret 还原）
+# 签名密钥/口令/证书绝不入库（本地 local.properties 或 CI Secret 提供）
 frontend/android/keystore.properties
-frontend/android/keystore/*.jks
+frontend/android/key.properties
+frontend/android/keystore/
 *.jks
 *.keystore
+*.p12
+*.pem
+*.cer
+*.crt

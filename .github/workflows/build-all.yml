@@ -146,8 +146,12 @@ jobs:
           # 先落盘再截断：避免 pipefail 下 head 关闭管道引发 SIGPIPE(141) 误杀构建
           # build-tools 可能有多个版本目录：glob 展开成多路径会被当成参数，取最新版
           BT=$(ls -d "$AH"/build-tools/*/ | sort -V | tail -1)
-          "$BT"apksigner verify --print-certs "$APK" > /tmp/sig.txt
-          head -8 /tmp/sig.txt
+          "$BT"apksigner verify --verbose --print-certs "$APK" > /tmp/sig.txt
+          head -12 /tmp/sig.txt
+          grep -qF "v1 scheme (JAR signing): true" /tmp/sig.txt
+          grep -qF "v2 scheme (APK Signature Scheme v2): true" /tmp/sig.txt
+          grep -qF "v3 scheme (APK Signature Scheme v3): true" /tmp/sig.txt
+          "$BT"zipalign -c -v 4 "$APK"
           "$BT"aapt dump badging "$APK" > /tmp/badge.txt
           head -1 /tmp/badge.txt
           echo "versionName=$TGA_VER versionCode=$TGA_CODE 构建时间=$(date -u +%FT%TZ)" | tee frontend/build/APK_VERSION.txt

@@ -36,7 +36,33 @@ jobs:
           "$SDKM" "platform-tools" "platforms;android-36" "build-tools;36.0.0" 2>&1 | tail -3
       - name: Python 构建依赖 (pillow)
         run: python3 -m pip install --quiet --upgrade pillow || true
+      - name: 签名还原（密钥仅存 CI Secret，仓库不落盘）
+        working-directory: frontend/android
+        run: |
+          set -euo pipefail
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo "缺少 Secret ANDROID_KEYSTORE_BASE64"; exit 1; }
+          mkdir -p keystore
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > keystore/tangram-release.jks
+          chmod 600 keystore/tangram-release.jks
+          printf 'storeFile=keystore/tangram-release.jks\nkeyAlias=tangram\n' > keystore.properties
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       - name: Build APK (release, arm64)
         run: bash scripts/build_frontend.sh android --extra "--release" --extra "--target-platform" --extra "android-arm64"
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - name: 签名校验
+        run: |
+          set -euo pipefail
+          APK=tangram-agent.apk
+          [ -f "$APK" ] || { echo "未找到 APK 产物"; exit 1; }
+          AH="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT=$(ls -d "$AH"/build-tools/*/ | sort -V | tail -1)
+          "$BT"apksigner verify --verbose --print-certs "$APK" | tee /tmp/sig.txt
+          grep -qF "v1 scheme (JAR signing): true" /tmp/sig.txt
+          grep -qF "v2 scheme (APK Signature Scheme v2): true" /tmp/sig.txt
+          grep -qF "v3 scheme (APK Signature Scheme v3): true" /tmp/sig.txt
+          "$BT"zipalign -c -v 4 "$APK"
       - uses: actions/upload-artifact@v4
         with: { name: tangram-agent-apk, path: tangram-agent.apk, if-no-files-found: error }

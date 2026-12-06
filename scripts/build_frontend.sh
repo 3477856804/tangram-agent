@@ -160,6 +160,48 @@ if [[ "${PLATFORM}" == "android" ]]; then
     echo "错误: 未找到本次构建生成的 APK（flutter build apk 退出码 ${BUILD_RC}）" >&2
     exit 1
   fi
+  # 发布防呆：release 产物必须先通过 apksigner 签名校验与 zipalign 对齐校验，
+  # 未签名/签名损坏的包绝不能复制成交付物（此前线上出现过「没有签名文件」）。
+  IS_RELEASE=0
+  for a in "${EXTRA_ARGS[@]}"; do
+    [[ "$a" == "--release" ]] && IS_RELEASE=1
+  done
+  if [[ "$IS_RELEASE" -eq 1 ]]; then
+    AH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+    BT=""
+    if [[ -n "$AH" ]]; then
+      BT="$(ls -d "$AH"/build-tools/*/ 2>/dev/null | sort -V | tail -1)"
+    fi
+    APKSIGNER=""
+    [[ -n "$BT" && -x "${BT}apksigner" ]] && APKSIGNER="${BT}apksigner"
+    [[ -z "$APKSIGNER" ]] && APKSIGNER="$(command -v apksigner 2>/dev/null || true)"
+    if [[ -z "$APKSIGNER" ]]; then
+      echo "错误: 找不到 apksigner，无法确认 release APK 已签名，拒绝交付" >&2
+      exit 1
+    fi
+    SIG="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)" || {
+      echo "错误: release APK 未通过签名校验（未签名或签名损坏），拒绝交付" >&2
+      echo "$SIG" >&2
+      exit 1
+    }
+    for scheme in \
+      "v1 scheme (JAR signing): true" \
+      "v2 scheme (APK Signature Scheme v2): true" \
+      "v3 scheme (APK Signature Scheme v3): true"; do
+      if ! grep -qF "$scheme" <<<"$SIG"; then
+        echo "错误: release APK 缺少 $scheme，拒绝交付" >&2
+        echo "$SIG" >&2
+        exit 1
+      fi
+    done
+    if [[ -n "$BT" && -x "${BT}zipalign" ]]; then
+      if ! "${BT}zipalign" -c -v 4 "$APK" >/dev/null; then
+        echo "错误: release APK 未通过 zipalign 对齐校验，拒绝交付" >&2
+        exit 1
+      fi
+    fi
+    echo "==> release APK 签名与对齐校验通过"
+  fi
   cp -f "$APK" "${REPO_ROOT}/tangram-agent.apk"
   mkdir -p "${REPO_ROOT}/dist"
   cp -f "$APK" "${REPO_ROOT}/dist/tangram-agent-${TGA_VERSION}-android.apk"
