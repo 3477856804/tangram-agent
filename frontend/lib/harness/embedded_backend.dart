@@ -2318,9 +2318,13 @@ class EmbeddedBackend implements QqShellRunner {
     await _ensureWorkspaceMode();
     final String action = (p['action'] ?? 'status').toString();
     if (action == 'set') {
-      final WorkspaceMode mode = WorkspaceMode.parse(
-        (p['mode'] ?? '').toString(),
-      );
+      // F-11：未知模式必须明确拒绝，不能静默切到沙箱并持久化。
+      late final WorkspaceMode mode;
+      try {
+        mode = WorkspaceMode.parse((p['mode'] ?? '').toString());
+      } on FormatException catch (e) {
+        return _err(e.message);
+      }
       final Map<String, dynamic> r = await _applyWorkspaceMode(mode);
       if (r['ok'] != true) return r;
       return _ok(<String, dynamic>{
@@ -2449,8 +2453,15 @@ class EmbeddedBackend implements QqShellRunner {
     }
     final String requestedMode = (p['workspace_mode'] ?? '').toString();
     if (requestedMode.isNotEmpty) {
+      // F-11：未知模式明确拒绝，不切换、不写 sandbox_policy.json。
+      late final WorkspaceMode quotaMode;
+      try {
+        quotaMode = WorkspaceMode.parse(requestedMode);
+      } on FormatException catch (e) {
+        return _err(e.message);
+      }
       final Map<String, dynamic> switched = await _applyWorkspaceMode(
-        WorkspaceMode.parse(requestedMode),
+        quotaMode,
       );
       if (switched['ok'] != true) return switched;
     }
