@@ -86,3 +86,52 @@ APK 的 filled/outline 双套图标已拷入参考目录，但 Meta 图标版权
 - 底部导航是否显示文字标签（APK 无 TabLabel 组件，按图标主导处理）。
 - 深色模式完整语义色板（theme 仅暴露画布/文本/强调色）。
 - 顶栏居中字标改为 TGA 头像/名字，属于产品映射而非原样复刻。
+
+---
+
+## 7. 本轮 DEX 反编译校正（2026-12-08）
+
+用 jadx 1.5.7（纯 Java，未装 Android SDK、未构建 APK）从链接1 的 APK
+（`com.facebook.aura`，即 `1.txt`）反编译 `AuraColorsPaletteKt`/`AuraDimensionsKt`/
+`AuraShapesKt`/`AuraOptimisticAi2TypographyImpl`/`AuraFixedNavBarKt`/`FixedTab`，
+拿到此前「只能推断」的实测数值。完整证据见 [design-tokens.md §10](../ui-reference/design-tokens.md)。
+
+### 7.1 已按反编译证据修改（实测值，非推断）
+
+| 位置 | 文件 | 旧值 | 新值（实测） | 证据 |
+| --- | --- | --- | --- | --- |
+| 强调蓝·浅 | flai_colors / tangram_palette / dsh_tokens | `#0064E0` | `#0064D4` | `auraColorsPaletteLight.button.primaryButtonBackground` |
+| 强调蓝·深 | 同上 | `#0082FB` | `#007FFD` | `auraColorsPaletteDark.semantic.accent` |
+| 主文字·浅 | 同上 | `#111111` | `#111112` | `textAndIcon.textPrimary` |
+| 画布·浅 | 同上 | `#FFFFFF` | `#FCFCFC` | `surface.background` |
+| 画布·深 | 同上 | `#000000` | `#050505` | `surface.background` |
+| 表面·深 | 同上 | `#1C1C1E` | `#1C2B33` | `surface.secondaryElevated` |
+| 次级表面·浅 | 同上 | `#F2F2F7` | `#F1F4F7` | `surface.highlight` |
+| 错误·浅 | 同上 | `#FF3B30` | `#FF3040` | `semantic.error` |
+| 成功·浅/深 | 同上 | `#34C759`/`#30D158` | `#25B159`/`#00EA57` | `semantic.success` |
+| 警告·浅/深 | 同上 | `#FF9F0A` | `#DBB257`/`#F0D18A` | `semantic.warning` |
+| 底部导航图标 | doubao_bottom_nav.dart | 23 | 24 | `COLLAPSED_GLYPH_SIZE=24.0f` |
+
+品牌渐变（`#0082FB→#0064E0→#0040DC`）保持不变——它来自启动图标 `res/g0.xml`，
+与语义强调色是不同来源，两者不冲突。
+
+### 7.2 有实测数值、但本轮未改动（待确认）
+
+以下是 DEX 实测值，但 TGA 对应实现的产品语义不同，改动会波及面过大，列出待确认：
+
+| 项 | Muse 实测 | TGA 现状 | 待确认原因 |
+| --- | --- | --- | --- |
+| largeTitle1 字号/行高 | 48 / 52 | display34 = 34 / 40 | TGA 首页为 390px 移动端，48sp 大标题可能溢出；是否放大待设计确认 |
+| largeTitle2 / 3 | 40/46、34/40 | 仅一档 display34 | 需要新增两档标题角色，涉及所有页面标题重构 |
+| 卡片圆角 | card=22、chip=20、pill=500 | FlaiRadius.xl=16、full=9999 | 改全局圆角影响所有卡片/胶囊，需视觉回归 |
+| 按钮 minSize | small36 / medium40 / large48 | 各处控件不统一 | 需逐控件核对，非集中令牌 |
+| 底部导航槽宽/轨宽 | 64 / 56、槽高 52 | 高 64、选中圆 44 | TGA 为底部胶囊形态，Muse 含宽屏侧轨，形态不同 |
+| Switch 尺寸 | 64×28、thumb24 | Material 默认 | 需替换自定义 Switch，涉及命中测试（历史 bug 点） |
+| 图标尺寸阶梯 | 13 档 8…796，导航 24 | 多处硬编码 | 需统一到令牌，工作量较大 |
+| 用户气泡底色 | bubble=`#EEEFF0`/`#2D2E30` | `#D6E9FF`/`#1E3A5F` | Muse 气泡为中性灰，TGA 为浅蓝；是品牌识别差异，倾向保留 |
+
+### 7.3 素材来源说明
+
+- 链接1（`GLV9baJUFodT8txAFJgccSeknkf`，标题 `1.txt`）：下载成功，64 MB，是 APK（`com.facebook.aura`）。
+- 链接2（`RQz5b6mPDoKOTqxPJ9FcUb1anCb`，标题 `2.txt`）：服务端 `code:4 无权限 / Forbidden`，
+  页面要求登录，**未能拉取**。本轮若存在仅能由链接2 提供的数值，一律未编造，全部列入上表待确认。

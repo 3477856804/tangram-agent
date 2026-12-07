@@ -15,15 +15,15 @@ import 'flai_theme.dart';
 class TangramColors {
   TangramColors._();
 
-  // 表面：纯白画布 + #F2F2F7 浅灰表面（Muse 浅色基准）。
-  static const Color background = Color(0xFFFFFFFF);
-  static const Color backgroundAlt = Color(0xFFF2F2F7);
+  // 表面：DE 实测 Muse 浅色画布 #FFFCFCFC + 次级表面 #FFF1F4F7（§10.6）。
+  static const Color background = Color(0xFFFCFCFC);
+  static const Color backgroundAlt = Color(0xFFF1F4F7);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color surfaceHigh = Color(0xFFF2F2F7);
   static const Color surfaceRaised = Color(0xFFE5E5EA);
 
-  // 文本：主文本近黑，次级走系统灰阶（Muse 的信息层级）。
-  static const Color textPrimary = Color(0xFF111111);
+  // 文本：主文本 DE 实测 #FF111112（Muse 信息层级）。
+  static const Color textPrimary = Color(0xFF111112);
   static const Color textSecondary = Color(0xFF4B5563);
   static const Color textMuted = Color(0xFF6B7280);
   static const Color textCaption = Color(0xFF6B7280);
@@ -34,31 +34,31 @@ class TangramColors {
   static const Color borderL3 = Color(0xFFD1D1D6);
   static const Color borderL4 = Color(0xFFC7C7CC);
 
-  // 品牌 / 点缀：Muse 蓝 #0064E0，只上主按钮、链接与选中态。
-  static const Color brand = Color(0xFF0064E0);
+  // 品牌 / 点缀：DE 实测语义强调蓝 #FF0064D4，只上主按钮、链接与选中态。
+  static const Color brand = Color(0xFF0064D4);
   static const Color brandDimmed = Color(0xFFE6F2FF);
   static const Color onBrand = Color(0xFFFFFFFF);
 
-  static const Color accent = Color(0xFF0064E0);
+  static const Color accent = Color(0xFF0064D4);
   static const Color accentSoft = Color(0xFFE6F2FF);
 
   // 旧字段：语义对齐
   static const Color ruiMu = Color(0xFF17181C);
   static const Color ruiMuLight = Color(0xFF5F6673);
   static const Color tanMu = Color(0xFFA0A5B2);
-  static const Color jade = Color(0xFF0064E0);
+  static const Color jade = Color(0xFF0064D4);
   static const Color jadeDeep = Color(0xFF0040DC);
   static const Color gold = Color(0xFFB45309);
   static const Color goldLight = Color(0xFFFF9F0A);
   static const Color violet = Color(0xFFAF52DE);
   static const Color magenta = Color(0xFFFF3B30);
 
-  // 状态（浅色语义）
-  static const Color success = Color(0xFF34C759);
+  // 状态（DE 实测语义色 §10.6：success #FF25B159 / warning #FFDBB257 / error #FFFF3040）
+  static const Color success = Color(0xFF25B159);
   static const Color successSoft = Color(0xFFE8F8ED);
-  static const Color warning = Color(0xFFFF9F0A);
+  static const Color warning = Color(0xFFDBB257);
   static const Color warningSoft = Color(0xFFFFF4E5);
-  static const Color danger = Color(0xFFFF3B30);
+  static const Color danger = Color(0xFFFF3040);
   static const Color dangerSoft = Color(0xFFFFECEB);
   static const Color idle = Color(0xFFC7C7CC);
 
@@ -70,11 +70,11 @@ class TangramColors {
 class TangramColorsDark {
   TangramColorsDark._();
 
-  // Muse 深色：纯黑画布 + iOS 深灰表面。
-  static const Color background = Color(0xFF000000);
-  static const Color backgroundAlt = Color(0xFF1C1C1E);
-  static const Color surface = Color(0xFF1C1C1E);
-  static const Color surfaceHigh = Color(0xFF2C2C2E);
+  // Muse 深色：DE 实测画布 #FF050505 / 表面 #FF1C2B33（§10.6）。
+  static const Color background = Color(0xFF050505);
+  static const Color backgroundAlt = Color(0xFF1C2B33);
+  static const Color surface = Color(0xFF1C2B33);
+  static const Color surfaceHigh = Color(0xFF2D2E30);
   static const Color surfaceRaised = Color(0xFF3A3A3C);
 
   static const Color textPrimary = Color(0xFFFFFFFF);
@@ -87,11 +87,11 @@ class TangramColorsDark {
   static const Color borderL3 = Color(0xFF48484A);
   static const Color borderL4 = Color(0xFF545458);
 
-  static const Color brand = Color(0xFF0082FB);
+  static const Color brand = Color(0xFF007FFD);
   static const Color brandDimmed = Color(0xFF0B2A52);
   static const Color onBrand = Color(0xFFFFFFFF);
 
-  static const Color accent = Color(0xFF6E9BFF);
+  static const Color accent = Color(0xFF007FFD);
   static const Color accentSoft = Color(0xFF0B2A52);
 
   static const Color ruiMu = Color(0xFFEDEFF5);
@@ -104,11 +104,12 @@ class TangramColorsDark {
   static const Color violet = Color(0xFFBF5AF2);
   static const Color magenta = Color(0xFFFF453A);
 
-  static const Color success = Color(0xFF30D158);
+  // 状态（DE 实测深色 §10.6：success #FF00EA57 / warning #FFF0D18A / error #FFE7354A）
+  static const Color success = Color(0xFF00EA57);
   static const Color successSoft = Color(0xFF12351F);
-  static const Color warning = Color(0xFFFF9F0A);
+  static const Color warning = Color(0xFFF0D18A);
   static const Color warningSoft = Color(0xFF3A2A10);
-  static const Color danger = Color(0xFFFF453A);
+  static const Color danger = Color(0xFFE7354A);
   static const Color dangerSoft = Color(0xFF3B1518);
   static const Color idle = Color(0xFF48484A);
 

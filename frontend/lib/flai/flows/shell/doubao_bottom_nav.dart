@@ -107,7 +107,8 @@ class _NavIcon extends StatelessWidget {
             ),
             child: Icon(
               icon,
-              size: 23,
+              // Muse AuraFixedNavBarKt.COLLAPSED_GLYPH_SIZE = 24（DEX 实测，§10.5）
+              size: 24,
               color: selected ? c.bgBase : c.labelTertiary,
             ),
           ),

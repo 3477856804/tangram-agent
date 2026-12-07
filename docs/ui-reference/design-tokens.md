@@ -169,3 +169,111 @@ PY
 3. 首页/设置页的精确像素布局（Compose 无 XML 布局）。
 4. 深色模式的完整语义色板：theme 只暴露画布/文本/强调色。
 5. 品牌字体与插画：未随仓库分发。
+
+---
+
+## 10. DEX 反编译实测（2026-12-08 追加，jadx 1.5.7 纯 Java）
+
+> **本节优先级高于上文第 2/4/5/7 节的推断值。** 用 jadx `--single-class` 精准反编译
+> `com.facebook.aura.vds.compose.*` 与 `com.facebook.aura.tabs.*`，直接从 `<clinit>`
+> 常量池读取。上文标注「推断」的字号配对、颜色、圆角，凡与本节冲突的，以本节为准。
+> 反编译命令（不装 Android SDK、不构建 APK）：
+> `JAVA_OPTS="-Xmx2g" jadx --single-class <类全名> --single-class-output <out.java> Muse.apk`
+
+### 10.1 排版阶梯（`AuraOptimisticAi2TypographyImpl.<clinit>`，实测）
+
+`C2hg.A00(..., lineHeight, letterSpacing, fontSize)`：字号 = 末参 `C2S9.A02(n)`，行高 = 前一组 `C2S9.A00/C2S9.A02`。
+
+| 角色 | 字号 sp | 行高 sp | 字距 | 字重变体 |
+| --- | --- | --- | --- | --- |
+| largeTitle1 | 48 | 52 | 0.015em | Regular(400) / Emphasized(700) |
+| largeTitle2 | 40 | 46 | 0.015em | Regular / Emphasized |
+| largeTitle3 | 34 | 40 | 0.015em | Regular / Emphasized |
+| title1 | 30 | 28 | 0.015em | Regular / Medium(500) / Emphasized |
+| title2 | 24 | 29 | 0.015em | Regular / Medium / Emphasized |
+| title3 | 20 | 25 | 0 | Regular / Medium(500) / Emphasized |
+| caption | 20 | 25 | 0 | = title3Regular |
+| body | 17 | 22 | 0.015em | Regular / Medium / Emphasized |
+| subheadline | 15 | 21 | 0.01em | Regular / Medium / Emphasized |
+| footnote | 13 | 18 | 0.01em | Regular / Medium / Emphasized |
+| caption1 | 12 | 16 | 0.01em | Regular / Emphasized |
+| caption2 | 11 | 13 | 0.01em | Regular |
+| citation | 8 | 10 | 0.01em | Medium |
+| link1 | 13 | 18 | 0.01em | Emphasized |
+| link2 | 12 | 16 | 0.01em | Emphasized |
+| monoRegular | 22 | — | — | Roboto Mono |
+| monoMedium/Emphasized | 16 | — | — | Roboto Mono w500/w700 |
+
+> **纠正**：旧第 4 节把 largeTitle1 记为 34/40、body 记为 17/22 等「字号=34」是错的。
+> 实测 largeTitle1 = **48sp/52 行高**，34 实为 largeTitle3 的字号。
+
+### 10.2 间距（`AuraDimensKt`，实测常量）
+
+| 令牌 | dp | 令牌 | dp |
+| --- | --- | --- | --- |
+| SpacingNone | 0 | SpacingSmall | 12 |
+| SpacingNano | 2 | SpacingMedium | 16 |
+| SpacingMicro | 4 | SpacingLarge | 20 |
+| SpacingMicroPlusNano | 6 | SpacingLargePlusMicro | 24 |
+| SpacingXsmall | 8 | SpacingXlarge | 32 |
+| SpacingXsmallPlusNano | 10 | SpacingXHugePlus | 56 |
+
+### 10.3 圆角（`AuraShapesKt.auraShapes` 构造参数，按 AuraShapes 字段序，实测）
+
+| shape | dp | shape | dp |
+| --- | --- | --- | --- |
+| small | 10 | elevated | 28 |
+| large | 20 | bottomSheetCardOption | 16 |
+| pill | 500（全圆胶囊） | modal | 16 |
+| chip | 20 | card | **22** |
+| deviceWidget/Card | 16 | importCard | 16 |
+| quickActionButton | 16 | learnAndExploreCard | 16 |
+| tooltip | 20 | banner | 16 |
+| conversationStarterItem | 16 | toast | 20 |
+| media | 16 | none | 0 |
+| insightCard | 20 | lobsterTab | (0,0,30,30) |
+
+### 10.4 图标尺寸（`AuraDimensionsKt.<clinit>` 的 `AuraDimensionsIcon`，实测）
+
+13 档：`xxTiny=8, xTiny=12, tiny=16, xSmall=20, small=24, smallMedium=28, medium=32, large=48, xLarge=64, illustrationSmall=44, illustration=56, epic=72, huge=796`。
+底部导航 `COLLAPSED_GLYPH_SIZE=24`。
+
+### 10.5 按钮 / 开关 / 导航（实测）
+
+- 按钮三档 minSize / iconSize：**small 36/16、medium 40/24、large 48/24**；默认按钮最小高 40。
+- Switch：`64×28`，thumb 24，轨道 39。
+- 底部导航：glyph 24、compact 槽宽 64、水平 inset 40、角标 10、侧轨槽高 52 / 轨宽 56、未选中图标 alpha **0.7**。
+- 卡片内边距：medium 卡片 16，large 20；图标槽 32。
+- Toast：高 56，padding 12/8。
+
+### 10.6 颜色（`AuraColorsPaletteKt.<clinit>`，packed ARGB 解码，实测）
+
+| 语义（浅 / 深） | 实测 ARGB | 说明 |
+| --- | --- | --- |
+| 强调蓝 accent | `#FF0064D4` / `#FF007FFD` | 浅色按钮底 / 深色强调 |
+| 主文字 textPrimary | `#FF111112` / `#FFF5F5F5` | 旧文档 `#111112` 命中 |
+| 画布 background | `#FFFCFCFC` / `#FF050505` | 非纯白/纯黑 |
+| 次级表面 secondary | `#FFF1F4F7` / `#FF1C2B33` | |
+| elevated / card | `#FFFCFCFC` / `#FF1F1F1F` | |
+| bubble | `#FFEEEFF0` / `#FF2D2E30` | 会话气泡底 |
+| divider / border | `#FFE9EAEB` / `#FF343638` | |
+| 错误 error | `#FFFF3040` / `#FFE7354A` | |
+| 成功 success | `#FF25B159` / `#FF00EA57` | |
+| 警告 warning | `#FFDBB257` / `#FFF0D18A` | |
+| destructive text | `#FFC01F37` / `#FFFF453A` | |
+| onMedia / inverted | `#FFFFFFFF` / `#FF000000` | |
+| 半透明遮罩 | `#4D000000`(30%) / `#33000000`(20%) / `#1A000000`(10%) | scrim |
+
+> **纠正**：旧第 2.2 节强调蓝 `#0064E0/#0082FB` 来自启动图标渐变，非语义色。
+> 语义强调色实测为 **`#FF0064D4`（浅）/ `#FF007FFD`（深）**。启动渐变仍保留作品牌发光。
+
+### 10.7 导航枚举（`FixedTab`，实测）
+
+`CHAT / FEED / IDEAS / GOALS / CONNECTIONS / CONNECTORS / LIBRARY`（7 个，顺序同旧第 7.1 节）。
+字段含 `navKey`、`navigationId`、`selectedIconRes`、`unselectedIconRes`、`contentDescriptionResId`、
+`attentionIconRes`、`testTag`、`cvmTab`、`logComponent` —— 证实「选中/未选中双图标 + 角标」结构。
+
+### 10.8 链接2 状态
+
+第二个网盘文件 `RQz5b6mPDoKOTqxPJ9FcUb1anCb`（`2.txt`）服务端返回 `code:4 无权限 / Forbidden`，
+页面提示「请登录后尝试访问」，**未能拉取**。本轮全部证据仅来自链接1（`1.txt`，即 Muse.apk）。
