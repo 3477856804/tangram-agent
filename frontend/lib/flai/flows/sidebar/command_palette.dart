@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../design/dsh_tokens.dart';
 import '../../../ui/i18n/tga_strings.dart';
+import 'command_palette_model.dart';
 import 'sidebar_config.dart';
 
 /// 命令面板里的一条快捷操作（新建会话、设置、桌宠等）。
@@ -19,7 +20,7 @@ class TgaCommandAction {
 }
 
 /// 打开命令面板（⌘/Ctrl+K）。以 rakazo 的 CommandMenu 为底：
-/// 顶部搜索、分组结果、键盘 Enter 打开第一条、Esc 关闭。
+/// 顶部搜索、分组结果、键盘 Enter 打开选中条（默认第一条）、↑↓ 移动选中、Esc 关闭。
 Future<void> showTgaCommandPalette(
   BuildContext context, {
   required List<NavItem> items,
@@ -56,6 +57,13 @@ class TgaCommandPalette extends StatefulWidget {
 
 class _TgaCommandPaletteState extends State<TgaCommandPalette> {
   final TextEditingController _controller = TextEditingController();
+
+  /// 选中/过滤模型：每次 build 用当前解析值同步条目，模型只保留
+  /// query 与选中索引（语言切换时 label 会变，条目须在 build 内重建）。
+  final CommandPaletteModel _model = CommandPaletteModel(
+    actions: const <CommandPaletteEntry>[],
+    items: const <CommandPaletteEntry>[],
+  );
   String _q = '';
 
   @override
@@ -91,19 +99,47 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
     action.onTap();
   }
 
-  void _submitFirst(BuildContext context) {
-    final List<TgaCommandAction> acts = _filteredActions();
-    if (acts.isNotEmpty) {
-      _runAction(acts.first);
+  void _submitSelected() {
+    final CommandPaletteEntry? entry = _model.selected;
+    if (entry == null) return;
+    if (entry.isAction) {
+      for (final TgaCommandAction a in widget.actions) {
+        if (a.label == entry.key) {
+          _runAction(a);
+          return;
+        }
+      }
       return;
     }
-    final List<NavItem> items = _filteredItems(context);
-    if (items.isNotEmpty) _openItem(items.first);
+    for (final NavItem item in widget.items) {
+      if (item.labelKey == entry.key) {
+        _openItem(item);
+        return;
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final DshPalette c = DshPalette.of(context);
+    // 用当前解析值同步模型条目（label 来自 context.t，语言切换即变）。
+    _model.sync(
+      actions: widget.actions
+          .map((TgaCommandAction a) => CommandPaletteEntry(
+                key: a.label,
+                label: a.label,
+                isAction: true,
+              ))
+          .toList(),
+      items: widget.items
+          .map((NavItem item) => CommandPaletteEntry(
+                key: item.labelKey,
+                label: context.t(item.labelKey),
+                searchText: item.labelKey,
+              ))
+          .toList(),
+    );
+    final CommandPaletteEntry? selectedEntry = _model.selected;
     final List<TgaCommandAction> actions = _filteredActions();
     final List<NavItem> items = _filteredItems(context);
     final bool empty = actions.isEmpty && items.isEmpty;
@@ -112,6 +148,10 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.escape): () =>
             Navigator.of(context).maybePop(),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+            setState(() => _model.moveUp()),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+            setState(() => _model.moveDown()),
       },
       child: Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 60),
@@ -154,8 +194,11 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
                             controller: _controller,
                             autofocus: true,
                             textInputAction: TextInputAction.go,
-                            onChanged: (String v) => setState(() => _q = v),
-                            onSubmitted: (_) => _submitFirst(context),
+                            onChanged: (String v) => setState(() {
+                              _q = v;
+                              _model.setQuery(v);
+                            }),
+                            onSubmitted: (_) => _submitSelected(),
                             style: DshType.s14.copyWith(color: c.labelPrimary),
                             decoration: InputDecoration(
                               isDense: true,
@@ -203,6 +246,8 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
                                 c,
                                 icon: a.icon,
                                 label: a.label,
+                                selected: selectedEntry?.isAction == true &&
+                                    selectedEntry?.key == a.label,
                                 onTap: () => _runAction(a),
                               ),
                             ),
@@ -213,6 +258,8 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
                                 c,
                                 icon: item.icon,
                                 label: context.t(item.labelKey),
+                                selected: selectedEntry?.isAction == false &&
+                                    selectedEntry?.key == item.labelKey,
                                 onTap: () => _openItem(item),
                               ),
                             ),
@@ -228,7 +275,7 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
                   child: Row(
                     children: <Widget>[
                       Text(
-                        '回车打开 · ⌘/Ctrl+K 随时唤起',
+                        '↑↓ 选择 · 回车打开 · ⌘/Ctrl+K 随时唤起',
                         style: DshType.xxxs11m.copyWith(
                           color: c.labelTertiary,
                         ),
@@ -270,11 +317,16 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
+    bool selected = false,
   }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(9),
-      child: Padding(
+      child: Container(
+        decoration: BoxDecoration(
+          color: selected ? c.bgModule : null,
+          borderRadius: BorderRadius.circular(9),
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Row(
           children: <Widget>[
