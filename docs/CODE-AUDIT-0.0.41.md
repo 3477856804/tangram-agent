@@ -2325,7 +2325,7 @@ round30 建真源的目的，本轮第一次兑现。不动：`agent_manager.dar
 
 `capability_negotiation` 返回全部已注册工具名。以下 5 处远程测试
 （cosmo 的，种子树里没有这些断言）断言对应名字**不在**
-`caps['tools']` 里；其中 3 处测试标题含"模型只保留 shell 工具"
+`caps['tools']` 里（5 名在 `embedded_backend.dart` 中零命中）；其中 3 处测试标题含"模型只保留 shell 工具"
 （routine、computer、call），另 2 处标题分别为"能力声明包含
 integration 与工具"（integration）、"能力声明包含 memory 与记忆
 工具"（memory）。恢复 B 档会让这 5 个远程测试变红，违反"测试全部
@@ -2560,3 +2560,82 @@ memory_save 4632–4663）。
   `embedded_backend.dart` 移出 untouched 清单，改为"其余 4 文件
   与远程 blob 一致 + `embedded_backend.dart` 与本轮 post-image
   blob 一致"；改后重跑 **38/0**（r37 原件对基线树仍为 38/0）。
+
+## 34. Round38：命令面板方向键导航（S3/F-14）+ 训练报告钳制值（D1）+ C-⑤
+
+### 34.1 设计依据与审计结论
+
+- S3（F-14）：命令面板只有 Esc 绑定（`command_palette.dart:113`），
+  方向键全仓唯一先例在 `tga_sandbox_page.dart:210-214`（历史翻页，夹住语义）。
+  本轮把可验证的部分（过滤 + 选中索引移动 + 提交选中项）从 widget 剥离成
+  纯 Dart 模型类 `command_palette_model.dart`（零 flutter import），widget 只做
+  接线：每次 build 用当前 `context.t(labelKey)` 解析值同步条目，模型只保留
+  query 与选中索引。两处设计定死：**夹住不环绕**（与沙箱历史翻页同款语义）、
+  **选中默认第 0 项**（与旧 `_submitFirst` 回车开第一条的行为完全一致）。
+- D1（本轮新发现）：`local_trainer.dart:267-268` 把超限参数钳制后才交给
+  `buildCommand`（`:306-308`），但成功报告（`:364-366`）回写的是原始值，
+  落盘的 `training/last_run.json`（`:374`）因而记录 15 / 32 / 200，
+  而真实执行是 10 epochs / 64 ctx / 128 batch。调用点 `_distillTrainSft`
+  （`embedded_backend.dart:7799-7810`）不做 clamp，模型侧工具调用传超限值即可触发。
+- C-⑤：§32.4 补半句定语"（5 名在 `embedded_backend.dart` 中零命中）"，
+  防后人把"不在 `caps['tools']` 里"误读为全仓零命中；本轮重跑 grep 复核，
+  5 名在 `embedded_backend.dart` 中仍为 0 命中。
+
+### 34.2 改动
+
+1. **S3 新文件** `frontend/lib/flai/flows/sidebar/command_palette_model.dart`
+   （93 行）：`CommandPaletteEntry`（key/label/searchText/isAction）+
+   `CommandPaletteModel`（actions/items、query、selectedIndex、visible、selected、
+   setQuery、moveUp、moveDown；另有 `sync` 供 widget 每次 build 同步条目，只换条目
+   不丢 query/选中）。过滤语义逐字照抄既有 `_filteredItems`。
+2. **S3 接线** `frontend/lib/flai/flows/sidebar/command_palette.dart`
+   （+63/−11 行，306→358）：state 持有模型并在 build 内同步条目；
+   `CallbackShortcuts` 加 ArrowUp/ArrowDown → moveUp/moveDown + setState
+   （保留 Esc）；`_row` 加 `selected` 参数，选中行用既有色板 `c.bgModule`
+   高亮，未引入新颜色 token；回车提交由 `_submitFirst` 改为 `_submitSelected`
+   （提交 `model.selected`）；`onChanged` 调 `model.setQuery(v)`；
+   底部提示改为「↑↓ 选择 · 回车打开 · ⌘/Ctrl+K 随时唤起」。
+3. **D1** `frontend/lib/harness/local_trainer.dart:364-366`（+3/−3）：
+   report 三字段改为钳制后值（`epochs.clamp(1, 10)`、`effectiveContext`、
+   `effectiveBatch`，与 `:267-268` / `:306-308` 同一作用域直接用）。
+4. **C-⑤** 本节 §32.4 补半句定语（见 §34.1）；本节 §34 为本轮记录。
+5. **§32.4/§33.2 行号核查结论（未改动）**：基线报告称 5 处断言行号偏大
+   7–11 行（实测 `:66/:464/:428/:197/:51`），本轮逐行核实——那 5 行是
+   `test(` 标题行，而 §32.4 表格与 §33.2 第 9 项引用的 `:73/:472/:439/
+   :208/:62` 是 `isNot(contains('…'))` 断言行本身（逐文件 grep 核对无误，
+   且正是"改法（1 行）"列要改的那一行）。文档引用无误，**不更正**；
+   两组数字口径不同（标题行 vs 断言行），特此钉住，免得下一轮再"纠正"。
+   标题逐字复核：routine/computer/call 三处确为"模型只保留 shell 工具"，
+   integration、memory 两处标题分别为"能力声明包含 integration 与工具"、
+   "能力声明包含 memory 与记忆工具"。
+
+### 34.3 验证结果（全部在 -impl 副本里实测）
+
+- 新脚本 `~/workspace/tangram-agent-work/check_s3_round38.dart`（本地，
+  不进补丁）：30 项断言（原型 25 项 + 2 项与既有 widget 测试等价的镜像断言：
+  过滤「知识」→提交选中 `sidebar.knowledge`；过滤「设置」→提交操作优先于
+  导航）+ 3 项 `sync` 保留状态断言，共 **30/0**；基线树对照因 import 不到
+  新文件而失败（rc=254，修复前/后对照成立）。
+- 全量回归与 round38 基线数字逐项持平（-impl 树实测，见实施报告）：
+  pytest **285/6**、flutter analyze **0 issues**、conformance 本地 **53/0**、
+  远程 **30/0**、VM sweep **31/31**、round31 **47/0**、round32 **38/0**、
+  既有 Dart 测试 7/7、7/7、6/6、16/16、memory_layers **14/0**、
+  restore 脚本 **106/0**。无任何回归。
+- 补丁：`~/workspace/tangram-agent-work/round38_sourceonly_510781a5.patch`
+  （4 个文件，零测试文件），以 `510781a5` 为 pre-image 生成；验证：全新
+  scratch 仓库 `git apply --check --index` 通过、应用后逐文件比对 blob SHA 一致（见实施报告）。
+
+### 34.4 诚实边界
+
+- Dart 未编译、未真机运行；`flutter test` 未跑（llamadart arm64 原生库
+  与 x64 宿主不匹配，历史环境问题）。
+- S3 的 widget 接线层（高亮、快捷键绑定、回车提交选中项）只有 analyze +
+  读码 + 模型层 VM 断言，widget 交互本身未在真机/模拟器上跑过；但回车默认
+  开第 0 项与旧行为一致，既有 2 个 testWidgets 用例（回车开第一条 / 操作优先）
+  无需改动即应继续通过，过滤语义逐字照抄，无输出变化。
+- D1 只有 analyze + 读码（`local_trainer.dart` 因传递导入 `dart:ui`，
+  纯 Dart VM 无法加载，未写 VM 断言）；`run()` 本体需真实沙箱与真实训练，
+  本机无环境。D1 不解决 E1（激活成功后 `last_run.json` 的 activated 仍为
+  false，仍需真实训练验证，继续排队）。
+- B 档 5 工具本轮绝对不做（仍待 cosmo 改 5 处远程测试断言）；GoRoute 仍 4 个；
+  `TgaKernelPage` / `TgaSuperAgentPage` 未删改。
