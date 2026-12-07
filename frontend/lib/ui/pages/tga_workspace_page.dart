@@ -134,7 +134,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
       }
     } finally {
       if (mounted) setState(() => _modeBusy = false);
-      await _load();
+      if (mounted) await _load();
     }
   }
 
