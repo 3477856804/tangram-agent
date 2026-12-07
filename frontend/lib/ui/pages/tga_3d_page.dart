@@ -128,6 +128,7 @@ class _Tga3DPageState extends State<Tga3DPage> {
       );
       _apply(r);
     } on Object catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _error = '后端未就绪：$e';
@@ -176,6 +177,7 @@ class _Tga3DPageState extends State<Tga3DPage> {
       );
       _apply(r);
     } on Object catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _error = '导入失败：$e';
@@ -279,6 +281,7 @@ class _Tga3DPageState extends State<Tga3DPage> {
         _busy = false;
       });
     } on Object catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _error = '建模失败：$e';
@@ -308,6 +311,7 @@ class _Tga3DPageState extends State<Tga3DPage> {
         setState(() => _error = (r['error'] ?? '导出失败').toString());
       }
     } on Object catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _error = '导出失败：$e';

@@ -176,12 +176,14 @@ class BackendClient {
       if (backend == null) throw const BackendNotConnected();
       // 对话走 SSE 流式，长回复可能超过普通控制域的 45s 上限；单独放宽，
       // 让流式逐字到达，而不是被整体超时掐断后回退成一次性长等待。
+      // 训练/安装走服务端钳顶 3600 秒（local_trainer.dart），客户端
+      // 预算须大于服务端上限，否则长训练会被客户端先掐断（S1/O2）。
       final Duration budget = (topic == 'agent_command' || topic == 'chat')
           ? const Duration(minutes: 10)
           : (topic == 'distill' &&
                   (payload['action'] == 'train_sft' ||
                       payload['action'] == 'install_trainer')
-              ? const Duration(minutes: 40)
+              ? const Duration(minutes: 65)
               : requestTimeout);
       final reply = await backend.dispatch(topic, payload).timeout(budget);
       // 轨迹 / 下载进度 / 流式 token 等事件已在 connect 里经 onHotPath
