@@ -2226,8 +2226,8 @@ round30 建真源的目的，本轮第一次兑现。不动：`agent_manager.dar
    3 个动作在新树全在；新树位置 `:4127`（原有文档注释之上，
    round35 删函数时留下了注释）。
 2. `_registerTools` 在 `sandbox_eval` 之后、`shell` 之前按种子顺序
-   插回 A 档 24 个工具（820 行，逐字取自种子树，新树 `:4442`–
-   `:5261`），Tier 分布 read 11 / write 12 / exec 1：
+   插回 A 档 24 个工具（820 行，逐字取自种子树，新树 `:4441`–
+   `:5260`），Tier 分布 read 11 / write 12 / exec 1：
 
    | 工具 | 种子行 | Tier | 执行体（既有服务，未新写逻辑） |
    |---|---|---|---|
@@ -2307,7 +2307,9 @@ round30 建真源的目的，本轮第一次兑现。不动：`agent_manager.dar
 - round31 检查脚本 **47/0**；round32 检查脚本更新 §5.21 后
   **38/0**（更新前 37/1，唯一失败即 §5.21；见 §32.7）。
 - 既有 Dart 测试：agent_manager **7/7**、approval_gate **7/7**、
-  pages_approval **6/6**、skill_recorder **16/16**、
+  pages_approval **6/6**、skill_recorder **16/16**（16 个 `test(` 用
+  例，skill stub 跑法；VM 镜像脚本 `check_skill_recorder_round11`
+  另为 285 断言，两数口径不同）、
   memory_layers_round10 **14/0**（基线 13/1 rc=255，本轮修复
   生效）；round35 检查脚本 **84/0**。
 - forma3d.mjs 与基线树逐字节相同（sha256
@@ -2323,9 +2325,11 @@ round30 建真源的目的，本轮第一次兑现。不动：`agent_manager.dar
 
 `capability_negotiation` 返回全部已注册工具名。以下 5 处远程测试
 （cosmo 的，种子树里没有这些断言）断言对应名字**不在**
-`caps['tools']` 里，测试标题均为"模型只保留 shell 工具"；恢复
-B 档会让这 5 个远程测试变红，违反"测试全部通过后才推"，故本轮
-不恢复。改法极小，各 1 行——把 `isNot(contains('…'))` 改为
+`caps['tools']` 里；其中 3 处测试标题含"模型只保留 shell 工具"
+（routine、computer、call），另 2 处标题分别为"能力声明包含
+integration 与工具"（integration）、"能力声明包含 memory 与记忆
+工具"（memory）。恢复 B 档会让这 5 个远程测试变红，违反"测试全部
+通过后才推"，故本轮不恢复。改法极小，各 1 行——把 `isNot(contains('…'))` 改为
 `contains('…')`；测试文件按规则绝不能由我方推送，请 cosmo 改：
 
 | 工具 | 远程测试文件:行 | 改法（1 行） |
@@ -2391,9 +2395,168 @@ memory_save 4632–4663）。
 - post-image blob：`embedded_backend.dart`
   `0dd4a1f40d9d8dff95f96841926cdccabdafc33f`；
   `memory_store.dart`
-  `a41cc619f700614d72506cf9124d1ab71e9479a0`。
+  `a41cc619f700614d72506cf9124d1ab71e9479a0`；
+  `CODE-AUDIT-0.0.41.md` 自身
+  `024c5677960a5cd6d6e60e3044fdcd84ab583ba9`。
 - round32 检查脚本 §5.21 同步更新（只改本地脚本
   `check_round32_secret_escalation_r36impl.dart`，不进补丁）：
   `embedded_backend.dart` 移出 untouched 清单，改为"其余 4 文件
   与远程 blob 一致 + `embedded_backend.dart` 与本轮 post-image
   blob 一致"；改后重跑 **38/0**（r36 原件对基线树仍为 38/0）。
+
+## 33. Round37：收紧两处静默错误处理（F-10 修复 + F-11 修复）+ 顺带小修
+
+### 33.1 设计依据与审计结论
+
+- 主题：两处都是"错了也不出声"的静默处理——F-10 把合法内容静默
+  改坏，F-11 把非法输入静默接受。同一主题、同一轮次、两个纯 Dart
+  文件，Dart VM 可逐项断言。
+- F-10（`frontend/lib/harness/cloud_error.dart:101-106`）：旧实现
+  先 `replaceAll(r'\n', ' ')`，字面量 `\\n`（反斜杠 + n，如路径
+  `C:\notes` 经 JSON 转义后的 `C:\\notes`）的第二个反斜杠与 `n`
+  被当成 `\n` 转义，整个 `\\n` 被吃掉只剩空格；VM 实测复现：
+  `path C:\notes bad` 变 `path C:\ otes bad`。入口链：
+  `extractCloudProviderMessage`（:135，公开）与 `friendlyCloudError`
+  （:221，兜底分支 5 → `_briefLine` → `_extractMessage`）在 JSON
+  解码失败时走正则 + `_unescapeJsonFragment`；`tangram_ai_provider.dart`
+  与 `embedded_backend.dart:2920` 复用同一真源，修一处全受益。
+- F-11（`frontend/lib/harness/workspace_mode.dart:24-25`）：
+  `parse` 为 `raw == local ? local : sandbox`，`parse('loca')` /
+  `parse('')` / `parse(null)` 均静默返回 sandbox；VM 实测复现。
+  后果分三处：`load()` 已存值损坏时静默变 sandbox（方向安全但
+  配置损坏永远不被发现）；`_workspaceControl` 的 `set`（`embedded_backend.dart:2321`）
+  与 quota（`:2453`）会把模型/调用方传错的模式静默切到 sandbox 并
+  持久化/写 policy，是真实的错误接受。
+- 顺带小修（均已逐项核实）：F-09（`tga_3d_page.dart` 四处 catch
+  后 `setState` 无 mounted 守卫，`:130/:178/:281/:310`）；F-08
+  （`tga_workspace_page.dart:137`，`_switchMode` finally 无条件
+  `_load()`）；S1（`backend_client.dart:184`，distill 训练/安装
+  超时 40 分钟 vs 服务端钳顶 3600 秒，见 §33.2）；B（两 workflow
+  的 Gradle 缓存 key 未含 `frontend/pubspec.lock`，该文件在远程
+  树内已跟踪 blob `610358d1ace2`）；C（§32 的 ①②③④⑥ 六项小瑕疵
+  中的五项，见 §33.2）。
+- 不破远程测试：`cloud_error_test.dart`（16 个用例）无一例依赖旧的
+  错误行为（message 提取用例走 JSON 解码成功路径，不进
+  `_unescapeJsonFragment`），且无任何用例含字面量 `\\`；
+  `workspace_mode_test.dart` 无任何未知值用例（grep
+  `loca|unknown|invalid|parse(` 零命中），`:51` 的 fresh-store 断言
+  走"无文件→平台默认"分支，本轮不动该分支。
+- 未做（排队）：B 档 5 工具（仍待 cosmo 改 5 处远程测试断言）；
+  S2/S4/S6（F-02/F-03/F-04，破 `:51` + 首启选择器未定）；S3
+  命令面板方向键（本机无 widget 测试验证手段）；F-06/F-07/
+  F-12/F-13（各需设计或定性决定）；E1/E2（需真实训练验证或保留
+  策略决定）。`TgaKernelPage` / `TgaSuperAgentPage` 未删未改。
+
+### 33.2 改动
+
+1. **F-10** `frontend/lib/harness/cloud_error.dart`：`_unescapeJsonFragment`
+   改占位修法——先把转义反斜杠 `\\` 换成 `\u0000` 占位，再处理 `\n`→
+   空格与 `\"`→`"`，最后还原占位。直接调换替换顺序修不好（`\\`→`\`
+   后仍会被后一步的 `\n` 匹配）。占位符在错误文本中实际不可能出现。
+2. **F-11** `frontend/lib/harness/workspace_mode.dart`：`parse` 在未知值
+   时抛 `FormatException('未知工作区模式：$raw，可选 sandbox / local')`；
+   `load()` 用内层 `try/catch (FormatException)` 包住 `parse`，捕获后
+   返回 sandbox（已存值损坏时落到隔离沙箱，不按"无值"回落到本机电脑）；
+   只捕 `FormatException`，读文件失败仍走外层 `on Object` 兜底（平台
+   默认不变）。
+3. **F-11 调用点** `frontend/lib/harness/embedded_backend.dart`：`set`
+   （:2321）与 quota（:2453）两处 `parse` 外包 `try/catch
+   (FormatException)`，返回 `_err(e.message)` 明确拒绝，不切换、不持久化、
+   不写 policy。全仓其余 `WorkspaceMode.parse` 调用点只有 `load()` 内层
+   （已处理），无遗漏。
+4. **F-09** `frontend/lib/ui/pages/tga_3d_page.dart`：四处 catch 内
+   `setState` 前加 `if (!mounted) return;`（写法照同文件 :49/:167/:228/:296
+   先例）。
+5. **F-08** `frontend/lib/ui/pages/tga_workspace_page.dart:137`：finally
+   改为 `if (mounted) await _load();`，1 行。
+6. **S1** `frontend/lib/bridge/backend_client.dart:184`：distill
+   `train_sft` / `install_trainer` 的客户端预算 40 分钟 → **65 分钟**。
+   服务端 `LocalTrainer.run` 把 `timeoutSeconds` 钳在 30–3600 秒
+   （`local_trainer.dart:316`），`_distillTrainSft` 默认 1800 秒；客户
+   端 40 分钟小于服务端上限 60 分钟，合法长训练会被客户端先掐断。
+   65 分钟覆盖服务端 3600 秒上限并留 5 分钟余量。
+7. **B** `.github/workflows/build-all.yml:56`、`.github/workflows/build-apk.yml:28`：
+   Gradle 缓存 key 的 `hashFiles(...)` 各加 `'frontend/pubspec.lock'`
+   一个参数，共 2 行。语义：Flutter 插件版本由 pubspec.lock 锁定，
+   插件变而缓存不失效会让旧插件产物复用；只降命中率、不影响正确性。
+8. **C-①** §32 验证表：`skill_recorder 16/16` 加注"（16 个 `test(`
+   用例，skill stub 跑法；VM 镜像脚本另为 285 断言，两数口径不同）"。
+   数字本身是对的（测试文件恰 16 个 `test(`，stub 跑法实跑 `+16`），
+   修的是标注不是数字。另注：baseline subB 的 sweep 汇总曾把两脚本
+   数字写反（实测 agent_manager 65、skill_recorder 285）。
+9. **C-②** §32.4："测试标题均为'模型只保留 shell 工具'"改为"其中 3 处
+   标题含'模型只保留 shell 工具'（routine、computer、call），另 2 处
+   分别为'能力声明包含 integration 与工具'、'能力声明包含 memory 与
+   记忆工具'"（5 处逐行核对：routine :73、computer :472、call :208
+   三处标题确为该文案；integration :439、memory :62 两处不同）。
+10. **C-③** §32.2：工具插入区 `:4442`–`:5261` 改为 `:4441`–`:5260`
+    （d42ef5c2-impl 树实测：`:4441` 为首个恢复工具 `page_list` 的
+    `AgentTool(` 行，`:5260` 为末个恢复工具 `run_sandbox_tests` 的收尾
+    `),` 行，`:5261` 为 `shell` 的 `AgentTool(` 行；区间恰 24 个
+    `AgentTool(`，820 行总数无误）。
+11. **C-④** §32.7：补 CODE-AUDIT 自身 post-image blob
+    `024c5677960a5cd6d6e60e3044fdcd84ab583ba9`。
+12. **C-⑥** 本地脚本 `check_restore_tools_round36.dart:11` 用法行
+    `[<tree>]`→`[<frontend-dir>]`（在 r37 复制版
+    `check_restore_tools_round37.dart` 里做；该脚本只在
+    `~/workspace/tangram-agent-work/`，不进补丁）。
+
+### 33.3 验证结果（全部在 -impl 副本里实测）
+
+- 新脚本 `check_f10_f11_round37.dart`（25 项断言，本地
+  `~/workspace/tangram-agent-work/`，不进补丁）：**-impl 树 25/0**；
+  同脚本在基线树（3977adce）上 **14/11**——F-10 的 A1/A1b/A6/A7
+  与 F-11 的 B2×4/B3/B5×2 共 11 项失败，复现对照成立（A4/A5 在基
+  线上也过，因旧代码只在字面量 `\\n` 处出错）。
+- pytest 全套：**285 passed / 6 skipped**（291 collected，rc=0）。
+- `flutter analyze` 全量：**No issues found!（0 issues）**。
+- conformance 本地版 **53/0**、远程版 **30/0**，rc=0。
+- VM 全量 sweep（31 脚本，`run_vm_regression_r37impl.sh`，package
+  config 重指 -impl 树）：**31/31 rc=0，OVERALL fail=0**。
+- round31 检查脚本 **47/0**；round32 检查脚本 **38/0**（r37impl 版，
+  §5.21 已同步更新：其余 4 文件与远程 blob 一致 +
+  `embedded_backend.dart` 与本轮 post-image blob 一致；r37 原件
+  对基线树仍为 38/0）。
+- 既有 Dart 测试：agent_manager **7/7**、approval_gate **7/7**、
+  pages_approval **6/6**、skill_recorder **16/16**（impl skill stub
+  跑法）、memory_layers_round10 **14/0**。
+- `check_restore_tools_round37.dart`（r37 复制版，用法行已按 C-⑥
+  修正）：**106/0**。
+- 两树 `diff -rq`：恰 **9 个文件**不同，全部是本轮改动文件（见 §33.2），
+  无新增页面/路由（GoRoute 仍 4 个），`TgaKernelPage` /
+  `TgaSuperAgentPage` 未删未改。
+
+### 33.4 诚实边界
+
+- Dart 未编译、未真机运行；`flutter test` 未跑（llamadart arm64 原生库
+  与 x64 宿主不匹配，历史环境问题）。
+- F-09/F-08 只有 analyze + 读码验证（widget 测试跑不起来）；B 只有
+  YAML 静态核对（本机无 Android SDK/Gradle/Java，CI 构建未验证）。
+- F-11 的 set/quota 运行时行为未直接跑到（EmbeddedBackend import
+  Flutter，VM 无法加载本体）：以 `parse` 抛错断言 + 两处源码结构断言
+  （`on FormatException` + `_err(e.message)`）覆盖。
+- 3977adce 的训练闭环未做联网/真机实测（只读了代码与测试）；S1 的
+  65 分钟预算本身未真实跑一次 60 分钟训练验证（无 llama.cpp 训练环境）。
+
+### 33.5 补丁
+
+- 补丁：`~/workspace/tangram-agent-work/round37_sourceonly_3977adce.patch`
+  （9 个源码/文档文件，零测试文件），以 `3977adce` 为 pre-image 生成；
+  生成脚本 `~/workspace/tangram-agent-work/gen_patch_round37.py`（仿
+  round36 做法）；验证：全新 scratch 仓库 `git apply --check --index`
+  通过、应用后 9 文件与 -impl 工作树逐字节一致、blob SHA 一致。
+- post-image blob：`cloud_error.dart` `a3ce06e3db8148d2262cabaf7e564ac7cdd85829`；
+  `workspace_mode.dart` `d87a00a6f71cc87e80a66020096abbe0ccdfb21a`；
+  `embedded_backend.dart` `f5d2751808c53450f0015be5cda28069403ead95`；
+  `tga_3d_page.dart` `91551b90367c666e1c9ab37a10f10acf17f553e9`；
+  `tga_workspace_page.dart` `477a7751dc86b9fd1936b07b7dce1e43a01faeb9`；
+  `backend_client.dart` `05cd6ee51150bf67a3f39d5777d039c0d59701f6`；
+  `build-all.yml` `2f9b09f1ac17be329a325e0e8aae911de768adf4`；
+  `build-apk.yml` `5c772b83ffdb4a73f7b804ff66e0230b0ad32238`。
+  `CODE-AUDIT-0.0.41.md` 自身的 post-image blob 不在正文自引（自引会
+  循环改 blob），以补丁验证时实测值为准，见本轮实施报告。
+- round32 检查脚本 §5.21 同步更新（只改本地脚本
+  `check_round32_secret_escalation_r37impl.dart`，不进补丁）：
+  `embedded_backend.dart` 移出 untouched 清单，改为"其余 4 文件
+  与远程 blob 一致 + `embedded_backend.dart` 与本轮 post-image
+  blob 一致"；改后重跑 **38/0**（r37 原件对基线树仍为 38/0）。

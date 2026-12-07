@@ -25,7 +25,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('frontend/android/gradle/wrapper/gradle-wrapper.properties', 'frontend/android/settings.gradle.kts', 'frontend/android/**/*.gradle.kts') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('frontend/android/gradle/wrapper/gradle-wrapper.properties', 'frontend/android/settings.gradle.kts', 'frontend/android/**/*.gradle.kts', 'frontend/pubspec.lock') }}
           restore-keys: gradle-${{ runner.os }}-
       - name: Install Flutter 3.50.0 (镜像直装)
         run: |
