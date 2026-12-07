@@ -99,10 +99,16 @@ String? _findJsonMessage(Object? node, {int depth = 0}) {
 }
 
 String _unescapeJsonFragment(String value) {
+  // 先把转义反斜杠占位，避免 `\\n`（反斜杠 + n，如路径 `C:\notes` 经
+  // JSON 转义后的 `C:\\notes`）被误当成换行转义；直接调换替换顺序修
+  // 不好（`\\`→`\` 后仍会被后一步的 `\n` 匹配）。占位符 \u0000 在
+  // 错误文本中实际不可能出现。
+  const String placeholder = '\u0000';
   return value
+      .replaceAll(r'\\', placeholder)
       .replaceAll(r'\n', ' ')
       .replaceAll(r'\"', '"')
-      .replaceAll(r'\\', r'\')
+      .replaceAll(placeholder, r'\')
       .trim();
 }
 

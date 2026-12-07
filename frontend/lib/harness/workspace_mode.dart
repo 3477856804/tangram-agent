@@ -21,8 +21,13 @@ enum WorkspaceMode {
   final String wire;
   final String label;
 
-  static WorkspaceMode parse(String? raw) =>
-      raw == localComputer.wire ? localComputer : sandbox;
+  static WorkspaceMode parse(String? raw) {
+    if (raw == localComputer.wire) return localComputer;
+    if (raw == sandbox.wire) return sandbox;
+    // 未知值必须报错而不是静默回落：调用方传错模式（如 'loca'）时
+    // 静默切到沙箱并持久化，会把配置错误藏起来（F-11）。
+    throw FormatException('未知工作区模式：$raw，可选 sandbox / local');
+  }
 }
 
 class WorkspaceModeStore {
@@ -41,7 +46,13 @@ class WorkspaceModeStore {
             ? WorkspaceMode.sandbox
             : WorkspaceMode.localComputer;
       }
-      return WorkspaceMode.parse(saved);
+      try {
+        return WorkspaceMode.parse(saved);
+      } on FormatException {
+        // 已存值损坏/拼错时落到隔离沙箱，不按"无值"回落到本机电脑；
+        // 只捕 FormatException，读文件失败仍走外层兜底（平台默认）。
+        return WorkspaceMode.sandbox;
+      }
     } on Object {
       return Platform.isAndroid
           ? WorkspaceMode.sandbox
