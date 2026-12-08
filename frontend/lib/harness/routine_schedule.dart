@@ -1,7 +1,7 @@
 /// Routine 时间表：纯 Dart 的 cron 解析、时区换算、下次运行计算与展示文案。
 ///
 /// 对照 Rakazo `packages/core/src/routines/schedule.ts` 的语义重写：
-///   * 5 段 cron（分/时/日/月/周），支持 `*`、`*/n`、`a-b`、`a-b/n` 与逗号列表；
+///   * 5 段 cron（分/时/日/月/周），支持 `*`、`*/n`、`a-b`、`a-b/n`、`a/n` 与逗号列表；
 ///   * `@once` 一次性任务（必须由调用方提供 next_run_at）；
 ///   * 预设（每小时/每天/工作日/每周/每月/间隔/高级）与 cron 双向转换；
 ///   * 多时间表取最近一次；间隔步长按锚点递推，避免 `*/7` 在整点边界跳变；
@@ -303,7 +303,9 @@ class CronExpression {
         final int? value = int.tryParse(base);
         if (value == null) throw FormatException('$name包含非数字：$p');
         start = value;
-        end = value;
+        // F-15（round40）：单值带步长（如 `5/15`）按标准 cron 语义：从该值起、
+        // 按步长到字段上限（`5/15` = 5,20,35,50）；此前误写成只有 {5}，属静默误解。
+        end = slash >= 0 ? max : value;
       }
       if (start < min || end > max || start > end) {
         throw FormatException('$name超出范围 $min-$max：$p');

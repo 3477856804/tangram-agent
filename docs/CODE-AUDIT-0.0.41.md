@@ -2639,3 +2639,151 @@ memory_save 4632–4663）。
   false，仍需真实训练验证，继续排队）。
 - B 档 5 工具本轮绝对不做（仍待 cosmo 改 5 处远程测试断言）；GoRoute 仍 4 个；
   `TgaKernelPage` / `TgaSuperAgentPage` 未删改。
+
+## 35. Round39：桌面无障碍探测缓存（F-13）+ 入口计数修正（C-⑥）+ F-14 状态更正
+
+### 35.1 设计依据与审计结论
+
+- F-13：`_workspaceStatus`（`embedded_backend.dart:2351`，调用在 `:2366`）每次调用都调
+  一次 `DesktopAccessibility.capabilities()`，后者每次都 spawn 真实进程
+  （Linux 上 `python3 -c "import gi…"`，解释器启动本身就有可观开销，
+  超时上限 8 秒）；另两处调用点同样每次实跑：`desktop_capabilities` 动作
+  （`embedded_backend.dart:2337`）与 `tree()` 内部
+  （`desktop_accessibility.dart:125`，先调 `capabilities()` 再决定是否读树）。
+  状态页每刷新一次就 spawn 至少一个探测进程。本轮在 `capabilities()` 入口
+  加静态缓存（见 §35.2），`tree()` 与 `_workspaceStatus` 不动、自动受益。
+- C-⑥（本轮新发现，cosmo 新文件措辞错误）：`muse_ia.dart` 注释写“全部 38
+  个真实入口均已登记”，实为 **35** 个。实证：`workspace_sections.dart`
+  声明 35 个 NavItem，`kNavKeyToMuseGroup` 登记 35 个 key，两集合完全相等
+  （声明−映射 = ∅，映射−声明 = ∅）；“38”的来源是把 3 个内置核心 key
+  （`sidebar.kernel` / `sidebar.plugins` / `sidebar.superAgent`，见
+  `kBuiltinCoreNavKeys`）也算了进去，但这 3 个不是导航入口（无 NavItem、
+  有意不在侧栏），不应计入。映射本身无遗漏，只改注释 1 行。
+- cosmo 本轮三提交审查结论（基线轮逐文件核查，见实施报告）：`2ee470d9`
+  / `3c0b728e` 为设计令牌数值对齐（颜色、字号阶梯、圆角、气泡底色、
+  Switch 视觉缩放），`ad71b50c` 为 Muse IA 结构复刻（新建 `muse_ia.dart`
+  单一数据源、底部导航 5→7 Tab、侧栏 4 组→Muse 6 组可折叠）；核心逻辑未动、
+  未引入新占位/假功能、未违反“内置核心功能不得加操作页面”规则；
+  `muse_ia.dart` 仅被 3 个文件引用（`doubao_bottom_nav.dart`、
+  `sidebar_drawer.dart`、`doubao_ui_test.dart`），未挂到任何路由或操作页面；
+  `TgaKernelPage` / `TgaSuperAgentPage` 未动、无新增路由引用。
+- **F-14 状态更正：仍在 → 已修**（round38 S3 落地在位）：
+  `command_palette_model.dart`（`selectedIndex` 默认 0、方向键夹住不环绕）、
+  `command_palette.dart`（ArrowUp/ArrowDown → moveUp/moveDown、回车提交选中项、
+  选中行高亮、底部提示）。此前各轮表格写“仍在”是状态滞后，特此更正。
+- **§32.4/§33.2 行号核查结论重申（未改动）**：5 处 B 档锁定断言行
+  `:73/:472/:439/:208/:62` 是 `isNot(contains('…'))` 断言行本身，文档引用无误；
+  round38 基线报告报的 `:66/:464/:428/:197/:51` 是 `test(` 标题行，口径不同。
+  round38 实施报告 §8.5 建议的“顺带更正行号”已被基线轮证伪，**本轮不执行**，
+  两组数字口径不同，特此钉住，免得下一轮再“纠正”。
+
+### 35.2 改动
+
+1. **F-13** `frontend/lib/harness/desktop_accessibility.dart`（约 +30/−2 行，
+   纯 `dart:convert` + `dart:io`，VM 可加载）：新增静态缓存 `_cachedCaps` /
+   `_cachedAt` 与两个 TTL 常量（成功 `granted` 60 秒、其余 10 秒）；
+   原 `capabilities()` 体改名为 `_probeCapabilities()`（真实探测一次，不走缓存），
+   新 `capabilities()` 为缓存包装：未过期返回 `Map.of` 副本，过期或无缓存则实测
+   并刷新缓存、同样返回副本。返回副本防调用方改动 map 污染缓存；`tree()` /
+   `_workspaceStatus` / `_ok` / `_run` / `_brief` 均不动。**不做** in-flight 去重
+   （并发冷启动可能各探测一次，结果相同、无错误后果）、**不做**手动失效接口
+   （60 秒内插拔设备/改授权后状态页显示旧值可接受；失败仅缓存 10 秒）。
+2. **C-⑥** `frontend/lib/design/muse_ia.dart`（+1/−1）：注释“全部 38 个真实入口
+   均已登记”改为“全部 35 个真实入口均已登记”。
+3. **本节 §35** 为本轮记录。
+4. **本地脚本（不进补丁）**：新脚本
+   `~/workspace/tangram-agent-work/check_f13_round39.dart`（16 项断言，见 §35.3）；
+   本地 backends VM sweep 脚本 §6 按新 Muse IA 结构改写（`muse_ia.dart` 35 项
+   映射 + 回落兜底 + 6 组标题 + 7 Tab；旧 drawer 内映射断言作废），改后
+   backends 脚本 **224/0**（原 212/0）；另修正该脚本一处注释失真（composer_v2
+   去玻璃化发生在 510781a5 而非 ad71b50c）。VM sweep 回到 **31/31**。
+
+### 35.3 验证结果（全部在 -impl 副本里实测）
+
+- 新脚本 `~/workspace/tangram-agent-work/check_f13_round39.dart`（本地，
+  不进补丁）：16 项断言，**16/0**——PATH 前置 python3 计数垫片实测：两次调用
+  只探测一次、改动返回 map 不污染缓存、`tree()` 命中缓存不额外探测、11 秒后
+  失败缓存过期重新探测（垫片计数 1→2）。基线树对照：同一脚本指回基线树（无缓存）
+  为 **12/4**，垫片计数 5，4 项失败恰为缓存断言，对照成立。
+- **60 秒成功 TTL 未实测，仅读码**：本机无 AT-SPI、无 macOS/Windows，走不到成功
+  路径；成功与失败走同一过期判定谓词，仅 Duration 常量不同，未写假断言。
+- 全量回归与 round39 基线数字逐项持平（-impl 树实测，见实施报告）：
+  pytest **285/6**、flutter analyze **0 issues**、conformance 本地 **53/0**、
+  远程 **30/0**、VM sweep **31/31**（含修复后的 §6；重跑前曾因实施轮运行器漏
+  建一个 `_r12_` impl 副本而报 fail=1，补副本后重跑 31/31，属运行器缺文件、
+  非代码回归）、round31 **47/0**、round32 **38/0**、既有 Dart 测试 7/7、7/7、
+  6/6、16/16、memory_layers **14/0**、restore 脚本 **106/0**。无任何回归。
+- 补丁：`~/workspace/tangram-agent-work/round39_sourceonly_ad71b50c.patch`
+  （3 个文件，零测试文件），以 `ad71b50c` 为 pre-image 生成；验证：全新
+  scratch 仓库 `git apply --check --index` 通过、应用后逐文件比对 blob SHA 一致
+  （见实施报告）。两源码文件 post-image blob：
+  `desktop_accessibility.dart` `889ad5512d081ea3d2b2381f92b81b700d634bef`、
+  `muse_ia.dart` `4150c104ad75f570e76fe86294391be75115b63a`。
+  `CODE-AUDIT-0.0.41.md` 自身的 post-image blob 不在正文自引（自引会循环改 blob），
+  以补丁验证时实测值为准。
+
+### 35.4 诚实边界
+
+- Dart 未编译、未真机运行；`flutter test` 未跑（llamadart arm64 原生库
+  与 x64 宿主不匹配，历史环境问题）。
+- F-13 的成功路径（60 秒 TTL）只在读码层面核对，未在真机上跑过；失败路径
+  （10 秒 TTL）已用计数垫片实测。`tree()` 与 `_workspaceStatus` 的受益是
+  自动的（同调 `capabilities()` 入口），未单独在真机状态页上验证。
+- B 档 5 工具本轮绝对不做（仍待 cosmo 改 5 处远程测试断言）；GoRoute 仍 4 个；
+  `TgaKernelPage` / `TgaSuperAgentPage` 未删改。
+
+## 36. Round40：cron 单值带步长 `a/n` 静默误解修复（F-15）
+
+### 36.1 缺陷与修法
+
+- F-15（本轮新发现）：`frontend/lib/harness/routine_schedule.dart`
+  `CronExpression._parseField`（`:265–320`）单值分支（`:302–307`）把 `base` 为
+  单值且带步长时写成 `end = value`，步长被丢弃：`5/15`（分钟）只得到 `{5}`，
+  标准 cron 语义应为 `{5, 20, 35, 50}`。用户在高级 cron 里写 `5/15 * * * *`
+  （本意每小时 :05、:20、:35、:50 各触发一次），实际只在每小时 :05 触发一次，
+  少触发 3 次且无任何报错——静默错失触发。`*/n` 与 `a-b/n` 分支不受影响。
+- 修法（约 +5/−2 行）：单值分支改 `end = slash >= 0 ? max : value;`
+  （`slash` 在 `:281` 已定义，直接用），加 F-15 注释 2 行；文件头 docstring
+  `:4` 支持列表补 `` `a/n` ``。其余函数（`nextAfter`、`matchesDate`、
+  `presetFromCron`、`unevenInterval`、`formatCron`、`nextRoutineRunDate`）不动，
+  均以 `CronField.values` 为输入，修正后自动得到正确集合。无新增操作页面。
+
+### 36.2 验证结果（全部在 -impl 副本里实测）
+
+- 新脚本 `~/workspace/tangram-agent-work/check_r40_cron_step.dart`（本地，
+  不进补丁）：13 项断言（A1–A13，A5/A6/A7/A13 拆为子项，共 17 个检查点），
+  **17/0**——`5/15` → `{5, 20, 35, 50}`，`0/30` → `{0, 30}`，
+  `5/2`（周）→ `{5, 0}`，`1/7`（日）→ `{1, 8, 15, 22, 29}`，
+  `nextCronDate` 与 `nextRoutineRunDate` 均返回修正后的触发时刻；
+  `2-59/15`、`*/15`、`5/0` 判错与 `formatCron` / `presetFromCron`
+  分类（advanced）均保持不变。
+- 基线树对照：同一脚本指回基线树（未修复文件）为 **8/9**，失败恰为
+  A1、A2、A3、A5a、A5b、A7a、A7b、A8、A12，对照成立。
+- 一处更正（切片报告 §2.3 的 A6 基线预期有误）：`55/10` 在新旧代码下均为
+  `{55}`（55+10 已超 59），两树均返回 10:55 / 11:55，A6a/A6b 在基线树上
+  通过，不具区分力；A6 只作步长越界边界检查，不计入区分项。区分项实为
+  A1–A3、A5、A7、A8、A12（9 个检查点），与实测一致。
+- 远程 breakage 为零：`routine_schedule_test.dart` 无一用例使用 `a/n` 形式；
+  `cronFromPreset` 从不产出 `a/n`；`presetFromCron` 对 `5/15` 仍归类 advanced。
+  唯一行为变化是此前写过 `a/n` 的用户例程触发时刻由错误的 `{a}` 变为正确的
+  `{a, a+n, …}`，即本次修复的目的本身。
+- 全量回归与 round40 基线数字逐项持平（-impl 树实测，见实施报告）：
+  pytest **285/6**、flutter analyze **0 issues**、conformance 本地 **53/0**、
+  远程 **30/0**、VM sweep **31/31**、round31 **47/0**、round32 **38/0**、
+  既有 Dart 测试 7/7、7/7、6/6、16/16、memory_layers **14/0**、restore 脚本
+  **106/0**。无任何回归。
+- 补丁：`~/workspace/tangram-agent-work/round40_sourceonly_d1f1b90c.patch`
+  （2 个文件，零测试文件），以 `d1f1b90c` 为 pre-image 生成；验证：全新
+  scratch 仓库 `git apply --check --index` 通过、应用后逐文件比对 blob SHA 一致
+  （见实施报告）。`CODE-AUDIT-0.0.41.md` 自身的 post-image blob 不在正文自引
+  （自引会循环改 blob），以补丁验证时实测值为准。
+
+### 36.3 诚实边界
+
+- Dart 未编译、未真机运行；`flutter test` 未跑（llamadart arm64 原生库
+  与 x64 宿主不匹配，历史环境问题）。
+- F-15 的触发时刻只在 Dart VM 层面用真实文件断言，未在真机例程调度里跑过；
+  `nextRoutineRunDate` 的间隔相位路径（`unevenInterval`）对 `5/15` 返回 null、
+  走墙上时间路径，已在断言 A12 中覆盖。
+- B 档 5 工具本轮绝对不做（仍待 cosmo 改 5 处远程测试断言）；GoRoute 仍 4 个；
+  `TgaKernelPage` / `TgaSuperAgentPage` 未删改。
