@@ -147,7 +147,7 @@ const Map<MuseTabGroup, ({String labelKey, String zh})> kMuseGroupTitles =
 /// 把 TGA 的 sidebar.* labelKey 归到 Muse 语义分组。
 /// 未登记的 key 回落到 [MuseTabGroup.library]，保证未来新增入口不消失。
 ///
-/// 全部 38 个真实入口均已登记（见 workspace_sections.dart），
+/// 全部 35 个真实入口均已登记（见 workspace_sections.dart），
 /// 分组后仍保持原声明顺序，功能一个不丢。
 const Map<String, MuseTabGroup> kNavKeyToMuseGroup = <String, MuseTabGroup>{
   // 动态 / 信息流

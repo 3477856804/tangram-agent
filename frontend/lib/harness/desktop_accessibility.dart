@@ -15,11 +15,43 @@ import 'dart:io';
 class DesktopAccessibility {
   static const int _timeoutMs = 8000;
 
+  // F-13（round39）：探测结果缓存。成功（permission == 'granted'）缓存
+  // 60 秒，其余（未授权 / 未安装 / 不支持）缓存 10 秒：状态页每刷新一次
+  // 就 spawn 一个探测进程（Linux 上 python3 解释器启动本身就有可观开销，
+  // 超时上限 8 秒），缓存后命中时不再 spawn。60 秒内插拔设备 / 改授权后
+  // 状态页显示旧值是可接受的（状态页不是实时监控；失败仅缓存 10 秒，
+  // 用户刚授权后最多 10 秒即刷新）。不做 in-flight 去重、不做手动失效接口。
+  static Map<String, dynamic>? _cachedCaps;
+  static DateTime? _cachedAt;
+  static const Duration _cacheTtlGranted = Duration(seconds: 60);
+  static const Duration _cacheTtlOther = Duration(seconds: 10);
+
   static bool get _desktop =>
       Platform.isMacOS || Platform.isWindows || Platform.isLinux;
 
-  /// 平台能力与真实权限状态（会实际探测一次，失败如实说明）。
+  /// 平台能力与真实权限状态（缓存未过期时直接返回缓存副本，不再实测；
+  /// 过期或无缓存时实际探测一次，失败如实说明）。
+  ///
+  /// 返回值始终是副本而非缓存实例本身，防调用方改动 map 污染缓存。
   static Future<Map<String, dynamic>> capabilities() async {
+    final Map<String, dynamic>? cached = _cachedCaps;
+    final DateTime? cachedAt = _cachedAt;
+    if (cached != null && cachedAt != null) {
+      final Duration ttl = cached['permission'] == 'granted'
+          ? _cacheTtlGranted
+          : _cacheTtlOther;
+      if (DateTime.now().difference(cachedAt) < ttl) {
+        return Map<String, dynamic>.of(cached);
+      }
+    }
+    final Map<String, dynamic> fresh = await _probeCapabilities();
+    _cachedCaps = fresh;
+    _cachedAt = DateTime.now();
+    return Map<String, dynamic>.of(fresh);
+  }
+
+  /// 真实探测一次（spawn 系统进程），不走缓存。
+  static Future<Map<String, dynamic>> _probeCapabilities() async {
     if (!_desktop) {
       return <String, dynamic>{
         'ok': true,
