@@ -191,6 +191,21 @@ class TgaStrings {
       'en': 'Collaboration',
     },
     'sidebar.group.system': {'cn': '系统', 'tw': '系統', 'en': 'System'},
+    // Muse IA 折叠分组（DEX 实测 FixedTab 语义）
+    'sidebar.group.feed': {'cn': '动态', 'tw': '動態', 'en': 'Feed'},
+    'sidebar.group.ideas': {'cn': '灵感与创作', 'tw': '靈感與創作', 'en': 'Ideas'},
+    'sidebar.group.goals': {'cn': '目标与计划', 'tw': '目標與計劃', 'en': 'Goals'},
+    'sidebar.group.connections': {
+      'cn': '连接与协作',
+      'tw': '連接與協作',
+      'en': 'Connections',
+    },
+    'sidebar.group.connectors': {
+      'cn': '连接器与能力',
+      'tw': '連接器與能力',
+      'en': 'Connectors',
+    },
+    'sidebar.group.library': {'cn': '资料库', 'tw': '資料庫', 'en': 'Library'},
     'sidebar.model3d': {'cn': '建模', 'tw': '建模', 'en': '3D Studio'},
     'sidebar.channels': {'cn': '通信', 'tw': '通訊', 'en': 'Channels'},
     'sidebar.models': {'cn': '管理', 'tw': '管理', 'en': 'Models'},

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../../design/dsh_tokens.dart';
+import '../../../design/muse_ia.dart';
 
-/// Muse 式底部导航：5 个图标入口，无文字标签，选中态为高对比圆形。
+/// Muse 式底部导航：7 个固定图标入口，无文字标签。
 ///
-/// 顺序与 Muse 客户端一致：对话 · 动态 · 灵感 · 目标 · 资料库。
-/// 具体页面映射到 TGA 现有的真实入口，功能不删：
-///   动态 → 概览、灵感 → 应用市场、目标 → 计划、资料库 → 产出。
+/// 顺序严格对齐 Muse `FixedTab` 枚举（DEX 实测）：
+///   对话 · 动态 · 灵感 · 目标 · 连接 · 连接器 · 资料库
+/// 选中态用 filled 图标（alpha 1.0），未选中用 outline 图标（alpha 0.7），
+/// 与 Muse `selectedIconRes/unselectedIconRes` + `1.0f/0.7f` 一致。
+/// 每个 Tab 映射到 TGA 真实入口，功能不删。
 class TgaDoubaoNav extends StatelessWidget {
   const TgaDoubaoNav({
     super.key,
@@ -20,22 +23,18 @@ class TgaDoubaoNav extends StatelessWidget {
   /// 点击回调：'chat' 或 sidebar.* 的 key。
   final ValueChanged<String> onSelect;
 
-  static const List<({String key, String label, IconData icon})> tabs =
-      <({String key, String label, IconData icon})>[
-        (key: 'chat', label: '对话', icon: Icons.chat_bubble_outline_rounded),
-        (
-          key: 'sidebar.overview',
-          label: '动态',
-          icon: Icons.view_agenda_outlined,
-        ),
-        (
-          key: 'sidebar.appMarket',
-          label: '灵感',
-          icon: Icons.lightbulb_outline_rounded,
-        ),
-        (key: 'sidebar.schedule', label: '目标', icon: Icons.check_box_outlined),
-        (key: 'sidebar.artifacts', label: '资料库', icon: Icons.grid_view_rounded),
-      ];
+  /// 兼容旧代码/测试对静态 tabs 的引用：key/label/icon 三元组。
+  /// 图标取 outline（未选中态默认外观）。
+  static List<({String key, String label, IconData icon})> get tabs =>
+      kMuseTabs
+          .map(
+            (MuseTab t) => (
+              key: t.key,
+              label: t.label,
+              icon: t.outlineIcon,
+            ),
+          )
+          .toList(growable: false);
 
   @override
   Widget build(BuildContext context) {
@@ -62,12 +61,11 @@ class TgaDoubaoNav extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: DshSpace.x8),
         child: Row(
           children: <Widget>[
-            for (final tab in tabs)
+            for (final MuseTab tab in kMuseTabs)
               Expanded(
                 child: _NavIcon(
                   key: ValueKey<String>('bottom-nav-${tab.key}'),
-                  icon: tab.icon,
-                  label: tab.label,
+                  tab: tab,
                   selected: selectedKey == tab.key,
                   onTap: () => onSelect(tab.key),
                 ),
@@ -82,48 +80,42 @@ class TgaDoubaoNav extends StatelessWidget {
 class _NavIcon extends StatelessWidget {
   const _NavIcon({
     super.key,
-    required this.icon,
-    required this.label,
+    required this.tab,
     required this.selected,
     required this.onTap,
   });
 
-  final IconData icon;
-  final String label;
+  final MuseTab tab;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final DshPalette c = DshPalette.of(context);
+    // Muse AuraFixedNavBarKt 实测：glyph 24 / 未选中 alpha 0.7（§10.5）。
+    // filled 图标表选中、outline 图标表未选中，切换有 160ms 过渡。
+    final IconData icon = selected ? tab.filledIcon : tab.outlineIcon;
+    final Color color = selected
+        ? c.labelPrimary
+        : c.labelPrimary.withValues(alpha: DshMuse.navUnselectedAlpha);
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
+      label: tab.label,
       child: InkWell(
         onTap: onTap,
         customBorder: const CircleBorder(),
         child: Center(
-          child: AnimatedContainer(
+          child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOutCubic,
-            // Muse AuraFixedNavBarKt 实测：槽高 52 / glyph 24 /
-            // 未选中图标 alpha 0.7（§10.5）。选中圆取槽高 52 的直径，
-            // 既贴实测又不撑破窄屏的 Expanded 槽位。
-            width: DshMuse.navSlotHeight,
-            height: DshMuse.navSlotHeight,
-            decoration: BoxDecoration(
-              color: selected ? c.labelPrimary : Colors.transparent,
-              shape: BoxShape.circle,
-            ),
+            switchInCurve: Curves.easeOutCubic,
+            transitionBuilder: (Widget child, Animation<double> a) =>
+                ScaleTransition(scale: a, child: child),
             child: Icon(
               icon,
+              key: ValueKey<bool>(selected),
               size: DshMuse.navGlyph,
-              color: selected
-                  ? c.bgBase
-                  : c.labelPrimary.withValues(
-                      alpha: DshMuse.navUnselectedAlpha,
-                    ),
+              color: color,
             ),
           ),
         ),

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../design/dsh_tokens.dart';
 import '../../../../design/dsh_widgets.dart';
+import '../../../../design/muse_ia.dart';
 import '../../../../harness/ui_customization.dart';
 import '../../../../services/persona_store.dart';
 import '../../../../ui/i18n/tga_strings.dart';
@@ -15,59 +16,18 @@ import '../widgets/chat_list_item.dart';
 /// round18：已删 key 的兜底随之删除；本表暂空，以后新增入口且词典未收录时再补。
 const Map<String, String> _navFallbackZh = <String, String>{};
 
-/// 侧栏导航的业务分组。顺序即渲染顺序；未知 labelKey 回落到系统组，
-/// 保证以后新增入口不会因为没登记分组而消失。
-enum _NavGroup {
-  reports('sidebar.group.reports', '报告与真实'),
-  creation('sidebar.group.creation', '创作'),
-  collaboration('sidebar.group.collaboration', '协作'),
-  system('sidebar.group.system', '系统');
-
-  const _NavGroup(this.labelKey, this.zh);
-
-  final String labelKey;
-  final String zh;
-}
-
-/// 现有导航项 → 业务分组（以 labelKey 为准，顺序保持 workspace_sections 的声明顺序）。
-/// round18：已删 4 个 key（cognition/creator/customize/uiPlugins）不在此表——
-/// 它们的 NavItem 已不在 workspace_sections 声明里，查不到即走 _groupOf 的类型兜底，
-/// 与其余未登记 key 同款；死映射已清。
-const Map<String, _NavGroup> _navGroupByLabelKey = <String, _NavGroup>{
-  'sidebar.overview': _NavGroup.reports,
-  'sidebar.knowledge': _NavGroup.reports,
-  'sidebar.graph': _NavGroup.reports,
-  'sidebar.snapshot': _NavGroup.reports,
-  'sidebar.experience': _NavGroup.reports,
-  'sidebar.workspace': _NavGroup.creation,
-  'sidebar.mapping': _NavGroup.creation,
-  'sidebar.model3d': _NavGroup.creation,
-  'sidebar.store': _NavGroup.creation,
-  'sidebar.appMarket': _NavGroup.creation,
-  'sidebar.imageStudio': _NavGroup.creation,
-  'sidebar.videoStudio': _NavGroup.creation,
-  'sidebar.groupChat': _NavGroup.collaboration,
-  'sidebar.team': _NavGroup.collaboration,
-  'sidebar.computer': _NavGroup.collaboration,
-  'sidebar.integration': _NavGroup.system,
-  'sidebar.calls': _NavGroup.collaboration,
-  'sidebar.globalSearch': _NavGroup.reports,
-  'sidebar.artifacts': _NavGroup.creation,
-  'sidebar.memory': _NavGroup.reports,
-  'sidebar.channels': _NavGroup.collaboration,
-  'sidebar.accountOps': _NavGroup.collaboration,
-  'sidebar.training': _NavGroup.system,
-  'sidebar.persona': _NavGroup.system,
-  'sidebar.sandbox': _NavGroup.system,
-  'sidebar.workflow': _NavGroup.system,
-  'sidebar.pages': _NavGroup.creation,
-  'sidebar.models': _NavGroup.system,
-  'sidebar.run': _NavGroup.system,
-  'sidebar.schedule': _NavGroup.system,
-  'sidebar.compute': _NavGroup.system,
-  'sidebar.security': _NavGroup.system,
-  'sidebar.performance': _NavGroup.system,
-};
+/// 侧栏导航采用 Muse 信息架构（DEX 实测 `AuraSidePanelTabsKt`）：
+/// 主聊天置顶 + 固定 Tab 组 + Spaces 组，分组标题可折叠。
+/// 分组顺序严格对齐 Muse `FixedTab`：动态/灵感/目标/连接/连接器/资料库。
+/// 分组归属与 key 映射来自 [muse_ia.dart] 的单一数据源，功能一个不丢。
+const List<MuseTabGroup> _museGroupOrder = <MuseTabGroup>[
+  MuseTabGroup.feed,
+  MuseTabGroup.ideas,
+  MuseTabGroup.goals,
+  MuseTabGroup.connections,
+  MuseTabGroup.connectors,
+  MuseTabGroup.library,
+];
 
 /// 侧栏：dsh 的会话抽屉 —— 品牌字标 · 新会话 · 导航 · 会话列表 · 底部设置。
 class FlaiSidebarDrawer extends StatefulWidget {
@@ -99,6 +59,10 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
   String _searchQuery = '';
   bool _searching = false;
 
+  /// Muse `AuraSidePanelCollapseState`：分组标题可折叠。默认全部展开，
+  /// 折叠只影响侧栏导航分组的显示，不隐藏会话列表、不删任何功能。
+  final Set<MuseTabGroup> _collapsedGroups = <MuseTabGroup>{};
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -117,39 +81,15 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
         .toList();
   }
 
-  /// labelKey 未登记时按页面类型兜底，未来新增入口也能落到稳定分组。
-  _NavGroup _groupOf(NavItem item) {
-    final _NavGroup? mapped = _navGroupByLabelKey[item.labelKey];
-    if (mapped != null) return mapped;
-    final String type = item.page.runtimeType.toString().toLowerCase();
-    if (type.contains('knowledge') ||
-        type.contains('graph') ||
-        type.contains('snapshot') ||
-        type.contains('report')) {
-      return _NavGroup.reports;
-    }
-    if (type.contains('team') ||
-        type.contains('groupchat') ||
-        type.contains('channel') ||
-        type.contains('collab')) {
-      return _NavGroup.collaboration;
-    }
-    if (type.contains('studio') ||
-        type.contains('store') ||
-        type.contains('market') ||
-        type.contains('workspace') ||
-        type.contains('training') ||
-        type.contains('persona')) {
-      return _NavGroup.creation;
-    }
-    return _NavGroup.system;
-  }
-
-  /// 分组后仍保持原 navItems 的声明顺序（组内顺序不变）。
-  Map<_NavGroup, List<NavItem>> _groupedNavItems() {
-    final Map<_NavGroup, List<NavItem>> grouped = <_NavGroup, List<NavItem>>{};
+  /// 按 Muse IA 分组；未登记 key 由 [museGroupOf] 回落到资料库，
+  /// 未来新增入口也不会消失。分组后保持原声明顺序（组内顺序不变）。
+  Map<MuseTabGroup, List<NavItem>> _groupedNavItems() {
+    final Map<MuseTabGroup, List<NavItem>> grouped =
+        <MuseTabGroup, List<NavItem>>{};
     for (final NavItem item in widget.config.navItems) {
-      grouped.putIfAbsent(_groupOf(item), () => <NavItem>[]).add(item);
+      grouped
+          .putIfAbsent(museGroupOf(item.labelKey), () => <NavItem>[])
+          .add(item);
     }
     return grouped;
   }
@@ -188,31 +128,59 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
   }
 
   List<Widget> _buildNavGroups(BuildContext context, DshPalette c) {
-    final Map<_NavGroup, List<NavItem>> grouped = _groupedNavItems();
+    final Map<MuseTabGroup, List<NavItem>> grouped = _groupedNavItems();
     final List<Widget> children = <Widget>[];
-    for (final _NavGroup group in _NavGroup.values) {
+    for (final MuseTabGroup group in _museGroupOrder) {
       final List<NavItem>? items = grouped[group];
       if (items == null || items.isEmpty) continue;
+      final bool collapsed = _collapsedGroups.contains(group);
+      final ({String labelKey, String zh}) title = kMuseGroupTitles[group]!;
+      // Muse AuraSidePanelSectionHeader：分组标题可点击折叠，右侧 chevron 指示状态。
       children.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            DshSpace.x12,
-            DshSpace.x8,
-            DshSpace.x12,
-            DshSpace.x2,
-          ),
-          child: Semantics(
-            header: true,
-            child: Text(
-              context.t(group.labelKey, zh: group.zh),
-              style: DshType.xxxs11m.copyWith(
-                color: c.labelTertiary,
-                letterSpacing: 0.4,
+        Semantics(
+          header: true,
+          button: true,
+          label: context.t(title.labelKey, zh: title.zh),
+          child: InkWell(
+            onTap: () => setState(() {
+              if (collapsed) {
+                _collapsedGroups.remove(group);
+              } else {
+                _collapsedGroups.add(group);
+              }
+            }),
+            borderRadius: BorderRadius.circular(DshR.sm),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                DshSpace.x12,
+                DshSpace.x8,
+                DshSpace.x12,
+                DshSpace.x2,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Text(
+                    context.t(title.labelKey, zh: title.zh),
+                    style: DshType.xxxs11m.copyWith(
+                      color: c.labelTertiary,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    collapsed
+                        ? Icons.keyboard_arrow_down_rounded
+                        : Icons.keyboard_arrow_up_rounded,
+                    size: 14,
+                    color: c.labelCaption,
+                  ),
+                ],
               ),
             ),
           ),
         ),
       );
+      if (collapsed) continue;
       children.addAll(
         items.map(
           (NavItem item) => _NavRow(

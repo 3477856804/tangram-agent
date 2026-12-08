@@ -144,6 +144,29 @@ Compose 页面无 XML 布局，首页/设置页像素级结构、阴影参数、
 switch 守卫 16 项全过（白球可见 / 点击冒泡 / 无裸 Switch / 侧栏无液态玻璃入口）；
 pytest 161 passed，2 failed 为基线固有（`test_deep_infer`/`test_video_edit`，与 UI 改动无关）。
 
+### 7.4 结构级复刻 + 功能迁移（2026-12-08）
+
+用户反馈「还是不够像，且要把侧栏等功能移动到新 UI 对应位置」。在数值令牌之外，
+按 DEX 实测的 IA 做了结构级对齐（证据见 design-tokens.md §10.10）：
+
+- **底部导航 5→7 Tab**：严格按 `FixedTab` 枚举顺序 —— 对话/动态/灵感/目标/连接/连接器/资料库。
+  新增「连接」「连接器」两 Tab，映射到真实入口 `sidebar.channels`/`sidebar.integration`（非空壳页）。
+  选中 filled / 未选中 outline 双图标 + alpha 0.7，对齐 `selectedIconRes/unselectedIconRes`。
+- **侧栏折叠 IA**：由原 4 组（报告/创作/协作/系统）改为 Muse 6 组
+  （动态/灵感/目标/连接/连接器/资料库），分组标题可点击折叠（chevron 指示），
+  对齐 `AuraSidePanelTabsKt` + `AuraSidePanelCollapseState`。
+- **功能一个不丢**：35 个真实入口按语义全量归入 Muse 6 组，核对 0 遗漏；
+  默认 6 个高频入口仍平铺（不塞爆侧栏），全量入口时才按 Muse 分组折叠展示，
+  既复刻结构又不牺牲可用性。
+- **单一数据源**：新建 `design/muse_ia.dart`，导航与侧栏共用，杜绝两处漂移。
+
+改动文件：`muse_ia.dart`(新)、`doubao_bottom_nav.dart`、`sidebar_drawer.dart`、
+`tga_strings.dart`、`doubao_ui_test.dart`。
+
+验证：`flutter analyze` No issues found；35 入口映射全覆盖；switch 守卫 16 项全过；
+`doubao_ui_test` 更新为 7 Tab 断言。widget 测试在此沙箱因 llamadart native assets
+架构不匹配（arm64 .so / x64 target）在构建阶段失败，属环境基线问题，与 UI 改动无关。
+
 ### 7.3 素材来源说明
 
 - 链接1（`GLV9baJUFodT8txAFJgccSeknkf`，标题 `1.txt`）：下载成功，64 MB，是 APK（`com.facebook.aura`）。

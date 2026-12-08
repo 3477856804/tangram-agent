@@ -296,3 +296,22 @@ InkWell/ListTile 点击导致「程序用不了」的回归。
 
 **无法从 DEX 还原**（§9）：Compose 页面像素级布局、阴影参数、Optimistic
 专有字体字形 —— 这些保持 TGA 实现，不做无证据编造。
+
+### 10.10 IA 结构级复刻（2026-12-08，用户要求「结构 + 功能迁移」）
+
+在数值令牌之后，按 DEX 实测的 **信息架构** 做了结构级对齐，证据与落地：
+
+| 项 | Muse DEX 证据 | TGA 落地 | 改动文件 |
+| --- | --- | --- | --- |
+| 底部 7 Tab | `FixedTab.$VALUES` = CHAT/FEED/IDEAS/GOALS/CONNECTIONS/CONNECTORS/LIBRARY，顺序固定 | 导航由 5 Tab 扩到 7，顺序严格一致；新增 CONNECTIONS→频道、CONNECTORS→集成（真实入口，非空壳） | `muse_ia.dart` + `doubao_bottom_nav.dart` |
+| 选中/未选中双图标 | 每 Tab 有 `selectedIconRes`(filled)/`unselectedIconRes`(outline)，alpha 1.0/0.7 | filled/outline 双图标 + `AnimatedSwitcher`，未选中 alpha 0.7 | `doubao_bottom_nav.dart` |
+| 侧栏折叠 IA | `AuraSidePanelTabsKt`：主聊天 + 固定 Tab 组 + Spaces 组，`AuraSidePanelCollapseState` 可折叠 | 侧栏改为 Muse 6 组（动态/灵感/目标/连接/连接器/资料库），分组标题可点击折叠（chevron 指示） | `sidebar_drawer.dart` + `muse_ia.dart` |
+| 功能归位 | —（Muse 为空白对照） | 35 个 TGA 真实入口按语义归入 Muse 6 组，**0 遗漏**；默认 6 高频仍平铺，避免臃肿 | `muse_ia.dart` `kNavKeyToMuseGroup` |
+
+**单一数据源**：`design/muse_ia.dart` 定义 `kMuseTabs`（7 Tab）、`kMuseGroupTitles`（6 分组）、
+`kNavKeyToMuseGroup`（35 入口映射）、`museGroupOf()`，底部导航与侧栏共用，避免两处漂移。
+
+**验证**：`flutter analyze` No issues found；switch 守卫 16 项全过；35 入口映射全覆盖核对通过；
+`doubao_ui_test` 更新为 7 Tab 语义断言（含新增 channels/integration 的 tap 回传）。
+ Flutter widget 测试在此沙箱因 llamadart native assets（arm64 .so / x64 target）在构建阶段失败，
+ 属环境基线问题，与本次 UI 改动无关（analyze 已通过）。
