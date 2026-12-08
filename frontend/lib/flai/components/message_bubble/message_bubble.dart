@@ -147,7 +147,8 @@ class _ChatLayout extends StatelessWidget {
                       color: isUser
                           ? theme.colors.userBubble
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(20),
+                      // Muse AuraShapes.card = 22（DEX 实测 §10.3）
+                      borderRadius: BorderRadius.circular(DshR.auraCard),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

@@ -277,3 +277,22 @@ PY
 
 第二个网盘文件 `RQz5b6mPDoKOTqxPJ9FcUb1anCb`（`2.txt`）服务端返回 `code:4 无权限 / Forbidden`，
 页面提示「请登录后尝试访问」，**未能拉取**。本轮全部证据仅来自链接1（`1.txt`，即 Muse.apk）。
+
+### 10.9 复刻落地状态（2026-12-08，用户要求 100% 复刻）
+
+本节所有实测数值已全量落地到 TGA 前端，详见
+[ui-compare/README.md §7.2](../../ui-compare/README.md)：
+
+- `DshType`：§10.1 全部字号/行高/字距阶梯（含 largeTitle1=48/52、title1/2/3、
+  body17、subheadline15、footnote13、caption12/11、citation8、link1/2）。
+- `DshR.aura*`：§10.3 圆角（card=22、chip=20、pill=500、toast=20 等）。
+- `DshMuse`：§10.4/10.5 尺寸（按钮三档 36/40/48、Switch 64×28/thumb24、
+  导航 glyph24/槽高52/未选中 alpha0.7、图标 13 档、卡片/Toast 内边距）。
+- 色板：§10.6 气泡色 `#EEEFF0`/`#2D2E30` 替换原浅蓝，三处色板同步。
+
+**实现约束**：Switch 用 `Transform.scale(1.23)` 做纯视觉缩放逼近 64×28，
+保留原生 `Switch` 手势，避免历史上自绘 `HitTestBehavior.opaque` 吞掉父级
+InkWell/ListTile 点击导致「程序用不了」的回归。
+
+**无法从 DEX 还原**（§9）：Compose 页面像素级布局、阴影参数、Optimistic
+专有字体字形 —— 这些保持 TGA 实现，不做无证据编造。

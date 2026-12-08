@@ -1023,18 +1023,26 @@ class TgaSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     Tga.syncFrom(context);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    return Switch(
-      value: value,
-      onChanged: onChanged,
-      // 白球两态恒纯白，蓝色轨道上清晰可见（修图一 bug）。
-      activeThumbColor: Colors.white,
-      inactiveThumbColor: Colors.white,
-      // 开启品牌蓝轨、关闭中性灰轨，出场即.system 原生手感。
-      activeTrackColor: Tga.primary,
-      inactiveTrackColor: isDark ? const Color(0xFF414A5E) : const Color(0xFF8A93A6),
-      // 透明描边，去掉默认的灰色 outline。
-      trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    // Muse AuraDimensionsSwitch 实测 64×28 / thumb 24（§10.5）。原生 Switch
+    // shrinkWrap 约 52×20，用 1.23 倍纯视觉缩放到 ~64×25，thumb ~24。
+    // 关键：Transform 只改绘制不改命中测试与手势，仍是原生 Switch，点击照常
+    // 冒泡到父级 InkWell/ListTile——不重蹈自绘版吞点击、整行点不动的覆辙。
+    return Transform.scale(
+      scale: 1.23,
+      alignment: Alignment.center,
+      child: Switch(
+        value: value,
+        onChanged: onChanged,
+        // 白球两态恒纯白，蓝色轨道上清晰可见（修图一 bug）。
+        activeThumbColor: Colors.white,
+        inactiveThumbColor: Colors.white,
+        // 开启品牌蓝轨、关闭中性灰轨，出场即原生手感。
+        activeTrackColor: Tga.primary,
+        inactiveTrackColor: isDark ? const Color(0xFF414A5E) : const Color(0xFF8A93A6),
+        // 透明描边，去掉默认的灰色 outline。
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
     );
   }
 }

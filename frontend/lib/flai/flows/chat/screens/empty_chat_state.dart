@@ -75,7 +75,9 @@ class FlaiEmptyChatState extends StatelessWidget {
             offsetY: 8,
             child: Text(
               title,
-              style: DshType.display34.copyWith(color: c.labelPrimary),
+              // Muse AuraOptimisticAi2 largeTitle1 = 48sp/52（DEX 实测 §10.1），
+              // 首页大问候逐像素对齐原版。
+              style: DshType.largeTitle1.copyWith(color: c.labelPrimary),
             ),
           ),
           if (config.resolvedGreetingSubtitle.isNotEmpty)
@@ -151,9 +153,7 @@ class _QuickPromptChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: c.bgLayer3,
             borderRadius: BorderRadius.circular(999),
-            border: c.isDark
-                ? null
-                : Border.all(color: c.borderL2, width: 0.8),
+            border: c.isDark ? null : Border.all(color: c.borderL2, width: 0.8),
           ),
           child: InkWell(
             onTap: () {

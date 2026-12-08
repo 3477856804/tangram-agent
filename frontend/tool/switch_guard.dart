@@ -25,7 +25,13 @@ void main() {
   ok(sw.contains('activeTrackColor: Tga.primary'), '开启轨用品牌蓝');
 
   // 复用原生 Switch：点击冒泡到父级，绝不吞事件。
-  ok(sw.contains('return Switch('), '必须复用 Material Switch 而非自绘');
+  // 允许 Transform.scale 做纯视觉缩放（对齐 Muse 64×28 实测）——它只改绘制，
+  // 不改命中测试语义，包裹的仍是原生 Switch，点击照常冒泡。
+  ok(
+    sw.contains('Switch(') &&
+        (sw.contains('return Switch(') || sw.contains('Transform.scale')),
+    '必须复用 Material Switch 而非自绘',
+  );
   ok(!sw.contains('GestureDetector'), '不得自绘手势（会吞父级点击）');
   ok(!sw.contains('HitTestBehavior.opaque'), '绝不能用 opaque 吞点击');
 
@@ -56,8 +62,12 @@ void main() {
   ok(bare == 0, '业务页面不得残留裸 Switch（实际 $bare 处）');
 
   // 侧边栏不得再有液态玻璃展厅入口（用户明确要求移除）。
-  final sections = File('lib/flai/flows/workspace/workspace_sections.dart').readAsStringSync();
-  final drawer = File('lib/flai/flows/sidebar/screens/sidebar_drawer.dart').readAsStringSync();
+  final sections = File(
+    'lib/flai/flows/workspace/workspace_sections.dart',
+  ).readAsStringSync();
+  final drawer = File(
+    'lib/flai/flows/sidebar/screens/sidebar_drawer.dart',
+  ).readAsStringSync();
   final custom = File('lib/harness/ui_customization.dart').readAsStringSync();
   ok(!sections.contains('TgaLiquidGlassPage'), '导航项不得含液态玻璃展厅页');
   ok(!drawer.contains("'sidebar.liquidGlass'"), '侧栏分组映射不得含液态玻璃');

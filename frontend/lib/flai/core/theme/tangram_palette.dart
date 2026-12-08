@@ -62,8 +62,8 @@ class TangramColors {
   static const Color dangerSoft = Color(0xFFFFECEB);
   static const Color idle = Color(0xFFC7C7CC);
 
-  // 用户气泡（Muse 浅蓝）
-  static const Color bubble = Color(0xFFD6E9FF);
+  // 用户气泡（Muse 实测中性灰 #EEEFF0，§10.6）
+  static const Color bubble = Color(0xFFEEEFF0);
 }
 
 /// 深色模式色板（极夜黑 / 深海盐蓝 / 柔光星蓝），与 DshPalette.dark 同源。
@@ -113,7 +113,7 @@ class TangramColorsDark {
   static const Color dangerSoft = Color(0xFF3B1518);
   static const Color idle = Color(0xFF48484A);
 
-  static const Color bubble = Color(0xFF1E3A5F);
+  static const Color bubble = Color(0xFF2D2E30);
 }
 
 /// dsh 不用渐变做层级；这里保留类型，全部收敛成平色/单色。

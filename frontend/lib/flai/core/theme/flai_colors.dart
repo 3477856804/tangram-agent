@@ -73,7 +73,8 @@ class FlaiColors {
         border: Color(0xFFE9EAEB),
         input: Color(0xFFE9EAEB),
         ring: Color(0xFF0064D4),
-        userBubble: Color(0xFFD6E9FF),
+        // Muse 实测 bubble #EEEFF0（§10.6），中性灰气泡。
+        userBubble: Color(0xFFEEEFF0),
         userBubbleForeground: Color(0xFF111111),
         assistantBubble: Color(0xFFF2F2F7),
         assistantBubbleForeground: Color(0xFF111111),
@@ -101,7 +102,7 @@ class FlaiColors {
         border: Color(0xFF343638),
         input: Color(0xFF343638),
         ring: Color(0xFF007FFD),
-        userBubble: Color(0xFF1E3A5F),
+        userBubble: Color(0xFF2D2E30),
         userBubbleForeground: Color(0xFFFFFFFF),
         assistantBubble: Color(0xFF1C1C1E),
         assistantBubbleForeground: Color(0xFFFFFFFF),

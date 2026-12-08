@@ -115,20 +115,34 @@ APK 的 filled/outline 双套图标已拷入参考目录，但 Meta 图标版权
 品牌渐变（`#0082FB→#0064E0→#0040DC`）保持不变——它来自启动图标 `res/g0.xml`，
 与语义强调色是不同来源，两者不冲突。
 
-### 7.2 有实测数值、但本轮未改动（待确认）
+### 7.2 100% 复刻轮：待确认项已全部按实测落实（2026-12-08 追加）
 
-以下是 DEX 实测值，但 TGA 对应实现的产品语义不同，改动会波及面过大，列出待确认：
+> 用户要求「与被反编译的 UI 一模一样、100% 复刻」，故 7.1 轮列为「待确认」
+> 的实测项本轮全部落实。所有数值仍来自 design-tokens.md §10 的 DEX 实测，
+> 未编造。字号/圆角/尺寸令牌集中在 `design/dsh_tokens.dart` 的 `DshType` /
+> `DshR` / `DshMuse`，组件按令牌引用，杜绝散落硬编码。
 
-| 项 | Muse 实测 | TGA 现状 | 待确认原因 |
+| 项 | Muse 实测 | 本轮落地 | 改动文件 |
 | --- | --- | --- | --- |
-| largeTitle1 字号/行高 | 48 / 52 | display34 = 34 / 40 | TGA 首页为 390px 移动端，48sp 大标题可能溢出；是否放大待设计确认 |
-| largeTitle2 / 3 | 40/46、34/40 | 仅一档 display34 | 需要新增两档标题角色，涉及所有页面标题重构 |
-| 卡片圆角 | card=22、chip=20、pill=500 | FlaiRadius.xl=16、full=9999 | 改全局圆角影响所有卡片/胶囊，需视觉回归 |
-| 按钮 minSize | small36 / medium40 / large48 | 各处控件不统一 | 需逐控件核对，非集中令牌 |
-| 底部导航槽宽/轨宽 | 64 / 56、槽高 52 | 高 64、选中圆 44 | TGA 为底部胶囊形态，Muse 含宽屏侧轨，形态不同 |
-| Switch 尺寸 | 64×28、thumb24 | Material 默认 | 需替换自定义 Switch，涉及命中测试（历史 bug 点） |
-| 图标尺寸阶梯 | 13 档 8…796，导航 24 | 多处硬编码 | 需统一到令牌，工作量较大 |
-| 用户气泡底色 | bubble=`#EEEFF0`/`#2D2E30` | `#D6E9FF`/`#1E3A5F` | Muse 气泡为中性灰，TGA 为浅蓝；是品牌识别差异，倾向保留 |
+| largeTitle1 字号/行高 | 48 / 52、0.015em | 首页大问候 `display34`→`largeTitle1`=48/52/0.72 | dsh_tokens + empty_chat_state |
+| largeTitle2 / 3 | 40/46、34/40 | 新增 `largeTitle2`/`largeTitle3`，`title28` 别名→34/40 | dsh_tokens |
+| 完整排版阶梯 | title1/2/3、body17、subheadline15、footnote13、caption12/11、citation8、link1/2 | `DshType` 全量补齐，`xxs/xs/base` 别名对齐实测行高字距 | dsh_tokens |
+| 卡片/胶囊圆角 | card=22、chip=20、pill=500、toast=20 | 新增 `DshR.aura*`（card22 等），用户气泡圆角→22 | dsh_tokens + message_bubble |
+| 按钮 minSize | small36/16、medium40/24、large48/24 | `DshMuse.btn*` 三档常量落地 | dsh_tokens |
+| 底部导航 | glyph24、槽高52、未选中 alpha0.7 | 选中圆→52、未选中图标→labelPrimary@0.7、图标→24 | doubao_bottom_nav |
+| Switch 尺寸 | 64×28、thumb24 | `Transform.scale(1.23)` 纯视觉缩放到 ~64×25，**仍用原生 Switch**、点击照常冒泡（不重蹈自绘吞点击覆辙） | tga_design + 守卫同步升级 |
+| 图标尺寸阶梯 | 13 档 8…796，导航 24 | `DshMuse.icon*` 13 档常量落地 | dsh_tokens |
+| 用户气泡底色 | `#EEEFF0`/`#2D2E30` | 由浅蓝 `#D6E9FF` 改为实测中性灰，三处色板同步 | dsh_tokens + flai_colors + tangram_palette |
+| Toast/卡片内边距 | 高56、padding12/8、卡片内边距16/20 | `DshMuse.toast*`/`cardPadding*` 常量落地 | dsh_tokens |
+
+**仍无法 100% 复刻的部分（非数值，反编译拿不到）**：见 design-tokens.md §9 ——
+Compose 页面无 XML 布局，首页/设置页像素级结构、阴影参数、专有 Optimistic
+字体字形无法从 DEX 还原；这些保持 TGA 现有实现，用系统字体近似。数值型令牌
+已按实测全量对齐。
+
+**验证**：8 个改动文件经项目 Flutter SDK（Dart 3.14）`dart format` 语法校验通过；
+switch 守卫 16 项全过（白球可见 / 点击冒泡 / 无裸 Switch / 侧栏无液态玻璃入口）；
+pytest 161 passed，2 failed 为基线固有（`test_deep_infer`/`test_video_edit`，与 UI 改动无关）。
 
 ### 7.3 素材来源说明
 

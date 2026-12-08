@@ -23,8 +23,16 @@ class TgaDoubaoNav extends StatelessWidget {
   static const List<({String key, String label, IconData icon})> tabs =
       <({String key, String label, IconData icon})>[
         (key: 'chat', label: '对话', icon: Icons.chat_bubble_outline_rounded),
-        (key: 'sidebar.overview', label: '动态', icon: Icons.view_agenda_outlined),
-        (key: 'sidebar.appMarket', label: '灵感', icon: Icons.lightbulb_outline_rounded),
+        (
+          key: 'sidebar.overview',
+          label: '动态',
+          icon: Icons.view_agenda_outlined,
+        ),
+        (
+          key: 'sidebar.appMarket',
+          label: '灵感',
+          icon: Icons.lightbulb_outline_rounded,
+        ),
         (key: 'sidebar.schedule', label: '目标', icon: Icons.check_box_outlined),
         (key: 'sidebar.artifacts', label: '资料库', icon: Icons.grid_view_rounded),
       ];
@@ -99,17 +107,23 @@ class _NavIcon extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOutCubic,
-            width: 44,
-            height: 44,
+            // Muse AuraFixedNavBarKt 实测：槽高 52 / glyph 24 /
+            // 未选中图标 alpha 0.7（§10.5）。选中圆取槽高 52 的直径，
+            // 既贴实测又不撑破窄屏的 Expanded 槽位。
+            width: DshMuse.navSlotHeight,
+            height: DshMuse.navSlotHeight,
             decoration: BoxDecoration(
               color: selected ? c.labelPrimary : Colors.transparent,
               shape: BoxShape.circle,
             ),
             child: Icon(
               icon,
-              // Muse AuraFixedNavBarKt.COLLAPSED_GLYPH_SIZE = 24（DEX 实测，§10.5）
-              size: 24,
-              color: selected ? c.bgBase : c.labelTertiary,
+              size: DshMuse.navGlyph,
+              color: selected
+                  ? c.bgBase
+                  : c.labelPrimary.withValues(
+                      alpha: DshMuse.navUnselectedAlpha,
+                    ),
             ),
           ),
         ),

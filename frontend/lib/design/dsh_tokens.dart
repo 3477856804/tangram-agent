@@ -152,7 +152,8 @@ class DshPalette {
     bgModule: Color(0xFFF2F2F7),
     sidebar: Color(0xFFFFFFFF),
     sidebarActive: Color(0xFFE5E5EA),
-    bubble: Color(0xFFD6E9FF),
+    // Muse 实测 bubble = #EEEFF0（浅）/ #2D2E30（深），§10.6。
+    bubble: Color(0xFFEEEFF0),
     inputMajor: Color(0xFFFFFFFF),
     selector: Color(0xFFF5F5F5),
     codeBlock: Color(0xFFF5F5F7),
@@ -198,7 +199,7 @@ class DshPalette {
     bgModule: Color(0xFF1C2B33),
     sidebar: Color(0xFF050505),
     sidebarActive: Color(0xFF2C2C2E),
-    bubble: Color(0xFF1E3A5F),
+    bubble: Color(0xFF2D2E30),
     inputMajor: Color(0xFF1C1C1E),
     selector: Color(0xFF2C2C2E),
     codeBlock: Color(0xFF1C1C1E),
@@ -254,35 +255,127 @@ class DshBrand {
   );
 }
 
-/// dsh 的字号阶梯（--dsw-font-*），height 用行高/字号换算。
+/// dsh 的字号阶梯。
+///
+/// 数值全部来自 Muse APK 的 DEX 反编译实测
+/// （`AuraOptimisticAi2TypographyImpl.<clinit>`，见 design-tokens.md §10.1），
+/// 取代上一版「常量池 + 命名」的推断值（display34=34/title28=28 等）。
+/// height = 行高 / 字号；letterSpacing = 实测 em 倍率 × 字号。
 class DshType {
   const DshType._();
 
-  /// Muse 大标题：首页问候 / 一级页面标题。
-  static const TextStyle display34 = TextStyle(
+  // ===== Muse 实测排版阶梯（AuraOptimisticAi2，DEX §10.1）=====
+
+  /// largeTitle1：首页大问候（实测 48sp / 52 行高 / 0.015em）。
+  static const TextStyle largeTitle1 = TextStyle(
+    fontSize: 48,
+    height: 52 / 48,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.72,
+  );
+
+  /// largeTitle2：一级页面标题（40sp / 46 / 0.015em）。
+  static const TextStyle largeTitle2 = TextStyle(
+    fontSize: 40,
+    height: 46 / 40,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.60,
+  );
+
+  /// largeTitle3：弹层/分组大标题（34sp / 40 / 0.015em）。
+  static const TextStyle largeTitle3 = TextStyle(
     fontSize: 34,
     height: 40 / 34,
     fontWeight: FontWeight.w700,
-    letterSpacing: -0.8,
+    letterSpacing: 0.51,
   );
-  static const TextStyle title28 = TextStyle(
-    fontSize: 28,
-    height: 34 / 28,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -0.5,
-  );
-  static const TextStyle body15 = TextStyle(fontSize: 15, height: 22 / 15);
-  static const TextStyle xl24 = TextStyle(
-    fontSize: 24,
-    height: 32 / 24,
+
+  static const TextStyle title1 = TextStyle(
+    fontSize: 30,
+    height: 28 / 30,
     fontWeight: FontWeight.w600,
+    letterSpacing: 0.45,
   );
-  static const TextStyle l20 = TextStyle(
+  static const TextStyle title2 = TextStyle(
+    fontSize: 24,
+    height: 29 / 24,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.36,
+  );
+  static const TextStyle title3 = TextStyle(
     fontSize: 20,
-    height: 28 / 20,
+    height: 25 / 20,
     fontWeight: FontWeight.w500,
   );
-  static const TextStyle base16 = TextStyle(fontSize: 16, height: 24 / 16);
+
+  /// body：17sp / 22 / 0.015em。
+  static const TextStyle body17 = TextStyle(
+    fontSize: 17,
+    height: 22 / 17,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.26,
+  );
+
+  /// subheadline：15sp / 21 / 0.01em。
+  static const TextStyle subheadline15 = TextStyle(
+    fontSize: 15,
+    height: 21 / 15,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.15,
+  );
+
+  /// footnote：13sp / 18 / 0.01em。
+  static const TextStyle footnote13 = TextStyle(
+    fontSize: 13,
+    height: 18 / 13,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.13,
+  );
+
+  /// caption1：12sp / 16 / 0.01em。
+  static const TextStyle caption12 = TextStyle(
+    fontSize: 12,
+    height: 16 / 12,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.12,
+  );
+
+  /// caption2：11sp / 13 / 0.01em。
+  static const TextStyle caption2 = TextStyle(
+    fontSize: 11,
+    height: 13 / 11,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.11,
+  );
+
+  static const TextStyle citation8 = TextStyle(
+    fontSize: 8,
+    height: 10 / 8,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.08,
+  );
+  static const TextStyle link1 = TextStyle(
+    fontSize: 13,
+    height: 18 / 13,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.13,
+  );
+  static const TextStyle link2 = TextStyle(
+    fontSize: 12,
+    height: 16 / 12,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.12,
+  );
+
+  // ===== 兼容别名：数值对齐到实测阶梯，存量调用点自动复刻 =====
+
+  /// 首页问候：Muse largeTitle1 = 48/52（旧推断值 34/40 作废）。
+  static const TextStyle display34 = largeTitle1;
+  static const TextStyle title28 = largeTitle3;
+  static const TextStyle body15 = subheadline15;
+  static const TextStyle xl24 = title2;
+  static const TextStyle l20 = title3;
+  static const TextStyle base16 = body17;
   static const TextStyle base16m = TextStyle(
     fontSize: 16,
     height: 24 / 16,
@@ -294,32 +387,44 @@ class DshType {
     height: 22 / 14,
     fontWeight: FontWeight.w500,
   );
-  static const TextStyle xs13 = TextStyle(fontSize: 13, height: 20 / 13);
+  static const TextStyle xs13 = footnote13;
   static const TextStyle xs13m = TextStyle(
     fontSize: 13,
-    height: 20 / 13,
+    height: 18 / 13,
     fontWeight: FontWeight.w500,
+    letterSpacing: 0.13,
   );
-  static const TextStyle xxs12 = TextStyle(fontSize: 12, height: 18 / 12);
+  static const TextStyle xxs12 = caption12;
   static const TextStyle xxs12m = TextStyle(
     fontSize: 12,
-    height: 18 / 12,
+    height: 16 / 12,
     fontWeight: FontWeight.w500,
+    letterSpacing: 0.12,
   );
-  static const TextStyle xxxs11 = TextStyle(fontSize: 11, height: 14 / 11);
+  static const TextStyle xxxs11 = caption2;
   static const TextStyle xxxs11m = TextStyle(
     fontSize: 11,
-    height: 14 / 11,
+    height: 13 / 11,
     fontWeight: FontWeight.w500,
+    letterSpacing: 0.11,
   );
 
-  /// 正文（markdown 14/24）
-  static const TextStyle body = TextStyle(fontSize: 14, height: 24 / 14);
+  /// 正文（markdown）：对齐 body 17/22。
+  static const TextStyle body = body17;
 
-  /// 过程行（DisclosureRow 13/24）
-  static const TextStyle row13 = TextStyle(fontSize: 13, height: 24 / 13);
+  /// 过程行（DisclosureRow）：对齐 footnote 13/18。
+  static const TextStyle row13 = footnote13;
 
-  /// 等宽
+  /// 等宽（Roboto Mono 实测 22 / 16）。
+  static const TextStyle mono22 = TextStyle(
+    fontSize: 22,
+    fontFamily: 'monospace',
+  );
+  static const TextStyle mono16m = TextStyle(
+    fontSize: 16,
+    fontWeight: FontWeight.w500,
+    fontFamily: 'monospace',
+  );
   static const TextStyle mono11 = TextStyle(
     fontSize: 11,
     height: 16 / 11,
@@ -333,6 +438,9 @@ class DshType {
 }
 
 /// dsh 的圆角阶梯。
+///
+/// [aura*] 一组为 Muse APK 的 AuraShapes 实测值（DEX §10.3），供需要与原版
+/// 逐像素对齐的组件使用；通用 [xs]~[full] 保持不变，避免影响存量调用点。
 class DshR {
   const DshR._();
 
@@ -344,6 +452,21 @@ class DshR {
   static const double xl = 20;
   static const double panel = 28;
 
+  // ===== Muse AuraShapes 实测圆角（DEX §10.3）=====
+  static const double auraSmall = 10;
+  static const double auraLarge = 20;
+  static const double auraElevated = 28;
+  static const double auraCard = 22;
+  static const double auraChip = 20;
+  static const double auraPill = 500;
+  static const double auraModal = 16;
+  static const double auraBottomSheet = 16;
+  static const double auraTooltip = 20;
+  static const double auraToast = 20;
+  static const double auraMedia = 16;
+  static const double auraQuickAction = 16;
+  static const double auraConversationStarter = 16;
+
   static const BorderRadius brXs = BorderRadius.all(Radius.circular(xs));
   static const BorderRadius brSm = BorderRadius.all(Radius.circular(sm));
   static const BorderRadius brMd = BorderRadius.all(Radius.circular(md));
@@ -351,6 +474,16 @@ class DshR {
   static const BorderRadius brXl = BorderRadius.all(Radius.circular(xl));
   static const BorderRadius brPanel = BorderRadius.all(Radius.circular(panel));
   static const BorderRadius brFull = BorderRadius.all(Radius.circular(999));
+
+  static const BorderRadius brAuraCard = BorderRadius.all(
+    Radius.circular(auraCard),
+  );
+  static const BorderRadius brAuraChip = BorderRadius.all(
+    Radius.circular(auraChip),
+  );
+  static const BorderRadius brAuraToast = BorderRadius.all(
+    Radius.circular(auraToast),
+  );
 }
 
 /// 间距走 2/4dp 网格。
@@ -459,4 +592,56 @@ List<BoxShadow> dshLayeredShadow(
       offset: Offset(0, lift * 0.35),
     ),
   ];
+}
+
+/// Muse APK 的 AuraDimensions 实测尺寸（DEX §10.4 / §10.5）。
+///
+/// 与 [DshR] / [DshType] 一样，是把「只能推断」升级为「逐像素复刻」的地基。
+/// 组件按需引用这些常量替换散落的硬编码数字。
+class DshMuse {
+  const DshMuse._();
+
+  // 按钮三档：minSize / spacing / iconSize / iconAndTextSize（实测）
+  static const double btnSmallMin = 36;
+  static const double btnSmallIcon = 16;
+  static const double btnMediumMin = 40;
+  static const double btnMediumIcon = 24;
+  static const double btnLargeMin = 48;
+  static const double btnLargeIcon = 24;
+
+  // Switch：64×28，thumb 24，track 39（实测）
+  static const double switchWidth = 64;
+  static const double switchHeight = 28;
+  static const double switchThumb = 24;
+  static const double switchTrack = 39;
+
+  // 底部导航：glyph 24、槽宽 64、轨宽 56、槽高 52、角标 10、未选中 alpha 0.7
+  static const double navGlyph = 24;
+  static const double navSlotWidth = 64;
+  static const double navRailWidth = 56;
+  static const double navSlotHeight = 52;
+  static const double navBadge = 10;
+  static const double navUnselectedAlpha = 0.7;
+
+  // 图标 13 档（实测）
+  static const double iconXxTiny = 8;
+  static const double iconXTiny = 12;
+  static const double iconTiny = 16;
+  static const double iconXSmall = 20;
+  static const double iconSmall = 24;
+  static const double iconSmallMedium = 28;
+  static const double iconMedium = 32;
+  static const double iconLarge = 48;
+  static const double iconXLarge = 64;
+  static const double iconIllustrationSmall = 44;
+  static const double iconIllustration = 56;
+  static const double iconEpic = 72;
+  static const double iconHuge = 796;
+
+  // 卡片 / Toast（实测）
+  static const double cardPaddingMedium = 16;
+  static const double cardPaddingLarge = 20;
+  static const double toastMinHeight = 56;
+  static const double toastPaddingH = 12;
+  static const double toastPaddingV = 8;
 }
