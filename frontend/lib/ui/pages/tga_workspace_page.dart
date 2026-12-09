@@ -187,7 +187,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
                   title: '内置 Linux 沙箱',
                   subtitle: '隔离目录，命令只影响沙箱；首次使用需初始化 proot',
                   selected: mode == 'sandbox',
-                  enabled: true,
+                  enabled: !sshCurrent,
                   onTap: () => _switchMode('sandbox'),
                 ),
                 const TgaTileDivider(),
@@ -196,7 +196,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
                   title: '本机电脑',
                   subtitle: '直接使用宿主 shell 与主目录，可读写本机文件、操作桌面软件',
                   selected: mode == 'local',
-                  enabled: true,
+                  enabled: !sshCurrent,
                   onTap: () => _switchMode('local'),
                 ),
               ] else

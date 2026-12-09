@@ -2787,3 +2787,122 @@ memory_save 4632–4663）。
   走墙上时间路径，已在断言 A12 中覆盖。
 - B 档 5 工具本轮绝对不做（仍待 cosmo 改 5 处远程测试断言）；GoRoute 仍 4 个；
   `TgaKernelPage` / `TgaSuperAgentPage` 未删改。
+
+## 37. Round41：SSH 下工作区来源切换仍可点且报成功（F-07）+ cosmo 3 提交审查
+
+### 37.1 cosmo 本轮 3 提交审查结论（只读核查，未改 cosmo 的代码与文档）
+
+- 7a50c251（strings 文案与侧栏分区）：新增 10 个 `muse.*` key
+  （`muse.homeTitle`、`muse.mainChat`、`muse.sideChats`、`muse.spaces`、
+  `muse.tabs`、`muse.archived`、`muse.newSideChat`、`muse.createSpace`、
+  `muse.collapse`、`muse.expand`、`muse.moveToLibrary`）在
+  `tga_strings.dart` 中全部在位，与 `muse_ia.dart` 新增的
+  `kMuseSideSections` 10 项一一对应；`sidebar_drawer.dart` 的 4 处
+  `kMuseSideSections['…']!` 取值（`expand` / `collapse` `:173-174`、
+  `newSideChat` `:313`、`sideChats` `:412`）键全部在 map 内，无空指针风险；
+  其余 6 键暂未被代码引用，为预留文案，无害。NavItem `labelKey` 35 个与
+  `kNavKeyToMuseGroup` 映射 35 个逐项比对，缺失 0、多余 0。
+  `sidebar.newChat` key 未删，`home_screen.dart:200` 仍在用，无死 key 断链；
+  `context.t` 缺 key 时回退 `zh ?? key`，永不抛错；折叠 chevron 语义方向正确。
+- da4f94d8（通话直连）：三入口确已统一——顶栏打电话
+  （`home_screen.dart:212`）、侧栏 `sidebar.calls`（`:316`）、输入栏
+  `onCall`（`:394`）全部走 `_openCallPage()` →
+  `unawaited(startDirectCall(context))`（`:415-418`）；`startDirectCall`
+  定义于 `tga_calls_page.dart:27-58`，`AgentsStore.instance()` 签名
+  （`agents_store.dart:412`）与 `.agents`（`:409`）已核对，读失败回落"助手"，
+  `context.mounted` 已守卫。`TgaCallsPage` 未被孤立：侧栏
+  `workspace_sections.dart:333` 仍有入口，且 `_CallSheet` 内新增"通话记录"
+  按钮可进（`tga_calls_page.dart:559-572`）。路由未改，GoRoute 仍 4 个。
+- 9a8c0675（Muse 吉祥物资产）：5 个新资产逐个取回验 magic bytes，全部有效——
+  `muse_aura_bot.webp`（23,320 B，RIFF/WEBP VP8，804×804）、
+  `muse_aura_bot_night.webp`（38,656 B，1440×1440）、
+  `muse_connections_hero.webp`（94,144 B，RIFF/WEBP VP8X）、
+  `muse_voice_art.webp`（52,888 B，1344×756）、`muse_wordmark.png`
+  （5,819 B，PNG，1200×630）；`pubspec.yaml:64-65` 已声明 `- assets/muse/`。
+  代码引用的只有 2 个 aura_bot（首页空态按 `c.isDark` 切浅/深、通话空态
+  `tga_calls_page.dart:612`），均带 `errorBuilder` 静默兜底；其余 3 个
+  全仓 Dart 代码零引用，但 doc §10.13 明写"已入 `assets/muse/` 备用"，属
+  cosmo 有意预留，不是漏接线，本轮不硬接线。
+- 文档层注记（只记入本节，本轮不改 cosmo 的文档）：design-tokens.md §10.13
+  表格写的文件名与实际入库文件名不一致——`aura_bot_body.webp` /
+  `_night.webp`（实为 `muse_aura_bot.webp` /
+  `muse_aura_bot_night.webp`）、`connections_empty_hero.webp`（实为
+  `muse_connections_hero.webp`）、`voice_announcement_art.webp`（实为
+  `muse_voice_art.webp`），且 `muse_home_link.webp` 在仓库中根本不存在。
+
+### 37.2 F-07 缺陷与修法
+
+- F-07（遗留缺陷，r35 原定义仍在）：`frontend/lib/ui/pages/tga_workspace_page.dart`
+  （1331 行），SSH 远程工作区当前时，工作区来源两个 tile 仍可点、点了还报
+  "已切换成功"，而同一页 `:213-216` 已明明白白写着"选择暂不生效"——UI 自相矛盾。
+  证据链：`_switchMode`（`:106-140`）发 `workspace set` 控制调用，后端
+  `_workspaceControl`（`embedded_backend.dart:2317`，`'set'` 分支）调
+  `_applyWorkspaceMode(mode)`（`:2257`，`persist` 默认 `true`）——后端不感知
+  SSH，直接持久化并返回 `ok: true`；前端收到 `ok: true` 即弹"已切换到本机电脑"/
+  "已切换到内置沙箱"成功提示；实际执行仍走 SSH（持久化的 mode 与 registry 被改，
+  断开 SSH 后才突然生效）。
+- 关键更正：r37/r40 切片拒掉 F-07 的理由是"缺'SSH 下'的判定设计（页内如何知道
+  当前是 SSH？禁用后文案/提示是什么？），需先定方案"——该理由与当前代码不符，
+  两项前提均已就位：`:582` 已有判定
+  `final bool sshCurrent = persona.sandboxEnvironment == '远端沙箱（SSH）';`，
+  `:599` 已传入 `_workspaceSourceSection(sshCurrent)`；`:213-216` 已有提示文案
+  "当前使用 SSH 远程工作区，工作区来源选择暂不生效。"，一字不用改；
+  `_sourceTile`（`:142-160`）早已支持 `enabled: false`（trailing chevron 隐藏、
+  ListTile 置灰、`onTap` 置 null），Android 固定沙箱 tile（`:210`）就是现成先例。
+- 修法（+2/−2 行，唯一源码文件）：`:190`（内置 Linux 沙箱 tile）与 `:199`
+  （本机电脑 tile）两处 `enabled: true` → `enabled: !sshCurrent`。
+  `sshCurrent` 是 `_workspaceSourceSection` 的形参，已在作用域内，不另起变量；
+  非 SSH 时 `sshCurrent == false` → `enabled == true`，与现状逐行一致，
+  非 SSH 路径零行为变化。Android tile（`:210`，`enabled: false`）不动；
+  `:213-216` 提示文案不动；`_switchMode` 本体不动。
+- 不在 `_switchMode` 内加 SSH 守卫（已评估，不采用）：`_switchMode` 是该页
+  私有方法，全仓仅有的两个调用点就是这两个 tile 的 `onTap`（`:191`、`:200`）；
+  tile 置灰后该路径在 SSH 下已不可达；再在 `_switchMode` 内重算一次
+  `sandboxEnvironment` 是重复守卫，只加 diff 不加可达保护。
+- F-08 的 mounted 守卫不再单独立项：`_switchMode` 的 `finally` 已是
+  `if (mounted) await _load()`（`:137`）；`_load()` 入口 `setState` 在所有
+  调用点（`initState :59`、`:137`、下拉刷新 `:595`）执行时均为 mounted 同步
+  执行，await 后的 `setState` 已是 `if (mounted)`（`:105`）；`_verifyLocal`
+  内已有 `if (!mounted) return;` 与 `if (mounted) setState`——r35 的 S6 提案
+  中 mounted 部分已全部在位，本轮只做 F-07 的 tile 置灰。
+
+### 37.3 验证结果（全部在 -impl 副本里实测）
+
+- 实施前置核对：基线树 `tga_workspace_page.dart` :190、:199 均为
+  `enabled: true`，:582 判定、:599 传入、:213-216 提示文案与切片报告逐项一致，
+  确认无误后再改；改后 :190、:199 均为 `enabled: !sshCurrent`，:210 Android
+  tile 仍为 `enabled: false`，`_switchMode` 与 `_sourceTile` 本体未动。
+- Dart VM 断言脚本：写不了——`tga_workspace_page.dart` 是 Flutter widget
+  文件（含 `flutter/material.dart`、`provider` 等 import），纯 Dart VM 无法加载；
+  与 round40 的 F-15（零 import 纯 Dart 文件）不同，本轮不写假断言。
+  验证改为代码审查 + `flutter analyze` + 全量回归，并如实记录手动验证缺口（见 §37.4）。
+- 远程 breakage 为零：`frontend/test/` 全文 grep，无任何测试 import
+  `tga_workspace_page.dart`、无任何用例断言 `_sourceTile` 的 `enabled` 状态；
+  `workspace_mode_test.dart` 只 import `embedded_backend.dart` / `store.dart` /
+  `workspace_mode.dart`，测的是后端 `workspace` 控制域，与本改动无交集；
+  S2 的阻塞测试（`workspace_mode_test.dart:51`）测后端行为，本改动不碰
+  `workspace_mode.dart` 与 `embedded_backend.dart`，不触该断言。
+  无新增操作页面；无导航/路由改动（GoRoute 仍 4 个）；不碰
+  `TgaKernelPage` / `TgaSuperAgentPage`；不碰 B 档锁定断言。
+- 全量回归与 round41 基线数字逐项持平（-impl 树实测，见实施报告）：
+  pytest **285/6**、flutter analyze **0 issues**、conformance 本地 **53/0**、
+  远程 **30/0**、VM sweep **31/31**、round31 **47/0**、round32 **38/0**、
+  既有 Dart 测试 7/7、7/7、6/6、16/16、memory_layers **14/0**、restore 脚本
+  **106/0**、routine_schedule 既有测试 **26/26**（F-15 仍在位）、
+  F-15 守卫脚本 **17/0**。无任何回归。
+- 补丁：`~/workspace/tangram-agent-work/round41_sourceonly_9a8c0675.patch`
+  （2 个文件，零测试文件），以 `9a8c0675` 为 pre-image 生成；验证：全新
+  scratch 仓库 `git apply --check --index` 通过、应用后逐文件比对 blob SHA 一致
+  （见实施报告）。`CODE-AUDIT-0.0.41.md` 自身的 post-image blob 不在正文自引
+  （自引会循环改 blob），以补丁验证时实测值为准。
+
+### 37.4 诚实边界
+
+- Dart 未编译、未真机运行；`flutter test` 未跑（llamadart arm64 原生库
+  与 x64 宿主不匹配，历史环境问题）；cosmo 的 11 个 Dart 测试本机跑不起来，未重验。
+- **SSH 置灰的手动验证本机做不了**：SSH 远程工作区当前时两个 tile 置灰不可点、
+  提示文案仍在、切回非 SSH 后恢复可点——需真机/真 SSH 环境，本轮未手动验证，
+  仅代码审查 + analyze + 全量回归。
+- F-13 的 60 秒成功 TTL 仍未实测（无 AT-SPI），仅读码核对（沿用基线结论）。
+- B 档 5 工具本轮绝对不做（仍待 cosmo 改 5 处远程测试断言）；GoRoute 仍 4 个；
+  `TgaKernelPage` / `TgaSuperAgentPage` 未删改。
