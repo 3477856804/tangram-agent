@@ -2906,3 +2906,190 @@ memory_save 4632–4663）。
 - F-13 的 60 秒成功 TTL 仍未实测（无 AT-SPI），仅读码核对（沿用基线结论）。
 - B 档 5 工具本轮绝对不做（仍待 cosmo 改 5 处远程测试断言）；GoRoute 仍 4 个；
   `TgaKernelPage` / `TgaSuperAgentPage` 未删改。
+
+## 38. Round42：Tab 内容页重复卡片修复（D-3）+ cosmo 4 提交与 89debb29 品牌替换审查
+
+### 38.1 cosmo 本轮 4 提交 + 89debb29 品牌替换审查结论（只读核查，未改 cosmo 的代码与文档）
+
+- **89debb29 品牌替换——代码与资产通过，仅文档层 1 缺陷**：新增 6 个
+  `frontend/assets/brand/tga_mascot_*.webp`（avatar、avatar_white、dark、
+  fullbody、transparent、white），逐个验 RIFF/WEBP magic 与尺寸字段全部有效，
+  合计 143,892 字节 ≈ 140.5 KiB，§10.14 "3.7MB → 140KB" 属实；`pubspec.yaml:65`
+  目录级声明 `- assets/brand/`，6 个全部覆盖，`:64` 注释已同步为"TGA 自有
+  吉祥物品牌资产"；Dart/YAML 对 `assets/muse/` 零残留；两处 Dart 引用逐字正确且
+  有 `errorBuilder` 兜底（empty_chat_state.dart:86-87、tga_calls_page.dart:612）；
+  TGA 鹿标保留（`assets/logo/` 未动）；UI 文案无 Muse 商标残留
+  （`tga_strings.dart:150` 为"问问 TGA…"）。**缺陷（文档层，本轮不修）**：
+  design-tokens.md §10.13（:378–383）一个字没动，仍以错误文件名描述已被删除的
+  Muse 资产，且 :383 仍称"资产集中在 `frontend/assets/muse/`，pubspec 已声明"——
+  该目录已不存在，此句现为假话，与同文件 §10.14 :404 "无残留"自相矛盾；上一轮
+  发现的 4 处旧文件名错误一项都没修。另：4 个新资产未被代码引用（avatar、
+  avatar_white、dark、fullbody，合计 85,972 字节），因 pubspec 目录级声明会
+  被打进包——无自然落点，不发明 UI 接线。
+- **54ff557f 玻璃接入——通过，但提交信息夸大**：修改 6 个文件，6 处接线均为真实
+  接线（底栏 `TgaLiquidGlass`、输入框/抽屉 `TgaGlass.glassFilter`、顶栏/快捷卡片
+  `TgaGlass.surface`、背景层 `_AuraPainter` 三团径向光晕）；但称"新增液态玻璃
+  实现"，实际零新增——全部实现在 `c1168888` 时已存在，应为"把既有玻璃实现接入
+  主界面"。该提交前 `Lg*` 控件库（2036 行）在 UI 层仍零引用，唯一真实消费者是
+  桌宠气泡的 `LgSurface`。
+- **ac6367f2 玻璃精简——通过，行数核实无误**：删除 6（4 个 liquid_glass + 2 个
+  测试），修改 8；行数逐项核对完全吻合（修改文件 +119/−356，删除文件 −2347，
+  合计 +119/−2703，净 −2584）；`tga_glass.dart` 493 → 259 行无误；透明度改动逐项
+  核实；精简版无残留死 API，存活 API 全部有真实调用，7 个 UI 消费方在位，无任何
+  页面 import 已删文件。**次要发现 D2**：被删的 `liquid_glass_test.dart:121-141`
+  断言的却是存活的 `TgaGlass` API，整文件删除使 `TgaGlass` 常量失去了唯一的数值
+  回归覆盖，应由 cosmo 补一个小的 `tga_glass` 回归测试（测试文件不由我方上传）。
+  **提交信息数字有误**：称"design 目录 3898→3236 行"，实测 `54ff557f` 时 design
+  目录为 5517 行（另一口径为 5432 行，取决于是否计入测试文件），终值 3236 行无误，
+  仅起始数字有误。**背景图能力说明（非回归）**：`TgaGlassBackdrop` 是唯一能渲染
+  背景图的 widget，但它在 `54ff557f` 时已零调用；`BackgroundStore.imageProvider`
+  在最终树 lib 内零渲染消费方——自定义背景图此前已不显示，本提交未造成行为回归，
+  只是删掉了唯一的渲染路径，若日后要恢复该功能需重写。
+- **df6116e9 死代码清理——通过，零引用核实**：本身删 8 文件 + `auth_provider.dart`
+  −8 行，合计净删 5928 行，与提交信息完全一致；被删的 8 个文件（settings_drawer、
+  elevenlabs_voice_provider、graph_viewer、tga_creator_page、tga_customize_page、
+  tga_kernel_page、tga_plugins_page、tga_super_agent_page）逐一全仓 grep 类名/
+  路由/NavItem.page/命令面板，**零代码引用**。**决定冲突（提请用户/cosmo 追认，
+  本轮不裁决、不恢复）**：MEMORY 记录 2026-11-16 用户批准"只做 2 个缺口然后推
+  一次；删除未引用的 TgaKernelPage/TgaSuperAgentPage 文件**不包含**"，df6116e9
+  由 cosmo 删除了这两个文件——与该记录决定冲突。是否追认需用户/cosmo 定夺。
+  **更正**：§37.4 末尾称 `TgaKernelPage` / `TgaSuperAgentPage`"未删改"一句现已
+  过时（写于删除之前），以本节为准。
+- **190dd336 Tab 内容页框架——无假卡片；有 D-3 重复卡片 + D-4 计数失实**：仅 2
+  个文件（新增 `muse_tab_page.dart` 261 行，修改 `home_screen.dart`）；`muse_tab_page.dart`
+  本身不含硬编码卡片、无 TODO、无 Snackbar 占位，卡片全部由传入的 `NavItem` 动态
+  渲染，点击走 `_openNavItem` 进入真实页面；`workspace_sections.dart` 的
+  `_allWorkspaceNavItems()` 共 35 项，**每一项都有非空 `page:`**，无一为 null。
+  GoRoute 仍 4 个，无新增路由/操作页面；Tab 内容页是已有 7 Tab 的 body 内容填充，
+  未给万物皆插件 / Super Agent / 沙箱等内置核心新增任何入口。**D-4（提交信息计数
+  失实）**：称"33 个真实入口（动态 7/点子 8/目标 5/网络 6/连接器 5/资源库 3）"——
+  括号内求和 = 34，不是 33；点子组映射表实有 **9** 个 key，不是 8；连接器组实际
+  渲染 **4** 个——`sidebar.sandbox` 被 `kBuiltinCoreNavKeys` 从 nav/command 两表
+  同时剔除，永不渲染；它是映射表 35 个 key 中唯一不渲染的，`muse_ia.dart:17,156`
+  称"35 个入口…0 遗漏"亦不成立。沙箱缺席本身是既往设计（该过滤在 89debb29 之前
+  已存在，非 190dd336 引入），但"0 遗漏"的宣称是错的。行为变化（非缺陷）：190dd336
+  前点底部 Tab 直接 push 对应单页，此后改为同级切换显示卡片网格，到达同一功能需
+  多点一次，这是提交信息明示的设计（对齐 Muse），非 bug。
+
+### 38.2 D-3 缺陷与修法
+
+- **问题**：`home_screen.dart` 的 `_buildMuseTabPage`（:414-425），`:422` 把两份
+  列表直接拼接，未去重：`navItems: <NavItem>[...config.navItems, ...config.commandItems]`。
+  `config.navItems`（高频入口）是 `config.commandItems`（命令入口）的子集，拼接后
+  同一 `labelKey` 出现两次；`muse_tab_page.dart` 按 `museGroupOf(item.labelKey)` 过滤
+  后逐张渲染，重复项原样出现两次；页头计数取过滤后 `items.length`，同步虚高。
+- **口径核实（实施轮在新树上逐行核实，程序实算）**：切片初稿的"6 张重复、40 张卡片"
+  与基线报告的"4 个入口各渲染两次、34 张卡片"均正确，但适用条件不同——
+  - **运行时默认配置**（`visibleNavKeys = knownNavKeys`，main.dart 恒传保存值或默认值；
+    保存配置加载时也会被过滤为 knownNavKeys 子集，故 overview/schedule/run/mosaic
+    永不进入可见集）：navItems 4 项（store、knowledge、workflow、pages）+
+    commandItems 30 项 = **34 张卡片、30 个唯一入口、4 处重复**（store、workflow、
+    pages、knowledge 各 ×2）；分 Tab：动态 6/6、点子 12/9、目标 3/3、网络 6/6、
+    连接器 4/4、资源库 3/2（卡片数/唯一数）。
+  - **不过滤回退**（`visibleKeys == null`，运行时不出现，仅作边界口径）：navItems 6 项
+    + commandItems 34 项 = 40 张卡片、34 个唯一入口、6 处重复（另加 overview、schedule）；
+    分 Tab：动态 8/7、点子 12/9、目标 6/5、网络 6/6、连接器 4/4、资源库 4/3。
+  - 修法本身与配置无关：两种情形下重复均被消除。
+- **修法**（`frontend/lib/flai/screens/home_screen.dart:422` 一处，+12/−1 行，其中
+  4 行注释 + 8 行代码；其余行 :414-421、:423-425 未动）：
+  ```dart
+  // :422 改前（1 行）：
+        navItems: <NavItem>[...config.navItems, ...config.commandItems],
+  // :422 改后（按 labelKey 过滤 commandItems）：
+        navItems: <NavItem>[
+          ...config.navItems,
+          ...config.commandItems.where(
+            (NavItem item) => !config.navItems.any(
+              (NavItem n) => n.labelKey == item.labelKey,
+            ),
+          ),
+        ],
+  ```
+  以 `labelKey` 去重：35 项的 `labelKey` 均唯一，同 `labelKey` 即同一 `NavItem`，
+  去重不改变任何卡片的去向；顺序不变（高频在前，其余按原序），非重复路径零行为变化。
+  修后运行时默认配置 34 → 30 张卡片（动态 6、点子 9、目标 3、网络 6、连接器 4、
+  资源库 2），页头计数同步正确（计数取过滤后列表长度，无需另改 `muse_tab_page.dart`）。
+  **不改 `muse_tab_page.dart`**：重复的根在传入列表，不在渲染层；在渲染层再做一次
+  去重是重复逻辑。**不把沙箱接进连接器 Tab**：需从 `kBuiltinCoreNavKeys` 中删
+  `'sidebar.sandbox'`，与"内置核心不设操作页"明文规则冲突，需先由用户/cosmo 改规则。
+  另：默认配置下 overview/run/schedule/mosaic/sandbox 5 个入口永不渲染为卡片（前 4 个
+  不在 knownNavKeys 内、沙箱被内置核心过滤），是既往可见集设计问题，不属 D-3，本轮不修。
+
+### 38.3 验证结果（全部在 -impl 副本里实测）
+
+- `flutter analyze` 全量：**No issues found!（0 issues）**，rc=0。改动仅为集合表达式，
+  无新 import、无新符号。
+- 去重断言（本地脚本复算，不上传）：解析新树 `workspace_sections.dart` 与
+  `muse_ia.dart`，确认每 Tab 渲染数 = distinct 数（默认配置：动态 6、点子 9、
+  目标 3、网络 6、连接器 4、资源库 2，合计 30；不过滤回退：动态 7、点子 9、目标 5、
+  网络 6、连接器 4、资源库 3，合计 34）。
+- 全量回归与 round42 基线逐项持平、零回归：pytest 全套 **285 passed / 6 skipped**
+  （18.78s，rc=0；6 条 skip 构成与基线一字相同）；conformance 本地版 **53/0**、远程版
+  **30/0**；VM sweep **31/31**（backends **224/0**、kokoro **56 assertions** 全过——
+  两处 round35 玻璃断言已按"玻璃已接回"现状更新本地期望，见下）；round31 **47/0**、
+  round32 **38/0**；既有 Dart 测试 agent_manager **7/7**、approval_gate **7/7**、
+  pages_approval **6/6**、skill_recorder **16/16**、memory_layers **14/0**、restore
+  脚本 **106/0**、routine_schedule 既有测试 **26/26**（F-15 仍在位）、F-15 守卫脚本
+  **17/0**；其余 sweep 抽查计数与 r41 一致（wiring 289/0、dirty_persist 98/0、
+  boot_dirty 95/0、restore_dirty 95/0、audit_round14 118/0、phase2 80/0、audit_rotation
+  178/0、phase3_dispatch 143/0、phase3_auditlog 63/0、kernel_guard_round13 110/0、
+  kernel_guard_round12 50/0、sandbox_provider 78 assertions、mcp_hardening 39 项、
+  mcp_registry 23 项、agent_manager 65 项、skill_recorder 285 assertions）。
+- **基线 3 项变化的处理（本地-only，不进补丁）**：
+  - flutter analyze 基线 6 errors 已清零：cosmo df6116e9 删除 elevenlabs provider 后，
+    本地-only 的 `voice_provider_round9_test.dart`（import 已删文件）与
+    `voice_provider_kokoro_round16_test.dart`（:294 断言 composer 不 import tga_glass，
+    54ff557f 后已失效）过期。本轮只在本地修好：round9 删除 ElevenLabs 整组与 import，
+    availability 一测改用未配密钥的 OpenAI 兼容后端验证「未配置 → 不可用」
+    （`VoiceProviderKind.elevenLabs` 枚举值仍在，"切到未注册后端留在本地"一测仍以它
+    验证回落路径）；kokoro 一测改为断言 composer 已重新接入 tga_glass；工作脚本
+    `check_voice_provider_round9.dart` 同步删除 ElevenLabs 一节。VM 复跑
+    **50 assertions 全过**。三者均不在远程树，绝不上传。
+  - VM sweep 基线 29/31 已恢复 31/31：backends 222/2 与 kokoro rc=255 均为 round35
+    玻璃断言过期（cosmo 54ff557f 把 tga_glass 重新接回 7 个 lib 文件），不是源码回归。
+    本轮只更新本地断言期望：backends 期望 lib 内引用者由 0 改为 **7**（empty_chat_state、
+    composer_v2、doubao_bottom_nav、muse_tab_page、sidebar_drawer、home_screen、
+    tga_deer_pet，逐文件 grep 核实），composer 由"去掉玻璃调用"改为"已重新接入"；
+    kokoro 同理翻转两处 composer 断言。断言脚本只在本地，不进补丁。
+  - cosmo 的 11 个 Dart 测试本机仍跑不起来（`flutter test` llamadart arm64 .so 与 x64
+    宿主不匹配，历史环境问题），未重验。
+- 补丁：`~/workspace/tangram-agent-work/round42_sourceonly_190dd336.patch`
+  （2 个文件，零测试文件），以 `190dd336` 为 pre-image 生成；验证：全新 scratch 仓库
+  `git apply --check --index` 通过、应用后逐文件比对 blob SHA 一致（见实施报告）。
+  `CODE-AUDIT-0.0.41.md` 自身的 post-image blob 不在正文自引（自引会循环改 blob），
+  以补丁验证时实测值为准。
+
+### 38.4 遗留：D-1 精确修法（留待下轮）与计数失实注记
+
+- **D-1（本轮不修，精确修法已定稿，下轮首选）**：`frontend/tool/card_perf_guard.dart`
+  被 ac6367f2/df6116e9 的删除弄坏，运行必抛错——`:35-36` 断言已删的
+  `TgaGlassBackdrop`（`indexOf` 返回 -1 即 throw），`:48` 仍读已删的
+  `lib/design/liquid_glass.dart`（`readAsStringSync` 抛 `FileSystemException`）。
+  修法：删 `:34-42` 九行块（`TgaGlassBackdrop` 断言块，含 `:42` 的 `ok(backdrop.contains
+  ('errorBuilder')…)`，只删到 :41 会留编译错误）+ 删 `:48` 的
+  `'lib/design/liquid_glass.dart',` 一行 + `:44` 注释去掉 `LgSurface`；修后
+  `runtimeBlur` 计数为 `tga_glass.dart`(1) + `composer_v2.dart`(1) = 2 ≤ 3，仍通过；
+  末尾 print 文案"背景层无全屏矩阵"修后不再被断言覆盖，措辞残留无害，不必动。缓解因素：
+  无任何 CI workflow 引用此脚本（仅其自身头注释与审计文档提及），故是潜伏缺陷而非
+  CI 阻断。另：审计文档 §31.3（:2141-2143）早已预警"删文件会同时弄坏两个远程文件"，
+  其中测试文件随 ac6367f2 一并删了，但守卫脚本没人修。
+- **其余注记（本轮不单独修）**：design-tokens.md §10.13 未更正（见 §38.1）；D-4 计数
+  失实（见 §38.1）；TgaKernelPage/TgaSuperAgentPage 删除的决定冲突（见 §38.1）；
+  D2 的 `tga_glass` 数值回归测试待 cosmo 补；B 档 5 工具仍锁定（5 处远程测试断言未动）；
+  S2/S4/S6、E1/E2、F-06/F-12、SubAgentRecord、im/audit.py、Pages #1、Rakazo
+  #2/#4/#5/#6/#7/#8/#9/#10 均未变，仍按 r41 拒掉结论排队。
+
+### 38.5 诚实边界
+
+- Dart 未编译、未真机运行；`flutter test` 未跑（llamadart arm64 原生库
+  与 x64 宿主不匹配，历史环境问题）；cosmo 的 11 个 Dart 测试本机跑不起来，未重验。
+- **Tab 卡片去重的手动验证本机做不了**：真机打开 6 个 Tab，逐页数卡片、核对页头计数
+  （默认配置下应为动态 6、点子 9、目标 3、网络 6、连接器 4、资源库 2，共 30 张）——
+  需真机环境，本轮仅代码审查 + analyze + 本地脚本复算 + 全量回归，未手动验证。
+- D-3 未写 Dart VM 断言脚本：`home_screen.dart` 是 Flutter widget 文件（含
+  `flutter/material.dart` 等 import），纯 Dart VM 无法加载，未写假断言。
+- `card_perf_guard.dart` 的失败是静态推导（`indexOf` 返回 -1 即 throw、读已删文件即
+  抛文件异常），未经实际执行验证；玻璃视觉效果未在真机上验证。
+- F-13 的 60 秒成功 TTL 仍未实测（无 AT-SPI），仅读码核对（沿用基线结论）。
+- B 档 5 工具本轮绝对不做（仍待 cosmo 改 5 处远程测试断言）；GoRoute 仍 4 个；
+  `TgaKernelPage` / `TgaSuperAgentPage` 已被 cosmo 删除（见 §38.1），本轮不恢复。

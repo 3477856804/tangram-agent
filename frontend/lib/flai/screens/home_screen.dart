@@ -419,7 +419,18 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     }
     return MuseTabPage(
       tab: tab,
-      navItems: <NavItem>[...config.navItems, ...config.commandItems],
+      // 2026-12-10 round42 D-3：高频入口 navItems 是命令入口
+      // commandItems 的子集，直接拼接会在 Tab 页里重复渲染同一入口
+      //（默认配置下 store/workflow/pages/knowledge 各出现两次）。
+      // 按 labelKey 去重后传入，顺序不变（高频在前，其余按原序）。
+      navItems: <NavItem>[
+        ...config.navItems,
+        ...config.commandItems.where(
+          (NavItem item) => !config.navItems.any(
+            (NavItem n) => n.labelKey == item.labelKey,
+          ),
+        ),
+      ],
       onOpen: _openNavItem,
       onMenu: () => _scaffoldKey.currentState?.openDrawer(),
     );
