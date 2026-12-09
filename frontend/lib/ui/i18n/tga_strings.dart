@@ -109,6 +109,12 @@ class TgaStrings {
     'common.disconnected': {'cn': '未连接', 'tw': '未連線', 'en': 'Disconnected'},
     'common.connecting': {'cn': '连接中', 'tw': '連線中', 'en': 'Connecting'},
     // ---- 首页问候 ----
+    // Muse strings.xml 实测 0x7f1201cf How can I help? = 请问需要什么帮助？
+    'muse.homeTitle': {
+      'cn': '请问需要什么帮助？',
+      'tw': '請問需要什麼幫助？',
+      'en': 'How can I help?',
+    },
     'home.greet.night': {
       'cn': '夜深了，我能帮你做什么？',
       'tw': '夜深了，我能幫你做什麼？',
@@ -191,21 +197,32 @@ class TgaStrings {
       'en': 'Collaboration',
     },
     'sidebar.group.system': {'cn': '系统', 'tw': '系統', 'en': 'System'},
-    // Muse IA 折叠分组（DEX 实测 FixedTab 语义）
+    // Muse IA 折叠分组（strings.xml 实测中文文案，非英文直译）
     'sidebar.group.feed': {'cn': '动态', 'tw': '動態', 'en': 'Feed'},
-    'sidebar.group.ideas': {'cn': '灵感与创作', 'tw': '靈感與創作', 'en': 'Ideas'},
-    'sidebar.group.goals': {'cn': '目标与计划', 'tw': '目標與計劃', 'en': 'Goals'},
-    'sidebar.group.connections': {
-      'cn': '连接与协作',
-      'tw': '連接與協作',
-      'en': 'Connections',
-    },
+    'sidebar.group.ideas': {'cn': '点子', 'tw': '點子', 'en': 'Ideas'},
+    'sidebar.group.goals': {'cn': '目标', 'tw': '目標', 'en': 'Goals'},
+    'sidebar.group.connections': {'cn': '网络', 'tw': '網絡', 'en': 'Network'},
     'sidebar.group.connectors': {
-      'cn': '连接器与能力',
-      'tw': '連接器與能力',
+      'cn': '连接器',
+      'tw': '連接器',
       'en': 'Connectors',
     },
-    'sidebar.group.library': {'cn': '资料库', 'tw': '資料庫', 'en': 'Library'},
+    'sidebar.group.library': {'cn': '资源库', 'tw': '資源庫', 'en': 'Library'},
+    // Muse 侧栏真实分区（strings.xml 0x7f120996-0x7f1209b5）
+    'muse.mainChat': {'cn': '主聊天', 'tw': '主聊天', 'en': 'Main chat'},
+    'muse.sideChats': {'cn': '旁聊', 'tw': '旁聊', 'en': 'Side chats'},
+    'muse.spaces': {'cn': '空间', 'tw': '空間', 'en': 'Spaces'},
+    'muse.tabs': {'cn': '选项卡', 'tw': '選項卡', 'en': 'Tabs'},
+    'muse.archived': {'cn': '已归档', 'tw': '已歸檔', 'en': 'Archived'},
+    'muse.newSideChat': {'cn': '新旁聊', 'tw': '新旁聊', 'en': 'New side chat'},
+    'muse.createSpace': {'cn': '创建空间', 'tw': '創建空間', 'en': 'Create a space'},
+    'muse.collapse': {'cn': '收起版块', 'tw': '收起版塊', 'en': 'Collapse section'},
+    'muse.expand': {'cn': '展开版块', 'tw': '展開版塊', 'en': 'Expand section'},
+    'muse.moveToLibrary': {
+      'cn': '移至资源库',
+      'tw': '移至資源庫',
+      'en': 'Move to library',
+    },
     'sidebar.model3d': {'cn': '建模', 'tw': '建模', 'en': '3D Studio'},
     'sidebar.channels': {'cn': '通信', 'tw': '通訊', 'en': 'Channels'},
     'sidebar.models': {'cn': '管理', 'tw': '管理', 'en': 'Models'},

@@ -57,7 +57,10 @@ class FlaiEmptyChatState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final DshPalette c = DshPalette.of(context);
-    final String title = context.t(_greetKey());
+    // Muse strings.xml 实测 0x7f1201cf：首页主标题为「请问需要什么帮助？」，
+    // 居中的 How can I help；时段问候降为副标题，不丢失原有的时段语义。
+    final String title = context.t('muse.homeTitle');
+    final String timeGreeting = context.t(_greetKey());
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
@@ -80,7 +83,8 @@ class FlaiEmptyChatState extends StatelessWidget {
               style: DshType.largeTitle1.copyWith(color: c.labelPrimary),
             ),
           ),
-          if (config.resolvedGreetingSubtitle.isNotEmpty)
+          if (timeGreeting.isNotEmpty ||
+              config.resolvedGreetingSubtitle.isNotEmpty)
             DshFadeSlideIn(
               delay: const Duration(milliseconds: 70),
               duration: DshMotion.normal,
@@ -88,7 +92,9 @@ class FlaiEmptyChatState extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(top: DshSpace.x8),
                 child: Text(
-                  config.resolvedGreetingSubtitle,
+                  config.resolvedGreetingSubtitle.isNotEmpty
+                      ? '$timeGreeting · ${config.resolvedGreetingSubtitle}'
+                      : timeGreeting,
                   style: DshType.body15.copyWith(
                     color: c.labelSecondary,
                     height: 1.45,

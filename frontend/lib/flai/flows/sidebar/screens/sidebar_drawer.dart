@@ -167,12 +167,19 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                     ),
                   ),
                   const Spacer(),
-                  Icon(
-                    collapsed
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_up_rounded,
-                    size: 14,
-                    color: c.labelCaption,
+                  // Muse strings.xml 实测：Collapse section=收起版块 / Expand section=展开版块。
+                  Semantics(
+                    label: context.t(
+                      collapsed ? kMuseSideSections['expand']!.labelKey : kMuseSideSections['collapse']!.labelKey,
+                      zh: collapsed ? kMuseSideSections['expand']!.zh : kMuseSideSections['collapse']!.zh,
+                    ),
+                    child: Icon(
+                      collapsed
+                          ? Icons.keyboard_arrow_down_rounded
+                          : Icons.keyboard_arrow_up_rounded,
+                      size: 14,
+                      color: c.labelCaption,
+                    ),
                   ),
                 ],
               ),
@@ -297,12 +304,13 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
               ),
             ),
 
-            // 新会话
+            // Muse strings.xml 实测 0x7f1201cb New side chat=新旁聊。
+            // 能力不变（仍触发 onNewChat 新建对话），文案对齐 Muse。
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: DshSpace.x12),
               child: _DrawerButton(
                 icon: Icons.add_circle_outline_rounded,
-                label: context.t('sidebar.newChat', zh: '新会话'),
+                label: context.t(kMuseSideSections['newSideChat']!.labelKey, zh: kMuseSideSections['newSideChat']!.zh),
                 onTap: () {
                   widget.config.onNewChat?.call();
                   Scaffold.maybeOf(context)?.closeDrawer();
@@ -400,7 +408,8 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
               child: Row(
                 children: <Widget>[
                   Text(
-                    context.t('sidebar.conversations', zh: '会话'),
+                    // Muse strings.xml 实测 0x7f1209a9 Side chats=旁聊。
+                    context.t(kMuseSideSections['sideChats']!.labelKey, zh: kMuseSideSections['sideChats']!.zh),
                     style: DshType.xs13m.copyWith(color: c.labelTertiary),
                   ),
                   const Spacer(),

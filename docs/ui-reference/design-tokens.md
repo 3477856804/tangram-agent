@@ -315,3 +315,36 @@ InkWell/ListTile 点击导致「程序用不了」的回归。
 `doubao_ui_test` 更新为 7 Tab 语义断言（含新增 channels/integration 的 tap 回传）。
  Flutter widget 测试在此沙箱因 llamadart native assets（arm64 .so / x64 target）在构建阶段失败，
  属环境基线问题，与本次 UI 改动无关（analyze 已通过）。
+
+### 10.11 资源层证据修正（2026-12-09）—— 纠正 §10.10 的文案错误
+
+**重要纠正**：§10.10 的 Tab/分组中文文案是「英文语义直译」，与 Muse 真实中文不符。
+本轮用 jadx 导出 `resources.arsc` → `values-zh-rCN/strings.xml`（2133 文件），
+拿到权威文案，推翻此前推断。
+
+| 位置 | 资源 id | Muse 真实中文 | 此前错误文案（已改） |
+| --- | --- | --- | --- |
+| 底部 CHAT | 0x7f120602 | 聊天 | 对话 |
+| 底部 FEED | 0x7f120606 | 动态 | 动态 ✓ |
+| 底部 IDEAS | 0x7f120608 | **点子** | 灵感 ✗ |
+| 底部 GOALS | 0x7f120607 | 目标 | 目标 ✓ |
+| 底部 CONNECTIONS | 0x7f120603 | **网络** | 连接 ✗ |
+| 底部 CONNECTORS | 0x7f120263 | 连接器 | 连接器 ✓ |
+| 底部 LIBRARY | 0x7f12060a | **资源库** | 资料库 ✗ |
+| 首页主标题 | 0x7f1201cf | **请问需要什么帮助？** | 早上好/下午好（时段问候） |
+| 侧栏头部 | 0x7f120996/9a9/9ac/9b4/9b5 | 主聊天 / 旁聊 / 空间 / 选项卡 / 已归档 | 无（此前缺失） |
+| 新会话 | 0x7f1201cb | **新旁聊** | 新会话 |
+| 折叠提示 | 0x7f1209a5/9a6 | 收起版块 / 展开版块 | 无语义标签 |
+| 创建/移动 | 0x7f12097e/60b | 创建空间 / 移至资源库 | 无 |
+
+**本轮落地**：
+- `muse_ia.dart`：7 Tab label 改为实测文案；新增 `kMuseSideSections`（侧栏真实分区文案）。
+- `sidebar_drawer.dart`：新会话按钮→「新旁聊」、会话列表头→「旁聊」、
+  分组折叠 chevron 加「收起/展开版块」语义标签。
+- `empty_chat_state.dart`：首页主标题→「请问需要什么帮助？」，时段问候降为副标题（信息不丢）。
+- `tga_strings.dart`：group 文案修正 + 新增 10 个 Muse 分区 key。
+
+**诚实边界**：Muse 的 Tab 对应页面（Feed 信息流/Ideas 灵感/Goals 目标/Network 社交）与 TGA
+现有工具页（本机态势/应用市场/定时任务/通信授权）**语义不同**。本轮对齐了 IA 结构、
+文案与侧栏分区，但保留 TGA 真实功能页不替换——替换会丢失 ModelRegistry/DownloadManager/
+MCP 等真实能力。若需要页面内容也 1:1，需要确认是否接受用 Muse 式页面替换现有工具页。

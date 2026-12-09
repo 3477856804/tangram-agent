@@ -26,6 +26,11 @@ void main() {
     );
     // Muse FixedTab 枚举 7 项，顺序 CHAT/FEED/IDEAS/GOALS/CONNECTIONS/CONNECTORS/LIBRARY。
     expect(kMuseTabs.length, 7);
+    // strings.xml 实测中文文案（非英文直译）：聊天/动态/点子/目标/网络/连接器/资源库。
+    expect(
+      kMuseTabs.map((MuseTab t) => t.label).toList(),
+      <String>['聊天', '动态', '点子', '目标', '网络', '连接器', '资源库'],
+    );
     for (final MuseTab tab in kMuseTabs) {
       expect(find.bySemanticsLabel(tab.label), findsOneWidget);
     }
