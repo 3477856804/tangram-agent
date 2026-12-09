@@ -1,11 +1,3 @@
-enum AuthState {
-  unknown,
-
-  authenticated,
-
-  unauthenticated,
-}
-
 class AuthUser {
   const AuthUser({
     required this.id,
