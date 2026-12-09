@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../../design/dsh_tokens.dart';
 import '../../../../design/dsh_widgets.dart';
 import '../../../../design/muse_ia.dart';
+import '../../../../design/tga_glass.dart';
 import '../../../../harness/ui_customization.dart';
 import '../../../../services/persona_store.dart';
 import '../../../../ui/i18n/tga_strings.dart';
@@ -265,13 +266,20 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
     return Drawer(
       // Muse 式抽屉：屏幕宽 - 56，最大 340；留出右侧对话内容的可见边缘。
       width: (MediaQuery.sizeOf(context).width - 56).clamp(272.0, 340.0).toDouble(),
-      backgroundColor: c.sidebar,
+      // 玻璃抽屉：背景透明，child 内 BackdropFilter + 半透明填充提供毛玻璃。
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.horizontal(right: Radius.circular(DshR.panel)),
       ),
-      child: SafeArea(
+      child: ClipRRect(
+        borderRadius: const BorderRadius.horizontal(right: Radius.circular(DshR.panel)),
+        child: BackdropFilter(
+          filter: TgaGlass.glassFilter(20, 1.5),
+          child: Container(
+            color: c.isDark ? const Color(0x14050505) : const Color(0xE6FFFFFF),
+            child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -612,6 +620,9 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
           ],
         ),
       ),
+            ),
+          ),
+        ),
     );
   }
 

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../design/dsh_motion.dart';
 import '../../../../design/dsh_tokens.dart';
 import '../../../../design/dsh_widgets.dart';
+import '../../../../design/tga_glass.dart';
 import '../../../../services/model_registry.dart';
 import '../../../../services/persona_store.dart';
 import '../../../../services/audio_transcribe_service.dart';
@@ -465,47 +466,71 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       },
       child: Transform.translate(
         offset: const Offset(0, DshComposerSpec.translateY),
-        // Muse 式输入胶囊：纯色表面 + 大圆角 + 一道发丝描边，不再叠玻璃模糊。
-        child: AnimatedContainer(
-          duration: DshMotion.reduced(context) ? Duration.zero : DshMotion.fast,
-          curve: DshMotion.standard,
-          decoration: BoxDecoration(
-            color: c.isDark ? c.bgLayer1 : c.bgBase,
-            borderRadius: BorderRadius.circular(DshComposerSpec.radius),
-            border: Border.all(
-              color: _focused ? c.brandPrimary : c.borderL3,
-              width: _focused ? 1.2 : 0.8,
-            ),
-            boxShadow: c.isDark
-                ? const <BoxShadow>[]
-                : dshLayeredShadow(
-                    c,
-                    blur: 20,
-                    lift: 4,
-                    alpha: _focused ? 0.12 : 0.08,
-                  ),
-          ),
-          padding: const EdgeInsets.fromLTRB(6, 6, 6, 3),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (_pendingAttachments.isNotEmpty)
-                _AttachmentPreviewRow(
-                  attachments: _pendingAttachments,
-                  onRemove: (int index) {
-                    setState(() => _pendingAttachments.removeAt(index));
-                  },
+        // Muse 式输入胶囊：半透明玻璃 + 大圆角 + 聚焦发丝描边。
+        // BackdropFilter 只作用于背景光晕（已由 RepaintBoundary 缓存），
+        // 单个实例，不逐帧动画，避免掉帧。
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(DshComposerSpec.radius),
+          child: BackdropFilter(
+            filter: TgaGlass.glassFilter(18, 1.6),
+            child: AnimatedContainer(
+              duration: DshMotion.reduced(context)
+                  ? Duration.zero
+                  : DshMotion.fast,
+              curve: DshMotion.standard,
+              decoration: BoxDecoration(
+                color: c.isDark
+                    ? Colors.white.withValues(alpha: 0.07)
+                    : Colors.white.withValues(alpha: 0.68),
+                borderRadius: BorderRadius.circular(DshComposerSpec.radius),
+                border: Border.all(
+                  color: _focused
+                      ? c.brandPrimary
+                      : Colors.white.withValues(alpha: c.isDark ? 0.16 : 0.75),
+                  width: _focused ? 1.2 : 1,
                 ),
-              if (_audioNotice != null) _buildAudioNotice(c),
-              if ((widget.isRecording && !_holdVoiceActive) ||
-                  widget.isTranscribing)
-                _buildRecordingRow(c)
-              else ...<Widget>[
-                _buildEditorRow(c),
-                const SizedBox(height: 2),
-                _buildFeatureRow(c),
-              ],
-            ],
+                // 内高光 + 接触阴影，模拟厚玻璃倒角。
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: Colors.white.withValues(
+                      alpha: c.isDark ? 0.10 : 0.55,
+                    ),
+                    offset: const Offset(1, 1),
+                    blurRadius: 0,
+                    spreadRadius: -1,
+                  ),
+                  if (!c.isDark)
+                    ...dshLayeredShadow(
+                      c,
+                      blur: 24,
+                      lift: 6,
+                      alpha: _focused ? 0.12 : 0.09,
+                    ),
+                ],
+              ),
+              padding: const EdgeInsets.fromLTRB(6, 6, 6, 3),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (_pendingAttachments.isNotEmpty)
+                    _AttachmentPreviewRow(
+                      attachments: _pendingAttachments,
+                      onRemove: (int index) {
+                        setState(() => _pendingAttachments.removeAt(index));
+                      },
+                    ),
+                  if (_audioNotice != null) _buildAudioNotice(c),
+                  if ((widget.isRecording && !_holdVoiceActive) ||
+                      widget.isTranscribing)
+                    _buildRecordingRow(c)
+                  else ...<Widget>[
+                    _buildEditorRow(c),
+                    const SizedBox(height: 2),
+                    _buildFeatureRow(c),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),

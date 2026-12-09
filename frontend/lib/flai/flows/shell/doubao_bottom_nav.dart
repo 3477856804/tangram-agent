@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../design/dsh_tokens.dart';
 import '../../../design/muse_ia.dart';
+import '../../../design/tga_glass.dart';
 
 /// Muse 式底部导航：7 个固定图标入口，无文字标签。
 ///
@@ -25,16 +26,9 @@ class TgaDoubaoNav extends StatelessWidget {
 
   /// 兼容旧代码/测试对静态 tabs 的引用：key/label/icon 三元组。
   /// 图标取 outline（未选中态默认外观）。
-  static List<({String key, String label, IconData icon})> get tabs =>
-      kMuseTabs
-          .map(
-            (MuseTab t) => (
-              key: t.key,
-              label: t.label,
-              icon: t.outlineIcon,
-            ),
-          )
-          .toList(growable: false);
+  static List<({String key, String label, IconData icon})> get tabs => kMuseTabs
+      .map((MuseTab t) => (key: t.key, label: t.label, icon: t.outlineIcon))
+      .toList(growable: false);
 
   @override
   Widget build(BuildContext context) {
@@ -48,29 +42,31 @@ class TgaDoubaoNav extends StatelessWidget {
         DshSpace.x16,
         bottomInset > 0 ? bottomInset * 0.35 : DshSpace.x8,
       ),
-      child: Container(
-        height: 64,
-        decoration: BoxDecoration(
-          color: c.bgLayer1,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: c.borderL2, width: 0.8),
-          boxShadow: isDark
-              ? const <BoxShadow>[]
-              : dshLayeredShadow(c, blur: 20, lift: 4, alpha: 0.10),
-        ),
+      // 玻璃底栏：真 BackdropFilter + 内高光 + 折射描边，浮在氛围光晕之上。
+      // 圆角 32 = 高度 64 的胶囊，选中/未选中图标语义保持不变。
+      child: TgaLiquidGlass(
+        radius: 32,
+        blurSigma: 18,
+        saturation: 1.5,
+        opacity: isDark ? 0.12 : 0.66,
+        // 浅色底栏在近白背景上需可见发丝边，深色用默认白色高光边。
+        borderColor: isDark ? null : c.borderL2,
         padding: const EdgeInsets.symmetric(horizontal: DshSpace.x8),
-        child: Row(
-          children: <Widget>[
-            for (final MuseTab tab in kMuseTabs)
-              Expanded(
-                child: _NavIcon(
-                  key: ValueKey<String>('bottom-nav-${tab.key}'),
-                  tab: tab,
-                  selected: selectedKey == tab.key,
-                  onTap: () => onSelect(tab.key),
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            children: <Widget>[
+              for (final MuseTab tab in kMuseTabs)
+                Expanded(
+                  child: _NavIcon(
+                    key: ValueKey<String>('bottom-nav-${tab.key}'),
+                    tab: tab,
+                    selected: selectedKey == tab.key,
+                    onTap: () => onSelect(tab.key),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

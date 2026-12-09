@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../design/dsh_tokens.dart';
 import '../../design/dsh_widgets.dart';
+import '../../design/tga_glass.dart';
 import '../../services/persona_store.dart';
 import '../../services/pet_store.dart';
 import '../../services/presence_store.dart';
@@ -544,13 +545,11 @@ class _MuseHeader extends StatelessWidget {
                           horizontal: DshSpace.x10,
                           vertical: 3,
                         ),
-                        decoration: BoxDecoration(
-                          color: c.bgLayer1,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: c.borderL2,
-                            width: dshHairline,
-                          ),
+                        decoration: TgaGlass.surface(
+                          context: context,
+                          radius: 999,
+                          opacity: c.isDark ? 0.10 : 0.58,
+                          borderColor: c.isDark ? null : c.borderL2,
                         ),
                         child: Text(
                           name,
@@ -628,11 +627,7 @@ class _AgentAvatar extends StatelessWidget {
 
 /// 顶栏 40dp 圆形按钮：深色用 #1C1C1E，浅色白底 + 发丝描边。
 class _HeaderCircle extends StatelessWidget {
-  const _HeaderCircle({
-    required this.icon,
-    required this.onTap,
-    this.tooltip,
-  });
+  const _HeaderCircle({required this.icon, required this.onTap, this.tooltip});
 
   final IconData icon;
   final VoidCallback onTap;
@@ -652,10 +647,14 @@ class _HeaderCircle extends StatelessWidget {
           child: Container(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(
-              color: c.isDark ? c.bgLayer1 : c.bgBase,
-              shape: BoxShape.circle,
-              border: Border.all(color: c.borderL2, width: 0.8),
+            // 轻量玻璃：半透明 + 内高光 + 发丝描边，无 BackdropFilter。
+            // 顶栏按钮全屏有多个实例，避免多层模糊叠加造成掉帧。
+            decoration: TgaGlass.surface(
+              context: context,
+              radius: 20,
+              opacity: c.isDark ? 0.10 : 0.55,
+              // 浅色底上白色描边会隐形，改用可见发丝灰保留轮廓。
+              borderColor: c.isDark ? null : c.borderL2,
             ),
             alignment: Alignment.center,
             child: Icon(icon, size: 20, color: c.labelPrimary),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../design/dsh_motion.dart';
 import '../../../../design/dsh_tokens.dart';
+import '../../../../design/tga_glass.dart';
 import '../../../../ui/i18n/tga_strings.dart';
 import '../chat_experience_config.dart';
 
@@ -177,10 +178,12 @@ class _QuickPromptChip extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: Ink(
-          decoration: BoxDecoration(
-            color: c.bgLayer3,
-            borderRadius: BorderRadius.circular(999),
-            border: c.isDark ? null : Border.all(color: c.borderL2, width: 0.8),
+          // 轻量玻璃：多个快捷卡片同屏，用纯 paint 避免多层 BackdropFilter。
+          decoration: TgaGlass.surface(
+            context: context,
+            radius: 999,
+            opacity: c.isDark ? 0.08 : 0.45,
+            borderColor: c.isDark ? null : c.borderL2,
           ),
           child: InkWell(
             onTap: () {
