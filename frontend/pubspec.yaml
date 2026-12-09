@@ -61,6 +61,8 @@ flutter:
     - assets/schema/
     - assets/icons/
     - assets/backgrounds/
+    # Muse 官方视觉资产（从用户提供的 APK 提取，用于 UI 1:1 对齐）
+    - assets/muse/
 
 # Dart native-assets 构建钩子：把 llama.cpp 运行时（预置在 tool/native/llamadart，
 # 官方 v0.9.0 release，SHA256 已校验）真实打进 APK，实现端侧 GGUF 推理。

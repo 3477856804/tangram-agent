@@ -73,6 +73,27 @@ class FlaiEmptyChatState extends StatelessWidget {
         // Muse 式：大标题左对齐，头像/名字留在顶栏，正文从左上角起排。
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          // Muse 官方吉祥物 aura_bot（APK drawable-nodpi 实测）：
+          // 米色毛绒助手形象，是 Muse 首页最直观的视觉识别；浅/深各一。
+          DshFadeSlideIn(
+            duration: DshMotion.entrance,
+            offsetY: 12,
+            child: Center(
+              child: Semantics(
+                label: 'Muse 助手',
+                child: Image.asset(
+                  c.isDark
+                      ? 'assets/muse/muse_aura_bot_night.webp'
+                      : 'assets/muse/muse_aura_bot.webp',
+                  width: 132,
+                  height: 132,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: DshSpace.x12),
           DshFadeSlideIn(
             duration: DshMotion.entrance,
             offsetY: 8,

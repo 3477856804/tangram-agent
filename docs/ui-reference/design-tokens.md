@@ -367,3 +367,21 @@ MCP 等真实能力。若需要页面内容也 1:1，需要确认是否接受用
 
 **验证**：`flutter analyze` No issues found；switch 守卫 16 项全过；无对话框文案残留。
 **功能边界**：麦克风不可用仍显示真实错误并支持文字输入；`call` 控制域真实落盘，未伪造通话。
+
+### 10.13 Muse 视觉资产落地（APK drawable-nodpi 实测，2026-12-09）
+
+前 12 节只对齐了数值/文案/结构，缺的是**肉眼可见的品牌视觉**。本轮从用户提供的
+Muse APK `res/drawable-nodpi/` 提取真实资产并落地：
+
+| Muse 资产 | 实测内容 | TGA 落点 |
+| --- | --- | --- |
+| `aura_bot_body.webp` / `_night.webp` | 米色毛绒吉祥物（腮红微笑，804×804 / 1440×1440） | 首页空态标题上方居中（132px，浅/深各一） |
+| `aura_bot_body.webp` | 同上 | 语音通话空态（96px，替代纯文字提示） |
+| `muse_wordmark.png` | 蓝色手绘 M 字标 + Muse 黑字 | 取样色 `#0060E0`，与 TGA primary `#0064E0` 差 4，天然对齐，无需改 |
+| `connections_empty_hero.webp` / `voice_announcement_art.webp` / `muse_home_link.webp` | 吉祥物场景插画 | 已入 `assets/muse/` 备用 |
+
+资产集中在 `frontend/assets/muse/`，pubspec 已声明。品牌名保留 TGA（不替换产品身份），
+吉祥物作为助手形象落地——这是 Muse 首页最直观的识别元素，此前完全缺失。
+
+**验证**：`flutter analyze` No issues found；资产文件存在且 pubspec 已声明；errorBuilder 兜底，
+资产缺失时静默隐藏不影响功能。

@@ -604,7 +604,22 @@ class _CallSheetState extends State<_CallSheet> {
             Expanded(
               child: _entries.isEmpty
                   ? Center(
-                      child: Text('开口说话，或使用下方文字输入', style: Tga.sub),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          // Muse 吉祥物：语音通话空态同款助手形象。
+                          Image.asset(
+                            'assets/muse/muse_aura_bot.webp',
+                            width: 96,
+                            height: 96,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                          const SizedBox(height: 8),
+                          Text('开口说话，或使用下方文字输入', style: Tga.sub),
+                        ],
+                      ),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),
