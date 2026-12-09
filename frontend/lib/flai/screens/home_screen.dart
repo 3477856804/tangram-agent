@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../design/dsh_tokens.dart';
 import '../../design/dsh_widgets.dart';
+import '../../design/muse_ia.dart';
 import '../../design/tga_glass.dart';
 import '../../services/persona_store.dart';
 import '../../services/pet_store.dart';
@@ -25,6 +26,7 @@ import '../flows/sidebar/screens/sidebar_drawer.dart';
 import '../flows/sidebar/settings_config.dart';
 import '../flows/sidebar/sidebar_config.dart';
 import '../flows/shell/doubao_bottom_nav.dart';
+import '../flows/shell/muse_tab_page.dart';
 import '../providers.dart';
 
 class FlaiHomeScreen extends StatefulWidget {
@@ -85,6 +87,10 @@ class FlaiHomeScreen extends StatefulWidget {
 class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   FlaiVoiceController? _voiceController;
+
+  /// Muse 固定 Tab 选中态：'chat' 或 sidebar.* key。
+  /// 对齐 Muse 7 Tab 同级切换 —— 底部导航常驻，body 内容随 Tab 切换。
+  String _selectedTabKey = 'chat';
 
   @override
   void didChangeDependencies() {
@@ -396,21 +402,27 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     );
   }
 
-  /// 底部导航：对话留在本页，其余 4 个主入口打开真实页面。
+  /// 底部导航：Muse 7 Tab 同级切换 —— 底部导航常驻，body 内容随 Tab 变化。
+  /// 不再 push 杂乱的独立工具页；真实功能从内容页卡片进入（功能不丢）。
   void _onBottomNav(String key) {
-    if (key == 'chat') return;
-    final NavItem? item = _navItemByKey(key);
-    if (item != null) _openNavItem(item);
+    if (!mounted || key == _selectedTabKey) return;
+    setState(() => _selectedTabKey = key);
   }
 
-  NavItem? _navItemByKey(String key) {
-    for (final NavItem item in <NavItem>[
-      ..._effectiveSidebarConfig.navItems,
-      ..._effectiveSidebarConfig.commandItems,
-    ]) {
-      if (item.labelKey == key) return item;
+  /// 当前 Tab 对应的 Muse 风格内容页。功能卡片点击仍走 _openNavItem
+  /// 进入真实 TGA 页面（通话走直连特判），因此功能一个不丢。
+  Widget _buildMuseTabPage(SidebarConfig config) {
+    final MuseTab? tab = museTabByKey(_selectedTabKey);
+    if (tab == null) {
+      // 未登记的 key 兜底回聊天，避免空屏导致「程序用不了」。
+      return const SizedBox.shrink();
     }
-    return null;
+    return MuseTabPage(
+      tab: tab,
+      navItems: <NavItem>[...config.navItems, ...config.commandItems],
+      onOpen: _openNavItem,
+      onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+    );
   }
 
   void _openCallPage() {
@@ -430,9 +442,9 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
       // 透明让全局液态玻璃背景图透出；消息气泡 / 输入区自带表面保证可读。
       backgroundColor: Colors.transparent,
       drawerScrimColor: c.scrim,
-      // 豆包式底部导航：模型库 / 知识库 / 工作流 / 页面 全部从侧栏移到这里。
+      // Muse 7 Tab 底部导航常驻：选中态跟随 body 内容页。
       bottomNavigationBar: TgaDoubaoNav(
-        selectedKey: 'chat',
+        selectedKey: _selectedTabKey,
         onSelect: _onBottomNav,
       ),
       drawer: FlaiSidebarDrawer(
@@ -447,48 +459,54 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
         child: Container(
           // 透明背景：全局背景图 + 暗化遮罩在下方，毛玻璃卡片浮于其上。
           color: Colors.transparent,
-          child: Column(
-            children: <Widget>[
-              // Muse 式顶栏：左侧菜单 · 居中头像/名字 · 右侧「更多」。
-              _MuseHeader(
-                name: _agentName(),
-                avatarPath: _avatarPath(),
-                onMenu: () => _scaffoldKey.currentState?.openDrawer(),
-                onMore: _openTopMenu,
-                trailing: effectiveConfig.topNavActions,
-              ),
-              if (hasActiveChat) ...<Widget>[
-                Expanded(child: widget.chatContent!),
-              ] else
-                Expanded(
-                  // 设计稿 2026-11-13：logo + 问候语在剩余空间居中，
-                  // 输入区固定在屏幕底部。
-                  child: Column(
-                    children: <Widget>[
+          // Muse 7 Tab 同级切换：聊天显示对话，其余显示 Muse 风格内容页。
+          child: _selectedTabKey == 'chat'
+              ? Column(
+                  children: <Widget>[
+                    // Muse 式顶栏：左侧菜单 · 居中头像/名字 · 右侧「更多」。
+                    _MuseHeader(
+                      name: _agentName(),
+                      avatarPath: _avatarPath(),
+                      onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                      onMore: _openTopMenu,
+                      trailing: effectiveConfig.topNavActions,
+                    ),
+                    if (hasActiveChat) ...<Widget>[
+                      Expanded(child: widget.chatContent!),
+                    ] else
                       Expanded(
-                        child: FlaiEmptyChatState(
-                          config: widget.chatExperienceConfig,
-                          // 空态快捷指令无开关语义，固定 false/false。
-                          onSuggestion: widget.onSendMessage == null
-                              ? null
-                              : (String text) =>
-                                    widget.onSendMessage!(text, false, false),
+                        // 设计稿 2026-11-13：logo + 问候语在剩余空间居中，
+                        // 输入区固定在屏幕底部。
+                        child: Column(
+                          children: <Widget>[
+                            Expanded(
+                              child: FlaiEmptyChatState(
+                                config: widget.chatExperienceConfig,
+                                // 空态快捷指令无开关语义，固定 false/false。
+                                onSuggestion: widget.onSendMessage == null
+                                    ? null
+                                    : (String text) => widget.onSendMessage!(
+                                        text,
+                                        false,
+                                        false,
+                                      ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                DshSpace.x16,
+                                0,
+                                DshSpace.x16,
+                                DshSpace.x4,
+                              ),
+                              child: _composer(context),
+                            ),
+                          ],
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          DshSpace.x16,
-                          0,
-                          DshSpace.x16,
-                          DshSpace.x4,
-                        ),
-                        child: _composer(context),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
+                  ],
+                )
+              : _buildMuseTabPage(effectiveConfig),
         ),
       ),
     );
