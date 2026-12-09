@@ -278,7 +278,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
         child: BackdropFilter(
           filter: TgaGlass.glassFilter(20, 1.5),
           child: Container(
-            color: c.isDark ? const Color(0x14050505) : const Color(0xE6FFFFFF),
+            color: c.isDark ? const Color(0x14050505) : const Color(0xB3FFFFFF),
             child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

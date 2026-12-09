@@ -481,7 +481,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
               decoration: BoxDecoration(
                 color: c.isDark
                     ? Colors.white.withValues(alpha: 0.07)
-                    : Colors.white.withValues(alpha: 0.68),
+                    : Colors.white.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(DshComposerSpec.radius),
                 border: Border.all(
                   color: _focused

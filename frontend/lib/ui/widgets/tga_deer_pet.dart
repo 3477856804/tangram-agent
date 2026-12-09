@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../design/dsh_motion.dart';
-import '../../design/liquid_glass.dart';
+import '../../design/tga_glass.dart';
 import '../../services/pet_store.dart';
 
 /// 鹿灵桌宠：按项目鹿 logo 做的全局可拖动小助手。
@@ -26,8 +26,7 @@ class TgaDeerPet extends StatefulWidget {
   State<TgaDeerPet> createState() => _TgaDeerPetState();
 }
 
-class _TgaDeerPetState extends State<TgaDeerPet>
-    with TickerProviderStateMixin {
+class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
   late final AnimationController _idle;
   late final AnimationController _bounce;
   String _tip = '';
@@ -167,9 +166,14 @@ class _TgaDeerPetState extends State<TgaDeerPet>
     final double baseX = store.x;
     final double baseY = store.y;
     final double left = ((_dragging ? _dragX : baseX) * (width - size))
-        .clamp(4.0, math.max(4.0, width - size - 4)).toDouble();
+        .clamp(4.0, math.max(4.0, width - size - 4))
+        .toDouble();
     final double top = ((_dragging ? _dragY : baseY) * (height - size))
-        .clamp(safeTop + 8, math.max(safeTop + 8, height - size - safeBottom - 8)).toDouble();
+        .clamp(
+          safeTop + 8,
+          math.max(safeTop + 8, height - size - safeBottom - 8),
+        )
+        .toDouble();
 
     final bool reduce = DshMotion.reduced(context);
     final double bob = reduce
@@ -238,10 +242,7 @@ class _TgaDeerPetState extends State<TgaDeerPet>
                 right: -2,
                 top: -6,
                 child: ExcludeSemantics(
-                  child: _Zzz(
-                    animate: !reduce,
-                    color: const Color(0xFF8A97A8),
-                  ),
+                  child: _Zzz(animate: !reduce, color: const Color(0xFF8A97A8)),
                 ),
               ),
           ],
@@ -272,8 +273,12 @@ class _TgaDeerPetState extends State<TgaDeerPet>
               onPanUpdate: (DragUpdateDetails d) {
                 setState(() {
                   _drag += d.delta;
-                  _dragX = (_drag.dx / math.max(1, width - size)).clamp(0.0, 1.0).toDouble();
-                  _dragY = (_drag.dy / math.max(1, height - size)).clamp(0.0, 1.0).toDouble();
+                  _dragX = (_drag.dx / math.max(1, width - size))
+                      .clamp(0.0, 1.0)
+                      .toDouble();
+                  _dragY = (_drag.dy / math.max(1, height - size))
+                      .clamp(0.0, 1.0)
+                      .toDouble();
                 });
               },
               onPanEnd: (_) {
@@ -284,11 +289,7 @@ class _TgaDeerPetState extends State<TgaDeerPet>
                 button: true,
                 label: store.sleeping ? '鹿灵桌宠（睡眠中）' : '鹿灵桌宠',
                 hint: '单击互动，双击睡觉，长按打开菜单，可拖动',
-                child: SizedBox(
-                  width: size,
-                  height: size,
-                  child: pet,
-                ),
+                child: SizedBox(width: size, height: size, child: pet),
               ),
             ),
           ),
@@ -317,7 +318,9 @@ class _TgaDeerPetState extends State<TgaDeerPet>
     const double bubbleWidth = 228;
     const double margin = 12;
     final double idealLeft = petLeft + petSize / 2 - bubbleWidth / 2;
-    final double left = idealLeft.clamp(margin, screenWidth - bubbleWidth - margin).toDouble();
+    final double left = idealLeft
+        .clamp(margin, screenWidth - bubbleWidth - margin)
+        .toDouble();
     final bool below = petTop < 120 + safeTop;
     final double top = below ? petTop + petSize + 8 : petTop - 92;
     return Positioned(
@@ -342,8 +345,13 @@ class _TgaDeerPetState extends State<TgaDeerPet>
           onTap: () => setState(() => _bubbleVisible = false),
           child: SizedBox(
             width: bubbleWidth,
-            child: LgSurface(
-              material: LgMaterial.surface.copyWith(radius: 16),
+            // 轻量玻璃气泡：复用统一外观层，省去独立光学引擎。
+            child: Container(
+              decoration: TgaGlass.surface(
+                context: context,
+                radius: 16,
+                opacity: 0.82,
+              ),
               padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
               child: Text(
                 _tip,

@@ -54,54 +54,43 @@ class _AuraPainter extends CustomPainter {
     // 半径取屏幕短边的倍数，保证不同宽高比下光晕比例一致。
     final double base = w < h ? w : h;
 
-    // 浅色：极低 alpha 的冷色晕，叠在近白底上只形成微微的色温起伏。
-    // 深色：稍高 alpha 的发光晕，叠在近黑底上模拟灯光漫射。
-    final List<({Offset center, double radius, Color color})> blobs = isDark
-        ? <({Offset center, double radius, Color color})>[
-            (
-              center: Offset(w * 0.16, h * 0.08),
-              radius: base * 0.72,
-              color: const Color(0x2E0A6BFF), // 品牌蓝
-            ),
-            (
-              center: Offset(w * 0.92, h * 0.30),
-              radius: base * 0.60,
-              color: const Color(0x2414B8A6), // 青
-            ),
-            (
-              center: Offset(w * 0.58, h * 0.96),
-              radius: base * 0.78,
-              color: const Color(0x1F8B5CF6), // 紫
-            ),
+    // 三团柔和彩晕（品牌蓝 / 青 / 紫）。alpha 刻意比"极淡"再抬一档：
+    // 毛玻璃必须有可见的底色纹理才能显出质感，太淡就会退化成纯色。
+    final List<Color> palette = isDark
+        ? const <Color>[
+            Color(0x400A6BFF), // 蓝
+            Color(0x3214B8A6), // 青
+            Color(0x2E8B5CF6), // 紫
           ]
-        : <({Offset center, double radius, Color color})>[
-            (
-              center: Offset(w * 0.14, h * 0.06),
-              radius: base * 0.72,
-              color: const Color(0x140064D4), // 品牌蓝
-            ),
-            (
-              center: Offset(w * 0.94, h * 0.28),
-              radius: base * 0.62,
-              color: const Color(0x1000C2B4), // 青
-            ),
-            (
-              center: Offset(w * 0.60, h * 0.98),
-              radius: base * 0.80,
-              color: const Color(0x108B5CF6), // 紫
-            ),
+        : const <Color>[
+            Color(0x380064D4),
+            Color(0x2E00C2B4),
+            Color(0x308B5CF6),
           ];
+    // 对角分布：左上、右上、底部，避免三团挤在中间。
+    const List<Offset> anchors = <Offset>[
+      Offset(0.14, 0.06),
+      Offset(0.94, 0.28),
+      Offset(0.60, 0.98),
+    ];
+    const List<double> spreads = <double>[0.82, 0.68, 0.90];
 
-    for (final blob in blobs) {
+    for (int i = 0; i < palette.length; i++) {
+      final Offset anchor = anchors[i];
+      final Color color = palette[i];
+      final double radius = base * spreads[i];
       final Paint paint = Paint()
         ..shader =
             RadialGradient(
-              colors: <Color>[blob.color, blob.color.withValues(alpha: 0)],
+              colors: <Color>[color, color.withValues(alpha: 0)],
               stops: const <double>[0, 1],
             ).createShader(
-              Rect.fromCircle(center: blob.center, radius: blob.radius),
+              Rect.fromCircle(
+                center: Offset(w * anchor.dx, h * anchor.dy),
+                radius: radius,
+              ),
             );
-      canvas.drawCircle(blob.center, blob.radius, paint);
+      canvas.drawCircle(Offset(w * anchor.dx, h * anchor.dy), radius, paint);
     }
   }
 

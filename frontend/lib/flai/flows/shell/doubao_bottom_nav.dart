@@ -48,7 +48,7 @@ class TgaDoubaoNav extends StatelessWidget {
         radius: 32,
         blurSigma: 18,
         saturation: 1.5,
-        opacity: isDark ? 0.12 : 0.66,
+        opacity: isDark ? 0.12 : 0.48,
         // 浅色底栏在近白背景上需可见发丝边，深色用默认白色高光边。
         borderColor: isDark ? null : c.borderL2,
         padding: const EdgeInsets.symmetric(horizontal: DshSpace.x8),

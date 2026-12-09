@@ -182,7 +182,7 @@ class _QuickPromptChip extends StatelessWidget {
           decoration: TgaGlass.surface(
             context: context,
             radius: 999,
-            opacity: c.isDark ? 0.08 : 0.45,
+            opacity: c.isDark ? 0.08 : 0.32,
             borderColor: c.isDark ? null : c.borderL2,
           ),
           child: InkWell(

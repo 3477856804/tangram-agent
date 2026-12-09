@@ -548,7 +548,7 @@ class _MuseHeader extends StatelessWidget {
                         decoration: TgaGlass.surface(
                           context: context,
                           radius: 999,
-                          opacity: c.isDark ? 0.10 : 0.58,
+                          opacity: c.isDark ? 0.10 : 0.40,
                           borderColor: c.isDark ? null : c.borderL2,
                         ),
                         child: Text(
@@ -652,7 +652,7 @@ class _HeaderCircle extends StatelessWidget {
             decoration: TgaGlass.surface(
               context: context,
               radius: 20,
-              opacity: c.isDark ? 0.10 : 0.55,
+              opacity: c.isDark ? 0.10 : 0.38,
               // 浅色底上白色描边会隐形，改用可见发丝灰保留轮廓。
               borderColor: c.isDark ? null : c.borderL2,
             ),
