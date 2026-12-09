@@ -348,3 +348,22 @@ InkWell/ListTile 点击导致「程序用不了」的回归。
 现有工具页（本机态势/应用市场/定时任务/通信授权）**语义不同**。本轮对齐了 IA 结构、
 文案与侧栏分区，但保留 TGA 真实功能页不替换——替换会丢失 ModelRegistry/DownloadManager/
 MCP 等真实能力。若需要页面内容也 1:1，需要确认是否接受用 Muse 式页面替换现有工具页。
+
+### 10.12 语音通话流程对齐（DEX + strings.xml 实测，2026-12-09）
+
+**Muse 实测**：`HatchAssistVoiceCallKt` / `HatchAssistVoiceModeKt` 表明语音通话从聊天
+直接发起；`strings.xml` 文案：`发起语音通话`/`Start voice call`（0x7f120753）、
+`结束通话`/`End call`（0x7f120775）、`静音`/`Mute voice call`（0x7f120783）、
+`问问 Muse`/`Ask Muse`（0x7f120006）。Muse 没有「通话记录页 + 选号对话框」两步中间界面。
+
+**TGA 本轮修正**（对照上文 ✗ 项）：
+| 项 | 修正前 | 修正后 |
+| --- | --- | --- |
+| 点通话流程 | 打开 `TgaCallsPage` 列表 → 点电话 → 选号对话框 → 才通话 | 直接打开通话界面 `startDirectCall()`，默认对象取首个智能体（兜底「助手」） |
+| 三个入口 | 各走各的 | 顶栏「打电话」/ 侧栏 `sidebar.calls` / 输入栏 onCall 统一走直连 |
+| 通话历史 | 必须先经过列表页 | 降为通话界面内「通话记录」按钮，功能不丢 |
+| 结束按钮 | 挂断 | 结束通话（0x7f120775 实测） |
+| 输入占位 | 给 TGA 发送消息… | 问问 TGA…（Ask Muse 祈使句风格，0x7f120006） |
+
+**验证**：`flutter analyze` No issues found；switch 守卫 16 项全过；无对话框文案残留。
+**功能边界**：麦克风不可用仍显示真实错误并支持文字输入；`call` 控制域真实落盘，未伪造通话。

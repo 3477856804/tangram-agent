@@ -145,10 +145,11 @@ class TgaStrings {
       'tw': '晚上好，我能幫你做什麼？',
       'en': 'Good evening. How can I help?',
     },
+    // Muse strings.xml: "Ask Muse"/"问问 Muse" 祈使句品牌占位（0x7f120006）。
     'home.inputHint': {
-      'cn': '给 TGA 发送消息…',
-      'tw': '給 TGA 傳送訊息…',
-      'en': 'Message TGA…',
+      'cn': '问问 TGA…',
+      'tw': '問問 TGA…',
+      'en': 'Ask TGA…',
     },
     'home.deepThink': {'cn': '深度思考', 'tw': '深度思考', 'en': 'Deep Think'},
     'home.smartSearch': {'cn': '智能搜索', 'tw': '智慧搜尋', 'en': 'Smart Search'},

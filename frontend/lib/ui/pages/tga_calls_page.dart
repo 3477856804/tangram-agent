@@ -24,6 +24,38 @@ import '../../services/tts_edge.dart';
 ///
 /// 诚实边界：麦克风不可用时显示真实错误并提供文字输入；TTS 失败保留文字
 /// 转写并标注失败原因；不伪造「机器人主动打来」的通话。
+
+/// 直接发起语音通话（对齐 Muse `HatchAssistVoiceCallKt`：点通话即进入通话态）。
+///
+/// Muse 的语音通话从聊天直接发起，没有独立「选号对话框 + 通话记录页」两步。
+/// 这里沿用同一链路，但跳过中间界面：默认对象取当前智能体（无则「助手」），
+/// 直接打开真正的通话界面 [_CallSheet]。历史记录仍在通话界面内可达，不丢功能。
+Future<void> startDirectCall(BuildContext context, {String? botName}) async {
+  String resolved = botName?.trim() ?? '';
+  if (resolved.isEmpty) {
+    try {
+      final AgentsStore agents = await AgentsStore.instance();
+      final List<String> names = agents.agents
+          .map((TgaAgent a) => a.name.trim())
+          .where((String n) => n.isNotEmpty)
+          .toList();
+      if (names.isNotEmpty) resolved = names.first;
+    } on Object {
+      // 读取智能体失败不影响通话，回落到默认对象。
+    }
+  }
+  if (resolved.isEmpty) resolved = '助手';
+  if (!context.mounted) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    isDismissible: false,
+    enableDrag: false,
+    backgroundColor: Colors.transparent,
+    builder: (BuildContext _) => _CallSheet(botName: resolved),
+  );
+}
+
 class TgaCallsPage extends StatefulWidget {
   const TgaCallsPage({super.key});
 
@@ -82,65 +114,12 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
   }
 
   Future<void> _start() async {
-    final TextEditingController name =
-        TextEditingController(text: _botNames.first);
-    final String? picked = await showDialog<String>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        backgroundColor: Tga.card,
-        title: Text('发起通话', style: Tga.h2),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: <Widget>[
-                for (final String n in _botNames.take(8))
-                  ActionChip(
-                    label: Text(n, style: Tga.body),
-                    backgroundColor: Tga.bgSoft,
-                    onPressed: () => name.text = n,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: name,
-              style: TextStyle(color: Tga.text),
-              decoration: const InputDecoration(labelText: '通话对象'),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '通话会真实开启麦克风识别，并把回复用 Edge TTS 读出来；'
-              '转写会保存到本机通话记录。',
-              style: Tga.caption,
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('取消', style: TextStyle(color: Tga.textSub)),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(name.text.trim()),
-            child: const Text('拨打'),
-          ),
-        ],
-      ),
+    // 对齐 Muse：点通话直接进通话态，不再弹「选号对话框」。
+    await startDirectCall(
+      context,
+      botName: _botNames.isEmpty ? null : _botNames.first,
     );
-    name.dispose();
-    if (picked == null || picked.isEmpty || !mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      isDismissible: false,
-      enableDrag: false,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext _) => _CallSheet(botName: picked),
-    );
-    await _load();
+    if (mounted) await _load();
   }
 
   Future<void> _open(Map<String, dynamic> call) async {
@@ -556,13 +535,41 @@ class _CallSheetState extends State<_CallSheet> {
         child: Column(
           children: <Widget>[
             const SizedBox(height: 12),
-            Container(
-              width: 38,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Tga.divider,
-                borderRadius: BorderRadius.circular(2),
-              ),
+            Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Tga.divider,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                // 历史入口：通话态内可达，替代原先必须先经过的「通话记录页」。
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 14),
+                    child: IconButton(
+                      tooltip: '通话记录',
+                      icon: Icon(
+                        Icons.history_rounded,
+                        size: 20,
+                        color: Tga.textSub,
+                      ),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (BuildContext _) => const TgaCallsPage(),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 14),
             Text(widget.botName, style: Tga.h1),
@@ -693,7 +700,8 @@ class _CallSheetState extends State<_CallSheet> {
                   ),
                   _roundButton(
                     icon: Icons.call_end_rounded,
-                    label: '挂断',
+                    // Muse strings.xml: "End call"/"结束通话"（0x7f120775）。
+                    label: '结束通话',
                     color: Tga.red,
                     iconColor: Tga.onPrimary,
                     onTap: _hangUp,

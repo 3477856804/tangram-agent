@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -310,6 +311,11 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
 
   /// 命令面板与侧栏共用的页面打开逻辑（整页 push，避免双标题栏）。
   void _openNavItem(NavItem item) {
+    // 通话与其它工具页不同：对齐 Muse，点开即进入通话态，不经过列表页。
+    if (item.labelKey == 'sidebar.calls') {
+      _openCallPage();
+      return;
+    }
     final Widget? page = item.page;
     if (page == null) return;
     if (item.fullPage) {
@@ -407,11 +413,9 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   }
 
   void _openCallPage() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (BuildContext _) => const TgaCallsPage(),
-      ),
-    );
+    // 对齐 Muse HatchAssistVoiceCall：点通话直接进入通话态，
+    // 不再先经过「通话记录页 + 选号对话框」两步中间界面。
+    unawaited(startDirectCall(context));
   }
 
   @override
