@@ -607,9 +607,9 @@ class _CallSheetState extends State<_CallSheet> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          // Muse 吉祥物：语音通话空态同款助手形象。
+                          // TGA 自有吉祥物：语音通话空态的助手形象。
                           Image.asset(
-                            'assets/muse/muse_aura_bot.webp',
+                            'assets/brand/tga_mascot_white.webp',
                             width: 96,
                             height: 96,
                             fit: BoxFit.contain,

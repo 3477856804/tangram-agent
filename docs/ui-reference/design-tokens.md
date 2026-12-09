@@ -385,3 +385,25 @@ Muse APK `res/drawable-nodpi/` 提取真实资产并落地：
 
 **验证**：`flutter analyze` No issues found；资产文件存在且 pubspec 已声明；errorBuilder 兜底，
 资产缺失时静默隐藏不影响功能。
+
+### 10.14 替换为 TGA 自有吉祥物（用户提供原图，2026-12-09）
+
+§10.13 误用了 Muse 的吉祥物。用户明确指出应使用 **TGA 自己的吉祥物**
+（黑发青年 + 棕色鹿耳 + 头顶黑色双 L 几何鹿角标 + 黑西装），本轮全部替换。
+
+**产出资产**（`frontend/assets/brand/`，均由用户原图本地处理，非 AI 生成）：
+| 资产 | 说明 |
+| --- | --- |
+| `tga_mascot_white.webp` | 白底立绘（颜色阈值法抠图，鹿耳/几何标完整） |
+| `tga_mascot_transparent.webp` | 透明底立绘（深色模式用） |
+| `tga_mascot_fullbody.webp` | 全身比例构图（1024×1536） |
+| `tga_mascot_avatar.webp` / `_white.webp` | 头像方图（鹿耳+几何标+脸居中） |
+| `tga_mascot_dark.webp` | 深色背景预览版 |
+
+全部转 WebP（3.7MB → 140KB，透明通道保留）；Muse 资产已从仓库移除，
+目录由 `assets/muse/` 更名为 `assets/brand/`，代码引用同步更新，无残留。
+
+**接入**：首页空态（浅色白底/深色透明底）、语音通话空态。
+**诚实边界**：AI 图像生成接口持续 429（限流），"真正补全下半身"的 AI 全身图未生成；
+现有全身图是原素材（到腰部）的竖版构图，未伪造不存在的身体部分。
+`errorBuilder` 兜底保证资产缺失时不影响功能。
