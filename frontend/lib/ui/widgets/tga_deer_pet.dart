@@ -224,7 +224,8 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
             Transform.scale(
               scale: scale,
               child: Image.asset(
-                'assets/logo/tangram_deer.png',
+                // TGA 自有 3D 吉祥物（GLB 渲染头像），对齐品牌。
+                'assets/brand/tga_mascot_avatar.webp',
                 width: size,
                 height: size,
                 fit: BoxFit.contain,

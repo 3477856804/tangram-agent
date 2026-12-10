@@ -509,7 +509,7 @@ class _AboutBrandCard extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(13),
                       child: Image.asset(
-                        'assets/logo/tangram_deer.png',
+                        'assets/brand/tga_mascot_avatar.webp',
                         fit: BoxFit.contain,
                       ),
                     ),

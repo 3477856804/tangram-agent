@@ -104,11 +104,11 @@ class _TgaProfilePageState extends State<TgaProfilePage> {
                             height: 58,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => Image.asset(
-                                'assets/logo/tangram_deer_192.png',
+                                'assets/brand/tga_mascot_avatar.webp',
                                 width: 58,
                                 height: 58,
                                 fit: BoxFit.cover))
-                        : Image.asset('assets/logo/tangram_deer_192.png',
+                        : Image.asset('assets/brand/tga_mascot_avatar.webp',
                             width: 58,
                             height: 58,
                             fit: BoxFit.cover),

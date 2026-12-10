@@ -623,9 +623,9 @@ class _AgentAvatar extends StatelessWidget {
       alignment: Alignment.center,
       color: const Color(0xFFF2E4CE),
       child: Padding(
-        padding: EdgeInsets.all(size * 0.17),
+        padding: EdgeInsets.all(size * 0.06),
         child: const Image(
-          image: AssetImage('assets/logo/tangram_deer.png'),
+          image: AssetImage('assets/brand/tga_mascot_avatar.webp'),
           fit: BoxFit.contain,
         ),
       ),

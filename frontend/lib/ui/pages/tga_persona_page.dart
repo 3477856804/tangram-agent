@@ -16,7 +16,7 @@ import '../../services/task_scheduler.dart';
 /// 人格设置（2026-11-13 真实化）：
 /// - 每个人格拥有独立的名字与头像（Persona.name / Persona.avatarPath）；
 ///   头像点击经 image_picker 选图并复制到应用文档目录，仅写回当前激活人格；
-///   无头像时回退内置鹿标 assets/logo/tangram_deer.png，支持恢复默认。
+///   无头像时回退 TGA 3D 吉祥物头像 assets/brand/tga_mascot_avatar.webp，支持恢复默认。
 /// - 顶部大头像/名字区跟随当前激活人格的 avatar/name，铅笔改名写回该 Persona。
 /// - 人格列表：每行渲染各自头像与名字，多套人格真实持久化，
 ///   点选切换、长按删除/重置（最后一条只重置）。
@@ -351,9 +351,9 @@ class _PersonaAvatar extends StatelessWidget {
     );
   }
 
-  /// 默认头像：内置 TGA 鹿标资源。
+  /// 默认头像：TGA 自有 3D 吉祥物渲染头像。
   Widget _defaultLogo() => Image.asset(
-        'assets/logo/tangram_deer.png',
+        'assets/brand/tga_mascot_avatar.webp',
         width: size,
         height: size,
         fit: BoxFit.cover,
