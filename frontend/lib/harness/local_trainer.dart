@@ -27,8 +27,7 @@ class LocalTrainer {
   static const String llamaCppCommit =
       '2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737';
 
-  static String _q(String value) =>
-      "'${value.replaceAll("'", "'\\''")}'";
+  static String _q(String value) => "'${value.replaceAll("'", "'\\''")}'";
 
   /// 首次使用时在沙箱内真实编译 llama.cpp。所有路径均为固定常量，
   /// 下载地址只来自固定 commit；失败保留包管理器/编译器原始输出。
@@ -36,9 +35,11 @@ class LocalTrainer {
     const String archive =
         'https://github.com/ggml-org/llama.cpp/archive/$llamaCppCommit.tar.gz';
     final List<String> urls = <String>[
-      'https://ghproxy.net/$archive',
-      archive,
+      // 2026-12 实测 codeload 约 5.8 MiB/s；ghproxy 首字节/持续传输均不稳定。
+      // 快源优先，代理只作网络受限时的兜底，避免初始化无谓等待。
       'https://codeload.github.com/ggml-org/llama.cpp/tar.gz/$llamaCppCommit',
+      archive,
+      'https://ghproxy.net/$archive',
     ];
     final String source = '/workspace/llama-src-$llamaCppCommit';
     final String build = '$source/build-tga';
@@ -79,6 +80,7 @@ cmake -S ${_q(source)} -B ${_q(build)} -G Ninja \\
   -DCMAKE_BUILD_TYPE=Release \\
   -DBUILD_SHARED_LIBS=ON \\
   -DLLAMA_BUILD_TESTS=OFF \\
+  -DLLAMA_BUILD_EXAMPLES=ON \\
   -DLLAMA_BUILD_SERVER=OFF \\
   -DLLAMA_BUILD_APP=OFF \\
   -DLLAMA_BUILD_UI=OFF \\
@@ -156,8 +158,10 @@ echo TGA_TRAINER_READY
     return <String>[
       'export LD_LIBRARY_PATH=${_q(libraryPath)}:\${LD_LIBRARY_PATH:-};',
       _q(tokenizerBinaryPath),
-      '--model', _q(model),
-      '--file', _q(corpus),
+      '--model',
+      _q(model),
+      '--file',
+      _q(corpus),
       '--show-count',
     ].join(' ');
   }
@@ -232,8 +236,10 @@ echo TGA_TRAINER_READY
       guestCorpus = guestPath(corpus.path);
       final Directory modelsDir = store.sub('models');
       if (!modelsDir.existsSync()) modelsDir.createSync(recursive: true);
-      final String stamp =
-          DateTime.now().toUtc().millisecondsSinceEpoch.toString();
+      final String stamp = DateTime.now()
+          .toUtc()
+          .millisecondsSinceEpoch
+          .toString();
       outputHost = '${modelsDir.path}/sft-$stamp.gguf';
       outputGuest = guestPath(outputHost);
     } on Object catch (e) {
@@ -247,8 +253,7 @@ echo TGA_TRAINER_READY
       );
       installWatch.stop();
       installMs = installWatch.elapsedMilliseconds;
-      if (installed['ok'] != true ||
-          !ProotSandbox.trainerInstalledFor(store)) {
+      if (installed['ok'] != true || !ProotSandbox.trainerInstalledFor(store)) {
         return <String, dynamic>{
           ..._failure('沙箱训练器准备失败，未开始训练'),
           'install': installed,
@@ -257,7 +262,8 @@ echo TGA_TRAINER_READY
       }
     }
 
-    final int threads = int.tryParse(
+    final int threads =
+        int.tryParse(
           ProotSandbox.trainingThreads(
             Platform.environment,
             Platform.numberOfProcessors,
@@ -266,8 +272,9 @@ echo TGA_TRAINER_READY
         1;
     final int effectiveContext = contextSize.clamp(64, 2048);
     final int effectiveBatch = batchSize.clamp(1, 128);
-    if (File('${store.sub('sandbox').path}/tools/llama-tokenize')
-        .existsSync()) {
+    if (File(
+      '${store.sub('sandbox').path}/tools/llama-tokenize',
+    ).existsSync()) {
       final Map<String, dynamic>? countResult = await sandbox.run(
         tokenizerCommand(model: guestModel, corpus: guestCorpus),
         '.',
@@ -321,8 +328,8 @@ echo TGA_TRAINER_READY
       return _failure('内置沙箱不可用，请先完成 Linux 用户态安装');
     }
     final String stdout = (result['stdout'] ?? '').toString();
-    final String stderr =
-        (result['stderr'] ?? result['error'] ?? '').toString();
+    final String stderr = (result['stderr'] ?? result['error'] ?? '')
+        .toString();
     final int exitCode =
         (result['exit_code'] ?? result['exitCode'] ?? -1) as int;
     // run() 为兼容旧调用把 stderr 合并进 stdout；单独再拼 stderr 会让
@@ -344,8 +351,9 @@ echo TGA_TRAINER_READY
       }
       return <String, dynamic>{
         'ok': false,
-        'error':
-            exitCode != 0 ? '训练进程退出码 $exitCode；未切换模型' : '训练未生成完整 GGUF，已拒绝激活',
+        'error': exitCode != 0
+            ? '训练进程退出码 $exitCode；未切换模型'
+            : '训练未生成完整 GGUF，已拒绝激活',
         'stdout': _tail(stdout),
         'stderr': _tail(stderr),
         'elapsed_ms': watch.elapsedMilliseconds,
@@ -391,9 +399,9 @@ echo TGA_TRAINER_READY
   }
 
   static Map<String, dynamic> _failure(String message) => <String, dynamic>{
-        'ok': false,
-        'error': message,
-      };
+    'ok': false,
+    'error': message,
+  };
 }
 
 /// 将对话样本写成 llama.cpp 可训练的纯文本。样本只来自用户提供的真实
@@ -410,10 +418,12 @@ Future<File> writeTrainingCorpus(
   final StringBuffer buffer = StringBuffer();
   int accepted = 0;
   for (final Map<String, dynamic> sample in samples) {
-    final String prompt =
-        (sample['prompt'] ?? sample['input'] ?? '').toString().trim();
-    final String completion =
-        (sample['completion'] ?? sample['output'] ?? '').toString().trim();
+    final String prompt = (sample['prompt'] ?? sample['input'] ?? '')
+        .toString()
+        .trim();
+    final String completion = (sample['completion'] ?? sample['output'] ?? '')
+        .toString()
+        .trim();
     if (prompt.isEmpty || completion.isEmpty) continue;
     buffer.writeln('### Instruction:');
     buffer.writeln(prompt);

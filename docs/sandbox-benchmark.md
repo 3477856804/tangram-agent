@@ -1,4 +1,86 @@
-# 内置沙箱推理 / 训练实测基线（2026-12-07）
+# 内置沙箱推理 / 训练实测基线（2026-12-10 更新）
+
+## 0.0.43：依赖恢复、玻璃点击修复与可复现指标（2026-12-10）
+
+### 本轮环境与口径
+
+- 云电脑 x86_64，cgroup 限制 **2 vCPU / 4 GiB RAM**；宿主机无 Flutter/proot/模型缓存，
+  本轮重新安装 Flutter 3.50.0、proot 5.1.0、Alpine 3.20.3 与编译工具链。
+- 沙箱：proot + Alpine rootfs，清华 TUNA apk 源；llama.cpp 固定
+  `2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737`，GCC 13.2.1，单任务编译。
+- 模型：`stories260K.gguf`（1,185,376 B，SHA-256
+  `270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d`）与
+  `stories15M-q8_0.gguf`（26,671,328 B，SHA-256
+  `2eda49203f2f044f3dddf29a7dd7cc861ef5a0340f518a19613d73ba6d9c06b6`）。
+- 推理统一：prompt `Once upon a time`（5 tokens），生成 64 tokens，2 线程，
+  context 512、batch/ubatch 128，seed 42，temperature 0，关闭 warmup 与 prompt 回显。
+  **TTFT 从启动 proot 子进程到 pty 首个非空输出**，包含进程启动、模型映射和
+  prompt 处理，不是纯 decode 首 token；RSS 由 `/usr/bin/time -v` 计量整个进程树。
+- 以下是云电脑 x86_64 小模型结果，**不能外推为 Android/iOS 或大模型成绩**。
+
+### 沙箱优化与下载实测
+
+- 修复安装器源顺序：`codeload.github.com` 优先，GitHub archive 其次，
+  `ghproxy.net` 仅兜底。本轮同一 39 MB 源码包，慢速代理约 90 s 仅传输 2.8 MB
+  后停止；codeload 约 **7 s** 完成，实测约 **5.8 MiB/s**。
+- CMake 显式加入 `-DLLAMA_BUILD_EXAMPLES=ON`。固定版 llama.cpp 的训练器位于
+  `examples/training`，旧参数只指定 `llama-finetune`，在未启用 examples 的新构建
+  目录中不能可靠生成训练目标。
+- 复用已有 `build-tga` 对象，只重新配置并编译剩余 78 个目标，耗时
+  **795.6 s**；这不是干净构建时间。apk 工具链安装（50 个包）**23.9 s**。
+- Flutter 依赖使用 `PUB_HOSTED_URL=https://pub.flutter-io.cn` 后完成；本机测试
+  运行时使用与 `llamadart 0.19.0` 匹配并校验 SHA-256 的 Linux x64 原生包。
+  该大二进制只位于本机未跟踪目录，未提交；Android 内置 ARM64 运行时不变。
+
+### 启动与推理基线（5 次中位数）
+
+proot 内执行 `/bin/true` 15 次：墙钟中位数 **3.6 ms**，p95 **4.0 ms**。
+
+| 模型 | 整进程墙钟 | TTFT | llama load | prompt 处理 | 生成速度 | 峰值 RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| stories260K | 98.9 ms | **51.8 ms** | 2.8 ms | 4,068.3 tok/s | **2,400.0 tok/s** | **15.7 MiB** |
+| stories15M Q8_0 | 547.8 ms | **227.2 ms** | 6.0 ms | 1,169.9 tok/s | **238.8 tok/s** | **48.0 MiB** |
+
+单次原始范围：260K TTFT 51.1–57.4 ms、生成 2,162.9–2,434.9 tok/s；
+15M TTFT 167.4–322.2 ms、生成 159.6–447.9 tok/s。15M 有一次 prompt 处理受
+共享 vCPU 影响降到 52.1 tok/s，故中位数比单次最好成绩更适合作为下轮对比基线。
+测试期间仍有编译/测试进程争抢 CPU；下轮应在无并行编译时复测同命令。
+
+### 真实训练与产物回载
+
+- 数据：2,712 B 英文故事文本；模型：stories260K；1 epoch，112 个数据批次，
+  context 128、batch/ubatch 16、2 线程、AdamW 学习率 `1e-5`、验证集比例 0。
+- 墙钟 **1.449 s**，user 2.48 s / system 0.13 s，峰值 RSS **20,516 KiB（20.0 MiB）**。
+- 日志末值：rolling loss `1.28758 ± 0.08295`，acc `69.98 ± 1.08%`。
+- 产物：`tangram-smoke.gguf`，1.2 MB，SHA-256
+  `b219d4364c16fe574ae33e06782cbc4dbbad8e9c999cb487ae24fb70460d92ce`。
+- 已用 `llama-completion` 重新加载该产物并成功生成 48 tokens，不是只写日志或
+  保存占位文件。该上游训练器保存的是**完整微调 GGUF**，不是 LoRA adapter；
+  本轮只证明小规模训练与产物可加载，不用单次 loss 或风格变化宣称训练质量。
+
+### 本轮回归与限制
+
+- Python：基线 161 passed / 4 skipped；改后 **163 passed / 4 skipped**。
+- 0.0.41 conformance：**30/30**；玻璃性能守卫修复后 **10/10**。
+- Flutter：完整测试套件 **589 passed / 0 failed**（约 2 分 21 秒）；背景/训练器
+  **15/15**，主导航/IA/背景 **3/3**；本轮涉及的 8 个 Dart 文件
+  `flutter analyze` **0 issues**。
+- 修复前 `card_perf_guard.dart` 读取已删除的 `liquid_glass.dart` 和
+  `TgaGlassBackdrop`，无法运行；现指向 `tga_background_layer.dart` 并检查
+  开关/强度确实进入 painter。
+- 玻璃设置的“启用/强度”过去只保存状态，现实际控制氛围光晕：关闭跳过绘制，
+  三档改变 alpha，变化触发重绘。没有新增沙箱、插件内核或 Super agent 操作页。
+- 玻璃高光层此前会吞掉子组件点击，现由 `IgnorePointer` 排除；底部四个回归 Tab
+  的真实点击回调已恢复。
+- 后端 `load()` 现在强制重新探测依赖，避免沙箱内刚装好 `llama-cpp` 仍沿用首次
+  “不可用”缓存；运行时状态增加真实引擎 timing/planner 指标，未创建引擎时明确
+  返回 `available=false`。
+- 参考 PocketPal 当前 README 的 GGUF 本地推理、硬件加速、基准测试和模型下载
+  方向；其优势是成熟移动端与 GPU 后端。TGA 的差异化仍是内置沙箱就地训练和
+  训练后切换。**本轮没有在同一台手机运行 PocketPal，因此不宣称启动、TTFT、
+  速度或内存已超过对方**；下轮需补 ARM64 真机同模型 A/B。
+
+---
 
 ## 第 36 轮：训练→激活→切换闭环（0.0.42）
 

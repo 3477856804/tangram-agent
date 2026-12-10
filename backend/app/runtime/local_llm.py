@@ -274,9 +274,14 @@ class LocalLLMInference:
             return None
 
     # ---- 后端探测（惰性 import，import 阶段零副作用）----
-    def _probe_native(self) -> Optional[str]:
-        """返回第一个真实可用的推理后端名；没有则 None。"""
-        if self._backend is not None:
+    def _probe_native(self, force: bool = False) -> Optional[str]:
+        """返回第一个真实可用的推理后端名；没有则 None。
+
+        ``load()`` 必须强制重新探测：App 运行期间可能刚在沙箱里装好
+        llama-cpp-python。旧实现把首次失败缓存成 ``""``，此后即使依赖和
+        权重都已就绪，训练后重新加载仍永久报“没有推理后端”。
+        """
+        if not force and self._backend is not None:
             return self._backend or None
         import importlib.util
 
@@ -313,7 +318,7 @@ class LocalLLMInference:
                 context_size=self.config.context_size,
                 threads=self.config.threads,
             )
-        backend = self._probe_native()
+        backend = self._probe_native(force=True)
         self.config.gguf_path = path
         self.config.backend = backend or ""
         self.config.has_native = backend is not None

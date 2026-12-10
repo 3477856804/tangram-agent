@@ -27,7 +27,10 @@ class TgaBackgroundLayer extends StatelessWidget {
           child: ColoredBox(
             color: c.bgBase,
             child: CustomPaint(
-              painter: _AuraPainter(isDark: c.isDark),
+              painter: _AuraPainter(
+                isDark: c.isDark,
+                intensity: store.enabled ? store.intensity : null,
+              ),
               size: Size.infinite,
             ),
           ),
@@ -42,13 +45,19 @@ class TgaBackgroundLayer extends StatelessWidget {
 /// 只在主题切换时重绘；静态内容交给 [RepaintBoundary] 缓存到合成层，
 /// 上层 BackdropFilter 读取的是已缓存纹理，不产生逐帧开销。
 class _AuraPainter extends CustomPainter {
-  _AuraPainter({required this.isDark});
+  _AuraPainter({required this.isDark, this.intensity});
 
   final bool isDark;
 
+  /// null = 用户关闭氛围背景，只保留主题纯色；0/1/2 对应三档强度。
+  final int? intensity;
+
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
+    if (intensity == null || size.width <= 0 || size.height <= 0) return;
+    // 柔和档降低彩晕不透明度，强烈档提升；不增加模糊层或动画。
+    final int level = intensity!.clamp(0, 2).toInt();
+    final double strength = <double>[0.55, 1.0, 1.35][level];
     final double w = size.width;
     final double h = size.height;
     // 半径取屏幕短边的倍数，保证不同宽高比下光晕比例一致。
@@ -77,7 +86,9 @@ class _AuraPainter extends CustomPainter {
 
     for (int i = 0; i < palette.length; i++) {
       final Offset anchor = anchors[i];
-      final Color color = palette[i];
+      final Color color = palette[i].withValues(
+        alpha: (palette[i].a * strength).clamp(0.0, 1.0),
+      );
       final double radius = base * spreads[i];
       final Paint paint = Paint()
         ..shader =
@@ -96,5 +107,5 @@ class _AuraPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _AuraPainter oldDelegate) =>
-      oldDelegate.isDark != isDark;
+      oldDelegate.isDark != isDark || oldDelegate.intensity != intensity;
 }

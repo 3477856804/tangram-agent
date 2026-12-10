@@ -314,7 +314,14 @@ void main() {
       expect(caps['artifact'], isNotNull);
       final List<dynamic> tools = caps['tools'] as List;
       expect(tools, contains('shell'));
-      expect(tools, isNot(contains('search_all')));
+      // search_all 已接入真实 LocalSearchService，能力声明必须与实际工具一致。
+      expect(tools, contains('search_all'));
+
+      final toolResult = await backend.tools.run(
+        'search_all',
+        <String, dynamic>{'query': '会议'},
+      );
+      expect(toolResult.ok, isTrue);
 
       final reply2 = await backend.dispatch('search', <String, dynamic>{
         'action': 'query',

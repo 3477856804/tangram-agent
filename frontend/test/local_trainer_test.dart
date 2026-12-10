@@ -27,14 +27,25 @@ void main() {
     expect(command, isNot(contains('torch')));
   });
 
+  test('安装器优先使用实测快源并显式构建训练示例', () {
+    final command = LocalTrainer.buildInstallCommand();
+    final codeload = command.indexOf('https://codeload.github.com/');
+    final github = command.indexOf(
+      'https://github.com/ggml-org/llama.cpp/archive/',
+    );
+    final proxy = command.indexOf('https://ghproxy.net/');
+    expect(codeload, greaterThanOrEqualTo(0));
+    expect(codeload, lessThan(github));
+    expect(github, lessThan(proxy));
+    expect(command, contains('-DLLAMA_BUILD_EXAMPLES=ON'));
+    expect(command, contains('--target llama-finetune llama-completion'));
+  });
+
   test('训练前 token 门槛按 256 对齐上下文计算', () {
     expect(LocalTrainer.minimumTokenCount(128), 385);
     expect(LocalTrainer.minimumTokenCount(256), 385);
     expect(LocalTrainer.minimumTokenCount(512), 769);
-    expect(
-      LocalTrainer.parseTokenCount('Total number of tokens: 529'),
-      529,
-    );
+    expect(LocalTrainer.parseTokenCount('Total number of tokens: 529'), 529);
     expect(LocalTrainer.parseTokenCount('no count'), isNull);
     final command = LocalTrainer.tokenizerCommand(
       model: '/mnt/tga-data/models/a.gguf',

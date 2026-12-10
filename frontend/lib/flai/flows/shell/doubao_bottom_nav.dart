@@ -59,7 +59,6 @@ class TgaDoubaoNav extends StatelessWidget {
               for (final MuseTab tab in kMuseTabs)
                 Expanded(
                   child: _NavIcon(
-                    key: ValueKey<String>('bottom-nav-${tab.key}'),
                     tab: tab,
                     selected: selectedKey == tab.key,
                     onTap: () => onSelect(tab.key),
@@ -75,7 +74,6 @@ class TgaDoubaoNav extends StatelessWidget {
 
 class _NavIcon extends StatelessWidget {
   const _NavIcon({
-    super.key,
     required this.tab,
     required this.selected,
     required this.onTap,
@@ -95,6 +93,7 @@ class _NavIcon extends StatelessWidget {
         ? c.labelPrimary
         : c.labelPrimary.withValues(alpha: DshMuse.navUnselectedAlpha);
     return Semantics(
+      key: ValueKey<String>('bottom-nav-${tab.key}'),
       button: true,
       selected: selected,
       label: tab.label,

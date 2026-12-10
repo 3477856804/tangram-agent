@@ -146,6 +146,28 @@ def test_runtime_deterministic_real_and_no_model_honest(tmp_path):
         assert "hello-from-real-shell" in out
     with pytest.raises(RuntimeNotConfigured):
         svc.chat("请谈谈量子力学的哲学含义")  # 未配置模型：明确报错，不伪造
+    status = svc.status()
+    assert status["local_inference"] == {"available": False, "loaded": False}
+
+
+def test_runtime_status_exposes_real_engine_timing(tmp_path):
+    from backend.app.runtime.agent_service import RuntimeService
+
+    svc = RuntimeService(data_dir=tmp_path)
+
+    class _Engine:
+        def timing(self):
+            return {"loaded": True, "ttft_ms": 12.5,
+                    "tokens_per_second": 88.0}
+
+        def metrics(self):
+            return {"generations": 1}
+
+    svc._llm = _Engine()
+    metrics = svc.status()["local_inference"]
+    assert metrics["ttft_ms"] == 12.5
+    assert metrics["tokens_per_second"] == 88.0
+    assert metrics["planner"] == {"generations": 1}
 
 
 def test_backend_json_protocol(tmp_path):

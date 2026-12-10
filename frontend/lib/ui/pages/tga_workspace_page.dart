@@ -144,7 +144,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     required String subtitle,
     required bool selected,
     required bool enabled,
-    required VoidCallback onTap,
+    VoidCallback? onTap,
   }) {
     return ListTile(
       leading: Icon(icon, color: selected ? Tga.primary : Tga.textSub),
@@ -155,6 +155,8 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
           : (enabled ? const Icon(Icons.chevron_right_rounded) : null),
       enabled: enabled && !_modeBusy,
       onTap: enabled && !_modeBusy ? onTap : null,
+      selected: selected,
+      selectedTileColor: Tga.primary.withValues(alpha: 0.055),
     );
   }
 
@@ -208,7 +210,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
                       '授权选定目录后，AI 可真实读写',
                   selected: true,
                   enabled: false,
-                  onTap: () {},
                 ),
               if (sshCurrent)
                 Padding(

@@ -46,6 +46,7 @@ Future<void> _pumpSidebar(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   List<ConversationItem> recents = const <ConversationItem>[],
+  List<NavItem>? navItems,
 }) async {
   _useViewport(tester, size);
   await tester.pumpWidget(
@@ -58,7 +59,7 @@ Future<void> _pumpSidebar(
           body: FlaiSidebarDrawer(
             config: SidebarConfig(
               appName: 'TGA',
-              navItems: buildWorkspaceNavItems(),
+              navItems: navItems ?? buildPrimaryNavItems(),
               enableSearch: true,
             ),
             recents: recents,
@@ -98,7 +99,8 @@ Message _assistantMessage() {
   return Message(
     id: 'assistant-polish',
     role: MessageRole.assistant,
-    content: '# 结论\n\n这是**加粗**结论。\n\n'
+    content:
+        '# 结论\n\n这是**加粗**结论。\n\n'
         '```dart\n'
         'final String url = "https://example.com/a/very/long/path/that/'
         'should/not/push/the/bubble/out/of/the/screen";\n'
@@ -107,9 +109,7 @@ Message _assistantMessage() {
         '- 要点二',
     timestamp: DateTime(2026, 1, 1),
     thinkingContent: '先核对用户意图，再调用真实工具。',
-    citations: const <Citation>[
-      Citation(title: '示例来源', snippet: '来源摘要'),
-    ],
+    citations: const <Citation>[Citation(title: '示例来源', snippet: '来源摘要')],
   );
 }
 
@@ -154,31 +154,48 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('侧边栏分组', () {
-    testWidgets('12+ 导航项按业务分组且全部可达', (WidgetTester tester) async {
-      await _pumpSidebar(tester);
+    testWidgets('Muse 分组保留真实入口，内置核心不设操作页', (WidgetTester tester) async {
+      final commandItems = buildCommandNavItems();
+      await _pumpSidebar(tester, navItems: commandItems);
 
-      for (final String group in <String>['报告与真实', '创作', '协作', '系统']) {
-        expect(find.text(group), findsOneWidget, reason: '缺少分组「$group」');
-      }
-      for (final String label in <String>[
-        '训练',
-        '人格',
-        '沙箱',
-        '模型库',
-        '工作区',
-        '知识库',
-        '工作流',
-        '快照',
-        '应用',
-        '建模',
-        '通信',
-        '管理',
-        '群聊',
-        '团队',
-        '图谱',
+      // 当前侧栏按 Muse IA 分为动态/点子/目标/网络/连接器/资源库；
+      // 不再使用旧的「报告与真实 / 创作 / 协作 / 系统」业务分组。
+      for (final String group in <String>[
+        '动态',
+        '点子',
+        '目标',
+        '网络',
+        '连接器',
+        '资源库',
       ]) {
-        expect(find.text(label), findsOneWidget, reason: '缺少导航项「$label」');
+        expect(find.text(group), findsWidgets, reason: '缺少分组「$group」');
       }
+
+      // 所有非核心页面仍在命令面板可达；核心能力常驻运行，但不提供操作页。
+      expect(commandItems.length, greaterThanOrEqualTo(12));
+      final keys = commandItems.map((NavItem item) => item.labelKey).toSet();
+      for (final String key in <String>[
+        'sidebar.training',
+        'sidebar.persona',
+        'sidebar.models',
+        'sidebar.workspace',
+        'sidebar.knowledge',
+        'sidebar.workflow',
+        'sidebar.snapshot',
+        'sidebar.appMarket',
+        'sidebar.model3d',
+        'sidebar.channels',
+        'sidebar.security',
+        'sidebar.groupChat',
+        'sidebar.team',
+        'sidebar.graph',
+      ]) {
+        expect(keys, contains(key), reason: '命令面板缺少入口「$key」');
+      }
+      for (final String key in kBuiltinCoreNavKeys) {
+        expect(keys, isNot(contains(key)), reason: '核心能力不应有操作页：$key');
+      }
+      expect(find.text('沙箱'), findsNothing);
       // 不再截断成「更多…」。
       expect(find.text('更多…'), findsNothing);
       _expectNoOverflow(tester, '侧边栏分组');
@@ -220,8 +237,9 @@ void main() {
 
   group('空会话快捷指令', () {
     for (final bool dark in <bool>[false, true]) {
-      testWidgets('${dark ? '深色' : '浅色'}主题渲染无 overflow 且可点击',
-          (WidgetTester tester) async {
+      testWidgets('${dark ? '深色' : '浅色'}主题渲染无 overflow 且可点击', (
+        WidgetTester tester,
+      ) async {
         String? tapped;
         await _pumpEmptyState(
           tester,
@@ -243,8 +261,9 @@ void main() {
 
   group('聊天气泡', () {
     for (final bool dark in <bool>[false, true]) {
-      testWidgets('${dark ? '深色' : '浅色'}主题长消息 / 错误重试无 overflow',
-          (WidgetTester tester) async {
+      testWidgets('${dark ? '深色' : '浅色'}主题长消息 / 错误重试无 overflow', (
+        WidgetTester tester,
+      ) async {
         await _pumpBubbles(tester, dark: dark);
 
         // 思考块与折叠提示。
@@ -261,10 +280,7 @@ void main() {
         await tester.tap(find.text('思考过程'));
         await tester.pumpAndSettle();
         expect(find.text('展开'), findsOneWidget);
-        _expectNoOverflow(
-          tester,
-          '思考块收起（${dark ? '深色' : '浅色'}）',
-        );
+        _expectNoOverflow(tester, '思考块收起（${dark ? '深色' : '浅色'}）');
       });
     }
   });

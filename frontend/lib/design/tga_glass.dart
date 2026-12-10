@@ -185,9 +185,13 @@ class TgaLiquidGlass extends StatelessWidget {
                 ),
                 if (!DshMotion.reduced(context))
                   Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: TgaGlass.specularGradient(isDark: c.isDark),
+                    // 纯视觉高光不得盖住 child 的 InkWell，否则顶层面板
+                    // （尤其底栏）所有点击都会被透明装饰层吞掉。
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: TgaGlass.specularGradient(isDark: c.isDark),
+                        ),
                       ),
                     ),
                   ),

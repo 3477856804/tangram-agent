@@ -176,7 +176,7 @@ def test_model_switch_releases_old_weights_and_loads_new_path(tmp_path, monkeypa
     _install_fake_backend(monkeypatch, _FakeLlama)
     _FakeLlama.instances.clear()
     llm = LocalLLMInference(str(first)).load(str(first))
-    monkeypatch.setattr(llm, "_probe_native", lambda: "llama_cpp")
+    monkeypatch.setattr(llm, "_probe_native", lambda force=False: "llama_cpp")
 
     assert llm.generate("hi") == "完整回复"
     old = _FakeLlama.instances[-1]
@@ -304,3 +304,29 @@ def test_warmup_failure_is_reported_not_raised(tmp_path, monkeypatch):
     result = llm.warmup()
     assert result["ok"] is False
     assert "model exploded" in result["error"]
+
+
+def test_load_redetects_backend_installed_after_first_failure(
+    tmp_path, monkeypatch
+):
+    """沙箱内补装依赖后，不重建服务也必须能恢复真实推理。"""
+    weight = tmp_path / "model.gguf"
+    weight.write_bytes(b"x" * (1024 * 1024 + 1))
+    llm = LocalLLMInference(str(weight))
+    monkeypatch.setattr(llm, "_probe_native", lambda force=False: None)
+    llm.load()
+    assert llm.config.mock is True
+
+    calls: list[bool] = []
+
+    def installed_probe(force: bool = False) -> str:
+        calls.append(force)
+        return "llama_cpp"
+
+    monkeypatch.setattr(llm, "_probe_native", installed_probe)
+    llm.load()
+    assert calls == [True]
+    assert llm.config.backend == "llama_cpp"
+    assert llm.config.has_native is True
+    assert llm.config.mock is False
+    assert llm._load_error == ""

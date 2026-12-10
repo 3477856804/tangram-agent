@@ -477,6 +477,13 @@ class RuntimeService:
             "local_model": self.local_model,
             "cloud_configured": self._cloud_config() is not None,
             "model_backend": self._probe_backend(),
+            # 已加载引擎的真实加载/TTFT/生成/RSS 指标；尚未创建时明确为
+            # available=False，不能用 0 或估算值冒充一次基准测试。
+            "local_inference": (
+                {**self._llm.timing(), "planner": self._llm.metrics()}
+                if self._llm is not None
+                else {"available": False, "loaded": False}
+            ),
             "llm_warmup": self._warmup,
             "memory": self.memory.stats(),
             "memory_layers": (self.memory_layers.stats()
