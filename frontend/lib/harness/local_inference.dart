@@ -302,6 +302,10 @@ class LocalInference {
           if (identical(_engine, engine)) {
             _engine = null;
             _loadedPath = null;
+            // 本次加载在投影器挂载前已写入加载读数：失败时一并清零，
+            // 否则 metrics 会把一次失败加载当作最近一次加载指标上报。
+            _lastLoadMs = null;
+            _lastLoadProfile = null;
           }
           lastFailure = e;
           return false;

@@ -3310,3 +3310,76 @@ memory_save 4632–4663）。
   `TgaKernelPage` / `TgaSuperAgentPage` 已被 cosmo 删除（见 §38.1），本轮不恢复。
 - 本轮未推送、未建分支/PR、未调 Gitee API 写操作、未碰任何密钥/令牌、未发真实消息、
   未扫码；全程无 429。
+
+## 40. Round44：本地推理加载失败分支补状态清零（A-1）+ cosmo 1 提交审查
+
+### 40.1 cosmo 本轮 1 提交审查结论（只读核查，未改 cosmo 的代码与文档）
+
+- HEAD `e7095a73`（cosmo，2026-12-10 20:31「feat(ui): Muse Tab内容页按Tab分化(仅Library网格)+图标克制单色+空态实测文案, 背景收敛近纯色, 文档纠错」），父提交 `7f1ca7bd`（round43 合并提交）。自上一轮终点起恰 1 个新提交，改 5 文件、0 增 0 删、+175/−101，净 +74 行；树规模不变（874 条目 / 739 blobs）；VERSION 仍 0.0.44。
+- **Tab 内容页按 Tab 分化属实**：`muse_tab_page.dart:47` 新增 `grid = tab.group == MuseTabGroup.library`；仅 Library 走 2 列 `SliverGrid`（`childAspectRatio: 1.28` 不变），其余 5 组走新增单列 `_FeatureRow`（`:239–293`，玻璃卡片 + 图标砖 + 标题 + chevron）。无功能入口增减，点击仍走原 `_openNavItem`（`onOpen` 回调未变）；无新增路由，GoRoute 仍 4 个；D-3 接线（`home_screen` `:414`/`:420`）不受影响。
+- **图标克制单色属实**：旧 `_FeatureCard` 的六色 `_tints`（`hashCode % 6`）整段删除；新增 `_iconTile`（注释 `:163–164`、函数体 `:165–177`）全站共用同一配色：淡底 `c.brandDimmed` + 图标 `c.brandPrimary`。符号已核对存在：`dsh_tokens.dart:35–36, 88–89`；浅色 `#0064D4` / `#E6F2FF`、深色 `#007FFD` / `#0B2A52`。精确性注记见 N-3（深色强调色是 `#007FFD`，文件头注释 `:15`“唯一的 `#0064D4`”只在浅色成立；单色结论本身不受影响，每主题下只有一个强调色）。
+- **空态实测文案部分属实**：`_EmptyHint`（`:294` 起，映射 `:301–313`）按 Tab 分组取词，`tga_strings.dart:220–234` 新增 7 个 `muse.empty.*` 键（三语），调用 `context.t(key, zh:)` 签名合法（key 缺失时回退 `zh`），7 个键仅被 `muse_tab_page.dart` 引用。但“实测”二字只对 2/7 成立：仓库内有出处的仅 `c0f` 暂无连接器 / `2de` 暂无点子（文件头注释 `:16` 自称来自 strings.xml 实测；`design-tokens.md` 全文 grep“暂无”为 0 处，无独立 strings.xml 空态清单）；其余 5 条中文 fallback（暂无动态 / 暂无目标 / 暂无网络 / 暂无资源 / 暂无内容）为按“暂无 + 分组名”模式推断，未逐条实测。机制正确、文案待 cosmo 确认，记入 N-2，不由本轮改动措辞（cosmo 的文案决策）。
+- **背景收敛近纯色属实**：`tga_background_layer.dart:66–89` 光晕由 3 团（蓝/青/紫）减为 2 团品牌蓝单色系，alpha 实算减半以上——深色 `0x40/0x32/0x2E`（25%/20%/18%）→ `0x24/0x18`（14%/9%），浅色 `0x38/0x2E/0x30`（22%/18%/19%）→ `0x1A/0x12`（10%/7%）；锚点 3 个（左上/右上/底部）减为 2 个对角（左上/右下），`spreads` 3 → 2；三档强度语义（`strength` 0.55/1.0/1.35）未变。画布底色 `c.bgBase` 本就是 `#FFFCFCFC / #FF050505`（`dsh_tokens.dart:148, 195`；本提交未改画布常量，收敛来自光晕减弱）。注：强烈档 `strength 1.35` 时深色首团 alpha `0x24` → 约 `0x31`（19%），仍低于旧基准 `0x40`。
+- **文档纠错 7 处行级修正全部对上**（`docs/ui-compare/README.md`，逐项对照代码与 `design-tokens.md` §10.5/§10.6/§10.7）：画布行（`#FFF5F5F5 / #FF000000` → §10.6 实测浅 `#FFFCFCFC`、深 `#FF050505`；旧值来自 theme 默认值 `design-tokens` `:29`，并非实际画布色）；入口行（`FixedTab` 5 项 → 7 项，补 CONNECTIONS / CONNECTORS；中文名同步为实测中文，与 §10.7 `:272` 及 `muse_ia.dart:124–134` 逐字一致）；形态行（5 个图标 → 7 个）；尺寸行（glyph 24、侧轨槽高 52、轨宽 56，与 §10.5 `:245–247` 及 `DshMuse.navGlyph = 24` 一致；旧“23dp 图标”“44dp 选中圆”在旧文件 grep 为 0 处，无依据）；选中态行（filled 图标 alpha 1.0 / outline alpha 0.7，强调色 `#0064D4`，与底栏代码 `:90–95` 及 `navUnselectedAlpha = 0.7` 一致）；宽度行（“约 86% 屏宽” → “`屏宽-56` clamp 到 272–340dp”，与 `sidebar_drawer.dart:267–268` 逐字一致）；底部导航行（移动端为高 64、radius 32 的玻璃胶囊，不画实心选中圆；52 是宽屏 AuraTabRail 槽高）。
+- 附带：`tga_strings.dart` 另有 2 处纯格式压行（`home.inputHint`、`sidebar.group.connectors` 由多行压为单行，文案未变）；`muse_tab_page.dart` 页头删掉自创分组描述（`_descriptions` 6 条）与“N 项功能”计数——旧描述确为自创（Muse 内容页无此类文案），删得对。
+- 其余核查：5 个改动文件的 diff 内无 TODO / FIXME / placeholder / 硬编码假数据；`_FeatureRow` 与 `_FeatureCard` 均渲染 `museGroupOf` 归类的真实入口；`doubao_bottom_nav.dart` 除头注释外代码未动（diff +2/−1 全为注释行：Tab 中文名改实测中文）；提交信息为单行标题，无 body、无测试数宣称、无“flutter analyze No issues found”宣称——无数字可核对，亦无数字失实。
+- 基线首次完全干净（见 §40.6）：VM sweep 31/31（backends 断言期望已翻转为 8，224/0 全过）、pytest 287/6、flutter analyze 0 issues、conformance 本地 53/0 与远程 30/0、round31 47/0、round32 38/0、restore 106/0、既有 Dart 测试全数持平；`card_perf_guard` 首次实跑通过（退出码 0、10 项、runtimeBlur=3，已顶格，零余量）。
+
+### 40.2 A-1：加载失败后 `_lastLoadMs` / `_lastLoadProfile` 未清零（潜伏时序隐患）
+
+- 缺陷（`frontend/lib/harness/local_inference.dart`，643 行，e7095a73 未动此文件）：`:142–143` 声明 `_lastLoadMs` / `_lastLoadProfile`；`:155–156` `metrics` 上报；`:283–284` 在 `_attachProjector` 之前写入（`_lastLoadMs = loadWatch.elapsedMilliseconds`；`_lastLoadProfile` = context_size / batch_size / threads / gpu_layers / flash_attention / kv_cache）；`:292` 挂投影器；catch 分支 `:294–308` 只清 `_engine` / `_loadedPath`。顺序错误本身真实存在：指标在挂投影器之前写入，失败分支不清指标——一次失败加载的读数会被 `metrics` 当作最近一次加载指标上报。
+- **r43 触发条件更正（本轮最重要的新事实，r43 的说法作废）**：r43 称“失败路径需投影器初始化失败才能触发”——不成立。`_attachProjector`（`:370–389`）内部 `try/catch` 包住全部逻辑（`listSync`、`loadMultimodalProjector`、`.timeout` 全在 `try` 内），投影器不兼容 / 超时一律静默退回文本推理，**永不抛错**；投影器失败到不了 `:294` 的 catch。`tryProfile` 的 try（`:259–293`）内，在 `:284` 写入之后没有任何可抛错的语句（`DeepInferPlanner` 构造器为纯字段初始化，`deep_infer.dart:132–139`；`defaultThreads()` 自带 `try/catch` 兜底，`PrefixTracker` / `SpeculativeTracker` 构造器无 throw/assert；`_attachProjector` 不抛；`return true` 不抛）。唯一现实抛错点是 `LlamaEngine.load`（`:260–278`，含 `.timeout`），发生在 `:283` 写入**之前**——该路径下字段保留的是上一次成功加载的记录（或 null），属于“最近一次成功加载”语义，不是缺陷。`load()` 有 `_loading` 守卫（`:172` 拒并发、`:185` 置位、`:334` finally 复位），无并发交错写入的可能；全仓 grep 确认两字段的写入点只有 `:283–284` 一处。
+- 结论：当前代码下，失败加载读数残留的状态**不可达**。A-1 由“轻微真实缺陷”降级为“潜伏时序隐患”：顺序错误真实，但触发路径当前不存在。修法不变——补全失败分支的状态清理，属于真实缺陷修复而非文档工作；只是验证强度降级（无可执行复现），**以后轮次不得再以“投影器初始化失败”作为复现路径**。
+- 行号更正：r43 写的 catch 分支 `:296–310` 有 2 行偏差，实际为 `:294–308`。
+- 修法（本轮实施，唯一源码改动）：`:302–305` 的 `identical(_engine, engine)` 块内加 2 行清零 + 注释（改后 `:302–309`，**+4/−0**——注释占 2 行，切片预估的 +3/−0 低估 1 行，以实测 diff 为准）：
+  ```dart
+  if (identical(_engine, engine)) {
+    _engine = null;
+    _loadedPath = null;
+    // 本次加载在投影器挂载前已写入加载读数：失败时一并清零，
+    // 否则 metrics 会把一次失败加载当作最近一次加载指标上报。
+    _lastLoadMs = null;
+    _lastLoadProfile = null;
+  }
+  ```
+  清零放在同一个 `identical` 守卫内：字段是本次加载尝试写入的，只有确认当前引擎就是本次尝试的引擎时才清——与 `_engine` / `_loadedPath` 的清理条件完全一致，不扩大清理范围，不改“最近一次成功加载”的语义。
+- **不改**：`_attachProjector` 的吞错行为（静默退回文本推理是 cosmo 的既定设计，注释写明“由调用方按 hasProjector 判断能否收图”）；外层 catch（`:328–333`，`load()` 的外层 try，同样只清 `_engine` / `_loadedPath`——它触发时本次调用未成功写过字段，清掉会把“最近一次成功加载”语义改成“最近一次加载尝试”，是语义变更，超出本缺陷范围）；`dispose()`（`:630–642`，清 `_engine` / `_loadedPath` / `_projectorPath`，不清 metrics 字段——dispose 是主动卸载，保留最后一次加载读数符合 `metrics` 注释“最近一次加载/请求的真实资源读数”）。
+- 验证：`flutter analyze` 0 issues（改动仅为 2 行赋值 + 1 条 2 行注释，无新 import、无新符号）；读码核对 `:302–309` 的 `identical` 块内含 `_lastLoadMs = null;` 与 `_lastLoadProfile = null;`，其余行未动（尤其外层 catch 与 `dispose()` 未动）；全量回归与 round44 基线数字逐项持平（见实施记录 `run_2026-12-11_0500_impl_r44.md` §4）；无任何测试引用这两个字段（`frontend/test/` 全文 grep 为 0 处；`local_inference_live_test.dart` 仅在 `:58` 打印 `inference.metrics`，不断言 `last_load_ms` / `last_load_profile`）。远程 breakage 零：改动在失败分支内加 2 行赋值，成功路径（`return true`）与 `metrics` 的 key 集合均未变；不触后端、不触路由、不触品牌资产、不新增操作页面。
+- **未写 Dart VM 断言脚本**：`local_inference.dart` 本身无 `flutter` import，但经 `store.dart` 传递 import `package:path_provider/path_provider.dart`（Flutter 插件，`store.dart:12`），且直接 import `package:llamadart`（FFI 原生库，arm64 `.so` 与 x64 宿主不匹配，`flutter test` 跑不起来的同一根因）；纯 Dart VM 无法加载此文件，未写假断言。
+- 手动验证本机做不了（见 §40.6）：真机上放一个带 mmproj 的模型目录并注入投影器加载失败，确认 `metrics` 不再含失败加载的 `last_load_ms` / `last_load_profile`——需真机 + 真实模型 + 注入手段；且因触发条件更正，该验证的前提是先让 `_attachProjector` 可抛错（或在其后加可抛错调用），否则验证本身无意义。
+
+### 40.3 D3/D4/D6/D7/D8/D9 沿用注记（cosmo 新提交未动相关文件，状态未变）
+
+- **D3**：3 个未引用品牌资产（`tga_mascot_avatar_white.webp` 7,878 字节、`tga_mascot_dark.webp` 14,080 字节、`tga_mascot_fullbody.webp` 35,398 字节，合计 57,356 字节）仍零引用（`frontend/lib` + `frontend/test` 全文 grep 文件名为 0 处）；无自然落点，不发明 UI：cosmo 未给它们指定槽位，硬接线等于替他做 UI 决策。去留由 cosmo 定（接入或删除）。
+- **D4**：`design-tokens.md` §10.13（`:371–387`）仍称 Muse 资产“已入 `assets/muse/` 备用”“资产集中在 `frontend/assets/muse/`，pubspec 已声明”（该目录不存在、pubspec 无此声明）；§10.14（`:389–409`）仍称资产“均由用户原图本地处理，非 AI 生成”且“现有全身图是原素材（到腰部）的竖版构图，未伪造不存在的身体部分”——新 fullbody 已是完整全身（双腿+皮鞋）且来源已改为 GLB 渲染，该“诚实边界”仍被证伪。cosmo 未自修；§10.14 的品牌来源表述涉及品牌决策，应由 cosmo 自修或用户定夺，本轮不静默改 cosmo 的文档。
+- **D6**：`tangram_deer_192.png`（`frontend/assets/logo/`）仍零引用（`frontend/lib` + `frontend/test` 全文 grep 为 0 处）；推送路径无可靠删文件操作（contents API 写文件有 POST/PUT，删除无已验证路径；分支守卫对删除提交的处理未验证过），且死文件仅随包发布、无运行影响。请 cosmo 在网页端删或下轮再定。
+- **D7**：`tga_persona_page.dart` 其余“鹿标”注释仍有 4 处（`:274`、`:316`、`:324`、`:346`——r43 称“3 处”实为 4 行，此处更正计数；其中 `:503` 一处已随 D-5 在 r43 修掉）。纯注释措辞，跨文件，与 A-1 同轮会超切片，留待以后轮次。
+- **D8**：`home_screen.dart:626` 仍为 `padding: EdgeInsets.all(size * 0.06)`（原 0.17）；不是缺陷：头像显示更大是 cosmo 有意的视觉调整（与新 3D 头像构图有关），无证据表明是错误。不动，请 cosmo 说明即可。
+- **D9**：`tga_calls_page.dart:612` 仍无条件使用白底 `tga_mascot_white.webp`，深色模式下不切换（与 `empty_chat_state.dart:87–88` 按主题切换不一致）。既有问题，非本轮引入；改动涉及主题切换逻辑，需确认深色通话空态的设计意图——用 `transparent` 还是未引用的 `dark`，是品牌/UI 决策，非一处兜底可比。留待以后轮次。
+
+### 40.4 N-1/N-2/N-3 新发现小项
+
+- **N-1**：`_iconTile` 头注释“圆角 14”（`muse_tab_page.dart:163`）与实际 `BorderRadius.circular(DshR.lg)`、`DshR.lg = 16`（`dsh_tokens.dart:451`）不符——半径未变（旧图标砖同样用 `DshR.lg`），纯注释笔误，请 cosmo 顺手改。
+- **N-2**：空态 5 条文案“实测”出处待 cosmo 确认（见 §40.1）：5 条中文 fallback（暂无动态 / 暂无目标 / 暂无网络 / 暂无资源 / 暂无内容）是否确为 Muse strings.xml 原文，需 cosmo 用 strings.xml 逐条确认或改写。本轮不替他改文案。
+- **N-3**（本轮实施时新发现）：① `muse_tab_page.dart` 文件头注释 `:15`“导航强调色是唯一的 `#0064D4`（§10.6）”只在浅色成立——深色品牌强调色是 `#007FFD`（`dsh_tokens.dart:211`），浅色才是 `#0064D4`（`:165`）；单色结论本身不受影响（每主题下只有一个强调色），请 cosmo 改注释措辞或补“浅色”限定。② 切片报告行号小偏差（实施时复核）：grid 判断实际在 `:47`（切片写 `:46`）；`_iconTile` 注释 `:163–164`、函数体 `:165–177`（切片写 `:163–176` 为注释+函数体起止的混写）。以本节实测行号为准。
+
+### 40.5 行号更正
+
+- §39 实际在 `:3097`（r43 记录的 `:3096` 为空行，标题在 `:3097`；文件字节未变，系 r43 计数偏差）。§40 从 `:3314` 起文末追加（切片写 `:3313`，实测 `:3313` 为空行、标题在 `:3314`，与 §39 同款 1 行偏差）。
+- A-1 catch 分支实际为 `:294–308`（r43 写 `:296–310`，有 2 行偏差）。
+- D-5 `errorBuilder` 本体在 `tga_settings_page.dart:515–519`（基线已更正；`:511` 是 `Image.asset(` 行）。
+- D7 其余“鹿标”注释实为 4 处（见 §40.3），非 r43 的 3 处。
+- A-1 改动行数实测 **+4/−0**（2 行清零 + 2 行注释），非切片预估的 +3/−0。
+
+### 40.6 诚实边界
+
+- 基线首次完全干净（2026-12-11 05:00 基线轮）：pytest 287/6、flutter analyze 0 issues、conformance 本地 53/0 与远程 30/0、VM sweep 31/31（backends 224/0，期望已翻转为 8）、round31 47/0、round32 38/0、restore 106/0、既有 Dart 测试 7/7、7/7、6/6、16/16、14/0、routine_schedule 26/26、F-15 守卫 17/0；cosmo 的 16 个 Dart 测试本机仍跑不起来（plain dart rc=254，`dart:ui` 不可用；flutter test rc=1，llamadart arm64 `.so` 与 x64 宿主不匹配，环境限制，非源码失败）。
+- 本轮全量回归与基线数字逐项持平（见实施记录 `run_2026-12-11_0500_impl_r44.md` §4）；`card_perf_guard` 本轮不需重跑（未动相关文件；基线已实跑通过，退出码 0、10 项、runtimeBlur=3，已顶格，零余量——下轮若再有新增 `BackdropFilter` 即超限）。
+- Dart 未编译、未真机运行；`flutter test` 未跑（llamadart arm64 原生库与 x64 宿主不匹配，历史环境问题）；cosmo 的 16 个 Dart 测试本机跑不起来，未重验（新增 5 个中 `model_selector_glass` 是唯一非 live 门控的真实 widget 测试，本机仍未被实际执行过）。
+- A-1 未手动验证：需真机 + 真实模型 + 注入手段，且前提是先让 `_attachProjector` 可抛错（见 §40.2）；A-1 无可执行复现（当前代码下残留状态不可达），本轮只做静态验证（analyze + 读码 + 全量回归）。
+- A-1 未写 Dart VM 断言脚本（见 §40.2：经 `path_provider` 的 Flutter 插件依赖 + llamadart FFI，纯 Dart VM 无法加载此文件，未写假断言）。
+- cosmo 的全部环境实测数（§10.6 等引用的 APK 侧数据、“空态实测文案” 5/7 条）均无法从仓库静态验证，仅标注非证伪；新品牌资产与新 Tab 分化 UI 只核了代码与文件，未在真机 UI 上看过渲染效果。
+- F-13 的 60 秒成功 TTL 仍未实测（无 AT-SPI），仅读码核对（沿用基线结论）。
+- B 档 5 工具本轮绝对不做（仍待 cosmo 改 5 处远程测试断言）；GoRoute 仍 4 个；`TgaKernelPage` / `TgaSuperAgentPage` 已被 cosmo 删除（见 §38.1），本轮不恢复。
+- 本轮未推送、未建分支/PR、未调 Gitee API 写操作、未碰任何密钥/令牌、未发真实消息、未扫码；全程无 429。
+- 补丁：2 个文件（`local_inference.dart` + CODE-AUDIT §40），零测试文件；全新 scratch 仓库 `git apply --check --index` 通过，应用后 2 文件 blob SHA 与 -impl 树逐一一致；范围核实：基线树 vs -impl 树恰 2 个补丁文件不同（构建缓存除外）。上传顺序建议：先传 CODE-AUDIT（§40），再传 `local_inference.dart`。
