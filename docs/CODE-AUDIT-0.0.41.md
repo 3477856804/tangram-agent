@@ -3093,3 +3093,220 @@ memory_save 4632–4663）。
 - F-13 的 60 秒成功 TTL 仍未实测（无 AT-SPI），仅读码核对（沿用基线结论）。
 - B 档 5 工具本轮绝对不做（仍待 cosmo 改 5 处远程测试断言）；GoRoute 仍 4 个；
   `TgaKernelPage` / `TgaSuperAgentPage` 已被 cosmo 删除（见 §38.1），本轮不恢复。
+
+## 39. Round43：设置页关于头像补 errorBuilder 兜底（D-5）+ cosmo 3 提交审查
+
+### 39.1 cosmo 本轮 3 提交审查结论（只读核查，未改 cosmo 的代码与文档）
+
+- **9576db62 增强沙箱实测并修复玻璃交互——功能通过，文档数字 1 处错误**：
+  改 21 文件（0 增 0 删），+507/−187（blob 逐行数，与 Gitee stats 一致）；版本
+  0.0.42→0.0.43。实测接线均真实：安装器源顺序 codeload 优先
+  （`local_trainer.dart:38-41`）、CMake 显式 `-DLLAMA_BUILD_EXAMPLES=ON`、
+  玻璃高光层包 `IgnorePointer` 修吞点击（`tga_glass.dart:190`）、氛围光晕接
+  玻璃开关/强度三档（`_AuraPainter` 新增 `intensity`，alpha 0.55/1.0/1.35）、
+  后端 `load()` 强制重探测（`local_llm.py:274` 调 `force=True`）、运行时 status
+  加真实引擎指标；测试改动三处均核实为真修正（`theme_contrast_test.dart`
+  的 0xFF111111→0xFF111112 因源码本身即 0xFF111112；`search_artifact_test.dart`
+  的 search_all 翻转因 `embedded_backend.dart:5044` 真实注册；`ui_polish_test.dart`
+  重写与 `muse_ia.dart`/`workspace_sections.dart` 逐项一致）。**数字失实**：
+  提交信息称"本轮涉及的 8 个 Dart 文件 flutter analyze 0 issues"，本提交实际
+  改动 Dart 文件 **12 个**（lib 6 + test 5 + tool 1），"8 个"与 6/7/11/12 均对不上。
+  "主导航/IA/背景 3/3"无法对应到任何具体测试/文件，含义不明。环境实测数
+  （约 7 s / 5.8 MiB/s、TTFT、795.6 s 编译、1.449 s 训练等）均为环境实测，
+  仓库静态无法验证，仅标注非证伪。轻微：`local_trainer.dart` 含大量 dart format
+  重排与功能改动混在同一提交，增加审阅噪声。附带发现（非本轮引入）：
+  `sidebar_drawer.dart:22` 注释写分组为"动态/灵感/目标/连接/连接器/资料库"，
+  与 `muse_ia.dart:124-134` 的实际文案"动态/点子/目标/网络/连接器/资源库"不符，
+  注释过期。
+- **ad028d2f 真流式与训练切换实测优化——功能通过，文档数字 1 处不自洽 + 轻微残留**：
+  增 5 改 14，+737/−59（blob 逐行数，与 Gitee stats 一致）；版本 0.0.43→0.0.44。
+  实测接线均真实：`LocalInference.infer()` 改消费引擎 `create()` 真实 chunk
+  （`onDelta` 逐片回调，不再等 `complete()` 后模拟输出）、精确上下文预算与聊天
+  模板预留（`fitTextToTokenBudget`/`fitTextToExactTokenBudget`，96 token 预留、
+  回复至少保留 32 token）、加载失败释放引擎并 fallback 到 512/128、
+  `sandboxThreads` 默认改 1、`deep_infer.dart` 的 `defaultThreads` 下限 2→1、
+  模型选择弹层改透明底 + `TgaLiquidGlass(radius: 26)`（仍是 `showModalBottomSheet`，
+  只是 `backgroundColor` 透明，措辞不准但接线真实）、`markActivated` 只在
+  `ok==true` 且 `model_path` 完全一致时回写；新增 4 个 opt-in live 测试默认跳过，
+  第 5 个 `model_selector_glass_test.dart` 为普通 widget 测试。
+  **数字不自洽**：提交信息称"Flutter 初始全量 589 passed / 2 failed / 2 skipped
+  （旧线程断言与当前策略不符），更新策略和断言后最终 592 passed / 4 skipped"——
+  仅见 **1 处**旧线程断言（`sandbox_mirror_test.dart:40` 的单测），已核查
+  `deep_infer_test`、`linux_vm_test`、`proot_installed_test`、`harness_test`、
+  `training_page_test`、`vector_hardware_test`、`gguf_magic_test`、
+  `startup_timeline_test`、`freehand_harness_test`、`plugin_kernel_test`、
+  `download_hash_test`、`backend_capabilities_test`、`delivery_versions_test`
+  均无线程断言，**第 2 个失败项无对应改动，无法定位**；算术亦不自洽：589/2/2 出发，
+  新增可运行测试 3 个（local_trainer +2、model_selector_glass +1）、新增跳过测试
+  4 个，2 个失败修复后应为 **594 passed / 6 skipped / 0 failed**，宣称 592/4 少
+  2 passed、少 2 skipped，任何一致的解读都得不到 592/4。"12 个 concise 流式事件
+  拼接与最终回复完全一致"亦无法从仓库复核（`local_chat_stream_live_test.dart`
+  只断言事件数 ≥2 且拼接等于文本，未断言 12）。"flutter analyze No issues found"
+  无法静态验证（新增代码引用 llamadart 0.19.0 API，需实跑 analyze 确认；本轮实测
+  analyze 0 issues，见 §39.3）。**轻微残留 A-1**：`local_inference.dart`
+  加载失败后 `_lastLoadMs`/`_lastLoadProfile` 未清零（见 §39.4）。
+- **801e37a4 3D 吉祥物品牌资产重渲染——资产与接线通过，宣称 2 处存疑 + 3 资产未引用
+  + 文档过期**：改 11 文件（0 增 0 删），+10/−9；6 个品牌图全部内容替换
+  （blob 全变），合计 143,892 → 134,864 字节（净 −9,028）。6 张新图逐个验证：
+  magic 全部正确（RIFF/WEBP），尺寸与宣称一致（avatar 512×512、fullbody
+  1024×1536、其余 1024×1024），目视确为新渲染的 3D 风格角色（黑西装、鹿耳、
+  灰色几何鹿角），新 fullbody 首次出现完整双腿与皮鞋；pubspec 为目录级声明
+  （`frontend/pubspec.yaml:65` 的 `- assets/brand/`），全部新资产均在声明覆盖内；
+  引用处路径、文件名、大小写与树中文件名逐字一致，无拼写错误。
+  **存疑 1**："从飞书下载 GLB（97MB、115 万顶点）"无法验证——仓库新旧树均无任何
+  `.glb`/`.gltf` 文件，全仓 Dart/YAML 文本中"GLB"仅出现 1 次
+  （`tga_deer_pet.dart:227` 注释）；97MB、115 万顶点两个数字在仓库内无任何可核对
+  的来源，无法证实也无法证伪。**存疑 2**："离屏渲染 5 角度"与交付物不符——6 张新图
+  目视仅 **1 个正面角度 × 2 种取景**（全身正面、头像正面）× 不同背景，无侧面、
+  背面、四分之三等角度；仓库内无任何 GLB 渲染脚本（`scripts/gen_brand_assets.py`
+  未改动，仍是旧 2D 鹿标派生脚本），**本次渲染不可复现、不可审计**。
+  **未引用资产 3 个，合计 57,356 字节**：`tga_mascot_avatar_white.webp`（7,878）、
+  `tga_mascot_dark.webp`（14,080）、`tga_mascot_fullbody.webp`（35,398）；因 pubspec
+  为目录级声明，这 3 个文件会被打进应用包。另：`frontend/assets/logo/tangram_deer_192.png`
+  在本提交后零引用（此前唯一引用是 `tga_profile_page.dart` 的旧头像，已被替换），
+  仍由 `assets/logo/` 目录声明覆盖，随包发布。**文档过期**：`docs/ui-reference/design-tokens.md`
+  §10.13（:371–387）仍称 Muse 资产"已入 `assets/muse/` 备用"（该目录不存在、pubspec
+  也无此声明）；§10.14（:389–409）仍称资产"均由用户原图本地处理，非 AI 生成"
+  且"现有全身图是原素材（到腰部）的竖版构图，未伪造不存在的身体部分"——新 fullbody
+  已是完整全身（双腿+皮鞋），且来源已改为 GLB 渲染，该"诚实边界"注释已被新图证伪，
+  须更新。`home_screen.dart:626` 顶栏头像回退图内边距由 `size * 0.17` 改为
+  `size * 0.06`（头像显示更大），无说明，视为 cosmo 有意的视觉调整，不动。
+  `tga_calls_page.dart:612` 语音通话空态无条件使用白底 `tga_mascot_white.webp`，
+  深色模式下不切换，与 `empty_chat_state.dart:87-88` 按主题切换不一致——既有问题，
+  非本提交引入，留待以后轮次。
+
+### 39.2 D-1 已由 cosmo 在 9576db62 重写解决，round42 定稿修法作废
+
+- **结论**：`frontend/tool/card_perf_guard.dart` 已由 cosmo 在 9576db62 整个背景断言段
+  重写（61 行 → 84 行，blob `23d6399e…` → `c9b91545…`）；9576db62 是三提交中唯一
+  动过它的提交，ad028d2f 与 801e37a4 均未动。**round42 定稿修法（§38.4）已作废，
+  切勿照旧行号实施**：新文件 `:34` 是 boxShadow 断言、`:44` 是
+  `final backdrop = …`、`:48` 是 `);`，按旧行号（删 :34-42＋:48＋:44 的 `LgSurface`）
+  删会直接毁掉一个已通过的脚本。旧文件逐行核对无误（:34-42 确为 `TgaGlassBackdrop`
+  断言块、:44 注释确含 `LgSurface`、:48 确为 `'lib/design/liquid_glass.dart',`），
+  但针对的是已不存在的旧文件。
+- **重写内容对照**：旧 `:34-42` 读 `lib/design/tga_glass.dart` 定位 `TgaGlassBackdrop`
+  段，断言无 ColorFiltered、有 `Image(`+`imageProvider`、有 `errorBuilder`；新
+  `:36-56` 改读 `lib/design/tga_background_layer.dart` 的 `TgaBackgroundLayer`→
+  `_AuraPainter` 段，断言无 ColorFiltered、有 RepaintBoundary+CustomPaint、有
+  `store.enabled`+`store.intensity`；另 `:57-62` 新增 `_AuraPainter` 的
+  `intensity == null`＋`shouldRepaint` 断言。旧 `:44` 注释"运行时 BackdropFilter
+  仅允许少数顶层大面板：TgaLiquidGlass/LgSurface/输入框。"→ 新 `:64` 注释为
+  "玻璃容器、输入框、抽屉。"（`LgSurface` 已无）；旧 `:48` 的 `liquid_glass.dart`
+  条目已删，files 列表 `:65-70` 改为 `tga_design.dart`、`tga_glass.dart`、
+  `composer_v2.dart`、**新增 `lib/flai/flows/sidebar/screens/sidebar_drawer.dart`**。
+  新文件全文无 `liquid_glass`、无 `LgSurface`、无 `TgaGlassBackdrop`。
+- **语义已变，不是等价替换**：cosmo 的重写删掉了旧的 `Image(`＋`imageProvider`
+  背景图断言和 `errorBuilder` 兜底断言，改为 `_AuraPainter` 的绘制跳过／重绘断言——
+  背景图兜底不再受此脚本覆盖。
+- **runtimeBlur = 3，已顶格，零余量**：逐文件复算（`stripComments` 后计
+  `BackdropFilter(`，注释行已剔除）：`tga_design.dart` 0、`tga_glass.dart` 1（:171）、
+  `composer_v2.dart` 1（:474）、`sidebar_drawer.dart` 1（:278），合计 **3 ≤ 3，通过**。
+  round42 预计的 2（tga_glass + composer_v2）是按旧 files 列表算的；cosmo 重写时把
+  `sidebar_drawer.dart` 加进列表，多出 1。**后续任何人在这 4 个文件里再加一个
+  `BackdropFilter(`，守卫立即变红。**
+- **实跑验证（本轮）**：`dart tool/card_perf_guard.dart`（CWD 须为 `frontend/`，脚本
+  只 import `dart:io`，直接跑文件；`dart run` 会触发 llamadart build hook，因 arm64
+  .so 与 x64 宿主不匹配而失败，见 §39.5），退出码 **0**，stdout 恰为
+  `✅ 性能守卫 10 项通过：TgaCard 零离屏合成 + 背景层无全屏矩阵 + 运行时模糊仅 3 处`。
+  10 个 `ok()` 全部通过。CI 引用核查：4 个 workflow（`auto-merge-branches.yml`、
+  `build-all.yml`、`build-apk.yml`、`sync-gitee.yml`）与 `scripts/build_frontend.sh`
+  均不引用此脚本；全树 874 条路径中含 `card_perf_guard` 的只有其自身——仍是潜伏
+  缺陷（现已修复），从不是 CI 阻断。
+- **§38.4 两句过时表述更正**：（1）"修后 `runtimeBlur` 计数为 2"已过时，实为 **3**；
+  （2）"末尾 print 文案'背景层无全屏矩阵'修后不再被断言覆盖"已过时——新文件 `:45-48`
+  仍断言背景层无 ColorFiltered，print 文案仍有断言覆盖。（3）§38.4 的 D-1 定稿修法
+  全文作废（见上）。另：**§38 行号更正**：§38 实际在 `:2910` 起（非 round42 记录的
+  `:2909`；:2909 为插入的空行，文件字节未变，系 round42 计数偏差）；§38.4 在
+  `:3062`，§38.5 在 `:3082`，§38 末行在 `:3095`。§37.4 末尾（:2908）
+  "TgaKernelPage / TgaSuperAgentPage 未删改"一句仍在原位，现已过时，以 §38.1 为准。
+
+### 39.3 D-5：设置页关于头像缺 errorBuilder 兜底（本轮修复）
+
+- **缺陷**：801e37a4 统一换新的 5 处头像中，其余 4 处均有 `errorBuilder` 兜底
+  （`home_screen.dart:651`、`tga_persona_page.dart:347,360`、
+  `tga_profile_page.dart:106`、`tga_deer_pet.dart:234`），唯独
+  `frontend/lib/ui/pages/tga_settings_page.dart` 的关于页头像（:511-514）没有——
+  全文件 grep `errorBuilder` 为 0 处。资产缺失/损坏时此处显示 Flutter 红叉错误占位，
+  而其余 4 处均优雅回退。同文件 `:503` 注释仍称"黑色鹿标"，所指已是 3D 吉祥物头像，
+  措辞过期（D7 的一部分，与 D-5 同文件、同缺陷簇，一并修）。
+- **修法**（pre-image 801e37a4，行号以新基线树为准，实施前逐行复核）：
+  `:503` 注释"黑色鹿标在深主题下也需浅底衬托（与赞助码白底同理）。"→
+  "3D 吉祥物头像在深主题下也需浅底衬托（与赞助码白底同理）。"；`:511-514` 的
+  `Image.asset('assets/brand/tga_mascot_avatar.webp', fit: BoxFit.contain)` 加
+  `errorBuilder: (_, __, ___) => Icon(Icons.pets_rounded, size: 62, color: Tga.primary)`，
+  注释"资源缺失时回退到矢量鹿角图标，绝不显示红叉。"。兜底款式与
+  `tga_deer_pet.dart:234` 同款（`Icons.pets_rounded` + 注释措辞一致）；尺寸 62 =
+  容器 88 − 两侧 padding 13×2，与现有布局一致；`Tga.primary` 在同一文件 `:506`
+  已使用，`Icons.*` 在同一文件多处使用，无新 import、无新符号。**不改其余 4 处头像**
+  （已有兜底，无缺陷）；不把 D7 其余 3 处"鹿标"注释
+  （`tga_persona_page.dart:274,316,324,346`）捎进本轮（跨文件，超切片）。
+- **验证**：`flutter analyze` 0 issues（见 §39.5）；读码核对：`:503` 注释已改、
+  `:511-518` 为带 `errorBuilder` 的 `Image.asset`，其余行未动；全量回归与基线逐项
+  持平（见 §39.5）。无任何测试引用 `tga_settings_page.dart`（`frontend/test/` 全文
+  grep 0 处），改动不触后端、不触路由（GoRoute 仍 4 个）、不触品牌资产文件本身。
+  未写 Dart VM 断言脚本：该文件是 Flutter widget 文件（含 `flutter/material.dart`
+  等 import），纯 Dart VM 无法加载，未写假断言。**手动验证本机做不了**：真机上临时改名
+  `tga_mascot_avatar.webp` 后打开设置页关于区，确认显示鹿角图标而非红叉——需真机环境，
+  未手动验证（见 §39.6）。
+
+### 39.4 A-1（轻微残留，下轮首选候选）：local_inference 加载失败后指标未清零
+
+- `frontend/lib/harness/local_inference.dart`：`:283-284` 在 `_attachProjector`
+  之前就已写入 `_lastLoadMs`/`_lastLoadProfile`；若投影器初始化失败走 catch 分支
+  （:296-310），引擎会被释放、`_engine`/`_loadedPath` 会清零，但
+  `_lastLoadMs`/`_lastLoadProfile` 不清除，之后 `metrics`（:155-156）会把一次
+  **失败加载**的读数当作最近一次加载指标上报。无任何测试引用这两个字段，修法不触
+  远程断言；但失败路径需投影器初始化失败才能触发，本地难以复现验证。本轮不修，
+  下轮首选候选。
+
+### 39.5 验证结果（-impl 树实测，基线见 run_2026-12-10_1900_baseline_r43.md）
+
+| 测试 | 本轮实测 | 基线 | 结论 |
+|---|---|---|---|
+| pytest 全套（树根） | 287 passed / 6 skipped | 287/6 | 持平 |
+| `flutter analyze` 全量（frontend） | 0 issues | 0 issues | 持平 |
+| conformance 本地版（53 项） | 53 passed / 0 failed | 53/0 | 持平 |
+| conformance 远程版（`tests/conformance_0_0_41.mjs`） | 30 passed / 0 failed | 30/0 | 持平 |
+| round31 检查脚本（r43 版） | 47 passed / 0 failed | 47/0 | 持平 |
+| round32 检查脚本（r43 版） | 38 passed / 0 failed | 38/0 | 持平 |
+| VM 回归 sweep（31 脚本，r43 版） | 31 个 rc=0，OVERALL fail=0 | 30/31 | **恢复**：backends 断言翻转后 224/0（见下） |
+| 既有 Dart 测试 agent_manager_round11 | 7/7 | 7/7 | 持平 |
+| 既有 Dart 测试 approval_gate | 7/7 | 7/7 | 持平 |
+| 既有 Dart 测试 pages_approval | 6/6 | 6/6 | 持平 |
+| 既有 Dart 测试 skill_recorder_round11 | 16/16 | 16/16 | 持平 |
+| 既有 Dart 测试 memory_layers_round10 | 14/0 | 14/0 | 持平 |
+| restore 工具脚本（check_restore_tools_round43） | 106/0 | 106/0 | 持平 |
+| 被改文件既有测试 routine_schedule | 26/26 | 26/26 | 持平 |
+| F-15 守卫脚本 check_r43_cron_step | 17/0 | 17/0 | 持平 |
+| card_perf_guard 实跑（`dart tool/card_perf_guard.dart`） | 退出码 0，10 项通过，runtimeBlur 3 | 未实跑（静态模拟 10/10） | **D-1 已解决的实跑证据** |
+
+- **本地-only 前置（不进补丁、不上传）**：backends §6 玻璃引用者断言过期——
+  r43 版脚本 `:984` 的期望由 7 翻转为 8（逐文件 grep 核实 8 个引用者：
+  empty_chat_state、composer_v2、**model_selector_sheet:5（新增，cosmo 9576db62
+  的 tga_glass import）**、doubao_bottom_nav、muse_tab_page、sidebar_drawer、
+  home_screen、tga_deer_pet）。翻转后 backends **224/0**、kokoro 56 assertions
+  全过，VM sweep 31/31。只改本地脚本，不进补丁。
+- 补丁：2 个文件（`tga_settings_page.dart` + CODE-AUDIT §39），零测试文件；
+  全新 scratch 仓库 `git apply --check --index` 通过，应用后 2 文件 blob SHA
+  与 -impl 树逐一一致；范围核实：基线树 vs -impl 树恰 2 个补丁文件不同
+  （+ 本地-only 脚本改动在工作目录，不在树内；构建缓存除外）。
+
+### 39.6 诚实边界
+
+- Dart 未编译、未真机运行；`flutter test` 未跑（llamadart arm64 原生库与 x64 宿主
+  不匹配，历史环境问题）；cosmo 的 11 个 Dart 测试 + 新增 5 个测试本机跑不起来，
+  未重验（新增 5 个中 model_selector_glass 是唯一非 live 门控的真实 widget 测试，
+  本机仍未被实际执行过）。
+- D-5 未手动验证：真机上临时改名头像资产后打开设置页关于区，确认显示鹿角图标而非
+  红叉——需真机环境，本轮仅 analyze + 读码核对 + 全量回归。
+- D-5 未写 Dart VM 断言脚本（Flutter widget 文件无法 VM 加载，未写假断言）。
+- `card_perf_guard.dart` 须直接 `dart tool/card_perf_guard.dart` 跑；`dart run`
+  会触发 llamadart build hook（arm64 .so 与 x64 宿主不匹配）而失败，与脚本本身无关。
+- 新品牌资产只核了文件大小/blob/尺寸/magic 与目视，未在真机 UI 上看过渲染效果；
+  GLB 97MB/115 万顶点、"5 角度"、cosmo 的全部环境实测数均无法从仓库核实，仅标注非证伪。
+- F-13 的 60 秒成功 TTL 仍未实测（无 AT-SPI），仅读码核对（沿用基线结论）。
+- B 档 5 工具本轮绝对不做（仍待 cosmo 改 5 处远程测试断言）；GoRoute 仍 4 个；
+  `TgaKernelPage` / `TgaSuperAgentPage` 已被 cosmo 删除（见 §38.1），本轮不恢复。
+- 本轮未推送、未建分支/PR、未调 Gitee API 写操作、未碰任何密钥/令牌、未发真实消息、
+  未扫码；全程无 429。

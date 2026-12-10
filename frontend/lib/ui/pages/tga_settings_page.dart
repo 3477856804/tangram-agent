@@ -500,7 +500,7 @@ class _AboutBrandCard extends StatelessWidget {
                     width: 88,
                     height: 88,
                     decoration: BoxDecoration(
-                      // 黑色鹿标在深主题下也需浅底衬托（与赞助码白底同理）。
+                      // 3D 吉祥物头像在深主题下也需浅底衬托（与赞助码白底同理）。
                       color: Colors.white,
                       shape: BoxShape.circle,
                       border: Border.all(color: Tga.primary, width: 2),
@@ -511,6 +511,12 @@ class _AboutBrandCard extends StatelessWidget {
                       child: Image.asset(
                         'assets/brand/tga_mascot_avatar.webp',
                         fit: BoxFit.contain,
+                        // 资源缺失时回退到矢量鹿角图标，绝不显示红叉。
+                        errorBuilder: (_, __, ___) => Icon(
+                          Icons.pets_rounded,
+                          size: 62,
+                          color: Tga.primary,
+                        ),
                       ),
                     ),
                   ),
