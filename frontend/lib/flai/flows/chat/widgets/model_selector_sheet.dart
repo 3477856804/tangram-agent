@@ -1,6 +1,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import 'package:tangram/design/dsh_tokens.dart';
+import 'package:tangram/design/tga_glass.dart';
 import 'package:tangram/ui/pages/tga_training_page.dart';
 
 import '../../../core/theme/flai_theme.dart';
@@ -14,9 +16,8 @@ Future<ModelOption?> showModelSelector({
   return showModalBottomSheet<ModelOption>(
     context: context,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.28),
     builder: (_) => _ModelSelectorSheet(
       models: models,
       currentModelId: currentModelId,
@@ -41,7 +42,13 @@ class _ModelSelectorSheet extends StatelessWidget {
     final bool onlyBuiltin = models.every((ModelOption m) => m.group == '内置');
 
     return SafeArea(
-      child: SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(theme.spacing.sm, 0, theme.spacing.sm, theme.spacing.sm),
+        child: TgaLiquidGlass(
+          radius: 26,
+          padding: EdgeInsets.zero,
+          opacity: DshPalette.of(context).isDark ? 0.16 : 0.22,
+          child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -139,6 +146,8 @@ class _ModelSelectorSheet extends StatelessWidget {
             SizedBox(height: theme.spacing.md),
           ],
         ),
+          ),
+        ),
       ),
     );
   }
@@ -168,33 +177,52 @@ class _ModelSelectorSheet extends StatelessWidget {
         lastGroup = g;
       }
       final isSelected = model.id == currentModelId;
-      out.add(ListTile(
-        dense: true,
-        leading: model.icon != null
-            ? Icon(model.icon, size: 20, color: theme.colors.foreground)
-            : null,
-        title: Text(
-          model.name,
-          style: theme.typography.base.copyWith(
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-            color: theme.colors.foreground,
+      out.add(Padding(
+        padding: EdgeInsets.symmetric(horizontal: theme.spacing.sm, vertical: 3),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(15),
+            onTap: () => Navigator.of(context).pop(model),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              decoration: TgaGlass.surface(
+                context: context,
+                radius: 15,
+                opacity: isSelected ? 0.16 : 0.055,
+                borderColor: isSelected ? theme.colors.primary.withValues(alpha: 0.28) : null,
+              ),
+              child: ListTile(
+                dense: true,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                leading: model.icon != null
+                    ? Icon(model.icon, size: 20, color: theme.colors.foreground)
+                    : null,
+                title: Text(
+                  model.name,
+                  style: theme.typography.base.copyWith(
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                    color: theme.colors.foreground,
+                  ),
+                ),
+                subtitle: model.description != null
+                    ? Text(
+                        model.description!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.sm.copyWith(
+                          color: theme.colors.mutedForeground,
+                        ),
+                      )
+                    : null,
+                trailing: isSelected
+                    ? Icon(Icons.check_circle_rounded,
+                        size: 20, color: theme.colors.primary)
+                    : null,
+              ),
+            ),
           ),
         ),
-        subtitle: model.description != null
-            ? Text(
-                model.description!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.sm.copyWith(
-                  color: theme.colors.mutedForeground,
-                ),
-              )
-            : null,
-        trailing: isSelected
-            ? Icon(Icons.check_circle_rounded,
-                size: 20, color: theme.colors.primary)
-            : null,
-        onTap: () => Navigator.of(context).pop(model),
       ));
     }
     return out;

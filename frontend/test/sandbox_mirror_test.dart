@@ -36,10 +36,11 @@ void main() {
     expect(m.npmRegistry, isEmpty);
   });
 
-  test('沙箱推理线程数留一核且限制 1–8', () {
-    expect(ProotSandbox.sandboxThreads(<String, String>{}, 8), '7');
+  test('沙箱推理默认单线程且支持显式覆盖', () {
+    expect(ProotSandbox.sandboxThreads(<String, String>{}, 8), '1');
     expect(ProotSandbox.sandboxThreads(<String, String>{}, 1), '1');
-    expect(ProotSandbox.sandboxThreads(<String, String>{}, 64), '8');
+    expect(ProotSandbox.sandboxThreads(<String, String>{}, 2), '1');
+    expect(ProotSandbox.sandboxThreads(<String, String>{}, 64), '1');
     expect(
       ProotSandbox.sandboxThreads(<String, String>{
         'TANGRAM_SANDBOX_THREADS': ' 3 ',
@@ -50,7 +51,13 @@ void main() {
       ProotSandbox.sandboxThreads(<String, String>{
         'TANGRAM_SANDBOX_THREADS': ' ',
       }, 4),
-      '3',
+      '1',
+    );
+    expect(
+      ProotSandbox.sandboxThreads(<String, String>{
+        'TANGRAM_SANDBOX_THREADS': '1',
+      }, 2),
+      '1',
     );
   });
 

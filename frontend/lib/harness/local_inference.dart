@@ -56,6 +56,56 @@ class _RunConfig {
   final KvCacheType? kvCacheType;
 }
 
+/// 按估算 token 预算裁剪文本，避免按字符截断中文时超出上下文。
+/// [keepTail] 用于最新对话/用户输入；系统指令保留开头。
+String fitTextToTokenBudget(String text, int maxTokens, {bool keepTail = false}) {
+  if (maxTokens <= 0 || text.isEmpty) return '';
+  if (DeepInferPlanner.estimateTokens(text) <= maxTokens) return text;
+  final int contentBudget = math.max(0, maxTokens - 12);
+  int low = 0;
+  int high = text.length;
+  while (low < high) {
+    final int mid = (low + high + 1) ~/ 2;
+    final String slice = keepTail ? text.substring(text.length - mid) : text.substring(0, mid);
+    final String candidate = keepTail ? '…[较早内容已裁剪]$slice' : '$slice…[后续内容已裁剪]';
+    if (DeepInferPlanner.estimateTokens(candidate) <= contentBudget) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  if (low == 0) return '';
+  final String cut = keepTail ? text.substring(text.length - low) : text.substring(0, low);
+  return keepTail ? '…[较早内容已裁剪]$cut' : '$cut…[后续内容已裁剪]';
+}
+
+/// 使用模型自身 tokenizer 的精确裁剪。中文在部分词表中会拆成多个字节 token，
+/// 单靠字符估算可能低估数倍；[countTokens] 必须返回不含特殊 token 的数量。
+Future<String> fitTextToExactTokenBudget(
+  String text,
+  int maxTokens,
+  Future<int> Function(String text) countTokens, {
+  bool keepTail = false,
+}) async {
+  if (maxTokens <= 0 || text.isEmpty) return '';
+  if (await countTokens(text) <= maxTokens) return text;
+  int low = 0;
+  int high = text.length;
+  while (low < high) {
+    final int mid = (low + high + 1) ~/ 2;
+    final String slice = keepTail ? text.substring(text.length - mid) : text.substring(0, mid);
+    final String candidate = keepTail ? '…[较早内容已裁剪]$slice' : '$slice…[后续内容已裁剪]';
+    if (await countTokens(candidate) <= maxTokens) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  if (low == 0) return '';
+  final String cut = keepTail ? text.substring(text.length - low) : text.substring(0, low);
+  return keepTail ? '…[较早内容已裁剪]$cut' : '$cut…[后续内容已裁剪]';
+}
+
 /// 一次端侧推理的结果。
 class LocalInferenceResult {
   const LocalInferenceResult({
@@ -89,6 +139,8 @@ class LocalInference {
   String? _projectorPath;
   bool _loading = false;
   String? _lastError;
+  int? _lastLoadMs;
+  Map<String, dynamic>? _lastLoadProfile;
 
   bool get isLoaded => _engine != null && _loadedPath != null;
   String? get loadedPath => _loadedPath;
@@ -97,8 +149,14 @@ class LocalInference {
   /// 当前模型是否已挂载 mmproj 多模态投影器（视觉/音频输入）。
   bool get hasProjector => _projectorPath != null;
 
-  /// 累计推理指标（真实生成次数、token 数、平均延迟、前缀命中率）。
-  Map<String, dynamic> get metrics => planner.metrics();
+  /// 累计推理指标与最近一次加载/请求的真实资源读数。
+  Map<String, dynamic> get metrics => <String, dynamic>{
+    ...planner.metrics(),
+    if (_lastLoadMs != null) 'last_load_ms': _lastLoadMs,
+    if (_lastLoadProfile != null) 'last_load_profile': _lastLoadProfile,
+    'process_max_rss_bytes': ProcessInfo.maxRss,
+    'process_current_rss_bytes': ProcessInfo.currentRss,
+  };
 
   /// 加载（或复用）真实 GGUF 权重。文件不存在 / 加载失败如实返回原因。
   ///
@@ -131,8 +189,8 @@ class LocalInference {
       // 读取「运行」页保存的参数；缺失字段沿用既有默认值。
       final _RunConfig cfg = await _readRunConfig();
       final int threads = math.min(
-        math.max(2, cfg.threads ?? planner.threads),
-        math.max(2, Platform.numberOfProcessors),
+        math.max(1, cfg.threads ?? planner.threads),
+        math.max(1, Platform.numberOfProcessors),
       );
       final int ctx = math.max(512, cfg.contextSize ?? planner.contextSize);
       if (threads != planner.threads || ctx != planner.contextSize) {
@@ -196,8 +254,10 @@ class LocalInference {
         FlashAttention fa,
         KvCacheType cache,
       ) async {
+        final Stopwatch loadWatch = Stopwatch()..start();
+        LlamaEngine? engine;
         try {
-          final LlamaEngine engine = await LlamaEngine.load(
+          engine = await LlamaEngine.load(
             source,
             params: ModelParams(
               contextSize: p.contextSize,
@@ -218,9 +278,31 @@ class LocalInference {
           ).timeout(Duration(seconds: p.timeout));
           _engine = engine;
           _loadedPath = modelPath;
+          // 兜底 profile 可能降低 ctx/线程；生成预算必须以实际加载值为准。
+          planner = DeepInferPlanner(contextSize: p.contextSize, threads: p.threads);
+          _lastLoadMs = loadWatch.elapsedMilliseconds;
+          _lastLoadProfile = <String, dynamic>{
+            'context_size': p.contextSize,
+            'batch_size': p.batchSize,
+            'threads': p.threads,
+            'gpu_layers': p.gpuLayers,
+            'flash_attention': fa.name,
+            'kv_cache': cache.name,
+          };
           await _attachProjector(engine, modelPath);
           return true;
         } on Object catch (e) {
+          if (engine != null) {
+            try {
+              await engine.dispose();
+            } on Object {
+              // 加载成功但投影器初始化失败时不能遗留引擎 isolate。
+            }
+          }
+          if (identical(_engine, engine)) {
+            _engine = null;
+            _loadedPath = null;
+          }
           lastFailure = e;
           return false;
         }
@@ -349,12 +431,13 @@ class LocalInference {
         '或在训练设置里配置 OpenAI 兼容 API';
   }
 
-  /// 真实推理：把 text 作为用户消息送进模型，返回生成的完整回复。
+  /// 真实推理：逐块发出引擎增量，同时返回完整回复与真实 usage/性能数据。
   Future<LocalInferenceResult> infer(
     String text, {
     String system = PromptKit.defaultSystem,
     int maxTokens = 512,
     List<String> imagePaths = const <String>[],
+    void Function(String delta)? onDelta,
   }) async {
     final engine = _engine;
     if (engine == null) {
@@ -368,12 +451,44 @@ class LocalInference {
             '请把同仓库的 mmproj*.gguf 一起下载到模型目录后重新运行。',
       );
     }
+    // 聊天模板、特殊 token 和多轮角色标记没有全部进入字符估算。为小上下文
+    // 预留 96 token，并给回复至少 32 token；从头部保留系统核心指令，尾部
+    // 保留最新历史。超长历史优先丢弃较早内容，而不是让引擎直接拒绝请求。
+    final int responseReserve = math.min(maxTokens, math.max(32, planner.contextSize ~/ 4));
+    final int promptTokenBudget = math.max(16, planner.contextSize - responseReserve - 96);
+    Future<int> countTokens(String value) => engine.getTokenCount(value);
+    final String safeUser = await fitTextToExactTokenBudget(
+      text,
+      math.max(16, promptTokenBudget ~/ 3),
+      countTokens,
+      keepTail: true,
+    );
+    final int userTokens = await countTokens(safeUser);
+    final int systemBudget = math.max(16, promptTokenBudget - userTokens - 24);
+    String safeSystem = system;
+    const String historyMarker = '\n\n【此前对话（按时间顺序）】\n';
+    final int historyAt = system.indexOf(historyMarker);
+    if (historyAt >= 0) {
+      final String core = system.substring(0, historyAt);
+      final String history = system.substring(historyAt + historyMarker.length);
+      final String safeCore = await fitTextToExactTokenBudget(core, systemBudget ~/ 2, countTokens);
+      final int coreTokens = await countTokens(safeCore);
+      final int historyBudget = math.max(8, systemBudget - coreTokens);
+      final String safeHistory = await fitTextToExactTokenBudget(history, historyBudget, countTokens, keepTail: true);
+      safeSystem = '$safeCore$historyMarker$safeHistory';
+    } else {
+      safeSystem = await fitTextToExactTokenBudget(system, systemBudget, countTokens);
+    }
     final GenerationPlan plan = planner.plan(
-      system: system,
-      user: text,
+      system: safeSystem,
+      user: safeUser,
       maxTokens: maxTokens,
     );
     final Stopwatch sw = Stopwatch()..start();
+    Duration? firstDeltaAt;
+    int deltaCount = 0;
+    final StringBuffer replyBuffer = StringBuffer();
+    LlamaGenerationUsage? usage;
     try {
       final messages = <LlamaChatMessage>[
         LlamaChatMessage.fromText(
@@ -392,17 +507,69 @@ class LocalInference {
             ],
           ),
       ];
-      final completion = await engine.complete(
+      final stream = engine.create(
         messages,
         params: GenerationParams(maxTokens: plan.maxTokens),
       );
+      await for (final LlamaCompletionChunk chunk in stream) {
+        final LlamaGenerationUsage? chunkUsage = chunk.usage;
+        if (chunkUsage != null) usage = chunkUsage;
+        final String delta = chunk.text;
+        if (delta.isEmpty) continue;
+        firstDeltaAt ??= sw.elapsed;
+        deltaCount++;
+        replyBuffer.write(delta);
+        onDelta?.call(delta);
+      }
       sw.stop();
-      final reply = completion.text.trim();
+      final String reply = replyBuffer.toString().trim();
+      final BackendPerfContextData? perf = await engine.getPerformanceContext().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => null,
+      );
+      final int completionTokens =
+          usage?.completionTokens ?? perf?.evalTokens ?? DeepInferPlanner.estimateTokens(reply);
+      final int promptTokens = usage?.promptTokens ?? perf?.promptEvalTokens ?? plan.promptTokens;
+      final bool exactTokens = usage != null || perf != null;
+      final Duration? engineDuration = usage?.duration;
+      final Map<String, dynamic> requestMetrics = <String, dynamic>{
+        'elapsed_ms': sw.elapsedMilliseconds,
+        'first_delta_ms': firstDeltaAt?.inMicroseconds == null ? null : firstDeltaAt!.inMicroseconds / 1000,
+        'delta_chunks': deltaCount,
+        'prompt_tokens': promptTokens,
+        'completion_tokens': completionTokens,
+        'cached_prompt_tokens': usage?.cachedPromptTokens,
+        'token_source': usage != null
+            ? 'engine_usage'
+            : perf != null
+            ? 'native_perf'
+            : 'character_estimate',
+        'engine_ttft_ms': usage?.timeToFirstToken?.inMicroseconds == null
+            ? null
+            : usage!.timeToFirstToken!.inMicroseconds / 1000,
+        'engine_duration_ms': usage?.duration?.inMicroseconds == null ? null : usage!.duration!.inMicroseconds / 1000,
+        'prompt_eval_ms': perf?.promptEvalMs,
+        'prompt_eval_tokens': perf?.promptEvalTokens,
+        'eval_ms': perf?.evalMs,
+        'eval_tokens': perf?.evalTokens,
+        'decode_ms': perf?.decodeMs,
+        'generation_tokens_per_second': perf != null && perf.evalMs > 0
+            ? perf.evalTokens * 1000 / perf.evalMs
+            : (engineDuration != null && engineDuration.inMicroseconds > 0
+                  ? completionTokens * 1e6 / engineDuration.inMicroseconds
+                  : null),
+        'prompt_tokens_per_second': perf != null && perf.promptEvalMs > 0
+            ? perf.promptEvalTokens * 1000 / perf.promptEvalMs
+            : null,
+        'process_max_rss_bytes': ProcessInfo.maxRss,
+        'process_current_rss_bytes': ProcessInfo.currentRss,
+      };
       if (reply.isEmpty) {
         planner.record(
-          promptTokens: plan.promptTokens,
+          promptTokens: promptTokens,
           completionTokens: 0,
           latency: sw.elapsed,
+          requestMetrics: requestMetrics,
         );
         return LocalInferenceResult(
           ok: false,
@@ -412,9 +579,10 @@ class LocalInference {
         );
       }
       planner.record(
-        promptTokens: plan.promptTokens,
-        completionTokens: DeepInferPlanner.estimateTokens(reply),
+        promptTokens: promptTokens,
+        completionTokens: completionTokens,
         latency: sw.elapsed,
+        requestMetrics: requestMetrics,
       );
       return LocalInferenceResult(
         ok: true,
@@ -422,7 +590,8 @@ class LocalInference {
         modelPath: _loadedPath ?? '',
         metrics: <String, dynamic>{
           'plan': plan.toJson(),
-          'elapsed_ms': sw.elapsedMilliseconds,
+          ...requestMetrics,
+          'exact_tokens': exactTokens,
         },
       );
     } on Object catch (e) {
@@ -430,8 +599,15 @@ class LocalInference {
       _lastError = e.toString();
       return LocalInferenceResult(
         ok: false,
+        text: replyBuffer.toString().trim(),
         error: '端侧推理失败：$e',
         modelPath: _loadedPath ?? '',
+        metrics: <String, dynamic>{
+          'elapsed_ms': sw.elapsedMilliseconds,
+          'first_delta_ms': firstDeltaAt?.inMilliseconds,
+          'delta_chunks': deltaCount,
+          'process_max_rss_bytes': ProcessInfo.maxRss,
+        },
       );
     }
   }
@@ -442,12 +618,13 @@ class LocalInference {
     String text, {
     String system = PromptKit.defaultSystem,
     List<String> imagePaths = const <String>[],
+    void Function(String delta)? onDelta,
   }) async {
     final err = await load(modelPath);
     if (err != null) {
       return LocalInferenceResult(ok: false, error: err, modelPath: modelPath);
     }
-    return infer(text, system: system, imagePaths: imagePaths);
+    return infer(text, system: system, imagePaths: imagePaths, onDelta: onDelta);
   }
 
   Future<void> dispose() async {

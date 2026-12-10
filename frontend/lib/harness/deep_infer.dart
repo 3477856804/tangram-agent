@@ -146,11 +146,12 @@ class DeepInferPlanner {
   int _totalPromptTokens = 0;
   int _totalCompletionTokens = 0;
   int _totalLatencyMs = 0;
+  Map<String, dynamic>? _lastRequest;
 
-  /// 端侧线程数：尽量吃满大核，但留一个核给 UI/网络，上限 8。
+  /// 原生引擎线程数：尽量留一核给 UI/网络，上限 8；显式配置允许单核。
   static int defaultThreads() {
     final int cores = _cores();
-    return math.max(2, math.min(8, cores <= 2 ? cores : cores - 1));
+    return math.max(1, math.min(8, cores <= 2 ? cores : cores - 1));
   }
 
   static int _cores() {
@@ -236,11 +237,13 @@ class DeepInferPlanner {
     required Duration latency,
     int drafted = 0,
     int accepted = 0,
+    Map<String, dynamic>? requestMetrics,
   }) {
     _generations++;
     _totalPromptTokens += promptTokens;
     _totalCompletionTokens += completionTokens;
     _totalLatencyMs += latency.inMilliseconds;
+    if (requestMetrics != null) _lastRequest = Map<String, dynamic>.unmodifiable(requestMetrics);
     speculation.observe(drafted: drafted, accepted: accepted);
   }
 
@@ -254,6 +257,7 @@ class DeepInferPlanner {
         'tokens_per_second': _totalLatencyMs == 0
             ? 0.0
             : _totalCompletionTokens * 1000 / _totalLatencyMs,
+        if (_lastRequest != null) 'last_request': _lastRequest,
         'prefix': prefixes.stats,
         'speculation': speculation.stats,
         'threads': threads,

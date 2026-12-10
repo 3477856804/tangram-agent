@@ -153,13 +153,15 @@ class ProotSandbox {
     return (pipIndex: pip, npmRegistry: npm);
   }
 
-  /// 沙箱内 CPU 推理线程数：留一核给 UI，限制 1–8；宿主可覆盖。
+  /// 沙箱内 CPU 推理线程数。proot 会串行化部分系统调用，x86_64 实测
+  /// 2 线程的吞吐与方差均不如单线程，因此默认 1；多核设备可用环境变量
+  /// 显式调至 2–8 做本机基准。训练仍使用独立的 threads 参数。
   static String sandboxThreads(Map<String, String> env, int cores) {
     final String? override = env['TANGRAM_SANDBOX_THREADS'];
     if (override != null && override.trim().isNotEmpty) {
       return override.trim();
     }
-    return '${(cores - 1).clamp(1, 8).toInt()}';
+    return '1';
   }
 
   /// 小模型训练不能直接套用生成线程数：同步/优化器开销可能随线程增加。

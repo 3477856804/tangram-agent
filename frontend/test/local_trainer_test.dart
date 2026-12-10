@@ -1,7 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tangram/harness/deep_infer.dart';
+import 'package:tangram/harness/downloader.dart';
+import 'package:tangram/harness/local_inference.dart';
 import 'package:tangram/harness/local_trainer.dart';
+import 'package:tangram/harness/proot_sandbox.dart';
 import 'package:tangram/harness/store.dart';
 
 void main() {
@@ -86,5 +90,53 @@ void main() {
       writeTrainingCorpus(store, <Map<String, dynamic>>[]),
       throwsFormatException,
     );
+  });
+
+  test('上下文裁剪保留系统开头和最新对话尾部', () async {
+    final String system = fitTextToTokenBudget('核心指令。${'旧规则' * 1000}', 48);
+    final String history = fitTextToTokenBudget('${'旧消息' * 500}最新问题：请回答', 48, keepTail: true);
+    expect(system, startsWith('核心指令'));
+    expect(system, contains('已裁剪'));
+    expect(history, endsWith('最新问题：请回答'));
+    expect(DeepInferPlanner.estimateTokens(system), lessThanOrEqualTo(60));
+    expect(DeepInferPlanner.estimateTokens(history), lessThanOrEqualTo(60));
+    expect(fitTextToTokenBudget('short', 48), 'short');
+    final exact = await fitTextToExactTokenBudget(
+      '${'中文内容' * 200}最新',
+      60,
+      (value) async => value.runes.length * 3,
+      keepTail: true,
+    );
+    expect(exact, endsWith('最新'));
+    expect(exact.runes.length * 3, lessThanOrEqualTo(60));
+  });
+
+  test('激活回写只更新同一路径的成功训练报告', () async {
+    final tmp = await Directory.systemTemp.createTemp('tga_activation_test_');
+    addTearDown(() => tmp.delete(recursive: true));
+    HarnessStore.overrideForTest(tmp);
+    final store = await HarnessStore.instance();
+    final sandbox = ProotSandbox(store, DownloadManager(store));
+    final trainer = LocalTrainer(store: store, sandbox: sandbox);
+    await store.writeJson('training/last_run.json', <String, dynamic>{
+      'ok': true,
+      'model_path': '/data/models/sft-new.gguf',
+      'activated': false,
+    });
+
+    expect(
+      await trainer.markActivated(modelPath: '/data/models/sft-old.gguf', selectedId: 'old'),
+      isFalse,
+    );
+    expect((await store.readJson('training/last_run.json'))['activated'], isFalse);
+    expect(
+      await trainer.markActivated(modelPath: '/data/models/sft-new.gguf', selectedId: 'local-sft-new'),
+      isTrue,
+    );
+    final updated = await store.readJson('training/last_run.json');
+    expect(updated['activated'], isTrue);
+    expect(updated['selected_id'], 'local-sft-new');
+    expect(updated['activated_at'], isNotEmpty);
+    expect(updated['model_path'], '/data/models/sft-new.gguf');
   });
 }

@@ -391,6 +391,20 @@ echo TGA_TRAINER_READY
     return report;
   }
 
+  /// 激活成功后只回写路径完全一致的最近训练报告，避免误标其他权重。
+  Future<bool> markActivated({required String modelPath, required String selectedId}) async {
+    if (!await store.file('training/last_run.json').exists()) return false;
+    final Map<String, dynamic> report = await store.readJson('training/last_run.json');
+    if (report['ok'] != true || report['model_path'] != modelPath) return false;
+    await store.writeJson('training/last_run.json', <String, dynamic>{
+      ...report,
+      'activated': true,
+      'activated_at': DateTime.now().toUtc().toIso8601String(),
+      'selected_id': selectedId,
+    });
+    return true;
+  }
+
   static String _tail(String text) {
     final String trimmed = text.trim();
     return trimmed.length <= 12000

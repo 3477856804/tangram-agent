@@ -1,5 +1,113 @@
 # 内置沙箱推理 / 训练实测基线（2026-12-10 更新）
 
+## 0.0.44：真流式、精确上下文与训练切换闭环（2026-12-10）
+
+### 环境与本轮口径
+
+- 云电脑 x86_64，cgroup 限制 **2 vCPU / 200000/100000**，约 **3.8 GiB RAM**；
+  Flutter 3.50.0 / Dart 3.14，proot 5.1.0 + Alpine 3.20.3。
+- llama.cpp 固定 `2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737`；Dart 端使用
+  `llamadart 0.19.0`，Linux x64 原生运行时仅用于本机测试，未提交。
+- 本轮重新下载 `stories260K.gguf`：**1,185,376 B**，SHA-256
+  `270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d`。
+  Hugging Face 直连 TLS 失败后改用 `hf-mirror.com`；宿主机下载 **3.89 s**、
+  峰值 RSS **14,644 KiB**，随后在 proot 沙箱内再次下载同一文件 **3.39 s**、
+  峰值 RSS **8,456 KiB**，两份哈希一致。下载/推理主口径均以沙箱内这份为准。
+  另用 `stories15M-q8_0.gguf`（26,671,328 B）做隔离线程基准。
+- 以下均为云电脑 x86_64 的小模型数据，**不是 Android/iOS 真机或大模型成绩**；
+  Dart 进程 RSS 包含 Flutter 测试虚拟机，不能与 llama-cli 进程直接比较。
+
+### 沙箱优化：proot 内默认单线程
+
+无并行编译/测试干扰，使用同一 15M Q8_0、prompt 32 / generation 32、5 次重复：
+
+| 推理线程 | prompt 处理 | 生成速度 | 整进程墙钟 / 峰值 RSS |
+| ---: | ---: | ---: | ---: |
+| **1** | **5,317.25 ± 104.13 tok/s** | **346.33 ± 7.54 tok/s** | **0.65 s / 63,968 KiB** |
+| 2 | 884.56 ± 494.81 tok/s | 266.96 ± 141.69 tok/s | 1.47 s / 63,760 KiB |
+
+因此 `TANGRAM_SANDBOX_THREADS` 未显式设置时默认 **1**；需要本机扫描时仍可覆盖。
+训练线程继续由 `TANGRAM_SANDBOX_TRAIN_THREADS` 独立控制。早期与编译并发的
+数据不作为本轮对比基线。依赖缓存、清华 apk/PyPI 与 npmmirror 沿用 0.0.43。
+
+### 真实下载模型的沙箱推理
+
+新下载的 260K 在 proot 内通过项目同一套 `llama-completion` 动态库执行，
+prompt 5 tokens、生成 32 tokens、context 512、batch/ubatch 128、1 线程：
+
+| 模型 | load time | prompt 处理 | 31 次生成 | 整进程墙钟 / 峰值 RSS |
+| --- | ---: | ---: | ---: | ---: |
+| stories260K（沙箱内下载） | 6.60 ms | 881.68 tok/s | **1,236.34 tok/s** | **0.12 s / 16,252 KiB** |
+| 本轮 SFT 产物 | 3.68 ms | 1,571.34 tok/s | **502.79 tok/s** | **0.11 s / 15,860 KiB** |
+
+宿主机下载的同哈希副本另测得 load 3.10 ms、prompt 1,941.75 tok/s、
+生成 487.68 tok/s、整进程 0.11 s / 15,832 KiB；单次小模型计时受调度影响，
+这些数值只作本轮基线，不代表稳定的跨轮提升。
+
+### Dart 真流式与资源指标
+
+`LocalInference.infer()` 改为消费引擎 `create()` 的真实 chunk，不再等
+`complete()` 后模拟输出；`EmbeddedBackend` 收到本地 delta 立即发出
+`stream_token`，且已发真实本地分片时不再补整段 24 字打字机。
+usage 优先采用引擎值，其次 native perf，最后才明确标记为字符估算；指标包含
+首 delta、引擎 TTFT、prompt/eval 耗时、真实 token 数、速率与进程 RSS。
+
+真实 GGUF、最多 48 tokens 的 Dart 实测如下。测试期间存在其他编译负载，
+只用于验证功能和记录下次同口径基线，不与隔离的 llama-bench 比快慢：
+
+| 模型 / 配置 | 加载墙钟 | 首 delta | 引擎 TTFT | 生成速度 | Dart 进程峰值 RSS | delta 块数 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 15M Q8_0 / 2 线程 | 419 ms | 449.53 ms | 340.67 ms | 65.06 tok/s | 241,823,744 B | 7 |
+| 15M Q8_0 / 1 线程 | 305 ms | 127.87 ms | 41.65 ms | 591.17 tok/s | 276,918,272 B | 8 |
+| 已训练 SFT / 2 线程 | 366 ms | 223.27 ms | 89.28 ms | 1,563.72 tok/s | 198,041,600 B | 7 |
+| 260K / 1 线程，最终无并行编译复测 | 189 ms | 120.65 ms | 29.96 ms | 3,274.66 tok/s | 198,430,720 B | 7 |
+
+以上 `token_source` 均为 `engine_usage`。另通过真实 `chat` action 验证
+**12 个 concise 流式事件**拼接与最终回复完全一致；完整中文默认系统提示 +
+260K 曾因上下文超限失败，加入模型自身 tokenizer 的精确预算和聊天模板预留后，
+真实长系统提示对话已成功。加载失败会释放引擎，fallback 到 512/128 后 planner
+同步实际 context/threads，不再沿用过期预算。
+
+### 真实训练、激活与产物回载
+
+- 语料：`corpus-small.txt`，**30,580 B / 140 条**；基底为 260K。
+  context 256、batch/ubatch 16、1 线程、1 epoch、学习率 `1e-4`。
+- 首次冷准备：安装/编译 **911,768 ms**，训练 **20,687 ms**，最终 loss
+  **0.47306**；整个 Flutter live 测试 GNU time 墙钟 **15 min 39.64 s**、
+  user 593.69 s / system 165.46 s、峰值 **710,484 KiB**。
+- 本轮缓存工具链复跑：训练器 **20,663 ms**、安装 **0 ms**、最终 loss
+  **0.47306**，产物 `sft-1796896830071.gguf`，**1,202,400 B**，SHA-256
+  `25e6f05593a6745e242f042be5a4a0ef63e4b5d97f1064a4440c433422b1be86`。
+  外层 Flutter 测试墙钟 **26.67 s**、user 21.42 s / system 4.30 s、
+  峰值 **814,968 KiB**；这是整个测试进程树读数，不是训练器内部 RSS。
+- 另一次真实 `distill` → `train_sft` → `activate:true` 闭环：产物
+  `sft-1796896313175.gguf`，训练 **2,235 ms**、最终 loss **1.26774**，
+  `activated:true`、`selected_id=local:sft-1796896313175.gguf`。
+  注册表选中路径与 `training/last_run.json.model_path` 一致；报告只在路径
+  完全匹配且训练成功时回写激活状态，不会误标其他模型。
+- 训练器没有从日志解析到自身峰值 RSS 时保持 `peak_rss_kib=null`，
+  未虚构数值。当前上游保存的是**全参数 SFT GGUF，不是 LoRA adapter**；
+  本轮证明真实训练、落盘、激活、切换和回载，不用 260K 的输出宣称回答质量。
+
+### 液态玻璃、测试与对标
+
+- 既有聊天模型选择弹层改为透明路由 + `TgaLiquidGlass(radius: 26)`，
+  模型行使用统一玻璃表面、选中描边和动态高亮；真实选择与添加模型回调不变，
+  新增 widget 回归验证选中图标与点击返回值。没有新增插件内核、Super agent
+  或内置沙箱操作页。
+- Python 基线 **163 passed / 4 skipped**，改后复跑 **163 passed / 4 skipped**；
+  Flutter 初始全量 **589 passed / 2 failed / 2 skipped**（旧线程断言与当前
+  策略不符），更新策略和断言后最终 **592 passed / 4 skipped**，
+  `flutter analyze` **No issues found**。新增 4 个 opt-in live 测试文件，
+  默认跳过且可编译；普通测试新增精确裁剪、激活报告和玻璃选择器覆盖。
+- 参考 PocketPal 当前公开 README：其 GGUF 本地聊天、HF 下载、tokens/s 与
+  内存基准、CPU/GPU/NPU 回退是成熟方向；本轮补齐真实流式用量和请求指标。
+  TGA 的差异化仍是内置沙箱就地训练及训练后直接切换。**本轮未做同设备
+  PocketPal A/B，也没有 Android ARM64 数据，因此不宣称启动、TTFT、速度或
+  内存已优于对方**；下轮优先补真机同模型冷启动/首 token/峰值内存对照。
+
+---
+
 ## 0.0.43：依赖恢复、玻璃点击修复与可复现指标（2026-12-10）
 
 ### 本轮环境与口径

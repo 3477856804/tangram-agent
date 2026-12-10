@@ -2727,6 +2727,8 @@ class EmbeddedBackend implements QqShellRunner {
     // 每轮重置：该计数只用于判断"本轮云端是否已逐片投递"，不重置会让
     // 第二次对话的非流式路径误判为已投递而不再补分片。
     _streamedRemoteTokens = 0;
+    _streamedLocalTokens = 0;
+    Map<String, dynamic>? lastLocalMetrics;
     // 完整多轮历史（前端已序列化为 [{role, content}]），按 token 预算裁剪。
     final List<Map<String, dynamic>> history = _historyFrom(p);
 
@@ -2982,7 +2984,12 @@ class EmbeddedBackend implements QqShellRunner {
             : (localText.isEmpty ? '请描述这张图片' : localText),
         system: localSystem,
         imagePaths: _imagePathsFrom(text),
+        onDelta: (String delta) {
+          _streamedLocalTokens++;
+          _emit('stream_token', <String, dynamic>{'token': delta});
+        },
       );
+      lastLocalMetrics = local.metrics;
       if (local.ok) {
         reply = local.text;
         engine = 'llama.cpp[${local.modelPath.split('/').last}]$modeSuffix';
@@ -3035,7 +3042,7 @@ class EmbeddedBackend implements QqShellRunner {
     // 渲染各投一次、导致同一段错误在 UI 上重复显示两遍。
     final bool failedEngine =
         engine == 'local-inference-failed' || engine == 'remote-failed';
-    if (_streamedRemoteTokens < 1 && !failedEngine) {
+    if (_streamedRemoteTokens < 1 && _streamedLocalTokens < 1 && !failedEngine) {
       for (final chunk in _chunks(reply, 24)) {
         _emit('stream_token', <String, dynamic>{'token': chunk});
       }
@@ -3045,6 +3052,7 @@ class EmbeddedBackend implements QqShellRunner {
       'reply': reply,
       'text': reply,
       'engine': engine,
+      if (lastLocalMetrics != null) 'local_metrics': lastLocalMetrics,
       'recorded': true,
       'turn_id': turnId,
       'session_id': session,
@@ -3124,8 +3132,9 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// 本轮云端流式已投递的 token 片数：>0 表示无需再补整段打字机。
+  /// 本轮云端/本地已投递的真实文本片数：>0 表示无需再补整段打字机。
   int _streamedRemoteTokens = 0;
+  int _streamedLocalTokens = 0;
 
   /// 把前端传来的完整 messages 转成标准 OpenAI messages，按 token 预算
   /// （以字符数近似）保留最近轮次，末尾重复的当前 user 轮去掉。
@@ -7821,6 +7830,10 @@ class EmbeddedBackend implements QqShellRunner {
       }
       result['activated'] = true;
       result['selected_id'] = activated['selected_id'];
+      await trainer.markActivated(
+        modelPath: '${result['model_path']}',
+        selectedId: '${activated['selected_id']}',
+      );
     }
     return <String, dynamic>{...result, 'action': 'train_sft'};
   }
