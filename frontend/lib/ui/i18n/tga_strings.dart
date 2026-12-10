@@ -146,11 +146,7 @@ class TgaStrings {
       'en': 'Good evening. How can I help?',
     },
     // Muse strings.xml: "Ask Muse"/"问问 Muse" 祈使句品牌占位（0x7f120006）。
-    'home.inputHint': {
-      'cn': '问问 TGA…',
-      'tw': '問問 TGA…',
-      'en': 'Ask TGA…',
-    },
+    'home.inputHint': {'cn': '问问 TGA…', 'tw': '問問 TGA…', 'en': 'Ask TGA…'},
     'home.deepThink': {'cn': '深度思考', 'tw': '深度思考', 'en': 'Deep Think'},
     'home.smartSearch': {'cn': '智能搜索', 'tw': '智慧搜尋', 'en': 'Smart Search'},
     'home.engine': {'cn': 'TGA 引擎', 'tw': 'TGA 引擎', 'en': 'TGA Engine'},
@@ -203,11 +199,7 @@ class TgaStrings {
     'sidebar.group.ideas': {'cn': '点子', 'tw': '點子', 'en': 'Ideas'},
     'sidebar.group.goals': {'cn': '目标', 'tw': '目標', 'en': 'Goals'},
     'sidebar.group.connections': {'cn': '网络', 'tw': '網絡', 'en': 'Network'},
-    'sidebar.group.connectors': {
-      'cn': '连接器',
-      'tw': '連接器',
-      'en': 'Connectors',
-    },
+    'sidebar.group.connectors': {'cn': '连接器', 'tw': '連接器', 'en': 'Connectors'},
     'sidebar.group.library': {'cn': '资源库', 'tw': '資源庫', 'en': 'Library'},
     // Muse 侧栏真实分区（strings.xml 0x7f120996-0x7f1209b5）
     'muse.mainChat': {'cn': '主聊天', 'tw': '主聊天', 'en': 'Main chat'},
@@ -224,6 +216,22 @@ class TgaStrings {
       'tw': '移至資源庫',
       'en': 'Move to library',
     },
+    // Muse 各内容页空态（strings.xml c0f/2de 等实测语义）
+    'muse.empty.feed': {'cn': '暂无动态', 'tw': '暫無動態', 'en': 'No feed yet'},
+    'muse.empty.ideas': {'cn': '暂无点子', 'tw': '暫無點子', 'en': 'No ideas yet'},
+    'muse.empty.goals': {'cn': '暂无目标', 'tw': '暫無目標', 'en': 'No goals yet'},
+    'muse.empty.connections': {
+      'cn': '暂无网络',
+      'tw': '暫無網絡',
+      'en': 'No connections yet',
+    },
+    'muse.empty.connectors': {
+      'cn': '暂无连接器',
+      'tw': '暫無連接器',
+      'en': 'No connectors yet',
+    },
+    'muse.empty.library': {'cn': '暂无资源', 'tw': '暫無資源', 'en': 'No items yet'},
+    'muse.empty.generic': {'cn': '暂无内容', 'tw': '暫無內容', 'en': 'Nothing here'},
     'sidebar.model3d': {'cn': '建模', 'tw': '建模', 'en': '3D Studio'},
     'sidebar.channels': {'cn': '通信', 'tw': '通訊', 'en': 'Channels'},
     'sidebar.models': {'cn': '管理', 'tw': '管理', 'en': 'Models'},

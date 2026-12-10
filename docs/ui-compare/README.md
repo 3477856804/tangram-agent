@@ -11,7 +11,7 @@
 
 | 对照项 | APK 依据 | 改造结果 |
 | --- | --- | --- |
-| 画布 | theme 浅色 `#FFF5F5F5`、深色 `#FF000000` | 纯白 / 纯黑，取消径向渐变 |
+| 画布 | §10.6 实测浅 `#FFFCFCFC`、深 `#FF050505` | 近纯白 / 近纯黑，仅保留两团极低 alpha 品牌蓝给玻璃提供模糊底 |
 | 主色 | 启动图标渐变 `#0082FB → #0064E0 → #0040DC` | 品牌渐变仅用于发送键/品牌位；主色 `#0064E0` |
 | 大标题 | 字号常量 34/40，`largeTitle1` | 34/40、-0.4 字距，左对齐 |
 | 顶栏 | 左侧 Menu、`Menu+`、`AuraFixedNavBar` | 左菜单圆形按钮 + 居中头像/名字 + 右「更多」 |
@@ -24,10 +24,10 @@
 
 | 对照项 | APK 依据 | 改造结果 |
 | --- | --- | --- |
-| 入口 | `FixedTab`：CHAT / FEED / IDEAS / GOALS / LIBRARY | 对话 / 动态 / 灵感 / 目标 / 资料库，一一对应 |
-| 形态 | `AuraFixedNavBar`：固定图标、角标、宽屏 `AuraTabRail`；无独立 TabLabel 组件 | 5 个图标，无可见文字；文字仅作语义标签 |
-| 尺寸 | 常量 60/48/6；图标 24dp | 64dp 胶囊、44dp 选中圆、23dp 图标 |
-| 选中态 | 高对比实心图标（filled / outline 双套资源） | 黑色实心圆 + 反色图标（浅色），深色反之 |
+| 入口 | `FixedTab` 7 项：CHAT / FEED / IDEAS / GOALS / CONNECTIONS / CONNECTORS / LIBRARY | 聊天 / 动态 / 点子 / 目标 / 网络 / 连接器 / 资源库，一一对应（strings.xml 实测中文） |
+| 形态 | `AuraFixedNavBar`：固定图标、角标、宽屏 `AuraTabRail`；无独立 TabLabel 组件 | 7 个图标，无可见文字；文字仅作语义标签 |
+| 尺寸 | §10.5 实测 glyph 24、侧轨槽高 52、轨宽 56 | 64dp 胶囊、24dp 图标（槽高 52 为宽屏 AuraTabRail，移动端不画实心圆） |
+| 选中态 | §10.7 实测 filled / outline 双图标 + attention 角标 | filled 图标 alpha 1.0 / outline alpha 0.7，强调色 `#0064D4` |
 
 APK 的 filled/outline 双套图标已拷入参考目录，但 Meta 图标版权不进入产品代码；产品使用 Material 近似图标。
 
@@ -37,7 +37,7 @@ APK 的 filled/outline 双套图标已拷入参考目录，但 Meta 图标版权
 
 | 对照项 | APK 依据 | 改造结果 |
 | --- | --- | --- |
-| 宽度 | 抽屉 + `sidebarchevronclosed_filled_24` | 约 86% 屏宽，右侧留主界面预览 |
+| 宽度 | 抽屉 + `sidebarchevronclosed_filled_24` | `屏宽-56` clamp 到 272–340dp，右侧留主界面预览（§7.4 精简抽屉） |
 | 顶部 | `Menu+`、字标 | TGA 字标 + 收起按钮 |
 | 主操作 | `New chat` / `Start a side chat` | 黑色胶囊「新会话」 |
 | 搜索 | `Search…` / `Voice search` | 「搜索或跳转…」圆角搜索框 |
@@ -129,7 +129,7 @@ APK 的 filled/outline 双套图标已拷入参考目录，但 Meta 图标版权
 | 完整排版阶梯 | title1/2/3、body17、subheadline15、footnote13、caption12/11、citation8、link1/2 | `DshType` 全量补齐，`xxs/xs/base` 别名对齐实测行高字距 | dsh_tokens |
 | 卡片/胶囊圆角 | card=22、chip=20、pill=500、toast=20 | 新增 `DshR.aura*`（card22 等），用户气泡圆角→22 | dsh_tokens + message_bubble |
 | 按钮 minSize | small36/16、medium40/24、large48/24 | `DshMuse.btn*` 三档常量落地 | dsh_tokens |
-| 底部导航 | glyph24、槽高52、未选中 alpha0.7 | 选中圆→52、未选中图标→labelPrimary@0.7、图标→24 | doubao_bottom_nav |
+| 底部导航 | glyph24、侧轨槽高52、未选中 alpha0.7 | 图标→24、未选中图标→labelPrimary@0.7；移动端为胶囊导航，不画实心选中圆（52 是宽屏 AuraTabRail 槽高） | doubao_bottom_nav |
 | Switch 尺寸 | 64×28、thumb24 | `Transform.scale(1.23)` 纯视觉缩放到 ~64×25，**仍用原生 Switch**、点击照常冒泡（不重蹈自绘吞点击覆辙） | tga_design + 守卫同步升级 |
 | 图标尺寸阶梯 | 13 档 8…796，导航 24 | `DshMuse.icon*` 13 档常量落地 | dsh_tokens |
 | 用户气泡底色 | `#EEEFF0`/`#2D2E30` | 由浅蓝 `#D6E9FF` 改为实测中性灰，三处色板同步 | dsh_tokens + flai_colors + tangram_palette |

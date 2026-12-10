@@ -7,7 +7,8 @@ import '../../../design/tga_glass.dart';
 /// Muse 式底部导航：7 个固定图标入口，无文字标签。
 ///
 /// 顺序严格对齐 Muse `FixedTab` 枚举（DEX 实测）：
-///   对话 · 动态 · 灵感 · 目标 · 连接 · 连接器 · 资料库
+///   聊天 · 动态 · 点子 · 目标 · 网络 · 连接器 · 资源库
+/// （strings.xml 实测中文，非英文直译；见 muse_ia.dart）
 /// 选中态用 filled 图标（alpha 1.0），未选中用 outline 图标（alpha 0.7），
 /// 与 Muse `selectedIconRes/unselectedIconRes` + `1.0f/0.7f` 一致。
 /// 每个 Tab 映射到 TGA 真实入口，功能不删。
