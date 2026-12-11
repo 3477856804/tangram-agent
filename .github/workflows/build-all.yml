@@ -147,19 +147,32 @@ jobs:
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-      - name: 签名校验与发布记录
+      - name: 签名补齐与校验（v1+v2+v3 三签，兼容国产 ROM 侧载）
         run: |
           set -euo pipefail
-          APK=$(find frontend/build -name 'app-release.apk' | head -1)
+          APK=$(find frontend/build/app/outputs -name 'app-release.apk' -not -path '*intermediary*' | head -1)
+          [ -n "$APK" ] || APK=$(find frontend/build -name 'app-release.apk' -not -path '*intermediary*' | head -1)
+          [ -n "$APK" ] || { echo "未找到 APK 产物"; exit 1; }
           AH="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          # 先落盘再截断：避免 pipefail 下 head 关闭管道引发 SIGPIPE(141) 误杀构建
           # build-tools 可能有多个版本目录：glob 展开成多路径会被当成参数，取最新版
           BT=$(ls -d "$AH"/build-tools/*/ | sort -V | tail -1)
+          KS=frontend/android/keystore/tangram-release.jks
+          [ -f "$KS" ] || { echo "缺少 keystore，无法补齐 v1 签名"; exit 1; }
+          # AGP 9 里 signingConfig 的 enableV1Signing 是 no-op，build 出的包只有 v2/v3。
+          # 国产 ROM / Edge 浏览器侧载安装器解析时只认 META-INF 下的 v1(JAR) 证书，
+          # 缺 v1 就报「安装包没有签名文件」。交付前用【同一把发布密钥】显式三签重签：
+          # 证书指纹不变（OTA 覆盖安装的同签名前提保持），仅补回 v1 兼容层。
+          "$BT"apksigner sign \
+            --ks "$KS" --ks-key-alias tangram \
+            --ks-pass "env:STORE_PASSWORD" --key-pass "env:KEY_PASSWORD" \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out "$APK.signed" "$APK"
+          mv -f "$APK.signed" "$APK"
+          # 先落盘再截断：避免 pipefail 下 head 关闭管道引发 SIGPIPE(141) 误杀构建
           "$BT"apksigner verify --verbose --print-certs "$APK" > /tmp/sig.txt
           head -12 /tmp/sig.txt
-          # AGP 9 + minSdk>=24 不再产出 v1(JAR) 签名（Google 设计：API 24+ 用 v2/v3，
-          # v1 既无意义又弱）。强制校验 v1=true 会让所有 release 构建必挂，
-          # 故只强制现代方案 v2+v3，v1 有则记录、无则放行（对齐 a2775fd 成功案例）。
+          # 三签缺一不可：v1 供侧载安装器解析，v2/v3 供现代 Android 校验。
+          grep -qF "v1 scheme (JAR signing): true" /tmp/sig.txt
           grep -qF "v2 scheme (APK Signature Scheme v2): true" /tmp/sig.txt
           grep -qF "v3 scheme (APK Signature Scheme v3): true" /tmp/sig.txt
           "$BT"zipalign -c -v 4 "$APK"
@@ -167,11 +180,17 @@ jobs:
           head -1 /tmp/badge.txt
           echo "versionName=$TGA_VER versionCode=$TGA_CODE 构建时间=$(date -u +%FT%TZ)" | tee frontend/build/APK_VERSION.txt
           sha256sum "$APK" | tee -a frontend/build/APK_VERSION.txt
+          # 发布产物锁定到重签并校验通过的那一个，杜绝校验 A、发布 B 的漂移
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       - name: Collect(最终产物六文件之 Android .apk)
         run: |
           set -euo pipefail
           mkdir -p out
-          APK=$(find frontend/build/app/outputs -name 'app-release.apk' -not -path '*intermediary*' | head -1)
+          APK="${APK_PATH:-}"
+          [ -n "$APK" ] && [ -f "$APK" ] || APK=$(find frontend/build/app/outputs -name 'app-release.apk' -not -path '*intermediary*' | head -1)
           [ -n "$APK" ] || APK=$(find frontend/build -name 'app-release.apk' -not -path '*intermediary*' | head -1)
           cp -f "$APK" out/tangram-android-arm64.apk
           cp frontend/build/APK_VERSION.txt out/ || true

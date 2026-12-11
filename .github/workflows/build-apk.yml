@@ -60,17 +60,31 @@ jobs:
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-      - name: 签名校验
+      - name: 签名补齐与校验（v1+v2+v3 三签，兼容国产 ROM 侧载）
         run: |
           set -euo pipefail
           APK=tangram-agent.apk
           [ -f "$APK" ] || { echo "未找到 APK 产物"; exit 1; }
           AH="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BT=$(ls -d "$AH"/build-tools/*/ | sort -V | tail -1)
+          KS=frontend/android/keystore/tangram-release.jks
+          [ -f "$KS" ] || { echo "缺少 keystore，无法补齐 v1 签名"; exit 1; }
+          # AGP 9 的 enableV1Signing 是 no-op，build 出的包只有 v2/v3；国产 ROM /
+          # Edge 侧载安装器只认 META-INF 的 v1(JAR) 证书，缺 v1 报「没有签名文件」。
+          # 用同一把发布密钥显式三签重签，证书指纹不变，OTA 同签名前提保持。
+          "$BT"apksigner sign \
+            --ks "$KS" --ks-key-alias tangram \
+            --ks-pass "env:STORE_PASSWORD" --key-pass "env:KEY_PASSWORD" \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out "$APK.signed" "$APK"
+          mv -f "$APK.signed" "$APK"
           "$BT"apksigner verify --verbose --print-certs "$APK" | tee /tmp/sig.txt
-          # AGP 9 + minSdk>=24 不产出 v1 签名，只强制 v2+v3（对齐 build-all.yml）
+          grep -qF "v1 scheme (JAR signing): true" /tmp/sig.txt
           grep -qF "v2 scheme (APK Signature Scheme v2): true" /tmp/sig.txt
           grep -qF "v3 scheme (APK Signature Scheme v3): true" /tmp/sig.txt
           "$BT"zipalign -c -v 4 "$APK"
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with: { name: tangram-agent-apk, path: tangram-agent.apk, if-no-files-found: error }

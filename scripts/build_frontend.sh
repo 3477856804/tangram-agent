@@ -188,8 +188,9 @@ if [[ "${PLATFORM}" == "android" ]]; then
       echo "$SIG" >&2
       exit 1
     }
-    # AGP 9 + minSdk>=24 不产出 v1(JAR) 签名（Google 设计：API 24+ 用 v2/v3，
-    # v1 无意义且弱）。只强制现代方案 v2+v3，避免 release 构建必挂。
+    # 此处只校验 AGP 产出的 v2+v3；侧载安装器需要的 v1(JAR) 由 CI 交付环节
+    # (build-all.yml / build-apk.yml) 用 apksigner 显式三签重签补齐并强校验。
+    # AGP 9 的 enableV1Signing 是 no-op，本地脚本无法补 v1，不要在这里强制。
     for scheme in \
       "v2 scheme (APK Signature Scheme v2): true" \
       "v3 scheme (APK Signature Scheme v3): true"; do
