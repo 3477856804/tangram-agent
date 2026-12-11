@@ -64,6 +64,23 @@ void main() {
     stdout.writeln('TGA_LIVE_METRICS_BEGIN');
     stdout.writeln(encoder.convert(report));
     stdout.writeln('TGA_LIVE_METRICS_END');
+    if (Platform.environment['TGA_LIVE_LONG_USER'] == '1') {
+      final longResult = await inference.infer(
+        '${'这是需要被裁剪的较早对话内容。' * 1600}最后只回答 OK',
+        system: '你是简洁助手，优先遵守最后一条用户指令。',
+        maxTokens: 24,
+      );
+      expect(longResult.ok, isTrue, reason: longResult.error);
+      expect(longResult.metrics['user_trimmed'], isTrue);
+      stdout.writeln('TGA_LONG_PROMPT_METRICS_BEGIN');
+      stdout.writeln(const JsonEncoder.withIndent('  ').convert(<String, dynamic>{
+        'ok': longResult.ok,
+        'error': longResult.error,
+        'text': longResult.text,
+        ...longResult.metrics,
+      }));
+      stdout.writeln('TGA_LONG_PROMPT_METRICS_END');
+    }
     await inference.dispose();
   }, timeout: const Timeout(Duration(minutes: 10)));
 }

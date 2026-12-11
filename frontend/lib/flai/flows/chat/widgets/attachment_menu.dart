@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:tangram/design/dsh_tokens.dart';
+import 'package:tangram/design/tga_glass.dart';
+
 import '../../../core/theme/flai_theme.dart';
 import '../chat_experience_config.dart';
 import 'attachment_picker.dart';
@@ -14,10 +17,9 @@ Future<void> showAttachmentMenu({
   final theme = FlaiTheme.of(context);
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: theme.colors.background,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.28),
     builder: (_) => FlaiTheme(
       data: theme,
       child: _AttachmentMenuSheet(
@@ -107,7 +109,13 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
     final theme = FlaiTheme.of(context);
 
     return SafeArea(
-      child: SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(theme.spacing.sm, 0, theme.spacing.sm, theme.spacing.sm),
+        child: TgaLiquidGlass(
+          radius: 26,
+          padding: EdgeInsets.zero,
+          opacity: DshPalette.of(context).isDark ? 0.16 : 0.22,
+          child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,9 +152,10 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
                         child: Container(
                           width: 32,
                           height: 32,
-                          decoration: BoxDecoration(
-                            color: theme.colors.muted,
-                            shape: BoxShape.circle,
+                          decoration: TgaGlass.surface(
+                            context: context,
+                            radius: 16,
+                            opacity: 0.09,
                           ),
                           child: Icon(
                             Icons.close,
@@ -180,15 +189,20 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
                   theme.spacing.sm,
                 ),
                 child: Material(
-                  color: theme.colors.muted,
-                  borderRadius: BorderRadius.circular(12),
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(15),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(15),
                     onTap: () {
                       Navigator.of(context).pop();
                       widget.onCall!.call();
                     },
-                    child: Padding(
+                    child: Container(
+                      decoration: TgaGlass.surface(
+                        context: context,
+                        radius: 15,
+                        opacity: 0.055,
+                      ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 10,
@@ -239,6 +253,8 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
             SizedBox(height: theme.spacing.sm),
           ],
         ),
+          ),
+        ),
       ),
     );
   }
@@ -273,15 +289,19 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
               padding: EdgeInsets.only(
                 right: index < section.items.length - 1 ? theme.spacing.sm : 0,
               ),
-              child: GestureDetector(
-                onTap: () => _handleAttachTap(item),
-                child: Container(
-                  height: 88,
-                  decoration: BoxDecoration(
-                    color: theme.colors.muted,
-                    borderRadius: BorderRadius.circular(theme.radius.lg),
-                  ),
-                  child: Column(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(theme.radius.lg),
+                  onTap: () => _handleAttachTap(item),
+                  child: Container(
+                    height: 88,
+                    decoration: TgaGlass.surface(
+                      context: context,
+                      radius: theme.radius.lg,
+                      opacity: 0.055,
+                    ),
+                    child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(item.icon, size: 28, color: theme.colors.foreground),
@@ -294,6 +314,7 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
                         ),
                       ),
                     ],
+                  ),
                   ),
                 ),
               ),

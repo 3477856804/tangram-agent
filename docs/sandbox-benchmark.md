@@ -1,5 +1,96 @@
 # 内置沙箱推理 / 训练实测基线（2026-12-11 更新）
 
+## 0.0.46：可移植 CPU 后端、真实取消与精确请求裁剪（2026-12-11）
+
+### 环境与本轮排障
+
+- 云电脑 x86_64，cgroup **2 vCPU / 200000/100000**、约 **3.8 GiB RAM**；
+  proot 5.1.0 + Alpine 3.20.3，Flutter 3.50.0 / Dart 3.14。
+- 固定 llama.cpp 仍为 `2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737`。
+  本轮开始时固定仓库目录再次丢失，重新克隆后确认远端已有 0.0.45；
+  Python 基线 **165 passed / 4 skipped**，Flutter 基线 **600 passed / 5 skipped**。
+- 旧工具在加载模型时 `SIGILL`（退出 132）。根因是 `GGML_NATIVE=ON`
+  把编译机指令集写入产物。已改为 `GGML_NATIVE=OFF`、
+  `GGML_BACKEND_DL=ON`、`GGML_CPU_ALL_VARIANTS=ON`，并加入
+  `toolchainRevision=cpu-dispatch-r1`；旧的单字段 `BUILD_INFO` 不再被当作就绪。
+  CPU 后端同时复制到工具目录和 `lib/`，因为上游默认从可执行文件目录/cwd
+  搜索动态后端，而不是只查 `LD_LIBRARY_PATH`。
+
+### 沙箱优化：持久 ccache 与真实冷热构建
+
+安装脚本检测到 ccache 后设置 `CCACHE_DIR=/workspace/cache/ccache`、
+`CCACHE_BASEDIR=/workspace`、`CCACHE_COMPILERCHECK=content` 和
+`time_macros/include_file_mtime/include_file_ctime` sloppiness；没有 ccache
+时仍走原构建路径。默认编译并发保持 **1**，`TANGRAM_SANDBOX_BUILD_JOBS`
+仅用于显式覆盖。
+
+| 构建场景 | 实测耗时 / 资源 | 说明 |
+| --- | ---: | --- |
+| 首次冷编译，单任务 | **1,806.17 s 后超时**，外层 RUSAGE 峰值 556,240 KiB | 403 个目标中完成 383 个；不是编译错误 |
+| 双任务续跑 | **14.46 s 后失败** | `ccache` 子进程 signal 11；恢复单任务，未将并行作为优化成果 |
+| 单任务续跑至成功 | **1,667.64 s**；外层墙钟 1,673.96 s、峰值 606,988 KiB | 完成剩余对象、14 个 x86 CPU 后端及四个工具，`TGA_TRAINER_READY` |
+| ccache 命中恢复 1 个小对象并重链接 x64 后端 | **1.00 s**，外层峰值 12,772 KiB | 沙箱内计数 **1/1 direct hit、0 miss** |
+
+首次全 variant 成本较高，但它是一次性重建；日常 `ensureTrainer` 命中
+`BUILD_INFO` 后安装耗时为 **0 ms**。下轮应复用已验证工具链，只有修改
+编译参数或上游 commit 时才支付重建成本。外层 RUSAGE 是测试/进程树口径，
+不等于单个编译器内部峰值。
+
+### 沙箱内下载、推理与训练
+
+模型仍为 `stories260K-r46.gguf`，**1,185,376 B**，SHA-256
+`270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d`。
+以下耗时由宿主机 Python `resource/RUSAGE_CHILDREN` 包裹 proot 进程测得；
+RSS 是该次外层子进程的历史最大值。
+
+| 项目 | 结果 |
+| --- | --- |
+| proot 内 curl 下载 | **5.89 s / 13,048 KiB**，哈希一致 |
+| 可移植工具推理，prompt 5、生成 32、1 线程 | load **2.15 ms**；prompt **2,732.24 tok/s**；生成 **2,501.82 tok/s**；整进程 **0.125 s / 19,652 KiB** |
+| SFT 产物回载推理 | load **1.94 ms**；prompt **3,207.18 tok/s**；生成 **2,436.34 tok/s**；整进程 **0.104 s / 19,676 KiB** |
+| 常规 SFT：30,580 B / 140 条、ctx 256、batch 16、1 线程、1 epoch | **42,570 ms**，安装 **0 ms**，最终 loss **0.47306**；`/proc` 进程树采样峰值 **26,496 KiB**，来源 `proc_tree_sampled` |
+| 上述训练的 Flutter live 测试外层 | **49.70 s / RUSAGE 峰值 555,380 KiB**，包含 Dart 测试进程，不能当作训练器 RSS |
+| 激活闭环：24 条样本、同上下文/轮次 | 训练 **4,213 ms**、loss **1.26774**、采样峰值 **26,000 KiB**；`activated:true`，注册表选中路径与报告一致 |
+
+常规产物 `sft-1796985432943.gguf` 为 **1,202,400 B**，SHA-256
+`25e6f05593a6745e242f042be5a4a0ef63e4b5d97f1064a4440c433422b1be86`；
+激活产物 `sft-1796985600535.gguf` 的 SHA-256 为
+`fc7dbcd0c029db79096f241d644353300eb5e0d2c1172d8fef680904b9026dfc`。
+上游当前保存的仍是**全参数 SFT GGUF，不是 LoRA adapter**，不把它改称 LoRA。
+
+### 真实化修复与实测
+
+- **请求裁剪断链**：上轮计算了 `safeUser`，实际用户消息却仍发送原始
+  `text`。本轮把预处理结果统一传入 `buildLocalChatMessages`，并返回
+  `system_trimmed/user_trimmed`。真实 260K + 超长中文输入测得
+  `user_trimmed=true`、引擎 usage **742 prompt tokens / 24 completion tokens**，
+  请求成功，无 `prompt too long`；首 delta **247.97 ms**、引擎 TTFT
+  **241.50 ms**、生成 **953.52 tok/s**，Dart 进程 RSS **212,385,792 B**。
+  普通短请求首 delta **221.30 ms**、TTFT **48.10 ms**、
+  **1,446.52 tok/s**、RSS **199,294,976 B**，`token_source=engine_usage`。
+  128 ctx 下预留随上下文收缩，单元测试验证系统+用户文本不超过预算。
+- **下载取消名不副实**：`cancel()` 现在强制关闭该任务的 HTTP 客户端，
+  防止迟到的响应把 cancelled 改回 done；终态写 `finishedAt`，取消/长度
+  失败不保留可误加载的完整目标。启动时创建 `downloads/`，修复新测试工作区
+  sidecar 写入失败；已知总长度与合并文件不一致会判失败。
+- **分片完整性**：分片必须达到精确区间长度，超长分片删除重下；只有探测到
+  `Accept-Ranges: bytes` 才启用并行，`expectedBytes` 不再被误当成 Range 能力。
+  本地真实 HTTP 测试覆盖慢速取消、截断响应和 2 MiB+17 B 的 Range 合并/SHA-256。
+- **液态玻璃**：附件菜单改为透明路由 + `TgaLiquidGlass(radius:26)`，
+  分区按钮、图片/文件项和关闭键统一玻璃表面与 InkWell；拍照真实回调测试通过。
+  未新增插件、Super agent 或沙箱操作页。
+- **回归**：Python 改后 **165 passed / 4 skipped**；Flutter 最终
+  **607 passed / 6 skipped**，`flutter analyze` 无问题。新增的真实 HTTP、
+  消息构造、128 ctx、玻璃附件菜单和工具链修订测试均包含在上述计数中；
+  opt-in live 测试默认跳过，本轮分别实际运行了推理/长输入、训练、激活和
+  工具链安装入口。
+- **对标**：再次核对 PocketPal README，其重点是 GGUF/HF 下载、tokens/s 与
+  内存基准、CPU/GPU/NPU 后端及工具调用。本轮补齐了真实取消、分片校验、
+  请求级裁剪和可移植后端，但**没有同设备 PocketPal A/B，也没有 Android
+  ARM64 数据，不能据此宣称启动、TTFT、速度或内存已超越对方**。
+
+---
+
 ## 0.0.45：可恢复 apk 缓存、进程树资源计量与超时清理（2026-12-11）
 
 ### 环境与口径

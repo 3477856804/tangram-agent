@@ -43,8 +43,13 @@ void main() {
       learningRate: 0.00003,
     );
     expect(command, contains('--learning-rate 0.00003'));
-    expect(LocalTrainer.buildInstallCommand(),
-        contains('--cache-dir /workspace/cache/apk'));
+    final install = LocalTrainer.buildInstallCommand();
+    expect(install, contains('--cache-dir /workspace/cache/apk'));
+    expect(install, contains('CCACHE_DIR=/workspace/cache/ccache'));
+    expect(install, contains('if command -v ccache'));
+    expect(install, contains(r'$TGA_CCACHE_ARGS'));
+    expect(install, contains('CMAKE_C_COMPILER_LAUNCHER=ccache'));
+    expect(install, contains('CMAKE_CXX_COMPILER_LAUNCHER=ccache'));
 
     final tmp = await Directory.systemTemp.createTemp('tga_lr_test_');
     addTearDown(() => tmp.delete(recursive: true));
@@ -146,6 +151,44 @@ void main() {
     );
     expect(exact, endsWith('最新'));
     expect(exact.runes.length * 3, lessThanOrEqualTo(60));
+  });
+
+  test('预算裁剪结果直接成为实际引擎消息，超长用户输入不再原文发送', () async {
+    const system = '你是严谨助手。';
+    final originalUser = '${'无关旧上下文' * 300}最后只回答：OK';
+    final prepared = await prepareLocalPrompt(
+      system: system,
+      user: originalUser,
+      contextSize: 512,
+      maxTokens: 48,
+      countTokens: (value) async => value.runes.length * 3,
+    );
+    expect(prepared.userTrimmed, isTrue);
+    expect(prepared.user, endsWith('最后只回答：OK'));
+    expect('无关旧上下文'.allMatches(prepared.user).length, lessThan(30));
+
+    final messages = buildLocalChatMessages(
+      system: prepared.system,
+      user: prepared.user,
+    );
+    expect(messages, hasLength(2));
+    expect(messages[0].content, prepared.system);
+    expect(messages[1].content, prepared.user);
+    expect(messages[1].content, isNot(originalUser));
+  });
+
+  test('128 上下文也会收缩预留并限制系统与用户总 token', () async {
+    final prepared = await prepareLocalPrompt(
+      system: '${'系统规则' * 100}\n\n【此前对话（按时间顺序）】\n${'旧历史' * 200}',
+      user: '${'长用户输入' * 200}最新问题',
+      contextSize: 128,
+      maxTokens: 64,
+      countTokens: (value) async => value.runes.length,
+    );
+    final used = '${prepared.system}\n${prepared.user}'.runes.length;
+    expect(prepared.responseReserve, 32);
+    expect(prepared.promptTokenBudget, 64);
+    expect(used, lessThanOrEqualTo(prepared.promptTokenBudget));
   });
 
   test('激活回写只更新同一路径的成功训练报告', () async {

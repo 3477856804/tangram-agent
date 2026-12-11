@@ -106,6 +106,113 @@ Future<String> fitTextToExactTokenBudget(
   return keepTail ? '…[较早内容已裁剪]$cut' : '$cut…[后续内容已裁剪]';
 }
 
+/// 已按模型真实 tokenizer 裁剪、可直接发送给聊天模板的提示词。
+typedef PreparedLocalPrompt = ({
+  String system,
+  String user,
+  int promptTokenBudget,
+  int responseReserve,
+  bool systemTrimmed,
+  bool userTrimmed,
+});
+
+/// 为聊天模板、特殊 token 和回复预留上下文。返回的 system/user 是唯一
+/// 允许进入后续消息构造的文本，避免预算计算与实际请求使用两套变量。
+Future<PreparedLocalPrompt> prepareLocalPrompt({
+  required String system,
+  required String user,
+  required int contextSize,
+  required int maxTokens,
+  required Future<int> Function(String text) countTokens,
+}) async {
+  final int responseReserve = math.min(
+    math.max(1, maxTokens),
+    math.max(8, contextSize ~/ 4),
+  );
+  // 128 ctx 的 fallback 不能机械预留 96 token；模板开销随小上下文收缩。
+  final int templateReserve = math.min(96, math.max(8, contextSize ~/ 4));
+  final int promptTokenBudget = math.max(
+    8,
+    contextSize - responseReserve - templateReserve,
+  );
+  final String safeUser = await fitTextToExactTokenBudget(
+    user,
+    math.max(4, promptTokenBudget ~/ 3),
+    countTokens,
+    keepTail: true,
+  );
+  final int userTokens = await countTokens(safeUser);
+  final int roleReserve = math.min(24, math.max(4, promptTokenBudget ~/ 8));
+  final int systemBudget = math.max(
+    0,
+    promptTokenBudget - userTokens - roleReserve,
+  );
+  String safeSystem = system;
+  const String historyMarker = '\n\n【此前对话（按时间顺序）】\n';
+  final int historyAt = system.indexOf(historyMarker);
+  if (historyAt >= 0) {
+    final String core = system.substring(0, historyAt);
+    final String history = system.substring(
+      historyAt + historyMarker.length,
+    );
+    final int markerTokens = await countTokens(historyMarker);
+    final int historyContentBudget = math.max(0, systemBudget - markerTokens);
+    final String safeCore = await fitTextToExactTokenBudget(
+      core,
+      historyContentBudget ~/ 2,
+      countTokens,
+    );
+    final int coreTokens = await countTokens(safeCore);
+    final int historyBudget = math.max(
+      0,
+      historyContentBudget - coreTokens,
+    );
+    final String safeHistory = await fitTextToExactTokenBudget(
+      history,
+      historyBudget,
+      countTokens,
+      keepTail: true,
+    );
+    safeSystem = '$safeCore$historyMarker$safeHistory';
+  } else {
+    safeSystem = await fitTextToExactTokenBudget(
+      system,
+      systemBudget,
+      countTokens,
+    );
+  }
+  return (
+    system: safeSystem,
+    user: safeUser,
+    promptTokenBudget: promptTokenBudget,
+    responseReserve: responseReserve,
+    systemTrimmed: safeSystem != system,
+    userTrimmed: safeUser != user,
+  );
+}
+
+/// 构造真正交给引擎的消息；调用方必须传入已完成预算裁剪的文本。
+List<LlamaChatMessage> buildLocalChatMessages({
+  required String system,
+  required String user,
+  List<String> imagePaths = const <String>[],
+}) {
+  return <LlamaChatMessage>[
+    LlamaChatMessage.fromText(role: LlamaChatRole.system, text: system),
+    if (imagePaths.isEmpty)
+      LlamaChatMessage.fromText(role: LlamaChatRole.user, text: user)
+    else
+      LlamaChatMessage.withContent(
+        role: LlamaChatRole.user,
+        content: <LlamaContentPart>[
+          LlamaTextContent(user),
+          for (final String path in imagePaths)
+            LlamaImageContent(path: path),
+        ],
+      ),
+  ];
+}
+
 /// 一次端侧推理的结果。
 class LocalInferenceResult {
   const LocalInferenceResult({
@@ -455,37 +562,18 @@ class LocalInference {
             '请把同仓库的 mmproj*.gguf 一起下载到模型目录后重新运行。',
       );
     }
-    // 聊天模板、特殊 token 和多轮角色标记没有全部进入字符估算。为小上下文
-    // 预留 96 token，并给回复至少 32 token；从头部保留系统核心指令，尾部
-    // 保留最新历史。超长历史优先丢弃较早内容，而不是让引擎直接拒绝请求。
-    final int responseReserve = math.min(maxTokens, math.max(32, planner.contextSize ~/ 4));
-    final int promptTokenBudget = math.max(16, planner.contextSize - responseReserve - 96);
-    Future<int> countTokens(String value) => engine.getTokenCount(value);
-    final String safeUser = await fitTextToExactTokenBudget(
-      text,
-      math.max(16, promptTokenBudget ~/ 3),
-      countTokens,
-      keepTail: true,
+    // 聊天模板、特殊 token 和多轮角色标记没有全部进入字符估算。预算结果
+    // 必须同时用于 plan 和实际 messages，不能只裁剪统计而仍发送原文。
+    final PreparedLocalPrompt prepared = await prepareLocalPrompt(
+      system: system,
+      user: text,
+      contextSize: planner.contextSize,
+      maxTokens: maxTokens,
+      countTokens: engine.getTokenCount,
     );
-    final int userTokens = await countTokens(safeUser);
-    final int systemBudget = math.max(16, promptTokenBudget - userTokens - 24);
-    String safeSystem = system;
-    const String historyMarker = '\n\n【此前对话（按时间顺序）】\n';
-    final int historyAt = system.indexOf(historyMarker);
-    if (historyAt >= 0) {
-      final String core = system.substring(0, historyAt);
-      final String history = system.substring(historyAt + historyMarker.length);
-      final String safeCore = await fitTextToExactTokenBudget(core, systemBudget ~/ 2, countTokens);
-      final int coreTokens = await countTokens(safeCore);
-      final int historyBudget = math.max(8, systemBudget - coreTokens);
-      final String safeHistory = await fitTextToExactTokenBudget(history, historyBudget, countTokens, keepTail: true);
-      safeSystem = '$safeCore$historyMarker$safeHistory';
-    } else {
-      safeSystem = await fitTextToExactTokenBudget(system, systemBudget, countTokens);
-    }
     final GenerationPlan plan = planner.plan(
-      system: safeSystem,
-      user: safeUser,
+      system: prepared.system,
+      user: prepared.user,
       maxTokens: maxTokens,
     );
     final Stopwatch sw = Stopwatch()..start();
@@ -494,23 +582,11 @@ class LocalInference {
     final StringBuffer replyBuffer = StringBuffer();
     LlamaGenerationUsage? usage;
     try {
-      final messages = <LlamaChatMessage>[
-        LlamaChatMessage.fromText(
-          role: LlamaChatRole.system,
-          text: plan.stableSystem,
-        ),
-        if (imagePaths.isEmpty)
-          LlamaChatMessage.fromText(role: LlamaChatRole.user, text: text)
-        else
-          LlamaChatMessage.withContent(
-            role: LlamaChatRole.user,
-            content: <LlamaContentPart>[
-              LlamaTextContent(text),
-              for (final String path in imagePaths)
-                LlamaImageContent(path: path),
-            ],
-          ),
-      ];
+      final messages = buildLocalChatMessages(
+        system: plan.stableSystem,
+        user: prepared.user,
+        imagePaths: imagePaths,
+      );
       final stream = engine.create(
         messages,
         params: GenerationParams(maxTokens: plan.maxTokens),
@@ -543,6 +619,8 @@ class LocalInference {
         'prompt_tokens': promptTokens,
         'completion_tokens': completionTokens,
         'cached_prompt_tokens': usage?.cachedPromptTokens,
+        'system_trimmed': prepared.systemTrimmed,
+        'user_trimmed': prepared.userTrimmed,
         'token_source': usage != null
             ? 'engine_usage'
             : perf != null

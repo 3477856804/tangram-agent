@@ -76,6 +76,8 @@ class DownloadManager {
 
   final HarnessStore store;
   final Map<String, DownloadJob> _jobs = <String, DownloadJob>{};
+  final Map<String, Set<HttpClient>> _activeClients =
+      <String, Set<HttpClient>>{};
   int _seq = 0;
 
   DownloadJob? job(String id) => _jobs[id];
@@ -165,7 +167,7 @@ class DownloadManager {
     // 以目录里的真实文件大小为准，否则进度会假 100% 后连接断开。
     if (expectedBytes > total) {
       total = expectedBytes;
-      resumable = true;
+      // 已知预期大小不代表支持 Range；并行仍只信 HEAD 的 accept-ranges。
     }
 
     // 分片数自适应提速：大 GGUF 在弱网/高延迟 CDN 上单连接吞吐受限，
@@ -213,6 +215,11 @@ class DownloadManager {
       });
     }
     try {
+      // overrideForTest 或被清理过的工作区可能尚未创建 downloads/。
+      final Directory targetDirectory = File(job.target).parent;
+      if (!await targetDirectory.exists()) {
+        await targetDirectory.create(recursive: true);
+      }
       final sidecar = File('${job.target}.tangram_dl.json');
       // 恢复断点：sidecar 存在且 url/size 一致时保留 .partN 续传。
       if (sidecar.existsSync()) {
@@ -244,10 +251,23 @@ class DownloadManager {
           futures.add(_downloadChunk(job, i, start, end));
         }
         await Future.wait(futures);
+        _throwIfCancelled(job);
         await _merge(job);
       }
+      _throwIfCancelled(job);
       final targetFile = File(job.target);
+      if (job.totalBytes > 0) {
+        final int actualBytes = await targetFile.length();
+        if (actualBytes != job.totalBytes) {
+          await targetFile.delete();
+          throw HttpException(
+            '下载长度不完整：应为 ${job.totalBytes} B，实际 $actualBytes B',
+            uri: Uri.parse(job.url),
+          );
+        }
+      }
       job.actualSha256 = await sha256OfFile(targetFile);
+      _throwIfCancelled(job);
       if (job.expectedSha256 != null &&
           job.expectedSha256 != job.actualSha256) {
         await targetFile.delete();
@@ -260,10 +280,31 @@ class DownloadManager {
       job.status = 'done';
       job.finishedAt = DateTime.now();
     } on Object catch (e) {
-      job.status = 'failed';
-      job.error = '$e';
+      if (job.status == 'cancelled') {
+        // 合并与取消竞争时也不能留下可被模型列表加载的“已取消”目标。
+        final File target = File(job.target);
+        if (await target.exists()) {
+          try {
+            await target.delete();
+          } on Object {
+            // 保留取消终态；残留文件由下次同目标下载覆盖并校验。
+          }
+        }
+      } else {
+        job.status = 'failed';
+        job.error = '$e';
+      }
     } finally {
+      final List<HttpClient> remaining =
+          List<HttpClient>.of(_activeClients[job.id] ?? <HttpClient>{});
+      for (final HttpClient client in remaining) {
+        client.close(force: true);
+      }
+      _activeClients.remove(job.id);
       notifyTimer?.cancel();
+      if (job.status != 'running') {
+        job.finishedAt ??= DateTime.now();
+      }
       // 终态刷新：仅当没有其它仍在下载的任务时，才把通知栏更新为「完成/失败」，
       // 避免多任务并行时先完成的任务把正在下载的任务的通知覆盖成「完成」。
       final bool othersRunning = _jobs.values.any(
@@ -313,26 +354,47 @@ class DownloadManager {
     }
   }
 
+  void _registerClient(DownloadJob job, HttpClient client) {
+    _activeClients.putIfAbsent(job.id, () => <HttpClient>{}).add(client);
+  }
+
+  void _unregisterClient(DownloadJob job, HttpClient client) {
+    _activeClients[job.id]?.remove(client);
+  }
+
+  void _throwIfCancelled(DownloadJob job) {
+    if (job.status == 'cancelled') {
+      throw const HttpException('下载已由用户取消');
+    }
+  }
+
   Future<void> _downloadWhole(DownloadJob job) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    _registerClient(job, client);
+    IOSink? sink;
     try {
+      _throwIfCancelled(job);
       final req = await client.getUrl(Uri.parse(job.url));
       req.followRedirects = true;
       final resp = await req.close().timeout(const Duration(seconds: 30));
       if (resp.statusCode != 200 && resp.statusCode != 206) {
         throw HttpException('HTTP ${resp.statusCode}', uri: Uri.parse(job.url));
       }
-      final sink = File('${job.target}.part0').openWrite();
-      // 空闲 30s 才判停滞：慢但持续推进的下载不被误杀；连接假死则抛错，
-      // 由 _run 的 catch 标记失败（单流无分片续传，下次重下）。
-      try {
-        await sink.addStream(resp.timeout(const Duration(seconds: 30)));
-      } finally {
-        await sink.close();
-      }
+      sink = File('${job.target}.part0').openWrite();
+      // 空闲 30s 才判停滞：慢但持续推进的下载不被误杀；连接假死则抛错。
+      await sink.addStream(resp.timeout(const Duration(seconds: 30)));
+      await sink.close();
+      sink = null;
+      _throwIfCancelled(job);
       await File('${job.target}.part0').rename(job.target);
     } finally {
+      try {
+        await sink?.close();
+      } on Object {
+        // 异常路径保留已经落盘的部分；关闭失败不覆盖原始网络错误。
+      }
       client.close(force: true);
+      _unregisterClient(job, client);
     }
   }
 
@@ -346,14 +408,21 @@ class DownloadManager {
     int offset = start;
     if (part.existsSync()) {
       final existing = part.lengthSync();
-      if (existing >= end - start + 1) return; // 该分片已完成
-      offset = start + existing; // 从真实落盘字节续传
+      if (existing == end - start + 1) return; // 该分片已完成
+      if (existing > end - start + 1) {
+        await part.delete();
+        offset = start;
+      } else {
+        offset = start + existing; // 从真实落盘字节续传
+      }
     }
     for (var attempt = 0; attempt < 4; attempt++) {
       final client = HttpClient()
         ..connectionTimeout = const Duration(seconds: 15);
+      _registerClient(job, client);
       IOSink? sink;
       try {
+        _throwIfCancelled(job);
         final req = await client.getUrl(Uri.parse(job.url));
         req.headers.set('range', 'bytes=$offset-$end');
         req.followRedirects = true;
@@ -371,12 +440,24 @@ class DownloadManager {
         await sink.addStream(resp);
         await sink.close();
         sink = null;
+        final int expectedBytes = end - start + 1;
+        final int actualBytes = await part.length();
+        if (actualBytes != expectedBytes) {
+          throw HttpException(
+            '分片 $index 长度不完整：应为 $expectedBytes B，实际 $actualBytes B',
+            uri: Uri.parse(job.url),
+          );
+        }
+        _throwIfCancelled(job);
         return;
       } on Object catch (e) {
         try {
           await sink?.close();
         } on Object {
           // 关闭失败继续重试。
+        }
+        if (job.status == 'cancelled') {
+          _throwIfCancelled(job);
         }
         if (attempt >= 3) {
           throw HttpException('分片 $index 下载失败：$e',
@@ -385,10 +466,12 @@ class DownloadManager {
         // 连接被 CDN 提前关闭时，等 1/2/4 秒后从已落盘字节继续。
         await Future<void>.delayed(Duration(seconds: 1 << attempt));
         final existing = part.existsSync() ? part.lengthSync() : 0;
-        if (existing >= end - start + 1) return;
-        offset = start + existing;
+        if (existing == end - start + 1) return;
+        if (existing > end - start + 1) await part.delete();
+        offset = start + (existing > end - start + 1 ? 0 : existing);
       } finally {
         client.close(force: true);
+        _unregisterClient(job, client);
       }
     }
   }
@@ -419,6 +502,11 @@ class DownloadManager {
     final job = _jobs[id];
     if (job == null || job.status != 'running') return false;
     job.status = 'cancelled';
+    // 仅改状态无法中断 HttpClient 的响应流，后台仍可能落盘甚至完成。
+    // 强制关闭该任务的所有连接，catch 会保留 cancelled 终态和已下载分片。
+    for (final HttpClient client in _activeClients[id] ?? <HttpClient>{}) {
+      client.close(force: true);
+    }
     return true;
   }
 

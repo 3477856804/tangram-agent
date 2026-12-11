@@ -27,6 +27,10 @@ class LocalTrainer {
   static const String llamaCppCommit =
       '2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737';
 
+  /// 编译参数/运行时布局修订。即使上游 commit 未变，只要产物不再兼容
+  /// 当前沙箱（例如 GGML_NATIVE 产生 SIGILL），也必须使旧安装失效。
+  static const String toolchainRevision = 'cpu-dispatch-r1';
+
   static String _q(String value) => "'${value.replaceAll("'", "'\\''")}'";
 
   /// 首次使用时在沙箱内真实编译 llama.cpp。所有路径均为固定常量，
@@ -61,6 +65,18 @@ if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1 || !
     apt-get install -y --no-install-recommends build-essential cmake ninja-build git curl ca-certificates ccache tar gzip
   fi
 fi
+# ccache 持久化到 /workspace/cache，rootfs 重建后仍可复用编译产物。
+# 旧工具链若没有 ccache，下面的条件判断保证构建路径与原来一致。
+TGA_CCACHE_ARGS=""
+if command -v ccache >/dev/null 2>&1; then
+  export CCACHE_DIR=/workspace/cache/ccache
+  export CCACHE_BASEDIR=/workspace
+  export CCACHE_COMPILERCHECK=content
+  export CCACHE_SLOPPINESS=time_macros,include_file_mtime,include_file_ctime
+  mkdir -p "\$CCACHE_DIR"
+  ccache --max-size=2G >/dev/null 2>&1 || true
+  TGA_CCACHE_ARGS="-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
+fi
 mkdir -p /workspace/cache /workspace/tools/lib
 if [ ! -f ${_q(source)}/CMakeLists.txt ]; then
   if [ ! -s ${_q(archivePath)} ] || ! gzip -t ${_q(archivePath)} >/dev/null 2>&1; then
@@ -90,12 +106,25 @@ cmake -S ${_q(source)} -B ${_q(build)} -G Ninja \\
   -DLLAMA_BUILD_APP=OFF \\
   -DLLAMA_BUILD_UI=OFF \\
   -DLLAMA_CURL=OFF \\
-  -DGGML_NATIVE=ON \\
-  -DGGML_OPENMP=OFF
+  -DGGML_NATIVE=OFF \\
+  -DGGML_BACKEND_DL=ON \\
+  -DGGML_CPU_ALL_VARIANTS=ON \\
+  -DGGML_OPENMP=OFF \\
+  \$TGA_CCACHE_ARGS
 cmake --build ${_q(build)} --target llama-finetune llama-completion llama-bench llama-tokenize -j $parallel
 cp -f ${_q(build)}/bin/llama-finetune ${_q(build)}/bin/llama-completion ${_q(build)}/bin/llama-bench ${_q(build)}/bin/llama-tokenize /workspace/tools/
 cp -a ${_q(build)}/bin/*.so* /workspace/tools/lib/ 2>/dev/null || true
-printf '%s\\n' ${_q(llamaCppCommit)} > /workspace/tools/BUILD_INFO
+# 后端动态库必须随工具一起更新；空目录会导致 GGML_BACKEND_DL 下无 CPU 后端。
+backend_found=0
+for backend in ${_q(build)}/bin/libggml-cpu-*.so; do
+  [ -e "\$backend" ] || continue
+  backend_found=1
+  # 上游默认只从可执行文件目录和 cwd 搜索 backend，LD_LIBRARY_PATH/lib 不够。
+  cp -a "\$backend" /workspace/tools/
+  cp -a "\$backend" /workspace/tools/lib/
+done
+[ "\$backend_found" = 1 ]
+printf '%s\\n' ${_q('$llamaCppCommit $toolchainRevision')} > /workspace/tools/BUILD_INFO
 LD_LIBRARY_PATH=$libraryPath:\$LD_LIBRARY_PATH /workspace/tools/llama-finetune --help 2>&1 | grep -q -- '--model'
 echo TGA_TRAINER_READY
 ''';

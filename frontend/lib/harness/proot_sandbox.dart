@@ -1390,7 +1390,13 @@ APT::Sandbox::User "root";
     ]) {
       if (!File('${tools.path}/$name').existsSync()) return false;
     }
-    return Directory('${tools.path}/lib').existsSync();
+    if (!Directory('${tools.path}/lib').existsSync()) return false;
+    final File info = File('${tools.path}/BUILD_INFO');
+    if (!info.existsSync()) return false;
+    final List<String> fields = info.readAsStringSync().trim().split(RegExp(r'\s+'));
+    return fields.length >= 2 &&
+        fields[0] == LocalTrainer.llamaCppCommit &&
+        fields[1] == LocalTrainer.toolchainRevision;
   }
 
   Map<String, dynamic> trainerStatus() {
@@ -1403,6 +1409,7 @@ APT::Sandbox::User "root";
       'commit': info.existsSync()
           ? info.readAsStringSync().trim()
           : (installed ? 'unknown' : ''),
+      'toolchain_revision': LocalTrainer.toolchainRevision,
       if (installed) 'bytes': trainerBinaryFor(store).lengthSync(),
     };
   }
