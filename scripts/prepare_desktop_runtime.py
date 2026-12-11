@@ -20,14 +20,25 @@ DIGESTS = {
 }
 
 
+def _is_ready(target: Path, digest: str) -> bool:
+    marker = target / "sha256"
+    extracted = target / "extracted"
+    return (
+        marker.is_file()
+        and marker.read_text().strip() == digest
+        and extracted.is_dir()
+        and any(extracted.iterdir())
+    )
+
+
 def prepare(bundle: str, archive: Path | None) -> None:
     base = Path(__file__).resolve().parents[1] / "frontend/tool/native/llamadart" / TAG
     target = base / bundle
     digest = DIGESTS[bundle]
-    marker = target / "sha256"
-    if marker.is_file() and marker.read_text().strip() == digest and archive is None:
+    if archive is None and _is_ready(target, digest):
         return
 
+    base.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=base, prefix=".prepare-") as tmp:
         work = Path(tmp)
         if archive is None:
@@ -53,8 +64,10 @@ def prepare(bundle: str, archive: Path | None) -> None:
         try:
             staged.rename(target)
         except OSError:
-            if not marker.is_file() or marker.read_text().strip() != digest:
-                raise
+            if _is_ready(target, digest):
+                return  # a concurrent prepare already staged this bundle
+            shutil.rmtree(target)  # stale or damaged cache: replace it
+            staged.rename(target)
 
 
 if __name__ == "__main__":
