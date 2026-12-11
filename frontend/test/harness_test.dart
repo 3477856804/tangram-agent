@@ -5,6 +5,8 @@
 
 import 'dart:io';
 
+import 'package:path/path.dart' as fs_path;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangram/agent/sandbox/sandboxed_shell.dart';
 import 'package:tangram/app_version.dart';
@@ -358,11 +360,11 @@ void main() {
       final registry = await store.readJson('model_registry.json');
       expect(registry['selected_id'], 'local:round36-test.gguf');
       final active = await store.readJson('active.json');
-      expect(active['active_path'], weight.path);
+      expect(fs_path.equals(active['active_path'] as String, weight.path), isTrue);
       expect(active['selected_id'], 'local:round36-test.gguf');
       final selected = await backend.selectedChatParamsForTest();
       expect(selected['model_kind'], 'local');
-      expect(selected['local_model_path'], weight.path);
+      expect(fs_path.equals(selected['local_model_path'] as String, weight.path), isTrue);
       final status = await call('rpc', <String, dynamic>{'action': 'active'});
       expect(status['selection_consistent'], isTrue);
       expect(status['selected_id'], 'local:round36-test.gguf');
@@ -397,20 +399,20 @@ void main() {
       });
       expect(activated['ok'], isTrue, reason: '${activated['error']}');
       final selected = await backend.selectedChatParamsForTest();
-      expect(selected['local_model_path'], trainedPath);
+      expect(fs_path.equals(selected['local_model_path'] as String, trainedPath), isTrue);
       final registry = await ModelRegistry.forTest(store);
       expect(registry.localEntries.length, 2);
-      expect(registry.selected.path, trainedPath);
-      expect(registry.chatParams()['local_model_path'], trainedPath);
+      expect(fs_path.equals(registry.selected.path!, trainedPath), isTrue);
+      expect(fs_path.equals(registry.chatParams()['local_model_path'] as String, trainedPath), isTrue);
       final restored = await ModelRegistry.forTest(store);
-      expect(restored.selected.path, trainedPath);
-      expect(restored.chatParams()['local_model_path'], trainedPath);
+      expect(fs_path.equals(restored.selected.path as String, trainedPath), isTrue);
+      expect(fs_path.equals(restored.chatParams()['local_model_path'] as String, trainedPath), isTrue);
       final cfg = await store.readJson('model_registry.json');
       cfg['selected_id'] = 'local:same-name.gguf';
       await store.writeJson('model_registry.json', cfg);
       final legacy = await ModelRegistry.forTest(store);
-      expect(legacy.selected.path, trainedPath);
-      expect(legacy.chatParams()['local_model_path'], trainedPath);
+      expect(fs_path.equals(legacy.selected.path!, trainedPath), isTrue);
+      expect(fs_path.equals(legacy.chatParams()['local_model_path'] as String, trainedPath), isTrue);
       final listed = await call('model_route', <String, dynamic>{
         'action': 'list',
       });

@@ -218,13 +218,15 @@ class _FlaiAppState extends State<FlaiApp> {
               child: TgaUpdateGate(
                 child: Stack(
                   children: <Widget>[
-                    // 液态玻璃全局背景层：官方实拍图 + 暗化 + 增饱和，
-                    // 供各页毛玻璃卡片透出纹理。用户可在设置里关闭/切换。
                     const Positioned.fill(child: TgaBackgroundLayer()),
                     Positioned.fill(child: child ?? const SizedBox.shrink()),
                     // 鹿灵桌宠：全局浮层，可拖动/互动/睡觉；未启用时
                     // 自身返回 SizedBox.shrink()，不占布局也不拦截触摸。
-                    const Positioned.fill(child: TgaDeerPet()),
+                    Positioned.fill(
+                      child: TgaDeerPet(
+                        navigatorKey: _router.routerDelegate.navigatorKey,
+                      ),
+                    ),
                   ],
                 ),
               ),

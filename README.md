@@ -34,10 +34,9 @@
 
 ## 核心能力（均为真实实现，无占位数据）
 
-- **内置 Linux 沙箱**：Android 端只有一套环境——`proot` + Alpine 3.20
-  用户态（约 4.2MB，首次使用真实下载并解包）。`apk` / `python3` / `pip`
-  在用户态真实执行，`uid=0`、根分区与可用工具链由 `env_report` 单点探测；
-  宿主玩具箱 shell 永不参与命令执行，不会出现「两台互相矛盾的机器」。
+- **内置 Linux 沙箱**：Android 新安装默认用 PRoot 运行 Ubuntu 24.04 base，
+  通过 apt 安装工具。已有 Alpine 3.20 环境保留 apk。安装和运行状态由实际
+  rootfs 探测。本地 Python 推理运行时按进程可用 CPU 和沙箱线程预算规划线程。
 - **3D 建模**：OBJ / STL / PLY(ASCII) / GLB 真实解析、Canvas 实时渲染、
   导出 OBJ/STL；顶点按 1e-6 量化焊接，导出后可无损回读。
   另提供 `backend/app/runtime/cad_model.py`：**已 vendor 参考项目 build123d
@@ -145,10 +144,17 @@ bash ../scripts/build_frontend.sh windows        # 出 Windows 全量便携包 z
 bash ../scripts/build_frontend.sh macos          # 出 macOS
 ```
 
-Windows 便携包由 `scripts/pack_windows.py` 生成：Release 目录全量内容，
-并**排除** Windows 无法加载的 ELF（`*.so`）——原生资产钩子会把预置的
-android-arm64 运行库一并拷进 Windows 产物，排除后体积约 25MB（原 150MB+）。
-打包只做排除，不删除磁盘产物。
+Windows 和 Linux 的标准构建会为当前架构准备 llama.cpp 原生库。首次构建从
+llamadart-native 下载锁定版本并校验 SHA-256，后续构建复用本地缓存。
+Windows 便携包保留运行所需的 DLL 和 Dart 快照，打包时排除顶层 ELF 库。
+
+单独运行桌面推理测试时，先从仓库根目录执行
+`python scripts/prepare_desktop_runtime.py windows`（Linux 改用 `linux`）。
+将 `TGA_TEST_GGUF` 指向本机可生成文本的 GGUF 权重，将
+`LLAMADART_BACKEND_MODULE_DIR` 指向 `frontend/build/native_assets/windows`
+或 `frontend/build/native_assets/linux` 的绝对路径，并把该目录加入 `PATH`
+（Linux 用 `LD_LIBRARY_PATH`）。随后在 `frontend` 运行
+`flutter test test/local_gguf_runtime_test.dart`。
 
 云端一键全平台构建：仓库 push 到 `main` 会自动触发
 `.github/workflows/build-all.yml`，产物汇总到一个 Release，可直接下载。

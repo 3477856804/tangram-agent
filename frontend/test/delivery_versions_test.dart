@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as path;
 import 'package:tangram/harness/delivery_versions.dart';
 import 'package:tangram/harness/store.dart';
 
@@ -140,8 +141,7 @@ void main() {
     expect(await written.exists(), isTrue);
     expect(await written.readAsString(), 'x');
 
-    final String rootPrefix = '${tmp.absolute.path}${Platform.pathSeparator}';
-    expect(written.absolute.path.startsWith(rootPrefix), isTrue);
+    expect(path.isWithin(tmp.absolute.path, written.absolute.path), isTrue);
     expect(
       await Directory('${tmp.path}/work/deliverables/$slug').exists(),
       isTrue,

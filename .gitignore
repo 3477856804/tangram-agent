@@ -69,3 +69,8 @@ frontend/android/keystore/
 *.pem
 *.cer
 *.crt
+
+# 按目标下载并校验的桌面推理运行库
+/frontend/tool/native/llamadart/*/windows-*/
+/frontend/tool/native/llamadart/*/linux-*/
+/frontend/tool/native/llamadart/*/.prepare-*/

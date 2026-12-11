@@ -34,6 +34,8 @@ import 'dart:io'
         ProcessResult,
         ProcessSignal;
 
+import 'package:path/path.dart' as fs_path;
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -6534,7 +6536,7 @@ class EmbeddedBackend implements QqShellRunner {
       proc = await Process.start(
         shell,
         Platform.isWindows
-            ? <String>['/c', 'cd /d "$cwdAbs" && $raw']
+            ? <String>['/d', '/c', raw]
             : <String>['-c', script],
         workingDirectory: cwdAbs,
         includeParentEnvironment: true,
@@ -6947,18 +6949,14 @@ class EmbeddedBackend implements QqShellRunner {
         });
       case 'activate':
         final tag = (p['tag'] ?? p['path'] ?? p['gguf'] ?? '').toString();
-        final match = versions.where((v) =>
-            v['tag'] == tag || v['name'] == tag || v['path'] == tag).toList();
+        final exactPath = versions.where((v) =>
+            v['path'] is String && fs_path.equals(v['path'] as String, tag));
+        final byName = versions.where((v) => v['tag'] == tag || v['name'] == tag);
+        final match = exactPath.isNotEmpty ? exactPath : byName;
         if (match.isEmpty) {
           return _err('版本池里没有可激活的权重：$tag');
         }
-        final requested = tag;
-        final exactPath = match
-            .where((v) => v['path'].toString() == requested)
-            .toList();
-        final path = (exactPath.isNotEmpty ? exactPath.first : match.first)
-            ['path']
-            .toString();
+        final path = match.first['path'].toString();
         final File weight = File(path);
         if (!weight.existsSync()) return _err('权重文件不存在：$path');
         if (!path.toLowerCase().endsWith('.gguf')) {

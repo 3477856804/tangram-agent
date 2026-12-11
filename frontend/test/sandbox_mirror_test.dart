@@ -37,6 +37,9 @@ void main() {
   });
 
   test('沙箱推理默认单线程且支持显式覆盖', () {
+    for (final bad in ['0', '-2', 'abc', '1.5', '2147483648']) {
+      expect(ProotSandbox.sandboxThreads({'TANGRAM_SANDBOX_THREADS': bad}, 4), '1');
+    }
     expect(ProotSandbox.sandboxThreads(<String, String>{}, 8), '1');
     expect(ProotSandbox.sandboxThreads(<String, String>{}, 1), '1');
     expect(ProotSandbox.sandboxThreads(<String, String>{}, 2), '1');

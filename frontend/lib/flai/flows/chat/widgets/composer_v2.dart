@@ -12,6 +12,7 @@ import '../../../../design/dsh_motion.dart';
 import '../../../../design/dsh_tokens.dart';
 import '../../../../design/dsh_widgets.dart';
 import '../../../../design/tga_glass.dart';
+import '../../../../services/background_store.dart';
 import '../../../../services/model_registry.dart';
 import '../../../../services/persona_store.dart';
 import '../../../../services/audio_transcribe_service.dart';
@@ -453,6 +454,8 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     // 模型下载 / 切换只重建那一小块，不再把整个输入区（含正在编辑的
     // TextField）一起重建。
     context.watch<PersonaStore>();
+    final background = context.watch<BackgroundStore?>();
+    final glass = (background?.enabled ?? true) && !MediaQuery.highContrastOf(context);
     // 设计稿 2026-11-13：编辑器行在上（浅灰输入框 + 发送键），功能行在下
     // （加号 / 深度思考 / 智能搜索 / TGA 引擎）。模型切换只保留底部
     // 「TGA 引擎」这一个下拉入口，不再在输入行重复渲染模型 chip。
@@ -472,16 +475,24 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(DshComposerSpec.radius),
           child: BackdropFilter(
-            filter: TgaGlass.glassFilter(18, 1.6),
+            enabled: glass,
+            filter: TgaGlass.glassFilter(
+              background?.blurSigma ?? 18,
+              background?.saturation ?? 1.6,
+            ),
             child: AnimatedContainer(
               duration: DshMotion.reduced(context)
                   ? Duration.zero
                   : DshMotion.fast,
               curve: DshMotion.standard,
               decoration: BoxDecoration(
-                color: c.isDark
-                    ? Colors.white.withValues(alpha: 0.07)
-                    : Colors.white.withValues(alpha: 0.55),
+                color: glass
+                    ? Colors.white.withValues(
+                        alpha: c.isDark
+                            ? 0.03 + 0.10 * (background?.darkness ?? 0.42)
+                            : 0.34 + 0.50 * (background?.darkness ?? 0.42),
+                      )
+                    : (c.isDark ? c.bgLayer1 : c.bgBase),
                 borderRadius: BorderRadius.circular(DshComposerSpec.radius),
                 border: Border.all(
                   color: _focused

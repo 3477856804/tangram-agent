@@ -149,8 +149,8 @@ class DeepInferPlanner {
   Map<String, dynamic>? _lastRequest;
 
   /// 原生引擎线程数：尽量留一核给 UI/网络，上限 8；显式配置允许单核。
-  static int defaultThreads() {
-    final int cores = _cores();
+  static int defaultThreads({int? availableCores}) {
+    final int cores = availableCores ?? _cores();
     return math.max(1, math.min(8, cores <= 2 ? cores : cores - 1));
   }
 

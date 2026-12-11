@@ -108,9 +108,10 @@ void main() {
       expect(spec['accepted'], 3);
     });
 
-    test('线程数在 2~6 之间', () {
-      final DeepInferPlanner p = DeepInferPlanner();
-      expect(p.threads, inInclusiveRange(2, 6));
+    test('单核只用一线程，多核为界面留核，上限八线程', () {
+      for (final entry in {1: 1, 2: 2, 5: 4, 32: 8}.entries) {
+        expect(DeepInferPlanner.defaultThreads(availableCores: entry.key), entry.value);
+      }
     });
   });
 }

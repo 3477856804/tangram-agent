@@ -18,16 +18,18 @@ import '../../services/pet_store.dart';
 ///  * 长按打开菜单：唤回默认位置 / 隐藏桌宠 / 睡醒切换；
 ///  * 全部动效遵循系统「减少动态效果」，不做无限抖动。
 class TgaDeerPet extends StatefulWidget {
-  const TgaDeerPet({super.key, this.size = 82});
+  const TgaDeerPet({super.key, this.size = 82, this.navigatorKey});
 
   final double size;
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
   State<TgaDeerPet> createState() => _TgaDeerPetState();
 }
 
-class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
-  late final AnimationController _idle;
+class _TgaDeerPetState extends State<TgaDeerPet>
+    with SingleTickerProviderStateMixin {
+  bool _menuOpen = false;
   late final AnimationController _bounce;
   String _tip = '';
   bool _bubbleVisible = false;
@@ -41,10 +43,6 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _idle = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2600),
-    );
     _bounce = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 520),
@@ -52,19 +50,8 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (DshMotion.reduced(context)) {
-      if (_idle.isAnimating) _idle.stop();
-    } else if (!_idle.isAnimating) {
-      _idle.repeat(reverse: true);
-    }
-  }
-
-  @override
   void dispose() {
     _bubbleTimer?.cancel();
-    _idle.dispose();
     _bounce.dispose();
     super.dispose();
   }
@@ -72,7 +59,7 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
   void _poke(PetStore store) {
     final String tip = store.poke();
     HapticFeedback.selectionClick();
-    _bounce.forward(from: 0);
+    if (!DshMotion.reduced(context)) _bounce.forward(from: 0);
     final int seq = ++_bubbleSeq;
     setState(() {
       _tip = tip;
@@ -94,54 +81,75 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
     setState(() {
       _bubbleVisible = false;
     });
-    if (!next) _bounce.forward(from: 0);
+    if (!next && !DshMotion.reduced(context)) _bounce.forward(from: 0);
   }
 
   Future<void> _openMenu(PetStore store) async {
+    final BuildContext? sheetContext = widget.navigatorKey == null
+        ? context
+        : widget.navigatorKey!.currentState?.overlay?.context;
+    if (_menuOpen || sheetContext == null) return;
     HapticFeedback.mediumImpact();
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (BuildContext ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              ListTile(
-                leading: Icon(
-                  store.sleeping
-                      ? Icons.wb_sunny_outlined
-                      : Icons.nightlight_round,
+    setState(() {
+      _menuOpen = true;
+      _bubbleVisible = false;
+    });
+    try {
+      await showModalBottomSheet<void>(
+        context: sheetContext,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (BuildContext ctx) {
+          return SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              children: <Widget>[
+                ListTile(
+                  leading: Icon(
+                    store.sleeping
+                        ? Icons.wb_sunny_outlined
+                        : Icons.nightlight_round,
+                  ),
+                  title: Text(store.sleeping ? '叫醒鹿灵' : '让鹿灵睡一会'),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _toggleSleep(store);
+                  },
                 ),
-                title: Text(store.sleeping ? '叫醒鹿灵' : '让鹿灵睡一会'),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _toggleSleep(store);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.my_location_rounded),
-                title: const Text('回到默认位置'),
-                onTap: () async {
-                  Navigator.of(ctx).pop();
-                  await store.resetPosition();
-                  if (mounted) setState(() {});
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.visibility_off_outlined),
-                title: const Text('暂时隐藏桌宠'),
-                subtitle: const Text('可在 设置 → 鹿灵桌宠 重新打开'),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  store.setEnabled(false);
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
+                ListTile(
+                  leading: const Icon(Icons.vertical_align_center_rounded),
+                  title: const Text('停靠到最近的屏幕边缘'),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    store.setPosition(store.x < 0.5 ? 0 : 1, store.y);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.my_location_rounded),
+                  title: const Text('回到默认位置'),
+                  onTap: () async {
+                    Navigator.of(ctx).pop();
+                    await store.resetPosition();
+                    if (mounted) setState(() {});
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.visibility_off_outlined),
+                  title: const Text('暂时隐藏桌宠'),
+                  subtitle: const Text('可在 设置 → 鹿灵桌宠 重新打开'),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    store.setEnabled(false);
+                  },
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _menuOpen = false);
+    }
   }
 
   @override
@@ -153,10 +161,13 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
       // 独立预览 / 旧路由没有注入桌宠状态：不渲染，也不抛错打断页面。
       return const SizedBox.shrink();
     }
-    if (!store.enabled) return const SizedBox.shrink();
+    if (!store.enabled || _menuOpen) return const SizedBox.shrink();
 
     final MediaQueryData media = MediaQuery.of(context);
-    final double safeBottom = media.padding.bottom;
+    final double safeBottom = math.max(
+      media.padding.bottom,
+      media.viewInsets.bottom,
+    );
     final double safeTop = media.padding.top;
     final double size = widget.size;
     final double width = media.size.width;
@@ -176,23 +187,19 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
         .toDouble();
 
     final bool reduce = DshMotion.reduced(context);
-    final double bob = reduce
-        ? 0
-        : math.sin(_idle.value * math.pi) * (store.sleeping ? 1.0 : 3.0);
-    final double tilt = reduce
-        ? 0
-        : math.sin(_idle.value * math.pi * 0.5) * 0.035;
-    final double bounce = Curves.elasticOut.transform(_bounce.value);
-    final double scale = store.sleeping
-        ? 0.94
-        : 1 + (_bounce.isAnimating ? (1 - _bounce.value) * 0.08 : 0);
-
     final Widget pet = AnimatedBuilder(
       animation: _bounce,
       builder: (BuildContext context, Widget? child) {
+        final double hop = reduce ? 0 : math.sin(math.pi * _bounce.value);
         return Transform.translate(
-          offset: Offset(0, bob - bounce * 8),
-          child: Transform.rotate(angle: tilt, child: child),
+          offset: Offset(0, -9 * hop),
+          child: Transform.rotate(
+            angle: 0.07 * hop,
+            child: Transform.scale(
+              scale: store.sleeping ? 0.94 : 1 + 0.06 * hop,
+              child: child,
+            ),
+          ),
         );
       },
       child: SizedBox(
@@ -202,7 +209,7 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: <Widget>[
-            // 液态玻璃光晕：真实 BackdropFilter 玻璃，让鹿标像浮在桌面上的实体。
+            // 鹿标随点击轻跃，静态光晕与图像复用同一子树。
             Positioned.fill(
               child: Transform.scale(
                 scale: 1.12,
@@ -221,29 +228,29 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
                 ),
               ),
             ),
-            Transform.scale(
-              scale: scale,
-              child: Image.asset(
-                // TGA 自有 3D 吉祥物（GLB 渲染头像），对齐品牌。
-                'assets/brand/tga_mascot_avatar.webp',
-                width: size,
-                height: size,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.medium,
-                // 资源缺失时回退到矢量鹿角图标，绝不显示红叉。
-                errorBuilder: (_, __, ___) => Icon(
-                  Icons.pets_rounded,
-                  size: size * 0.7,
-                  color: const Color(0xFF4D6BFE),
-                ),
+            Image.asset(
+              'assets/brand/tga_mascot_avatar.webp',
+              width: size,
+              height: size,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+              // 资源缺失时回退到矢量鹿角图标，绝不显示红叉。
+              errorBuilder: (_, __, ___) => Icon(
+                Icons.pets_rounded,
+                size: size * 0.7,
+                color: const Color(0xFF4D6BFE),
               ),
             ),
             if (store.sleeping)
               Positioned(
                 right: -2,
                 top: -6,
-                child: ExcludeSemantics(
-                  child: _Zzz(animate: !reduce, color: const Color(0xFF8A97A8)),
+                child: const ExcludeSemantics(
+                  child: Icon(
+                    Icons.bedtime_rounded,
+                    size: 16,
+                    color: Color(0xFF7184B6),
+                  ),
                 ),
               ),
           ],
@@ -282,11 +289,13 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
                       .toDouble();
                 });
               },
+              onPanCancel: () => setState(() => _dragging = false),
               onPanEnd: (_) {
                 setState(() => _dragging = false);
                 store.setPosition(_dragX, _dragY);
               },
               child: Semantics(
+                container: true,
                 button: true,
                 label: store.sleeping ? '鹿灵桌宠（睡眠中）' : '鹿灵桌宠',
                 hint: '单击互动，双击睡觉，长按打开菜单，可拖动',
@@ -300,7 +309,7 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
               petTop: top,
               petSize: size,
               screenWidth: width,
-              screenHeight: height,
+              screenHeight: math.max(0, height - safeBottom),
               safeTop: safeTop,
             ),
         ],
@@ -316,21 +325,28 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
     required double screenHeight,
     required double safeTop,
   }) {
-    const double bubbleWidth = 228;
-    const double margin = 12;
+    final double margin = math.min(12, screenWidth / 4);
+    final double bubbleWidth = math.min(228, screenWidth - 2 * margin);
     final double idealLeft = petLeft + petSize / 2 - bubbleWidth / 2;
     final double left = idealLeft
-        .clamp(margin, screenWidth - bubbleWidth - margin)
+        .clamp(margin, math.max(margin, screenWidth - bubbleWidth - margin))
         .toDouble();
-    final bool below = petTop < 120 + safeTop;
-    final double top = below ? petTop + petSize + 8 : petTop - 92;
+    final double topLimit = safeTop + 4;
+    final double above = petTop - 8 - topLimit;
+    final double belowStart = petTop + petSize + 8;
+    final double belowSpace = screenHeight - belowStart - 4;
+    final bool below = above < 92 && belowSpace > above;
+    final double available = below ? belowSpace : above;
+    if (available < 32 || bubbleWidth < 40) return const SizedBox.shrink();
+    final ColorScheme colors = Theme.of(context).colorScheme;
     return Positioned(
       left: left,
-      top: top.clamp(safeTop + 4, screenHeight - 130).toDouble(),
+      top: below ? belowStart : null,
+      bottom: below ? null : MediaQuery.sizeOf(context).height - petTop + 8,
       child: TweenAnimationBuilder<double>(
         key: ValueKey<String>(_tip),
         tween: Tween<double>(begin: 0, end: 1),
-        duration: DshMotion.fast,
+        duration: DshMotion.reduced(context) ? Duration.zero : DshMotion.fast,
         curve: DshMotion.standard,
         builder: (BuildContext ctx, double t, Widget? child) {
           return Opacity(
@@ -344,91 +360,30 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
         },
         child: GestureDetector(
           onTap: () => setState(() => _bubbleVisible = false),
-          child: SizedBox(
-            width: bubbleWidth,
-            // 轻量玻璃气泡：复用统一外观层，省去独立光学引擎。
+          child: ConstrainedBox(
+            constraints: BoxConstraints.tightFor(width: bubbleWidth)
+                .copyWith(maxHeight: available),
             child: Container(
               decoration: TgaGlass.surface(
                 context: context,
-                radius: 16,
-                opacity: 0.82,
+                radius: 18,
+                tint: colors.surface.withValues(alpha: 0.86),
               ),
               padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
-              child: Text(
-                _tip,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  height: 1.42,
-                  color: Color(0xFF243044),
+              child: SingleChildScrollView(
+                child: Text(
+                  _tip,
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                    fontSize: 12.5,
+                    height: 1.42,
+                    color: colors.onSurface,
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-/// 睡眠时飘起的两只 z：轻量、一次性循环，且随「减少动态效果」静止。
-class _Zzz extends StatefulWidget {
-  const _Zzz({required this.animate, required this.color});
-  final bool animate;
-  final Color color;
-
-  @override
-  State<_Zzz> createState() => _ZzzState();
-}
-
-class _ZzzState extends State<_Zzz> with SingleTickerProviderStateMixin {
-  late final AnimationController _c;
-
-  @override
-  void initState() {
-    super.initState();
-    _c = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (widget.animate) {
-      if (!_c.isAnimating) _c.repeat();
-    } else {
-      _c.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (BuildContext context, Widget? child) {
-        final double t = _c.value;
-        return Opacity(
-          opacity: 0.35 + 0.5 * math.sin(t * math.pi),
-          child: Transform.translate(
-            offset: Offset(2 + 3 * t, -4 * t),
-            child: Text(
-              'z',
-              style: TextStyle(
-                fontSize: 10 + 3 * t,
-                fontWeight: FontWeight.w700,
-                color: widget.color,
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

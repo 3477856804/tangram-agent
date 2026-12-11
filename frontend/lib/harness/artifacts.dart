@@ -8,6 +8,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as path;
+
 class ArtifactService {
   ArtifactService(Directory root) : _root = root;
 
@@ -89,12 +91,12 @@ class ArtifactService {
           in dir.list(recursive: true, followLinks: false)) {
         if (e is! File) continue;
         final String abs = e.absolute.path;
-        if (abs.contains('/.browser-profiles/')) continue;
-        final String rel = abs.substring(_root.absolute.path.length + 1);
+        final String rel = path.split(path.relative(abs, from: _root.absolute.path)).join('/');
+        if (_privateProfile(rel)) continue;
         final FileStat st = await e.stat();
         out.add(<String, dynamic>{
           'id': rel,
-          'name': abs.split('/').last,
+          'name': path.basename(abs),
           'source': source,
           'kind': _kind(abs),
           'size': st.size,
@@ -195,10 +197,15 @@ class ArtifactService {
     return <String, dynamic>{'ok': true, 'deleted': p['id']};
   }
 
+  bool _privateProfile(String relative) {
+    final String id = Platform.isWindows ? relative.toLowerCase() : relative;
+    return id.split('/').contains('.browser-profiles');
+  }
+
   File? _safeFile(String raw) {
     final String rel = raw.replaceAll('\\', '/').trim();
     if (rel.isEmpty || rel.startsWith('/') || rel.contains('..')) return null;
-    if (rel.split('/').contains('.browser-profiles')) return null;
+    if (_privateProfile(rel)) return null;
     final bool allowed = rel.startsWith('work/') ||
         rel.startsWith('pages/') ||
         rel.startsWith('computer/homes/');

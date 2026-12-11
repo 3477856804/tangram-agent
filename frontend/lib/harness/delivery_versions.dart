@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as path;
 
 import 'store.dart';
 
@@ -199,9 +200,7 @@ class DeliveryVersions {
     final File target = store.file(relative);
 
     // 双保险：即使 slug / extension 规则被放宽，也不允许写出交付物目录。
-    final String rootPath =
-        '${store.file(_dir(slug)).absolute.path}${Platform.pathSeparator}';
-    if (!target.absolute.path.startsWith(rootPath)) {
+    if (!path.isWithin(store.file(_dir(slug)).absolute.path, target.absolute.path)) {
       throw StateError('非法交付物路径：$relative');
     }
 

@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
 """把 Windows Release 目录打成「全量便携包」，并给出 SHA256。
 
-为什么需要这个脚本（而不是直接 zip 整个 Release 目录）：
-llamadart 的原生资产钩子会把 `frontend/tool/native/llamadart/v0.9.0/
-android-arm64/extracted/*.so` 原样拷进 **Windows** 产物目录（本地预置包只有
-android-arm64 一套）。这些是 ELF 共享库，Windows 永远加载不了，却让便携包从
-约 25MB 膨胀到 150MB+。因此打包时按后缀排除 ELF（*.so），而**不删除**磁盘上
-的产物文件（保留原目录可直接调试）。
+保留 Windows 原生推理 DLL 和 Dart AOT 快照，过滤顶层的外平台共享库。
 
 用法:
     python pack_windows.py <release_dir> <out.zip> [--exclude-suffix .so]

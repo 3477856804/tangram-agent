@@ -61,13 +61,16 @@ void main() {
     expect(run['ok'], true, reason: '${run['error']}');
     expect(run['stdout'].toString(), contains('workspace-local-ok'));
 
-    final Directory dir = Directory('${tmp.path}/host_files');
+    final Directory dir = Directory('${tmp.path}/host files');
     await dir.create();
     final File src = File('${dir.path}/read.txt');
     await src.writeAsString('read-from-host');
 
     final Map<String, dynamic> read = await backend
-        .dispatch('shell', <String, dynamic>{'command': 'cat ${src.path}'})
+        .dispatch('shell', <String, dynamic>{
+          'cwd': dir.path,
+          'command': Platform.isWindows ? 'type read.txt' : 'cat "${src.path}"',
+        })
         .then((dynamic r) => r.payload as Map<String, dynamic>);
     expect(read['ok'], true, reason: '${read['error']}');
     expect(read['stdout'].toString(), contains('read-from-host'));
@@ -75,7 +78,8 @@ void main() {
     final File out = File('${dir.path}/write.txt');
     final Map<String, dynamic> write = await backend
         .dispatch('shell', <String, dynamic>{
-          'command': 'echo write-from-model > ${out.path}',
+          'cwd': dir.path,
+          'command': Platform.isWindows ? 'echo write-from-model > write.txt' : 'echo write-from-model > "${out.path}"',
         })
         .then((dynamic r) => r.payload as Map<String, dynamic>);
     expect(write['ok'], true, reason: '${write['error']}');

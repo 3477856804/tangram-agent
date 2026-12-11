@@ -87,6 +87,10 @@ fi
 
 echo "==> 前端构建: 平台=${PLATFORM} (桌面端优先)"
 
+if [[ "${PLATFORM}" == "windows" || "${PLATFORM}" == "linux" ]]; then
+  python3 "${SCRIPT_DIR}/prepare_desktop_runtime.py" "${PLATFORM}"
+fi
+
 # Flutter 项目默认不携带各平台运行器；首次构建时在临时目录生成后只拷贝平台目录，
 # 避免 flutter create 覆盖现有 pubspec / 测试文件。
 if [[ ! -d "${FRONTEND_DIR}/${PLATFORM}" ]]; then

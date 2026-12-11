@@ -105,4 +105,67 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+  testWidgets('全局浮层长按可停靠，关闭菜单后恢复触摸', (tester) async {
+    final store = await newStore();
+    final key = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<PetStore>.value(
+        value: store,
+        child: MaterialApp(
+          navigatorKey: key,
+          home: const Scaffold(body: Text('工作区')),
+          builder: (context, child) => Stack(
+            children: [
+              Positioned.fill(child: child!),
+              Positioned.fill(child: TgaDeerPet(navigatorKey: key)),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(key.currentState?.overlay, isNotNull);
+    await tester.longPress(find.byType(Image));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('停靠到最近的屏幕边缘'));
+    await tester.pumpAndSettle();
+    expect(store.x, 1);
+    expect((await SharedPreferences.getInstance()).getDouble('tga.pet.x'), 1);
+    expect(find.bySemanticsLabel('鹿灵桌宠'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('窄窗深色提示可读，轻跃动效在交互后停止', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(200, 260);
+    addTearDown(tester.view.reset);
+    final store = await newStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: ChangeNotifierProvider<PetStore>.value(
+          value: store,
+          child: const TgaDeerPet(),
+        ),
+      ),
+    );
+    final logo = find.byType(Image);
+    final resting = tester.getCenter(logo);
+    await tester.tap(find.bySemanticsLabel('鹿灵桌宠'));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(tester.getCenter(logo).dy, lessThan(resting.dy));
+    final tip = find.text(PetStore.tips.first);
+    expect(tester.getRect(tip).left, greaterThanOrEqualTo(0));
+    expect(tester.getRect(tip).right, lessThanOrEqualTo(200));
+    expect(
+      tester.widget<Text>(tip).style!.color,
+      Theme.of(tester.element(tip)).colorScheme.onSurface,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(logo).dy, closeTo(resting.dy, 0.01));
+    await tester.pump(const Duration(seconds: 7));
+    expect(tip, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

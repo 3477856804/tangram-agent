@@ -113,17 +113,20 @@ class DeepInferPlanner:
 
     @staticmethod
     def default_threads(context_size: int = 2048) -> int:
-        """线程数：吃满物理核（上限 8），下限 2。
-
-        沙箱实测（5 核 x86_64 / stories15M Q8_0）：4 线程 → 5 线程时
-        pp32 12.6k → 14.6k t/s、tg64 1.98k → 2.13k t/s。小上下文
-        （<=1024）同步开销占比高，仍降一档。宿主可用
-        TANGRAM_LLM_THREADS 覆盖。
-        """
-        cores = os.cpu_count() or 4
-        n = max(2, min(8, cores))
+        """Respect Linux CPU affinity and the sandbox OpenMP thread budget."""
+        try:
+            cores = len(os.sched_getaffinity(0))
+        except (AttributeError, OSError):
+            cores = os.cpu_count() or 1
+        n = max(1, min(8, cores))
         if context_size <= 1024:
-            n = max(2, n - 1)
+            n = max(min(2, n), n - 1)
+        try:
+            budget = int(os.environ.get("OMP_NUM_THREADS", ""))
+        except ValueError:
+            budget = 0
+        if budget > 0:
+            n = min(n, budget)
         return n
 
     # ---- 前缀稳定性 ----

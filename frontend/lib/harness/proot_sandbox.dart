@@ -157,9 +157,9 @@ class ProotSandbox {
   /// 2 线程的吞吐与方差均不如单线程，因此默认 1；多核设备可用环境变量
   /// 显式调至 2–8 做本机基准。训练仍使用独立的 threads 参数。
   static String sandboxThreads(Map<String, String> env, int cores) {
-    final String? override = env['TANGRAM_SANDBOX_THREADS'];
-    if (override != null && override.trim().isNotEmpty) {
-      return override.trim();
+    final int? override = int.tryParse(env['TANGRAM_SANDBOX_THREADS']?.trim() ?? '');
+    if (override != null && override > 0 && override <= 0x7fffffff) {
+      return override.toString();
     }
     return '1';
   }

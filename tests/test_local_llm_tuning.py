@@ -131,7 +131,7 @@ def _llm_with_weight(tmp_path: Path, monkeypatch, cls=_FakeLlama) -> LocalLLMInf
     _FakeLlama.instances.clear()
     llm = LocalLLMInference(str(weight))
     llm.load(str(weight))
-    monkeypatch.setattr(llm, "_probe_native", lambda: "llama_cpp")
+    monkeypatch.setattr(llm, "_probe_native", lambda force=False: "llama_cpp")
     return llm
 
 
@@ -330,3 +330,24 @@ def test_load_redetects_backend_installed_after_first_failure(
     assert llm.config.has_native is True
     assert llm.config.mock is False
     assert llm._load_error == ""
+
+
+def test_switch_weights_evicts_only_previous_model(tmp_path, monkeypatch):
+    llm = _llm_with_weight(tmp_path, monkeypatch, _FakeLlama)
+    llm.generate("hi")
+    first = llm._model
+    llm.load()
+    llm.generate("hi")
+    assert llm._model is first
+
+    other = tmp_path / "other.gguf"
+    other.write_bytes(Path(llm.config.gguf_path).read_bytes())
+    llm.load(str(other))
+    llm.generate("hi")
+    assert llm._model is not first
+    assert llm._model.model_path == str(other)
+
+
+def test_load_without_weights_rejects_empty_path():
+    with pytest.raises(InferenceError, match="未指定"):
+        LocalLLMInference().load()

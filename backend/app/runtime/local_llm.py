@@ -113,7 +113,7 @@ class LocalLLMInference:
                 return None
             try:
                 return int(float(raw))
-            except ValueError:
+            except (ValueError, OverflowError):
                 return None
 
         def _float(key: str) -> Optional[float]:
@@ -297,9 +297,10 @@ class LocalLLMInference:
 
     def load(self, model_path: str = "") -> "LocalLLMInference":
         """校验权重真实存在并探测后端；不加载权重进显存（推理时惰性加载）。"""
-        path = os.path.abspath(model_path or self.config.gguf_path)
-        if not path:
+        requested = model_path or self.config.gguf_path
+        if not requested:
             raise InferenceError("未指定本地权重路径（TANGRAM_MODEL / model_path）")
+        path = os.path.abspath(requested)
         p = Path(path)
         if not p.exists():
             raise InferenceError(f"本地权重不存在：{p}")
@@ -307,30 +308,31 @@ class LocalLLMInference:
             raise InferenceError(
                 f"权重文件不完整（{p.stat().st_size}B），请重新下载：{p}"
             )
-        # 先应用环境调参，再按最终上下文重建规划器，保证生成长度预算与
-        # 实际 n_ctx 一致（否则预算按旧上下文算，可能超窗）。
-        self.apply_env()
-        if self._planner.context_size != self.config.context_size or (
-            self.config.threads > 0
-            and self._planner.threads != self.config.threads
-        ):
-            self._planner = DeepInferPlanner(
-                context_size=self.config.context_size,
-                threads=self.config.threads,
+        with self._gen_lock:
+            # 先应用环境调参，再按最终上下文重建规划器，保证生成长度预算与
+            # 实际 n_ctx 一致（否则预算按旧上下文算，可能超窗）。
+            self.apply_env()
+            if self._planner.context_size != self.config.context_size or (
+                self.config.threads > 0
+                and self._planner.threads != self.config.threads
+            ):
+                self._planner = DeepInferPlanner(
+                    context_size=self.config.context_size,
+                    threads=self.config.threads,
+                )
+            backend = self._probe_native(force=True)
+            self.config.gguf_path = path
+            self.config.backend = backend or ""
+            self.config.has_native = backend is not None
+            self.config.mock = backend is None
+            self._load_error = (
+                ""
+                if backend
+                else (
+                    "本机没有可用的推理后端（llama_cpp / ctransformers / transformers）；"
+                    "请 pip install 其中之一，或改用云端 API 路径"
+                )
             )
-        backend = self._probe_native(force=True)
-        self.config.gguf_path = path
-        self.config.backend = backend or ""
-        self.config.has_native = backend is not None
-        self.config.mock = backend is None
-        self._load_error = (
-            ""
-            if backend
-            else (
-                "本机没有可用的推理后端（llama_cpp / ctransformers / transformers）；"
-                "请 pip install 其中之一，或改用云端 API 路径"
-            )
-        )
         return self
 
     # ---- 真实推理 ----
@@ -703,6 +705,5 @@ class LocalLLMInference:
             return {"ok": False, "error": str(exc)}
 
     def dispose(self) -> None:
-        with self._lock:
-            self._model = None
-            self._tokenizer = None
+        with self._gen_lock, self._lock:
+            self._release_model_locked()

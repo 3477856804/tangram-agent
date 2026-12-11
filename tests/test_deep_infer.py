@@ -98,8 +98,19 @@ def test_metrics_accumulate_only_real_records():
     assert m["speculation"]["accepted"] == 3
 
 
-def test_threads_stay_in_sane_range():
-    p = DeepInferPlanner()
-    assert 2 <= p.threads <= 6
-    small = DeepInferPlanner(context_size=1024)
-    assert 2 <= small.threads <= p.threads
+def test_threads_respect_affinity_and_sandbox_budget(monkeypatch):
+    import os
+
+    monkeypatch.delenv("OMP_NUM_THREADS", raising=False)
+    for cores, normal, small in [(1, 1, 1), (2, 2, 2), (5, 5, 4), (16, 8, 7)]:
+        monkeypatch.setattr(os, "sched_getaffinity", lambda pid: set(range(cores)), raising=False)
+        assert DeepInferPlanner.default_threads() == normal
+        assert DeepInferPlanner.default_threads(1024) == small
+    monkeypatch.setenv("OMP_NUM_THREADS", "3")
+    assert DeepInferPlanner.default_threads() == 3
+    monkeypatch.setenv("OMP_NUM_THREADS", "bad")
+    assert DeepInferPlanner.default_threads() == 8
+
+    monkeypatch.delattr(os, "sched_getaffinity")
+    monkeypatch.setattr(os, "cpu_count", lambda: 4)
+    assert DeepInferPlanner.default_threads() == 4

@@ -426,3 +426,59 @@ llama-completion -m stories15M-q8_0.gguf -p "Once upon a time" -n 16 -t 4 --no-w
 # 依赖安装
 apk update   # 清空 /var/cache/apk 后计时
 ```
+
+## 7. 单核 PRoot 回归（2026-12-06）
+
+在 Docker Desktop 的 x86_64 Linux 中将容器固定到一个逻辑 CPU，使用
+PRoot 5.4.0、Alpine 用户态、Python 3.14 和 llama-cpp-python 0.3.19。
+测试经项目的 `LocalLLMInference.load` 与 `generate` 运行。PRoot 禁用
+seccomp 加速，模型和测试脚本通过绑定目录读取。此处测的是 x86_64 用户态。
+
+同一份 stories15M-q8_0.gguf，提示 `Once upon a time`，每次生成上限
+24 token，temperature 0、seed 42。每组新开一个进程，先生成一次预热，
+再计时连续 7 次，逐次校验文本与预热输出一致。按旧、新、新、旧交错执行。
+
+| 代码 | 自动线程数 | 第一组热生成中位数 | 第二组热生成中位数 |
+| --- | ---: | ---: | ---: |
+| 主分支 `7b609c6` | 2 | 301.5 ms | 406.7 ms |
+| 同一主分支加本轮修改 | 1 | 110.7 ms | 88.2 ms |
+
+2026-12-11 复测使用相同 CPU 亲和性、模型和提示。沙箱只允许使用一个核，
+原先的两线程下限会造成争用；当前规划器会读取进程可用 CPU 和
+`OMP_NUM_THREADS`，显式设置的 `TANGRAM_LLM_THREADS` 仍优先。
+四组均在同一引擎实例中依次加载 stories15M、stories260K、stories15M，
+从第二个模型逐块读取输出，切回后断言生成文本与第一轮一致。
+
+本次合并验证还覆盖 Linux Flutter 的输入框玻璃、桌宠菜单、GGUF 生成与释放。
+前端全量串行测试通过 595 项，跳过 5 项；另以真实权重单独运行其中的本地
+推理与聊天流式测试，两项均通过。首次四路并行时，Super Agent 的 Watchdog
+与重试用例在固定的 200 ms 和 120 ms 等待后仍处于中间状态；单独及全量串行
+复测均通过。后端通过 162 项，7 项因缺少可选依赖跳过。
+
+在已配置上述依赖的单核 Linux 用户态中，可将以下代码保存为脚本，从仓库根目录
+设置 `PYTHONPATH=backend`，并传入两个模型文件路径来复测。
+
+```python
+import statistics
+import sys
+import time
+from app.runtime.local_llm import LocalLLMInference
+
+first, second = sys.argv[1:]
+engine = LocalLLMInference(first).load()
+engine.config.temperature = 0
+engine.config.seed = 42
+prompt = "Once upon a time"
+sample = engine.generate(prompt, max_tokens=24)
+times = []
+for _ in range(7):
+    start = time.monotonic()
+    output = engine.generate(prompt, max_tokens=24)
+    times.append((time.monotonic() - start) * 1000)
+    assert output == sample
+print(engine.config.threads, statistics.median(times), "ms")
+engine.load(second)
+print("".join(engine.stream(prompt, max_tokens=24)))
+engine.load(first)
+assert engine.generate(prompt, max_tokens=24) == sample
+```

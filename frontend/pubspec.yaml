@@ -70,7 +70,7 @@ flutter:
 hooks:
   user_defines:
     llamadart:
-      llamadart_native_path: tool/native/llamadart
+      llamadart_native_path: tool/native/llamadart/v0.9.0
       llamadart_native_runtimes: [llama_cpp]
       llamadart_native_backends:
         platforms:

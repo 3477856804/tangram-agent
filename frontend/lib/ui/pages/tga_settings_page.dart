@@ -233,7 +233,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
                   child: Text(
-                    '背景已改为纯色，不再使用实拍壁纸；玻璃卡片会随主题保持通透层次。',
+                    '柔和档让输入框底色更实，强烈档让背景透出更多。关闭后使用纯色。',
                     style: Tga.caption,
                   ),
                 ),

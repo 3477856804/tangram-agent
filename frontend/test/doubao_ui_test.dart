@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +8,11 @@ import 'package:tangram/design/tga_background_layer.dart';
 import 'package:tangram/design/muse_ia.dart';
 import 'package:tangram/flai/flows/shell/doubao_bottom_nav.dart';
 import 'package:tangram/services/background_store.dart';
+import 'package:tangram/services/persona_store.dart';
+import 'package:tangram/services/model_registry.dart';
+import 'package:tangram/harness/store.dart';
+import 'package:tangram/flai/flows/chat/chat_experience_config.dart';
+import 'package:tangram/flai/flows/chat/widgets/composer_v2.dart';
 
 /// Muse IA 主干 UI 的真实交互回归：底部七栏导航、纯色玻璃底、按住说话。
 void main() {
@@ -86,5 +93,52 @@ void main() {
       ),
     );
     expect(find.byType(Image), findsNothing);
+  });
+  testWidgets('编辑时切换玻璃档位与纯色，草稿保留', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = BackgroundStore();
+    final dir = Directory.systemTemp.createTempSync('tga-composer-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    HarnessStore.overrideForTest(dir);
+    final registry = await tester.runAsync(ModelRegistry.load);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<BackgroundStore>.value(value: store),
+          ChangeNotifierProvider(create: (_) => PersonaStore()),
+          ChangeNotifierProvider<ModelRegistry>.value(value: registry!),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: FlaiComposerV2(
+                config: const ChatExperienceConfig(),
+                onSend: (_, _, _) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), '保留这段草稿');
+    final filter = find.descendant(
+      of: find.byType(FlaiComposerV2),
+      matching: find.byType(BackdropFilter),
+    );
+    final distinct = <Object>{};
+    for (final i in [0, 1, 2]) {
+      await store.setIntensity(i);
+      await tester.pumpAndSettle();
+      final glass = tester.widget<BackdropFilter>(filter);
+      expect(glass.enabled, isTrue);
+      distinct.add(glass.filter!);
+    }
+    expect(distinct.length, 3);
+    await store.setEnabled(false);
+    await tester.pumpAndSettle();
+    expect(tester.widget<BackdropFilter>(filter).enabled, isFalse);
+    expect(find.text('保留这段草稿'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
