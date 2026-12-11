@@ -7809,6 +7809,7 @@ class EmbeddedBackend implements QqShellRunner {
       epochs: _asInt(p['epochs'], 1),
       contextSize: _asInt(p['context_size'], 128),
       batchSize: _asInt(p['batch_size'], 16),
+      learningRate: _asDouble(p['learning_rate'], 0.0001),
       timeoutSeconds: _asInt(p['timeout_seconds'], 900),
       installTimeoutSeconds: _asInt(p['install_timeout_seconds'], 1800),
       activate: p['activate'] == true,

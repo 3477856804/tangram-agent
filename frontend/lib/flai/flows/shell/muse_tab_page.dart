@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../design/dsh_tokens.dart';
@@ -45,61 +47,94 @@ class MuseTabPage extends StatelessWidget {
 
     // Muse 实测：Library = 2 列网格；其余 5 个 Tab = 单列内容流。
     final bool grid = tab.group == MuseTabGroup.library;
+    const double horizontalPadding = DshSpace.x16 * 2;
+    const double gridSpacing = DshSpace.x12;
 
-    return CustomScrollView(
-      key: PageStorageKey<String>('muse-tab-${tab.key}'),
-      slivers: <Widget>[
-        SliverToBoxAdapter(
-          child: _PageHeader(tab: tab, onMenu: onMenu),
-        ),
-        if (items.isEmpty)
-          SliverFillRemaining(hasScrollBody: false, child: _EmptyHint(tab: tab))
-        else if (grid)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              DshSpace.x16,
-              DshSpace.x4,
-              DshSpace.x16,
-              DshSpace.x32,
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double cardWidth = math.max(
+          0,
+          (constraints.maxWidth - horizontalPadding - gridSpacing) / 2,
+        );
+        final TextScaler textScaler = MediaQuery.textScalerOf(context);
+        final TextStyle titleStyle = DshType.subheadline15.copyWith(
+          fontWeight: FontWeight.w600,
+        );
+        double gridHeight = 132;
+        for (final NavItem item in items) {
+          final TextPainter painter = TextPainter(
+            text: TextSpan(text: context.t(item.labelKey), style: titleStyle),
+            textDirection: Directionality.of(context),
+            textScaler: textScaler,
+            maxLines: 2,
+          )..layout(maxWidth: math.max(0, cardWidth - 48));
+          // 上下内边距 28 + 图标 44 + 间距 12 + 实际标题高度。
+          // 保留原卡片的最小高度，普通字体下视觉基本不变。
+          gridHeight = math.max(gridHeight, 84 + painter.height + 2);
+          painter.dispose();
+        }
+
+        return CustomScrollView(
+          key: PageStorageKey<String>('muse-tab-${tab.key}'),
+          slivers: <Widget>[
+            SliverToBoxAdapter(
+              child: _PageHeader(tab: tab, onMenu: onMenu),
             ),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: DshSpace.x12,
-                crossAxisSpacing: DshSpace.x12,
-                childAspectRatio: 1.28,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (BuildContext context, int index) => _FeatureCard(
-                  item: items[index],
-                  onTap: () => onOpen(items[index]),
+            if (items.isEmpty)
+              SliverFillRemaining(
+                  hasScrollBody: false, child: _EmptyHint(tab: tab))
+            else if (grid)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  DshSpace.x16,
+                  DshSpace.x4,
+                  DshSpace.x16,
+                  DshSpace.x32,
                 ),
-                childCount: items.length,
-              ),
-            ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              DshSpace.x16,
-              DshSpace.x4,
-              DshSpace.x16,
-              DshSpace.x32,
-            ),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (BuildContext context, int index) => Padding(
-                  padding: const EdgeInsets.only(bottom: DshSpace.x10),
-                  child: _FeatureRow(
-                    item: items[index],
-                    onTap: () => onOpen(items[index]),
+                sliver: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: DshSpace.x12,
+                    crossAxisSpacing: DshSpace.x12,
+                    mainAxisExtent: gridHeight,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (BuildContext context, int index) => _FeatureCard(
+                      key: ValueKey<String>(
+                          'muse-feature-${items[index].labelKey}'),
+                      item: items[index],
+                      onTap: () => onOpen(items[index]),
+                    ),
+                    childCount: items.length,
                   ),
                 ),
-                childCount: items.length,
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  DshSpace.x16,
+                  DshSpace.x4,
+                  DshSpace.x16,
+                  DshSpace.x32,
+                ),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (BuildContext context, int index) => Padding(
+                      padding: const EdgeInsets.only(bottom: DshSpace.x10),
+                      child: _FeatureRow(
+                        key: ValueKey<String>(
+                            'muse-feature-${items[index].labelKey}'),
+                        item: items[index],
+                        onTap: () => onOpen(items[index]),
+                      ),
+                    ),
+                    childCount: items.length,
+                  ),
+                ),
               ),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -128,23 +163,28 @@ class _PageHeader extends StatelessWidget {
           // 侧栏入口常驻：会话列表 / 设置 / 搜索从任意 Tab 都能访问。
           Material(
             color: Colors.transparent,
-            child: InkWell(
-              onTap: onMenu,
-              borderRadius: BorderRadius.circular(DshR.lg),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: TgaGlass.surface(
-                  context: context,
-                  radius: 20,
-                  opacity: c.isDark ? 0.10 : 0.45,
-                  borderColor: c.isDark ? null : c.borderL2,
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.menu_rounded,
-                  size: 20,
-                  color: c.labelPrimary,
+            child: Semantics(
+              button: true,
+              label: '打开侧栏',
+              child: InkWell(
+                key: const ValueKey<String>('muse-open-sidebar'),
+                onTap: onMenu,
+                borderRadius: BorderRadius.circular(DshR.lg),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: TgaGlass.surface(
+                    context: context,
+                    radius: 20,
+                    opacity: c.isDark ? 0.10 : 0.45,
+                    borderColor: c.isDark ? null : c.borderL2,
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.menu_rounded,
+                    size: 20,
+                    color: c.labelPrimary,
+                  ),
                 ),
               ),
             ),
@@ -178,7 +218,7 @@ Widget _iconTile(BuildContext context, IconData icon) {
 
 /// Library 网格卡片：玻璃底 + 图标砖 + 标题 + chevron（圆角 22 = auraCard）。
 class _FeatureCard extends StatelessWidget {
-  const _FeatureCard({required this.item, required this.onTap});
+  const _FeatureCard({super.key, required this.item, required this.onTap});
 
   final NavItem item;
   final VoidCallback onTap;
@@ -237,7 +277,7 @@ class _FeatureCard extends StatelessWidget {
 
 /// 其余 5 个 Tab 的单列内容行：玻璃卡片 + 图标砖 + 标题 + chevron。
 class _FeatureRow extends StatelessWidget {
-  const _FeatureRow({required this.item, required this.onTap});
+  const _FeatureRow({super.key, required this.item, required this.onTap});
 
   final NavItem item;
   final VoidCallback onTap;

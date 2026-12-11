@@ -50,7 +50,12 @@ set -e
 export DEBIAN_FRONTEND=noninteractive
 if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1 || ! command -v c++ >/dev/null 2>&1; then
   if command -v apk >/dev/null 2>&1; then
-    apk add --no-cache build-base cmake ninja git curl ca-certificates ccache linux-headers tar gzip
+    mkdir -p /workspace/cache/apk
+    # --cache-dir 本身只保留索引；cache download 才持久化依赖 .apk。
+    # rootfs 重建后可复用同版本包，避免每次重新下载完整工具链。
+    apk update --cache-dir /workspace/cache/apk || true
+    apk cache download --cache-dir /workspace/cache/apk build-base cmake ninja git curl ca-certificates ccache linux-headers tar gzip || true
+    apk add --cache-dir /workspace/cache/apk build-base cmake ninja git curl ca-certificates ccache linux-headers tar gzip
   else
     apt-get update
     apt-get install -y --no-install-recommends build-essential cmake ninja-build git curl ca-certificates ccache tar gzip
@@ -194,6 +199,7 @@ echo TGA_TRAINER_READY
     int epochs = 1,
     int contextSize = 128,
     int batchSize = 16,
+    double learningRate = 0.0001,
     int timeoutSeconds = 900,
     int installTimeoutSeconds = 1800,
     bool activate = false,
@@ -206,6 +212,9 @@ echo TGA_TRAINER_READY
     }
     final String? magicError = await checkGgufMagicFile(model);
     if (magicError != null) return _failure(magicError);
+    if (!learningRate.isFinite || learningRate <= 0 || learningRate > 0.1) {
+      return _failure('学习率必须在 (0, 0.1] 范围内；未启动训练');
+    }
 
     // 训练这一次命令额外挂载整个 harness 数据根到 /mnt/tga-data；
     // 普通 shell 仍只看到 sandbox/，不扩大日常执行的可见范围。
@@ -313,7 +322,7 @@ echo TGA_TRAINER_READY
       contextSize: effectiveContext,
       batchSize: effectiveBatch,
       epochs: epochs.clamp(1, 10),
-      learningRate: 0.0001,
+      learningRate: learningRate,
     );
 
     final Stopwatch watch = Stopwatch()..start();
@@ -336,6 +345,13 @@ echo TGA_TRAINER_READY
     // 同一行 loss 被记录两次。优先使用独立 stderr，为空时才用合并输出。
     final String logText = stderr.isNotEmpty ? stderr : stdout;
     final Map<String, dynamic> parsed = parseLog(logText);
+    final Map<String, dynamic>? resources = result['resources'] is Map
+        ? Map<String, dynamic>.from(result['resources'] as Map)
+        : null;
+    final int? sampledRss = resources?['peak_rss_kib'] is int &&
+            (resources!['peak_rss_kib'] as int) > 0
+        ? resources['peak_rss_kib'] as int
+        : null;
     final File output = File(outputHost);
     final bool hasOutput =
         output.existsSync() && await output.length() >= 32 * 1024;
@@ -357,10 +373,14 @@ echo TGA_TRAINER_READY
         'stdout': _tail(stdout),
         'stderr': _tail(stderr),
         'elapsed_ms': watch.elapsedMilliseconds,
+        if (sampledRss != null) 'sampled_peak_rss_kib': sampledRss,
+        'timed_out': result['timed_out'] == true,
         ...parsed,
       };
     }
 
+    // 上游日志的 maxrss（若存在）优先；否则明确标记 /proc 进程树采样值。
+    final int? exactRss = parsed['peak_rss_kib'] as int?;
     final Map<String, dynamic> report = <String, dynamic>{
       'ok': true,
       'training_type': 'full_parameter_sft',
@@ -372,11 +392,16 @@ echo TGA_TRAINER_READY
       'epochs': epochs.clamp(1, 10),
       'context_size': effectiveContext,
       'batch_size': effectiveBatch,
+      'learning_rate': learningRate,
       'threads': threads,
       'elapsed_ms': watch.elapsedMilliseconds,
       'install_elapsed_ms': installMs,
       'output_bytes': await output.length(),
       'activated': false,
+      if (sampledRss != null) 'sampled_peak_rss_kib': sampledRss,
+      'rss_source': exactRss != null
+          ? 'llama.cpp_log'
+          : (sampledRss != null ? 'proc_tree_sampled' : 'unavailable'),
       ...parsed,
     };
     await store.writeJson('training/last_run.json', <String, dynamic>{

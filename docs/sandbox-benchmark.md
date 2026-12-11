@@ -1,4 +1,93 @@
-# 内置沙箱推理 / 训练实测基线（2026-12-10 更新）
+# 内置沙箱推理 / 训练实测基线（2026-12-11 更新）
+
+## 0.0.45：可恢复 apk 缓存、进程树资源计量与超时清理（2026-12-11）
+
+### 环境与口径
+
+- 新云电脑 x86_64，**2 vCPU / 4 GiB cgroup**，proot 5.1.0、Alpine 3.20.3；
+  本轮重新克隆仓库、下载 Flutter 3.50.0，并重建沙箱和 llama.cpp 固定版
+  `2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737`，未假定上轮磁盘缓存仍存在。
+- `stories260K.gguf`：1,185,376 B，SHA-256
+  `270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d`；
+  `stories15M-q8_0.gguf`：SHA-256
+  `2eda49203f2f044f3dddf29a7dd7cc861ef5a0340f518a19613d73ba6d9c06b6`。
+  模型经 `hf-mirror.com` 下载并核对哈希。
+- 推理统一为当前默认 **1 线程**、prompt `Once upon a time`、生成 64 tokens、
+  ctx 512、batch/ubatch 128、seed 42、temp 0、关闭 warmup 和 prompt 回显；
+  5 次中位数。TTFT 从启动到首个非空 stdout，包含进程/proot/模型加载；
+  RSS 用宿主 `/usr/bin/time -v` 的整进程最大 RSS。原始结果保存在本机
+  `/home/trae/tga-sandbox/data/benchmark-0.0.45-t1.json`（未入库）。
+
+### 沙箱优化与真实资源数据
+
+- 安装器把 apk 索引和依赖包放到 `/workspace/cache/apk`。实测
+  `apk add --cache-dir` 本身**不会保存全部安装包**，因此增加
+  `apk cache download`；完整工具链缓存为 **54 个 apk / 103 MiB**，
+  首次填充约 **5.79 s**。
+- 删除 `cmake + ninja` 后执行 `apk add --no-network`，可完全从持久缓存恢复；
+  该次命令墙钟 **2.26 s**、宿主峰值 RSS **55,752 KiB（54.4 MiB）**。
+  这证明缓存包可用，不代表每次完整工具链安装都只需 2.26 s。
+- `ProotSandbox.run()` 每 100 ms 汇总根进程及 `/proc` 子孙 VmRSS，返回
+  `resources.peak_rss_kib/samples/scope`。这是**进程树采样峰值**，可能漏掉
+  采样间隙的瞬时分配，不是 wait4 精确 maxrss；进程退出过快或 `/proc`
+  暂不可读时可能为 0，调用方不得解释成“零内存”。
+- 超时不再只杀 proot 根进程，而是按 `/proc` 父子关系请求 SIGKILL 整棵树，
+  并固定返回 `exit_code=124`、`timed_out=true`，避免残留结束 marker 把超时
+  误判为 0。真实 `sleep 30 & child=$!; wait $child` 在 800 ms 后超时：
+  请求终止 3 个进程，guest 子进程随后消失，采样峰值 1,276 KiB。
+- proot `/bin/true` 15 次：中位 **4.06 ms**、p95 **4.21 ms**（上轮 3.6/4.0 ms，
+  新实例略有波动，不视为退化结论）。
+
+### 真实推理结果（1 线程、64 tokens、5 次中位数）
+
+| 模型 | 整进程墙钟 | TTFT | prompt 处理 | 生成速度 | 峰值 RSS |
+|---|---:|---:|---:|---:|---:|
+| stories260K | 111.74 ms | 40.45 ms | 3,467.41 tok/s | **1,053.48 tok/s** | **16,796 KiB / 16.4 MiB** |
+| stories15M Q8_0 | 431.91 ms | 202.91 ms | 869.11 tok/s | **305.06 tok/s** | **66,968 KiB / 65.4 MiB** |
+
+同一环境早先按旧 2 线程口径跑过一轮，受宿主调度影响出现 56.42 tok/s 的中位数
+和很大的 run 间差异；`cpu.stat` 显示 `nr_throttled=0`，因此不能归因于 cgroup
+限流。该轮只作为异常波动记录，不用于宣称线程优化。上表是当前默认 1 线程、
+无并行编译时的可比基线；与 0.0.44 的 32-token 测试不是同一生成长度，不能直接
+作跨轮涨跌百分比。
+
+### 真实训练、参数接通和产物回载
+
+- 修复 `train_sft` 声明了 `learning_rate`、实际却固定 `1e-4` 的断链；现在参数
+  从 API 传入并校验 `(0, 0.1]`，NaN/无穷/越界在下载和安装前直接拒绝。
+- 使用项目自己的 `LocalTrainer.run()`：260K 基底、固定英文故事烟雾语料
+  **1,039 B**、ctx 128、batch 16、1 epoch、**1 线程**、lr `1e-5`，
+  安装耗时 0 ms。训练器墙钟 **209 ms**，返回 16 个 loss 记录点，
+  最终 loss **1.85458**；进程树采样峰值 **22,280 KiB / 21.8 MiB**，
+  `rss_source=proc_tree_sampled`。上游未输出精确 maxrss，因此
+  `peak_rss_kib` 仍为 `null`，没有用采样值冒充精确值。
+- 外层 Flutter live 测试 GNU time：墙钟 **3.13 s**、user 3.30 s / system 0.90 s、
+  峰值 **554,872 KiB**；这是 Dart 测试进程树（含 Flutter VM），不能与训练器
+  内部 RSS 直接比较。
+- 产物 `sft-1796959966634.gguf`，**1,202,400 B**，SHA-256
+  `28a918f6692908525b2aac86b1942bdbec1113427a758a3220bc175cf718a5ce`。
+  已在 proot 内用 guest 路径 `/mnt/tga-data/...` 成功重新加载并生成 47 tokens；
+  单次生成约 847.60 tok/s，只证明 GGUF 可回载执行。
+- 这是**全参数 SFT GGUF，不是 LoRA adapter**；小语料、短训练只验证链路，
+  不宣称模型已经学会内容或质量优于基底。
+
+### UI 与验证
+
+- Muse 六个功能 Tab 的 Library 网格不再固定宽高比：按真实文案、文字缩放和
+  可用宽度计算卡片高度，最多两行；菜单和功能入口补 ValueKey/语义。
+  新增测试覆盖六个 Tab 的真实菜单/回调，以及 320 px 宽、1.6 倍字体下资源库
+  三个真实入口的滚动可达和无溢出。插件内核、Super Agent、沙箱仍未新增操作页。
+- 合并远端 `04f43ee` 前 Python 为 **163 passed / 4 skipped**；合并后最终
+  **165 passed / 4 skipped**；conformance **30/30**；合并后 Flutter 全量
+  **600 passed / 5 skipped**（合并前本轮代码为 597 passed / 4 skipped）；
+  玻璃性能守卫 **10/10**。本轮涉及的 9 个 Dart 文件 `flutter analyze`
+  **0 issues**，`git diff --check` 通过。
+- 参考 PocketPal 当前 README 的 tokens/s + memory benchmark、Hugging Face
+  模型下载及 CPU/GPU/NPU 回退方向；本轮只落实可复现资源口径和真实训练闭环，
+  未复制其界面或声称完成 GPU/NPU 适配。
+- 尚未做 PocketPal 同机、同模型 A/B，因此不能宣称启动、TTFT、速度或内存已经
+  超过对方；本机数据仅构成后续对比基线。`/proc` 按进程 RSS 求和而非 PSS，
+  共享库页可能在多个进程间重复计入。
 
 ## 0.0.44：真流式、精确上下文与训练切换闭环（2026-12-10）
 

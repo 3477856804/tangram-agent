@@ -31,6 +31,43 @@ void main() {
     expect(command, isNot(contains('torch')));
   });
 
+  test('自定义学习率不被默认值覆盖，非法值明确拒绝', () async {
+    final command = LocalTrainer.buildCommand(
+      model: '/m.gguf',
+      corpus: '/c.txt',
+      output: '/o.gguf',
+      threads: 1,
+      contextSize: 128,
+      batchSize: 16,
+      epochs: 1,
+      learningRate: 0.00003,
+    );
+    expect(command, contains('--learning-rate 0.00003'));
+    expect(LocalTrainer.buildInstallCommand(),
+        contains('--cache-dir /workspace/cache/apk'));
+
+    final tmp = await Directory.systemTemp.createTemp('tga_lr_test_');
+    addTearDown(() => tmp.delete(recursive: true));
+    final model = File('${tmp.path}/m.gguf');
+    await model.writeAsBytes(<int>[0x47, 0x47, 0x55, 0x46, ...List<int>.filled(1024, 0)]);
+    final corpus = File('${tmp.path}/c.txt')..writeAsStringSync('真实语料');
+    HarnessStore.overrideForTest(tmp);
+    final store = await HarnessStore.instance();
+    final trainer = LocalTrainer(
+      store: store,
+      sandbox: ProotSandbox(store, DownloadManager(store)),
+    );
+    for (final double rate in <double>[0, -0.1, 0.11, double.nan]) {
+      final result = await trainer.run(
+        modelPath: model.path,
+        corpusPath: corpus.path,
+        learningRate: rate,
+      );
+      expect(result['ok'], isFalse);
+      expect(result['error'], contains('学习率'));
+    }
+  });
+
   test('安装器优先使用实测快源并显式构建训练示例', () {
     final command = LocalTrainer.buildInstallCommand();
     final codeload = command.indexOf('https://codeload.github.com/');

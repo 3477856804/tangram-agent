@@ -43,6 +43,120 @@ import 'package:tangram/harness/local_trainer.dart';
 import 'package:tangram/harness/sandbox_provider.dart';
 import 'package:tangram/harness/store.dart';
 
+/// 一次沙箱命令的进程树资源读数。
+///
+/// `/proc` 中把根进程及其当前子孙的 VmRSS 相加。它是采样峰值，可能漏掉
+/// 两次采样之间的瞬时分配，不能冒充 wait4 的精确 maxrss。
+class SandboxProcessResources {
+  SandboxProcessResources(this.rootPid,
+      {this.interval = const Duration(milliseconds: 100)});
+
+  final int rootPid;
+  final Duration interval;
+  int peakRssKib = 0;
+  int samples = 0;
+  Timer? _timer;
+
+  void start() {
+    _sample();
+    _timer = Timer.periodic(interval, (_) => _sample());
+  }
+
+  Future<void> stop() async {
+    _timer?.cancel();
+    _timer = null;
+    _sample();
+  }
+
+  void _sample() {
+    int total = 0;
+    for (final int pid in SandboxProcessTree.descendants(rootPid)) {
+      total += SandboxProcessTree.rssKibForPid(pid) ?? 0;
+    }
+    samples++;
+    if (total > peakRssKib) peakRssKib = total;
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'peak_rss_kib': peakRssKib,
+        'samples': samples,
+        'scope': 'sampled_process_tree_sum',
+      };
+}
+
+/// 仅通过 `/proc` 读取进程关系，不依赖 root 或宿主 ps。
+class SandboxProcessTree {
+  static Map<int, int> parentPids({String procRoot = '/proc'}) {
+    final Map<int, int> parents = <int, int>{};
+    try {
+      for (final FileSystemEntity entity
+          in Directory(procRoot).listSync(followLinks: false)) {
+        if (entity is! Directory) continue;
+        final int? pid = int.tryParse(
+            entity.uri.pathSegments.where((String s) => s.isNotEmpty).last);
+        if (pid == null) continue;
+        try {
+          final String stat = File('${entity.path}/stat').readAsStringSync();
+          // comm 可包含空格和右括号；最后一个 ')' 之后才是 state/ppid。
+          final int end = stat.lastIndexOf(')');
+          if (end < 0 || end + 2 >= stat.length) continue;
+          final List<String> fields =
+              stat.substring(end + 2).split(RegExp(r'\s+'));
+          if (fields.length < 2) continue;
+          final int? ppid = int.tryParse(fields[1]);
+          if (ppid != null) parents[pid] = ppid;
+        } on Object {
+          // 进程可能在枚举后立即退出。
+        }
+      }
+    } on Object {
+      // /proc 不可读时返回已读到的部分，不宣称已清理全部子孙。
+    }
+    return parents;
+  }
+
+  static Set<int> descendants(int rootPid, {String procRoot = '/proc'}) {
+    final Map<int, int> parents = parentPids(procRoot: procRoot);
+    final Set<int> result = <int>{rootPid};
+    bool changed = true;
+    while (changed) {
+      changed = false;
+      for (final MapEntry<int, int> entry in parents.entries) {
+        if (!result.contains(entry.key) && result.contains(entry.value)) {
+          result.add(entry.key);
+          changed = true;
+        }
+      }
+    }
+    return result;
+  }
+
+  static int? rssKibForPid(int pid, {String procRoot = '/proc'}) {
+    try {
+      for (final String line
+          in File('$procRoot/$pid/status').readAsLinesSync()) {
+        if (line.startsWith('VmRSS:')) {
+          final Match? match =
+              RegExp(r'VmRSS:\s*([0-9]+)\s+kB').firstMatch(line);
+          return match == null ? null : int.tryParse(match.group(1) ?? '');
+        }
+      }
+    } on Object {
+      return null;
+    }
+    return null;
+  }
+
+  /// 先收集关系再统一 SIGKILL，避免只杀 proot 根进程后训练子进程孤儿化。
+  static int killTree(int rootPid, {String procRoot = '/proc'}) {
+    int requested = 0;
+    for (final int pid in descendants(rootPid, procRoot: procRoot)) {
+      if (Process.killPid(pid, ProcessSignal.sigkill)) requested++;
+    }
+    return requested;
+  }
+}
+
 class ProotSandbox {
   ProotSandbox(this.store, this.downloads);
 
@@ -991,7 +1105,7 @@ APT::Sandbox::User "root";
     if (!prootTmp.existsSync()) prootTmp.createSync(recursive: true);
     final Directory appSandbox = store.sub('sandbox');
     if (!appSandbox.existsSync()) appSandbox.createSync(recursive: true);
-    for (final String name in <String>['pip', 'uv', 'npm', 'xdg', 'ccache']) {
+    for (final String name in <String>['apk', 'pip', 'uv', 'npm', 'xdg', 'ccache']) {
       Directory('${appSandbox.path}/cache/$name').createSync(recursive: true);
     }
     final List<String> bindArgs = await _workspaceBindArgs();
@@ -1029,6 +1143,8 @@ APT::Sandbox::User "root";
       ),
       'MALLOC_ARENA_MAX': '2',
       'PYTHONUNBUFFERED': '1',
+      // apk 索引与包放到持久工作区，rootfs 重建后仍可复用。
+      'APK_CACHE_DIR': '/workspace/cache/apk',
       ...proxyEnvironment(Platform.environment),
       ...cacheEnvironment(
         '/workspace/cache',
@@ -1094,12 +1210,23 @@ APT::Sandbox::User "root";
         proc.stdout.transform(const Utf8Decoder(allowMalformed: true)).join();
     final Future<String> errF =
         proc.stderr.transform(const Utf8Decoder(allowMalformed: true)).join();
+    final SandboxProcessResources resources =
+        SandboxProcessResources(proc.pid)..start();
     int exitCode = 124;
+    bool timedOut = false;
+    int killRequests = 0;
     try {
       exitCode = await proc.exitCode.timeout(timeout);
     } on TimeoutException {
-      proc.kill(ProcessSignal.sigkill);
+      timedOut = true;
+      // 只杀 proot 根进程会把 shell/llama.cpp 留给 init，继续占 CPU。
+      killRequests = SandboxProcessTree.killTree(proc.pid);
+      exitCode = await proc.exitCode.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => 137,
+      );
     }
+    await resources.stop();
     final String stdoutAll =
         await outF.timeout(const Duration(seconds: 3), onTimeout: () => '');
     final String stderrAll =
@@ -1116,7 +1243,9 @@ APT::Sandbox::User "root";
     );
     final String out = parsed.out;
     String newCwd = cwd;
-    exitCode = parsed.exitCode;
+    // 超时后 shell 可能来不及写结束 marker，不能被残留 marker 覆盖成 0。
+    if (!timedOut) exitCode = parsed.exitCode;
+    if (timedOut) exitCode = 124;
     if (parsed.newCwd.isNotEmpty) newCwd = parsed.newCwd;
     final String text =
         out + (stderrAll.isEmpty ? '' : '\n$stderrAll');
@@ -1125,9 +1254,14 @@ APT::Sandbox::User "root";
       'ok': exitCode == 0,
       'stdout': text,
       'stderr': stderrAll,
-      'error': exitCode == 0 ? '' : 'exit $exitCode',
+      'error': timedOut
+          ? '命令超时（${timeout.inMilliseconds} ms），已请求终止进程树'
+          : (exitCode == 0 ? '' : 'exit $exitCode'),
       'exit_code': exitCode,
+      'timed_out': timedOut,
+      if (timedOut) 'kill_requests': killRequests,
       'elapsed_ms': commandWatch.elapsedMilliseconds,
+      'resources': resources.toJson(),
       'cwd': newCwd,
       'cube': 'shell',
       'real': true,

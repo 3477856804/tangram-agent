@@ -32,12 +32,13 @@ void main() {
     final result = await trainer.run(
       modelPath: model,
       corpusPath: corpus,
-      epochs: 1,
-      contextSize: 256,
-      batchSize: 16,
+      epochs: int.tryParse(Platform.environment['TGA_LIVE_TRAIN_EPOCHS'] ?? '') ?? 1,
+      contextSize: int.tryParse(Platform.environment['TGA_LIVE_TRAIN_CONTEXT'] ?? '') ?? 256,
+      batchSize: int.tryParse(Platform.environment['TGA_LIVE_TRAIN_BATCH'] ?? '') ?? 16,
+      learningRate: double.tryParse(Platform.environment['TGA_LIVE_TRAIN_LR'] ?? '') ?? 0.0001,
       timeoutSeconds: 900,
       installTimeoutSeconds: 1800,
-      activate: true,
+      activate: Platform.environment['TGA_LIVE_TRAIN_ACTIVATE'] != '0',
     );
     stdout.writeln('TGA_TRAIN_METRICS_BEGIN');
     stdout.writeln(const JsonEncoder.withIndent('  ').convert(result));
