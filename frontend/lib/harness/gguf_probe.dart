@@ -111,9 +111,16 @@ GgufPathInfo classifyGgufPath(String path) {
   final RegExpMatch? shard = _shardPattern.firstMatch(base);
   final int shardIndex = shard == null ? 0 : int.parse(shard.group(2)!);
   final int shardCount = shard == null ? 0 : int.parse(shard.group(3)!);
-  final bool inDraftDirectory = normalized
-      .split('/')
-      .any((String part) => part.toLowerCase() == 'mtp');
+  // mtp 目录段只对仓库相对路径生效；本地绝对路径中名为 mtp 的文件夹
+  // 是用户自己的目录组织，不能据此把主模型判成草稿。
+  final bool isAbsolutePath =
+      normalized.startsWith('/') ||
+      RegExp(r'^[a-zA-Z]:/').hasMatch(normalized);
+  final bool inDraftDirectory =
+      !isAbsolutePath &&
+      normalized
+          .split('/')
+          .any((String part) => part.toLowerCase() == 'mtp');
   final bool draftName = RegExp(
     r'(^|[-_.])(mtp|dflash)([-_.]|$)',
   ).hasMatch(base);
@@ -124,7 +131,8 @@ GgufPathInfo classifyGgufPath(String path) {
       shardCount: shardCount,
     );
   }
-  if (shard != null && shardIndex > 1) {
+  // 编号不合法（0 号、超总数、总数为 0）同样不可单独运行。
+  if (shard != null && (shardIndex != 1 || shardCount < 1)) {
     return GgufPathInfo(
       role: GgufFileRole.continuation,
       shardIndex: shardIndex,
@@ -234,6 +242,19 @@ Future<String?> validateMainGguf(File file) async {
   if (magicError != null) return magicError;
 
   final GgufPathInfo pathInfo = classifyGgufPath(file.path);
+  final String originalName = file.path
+      .replaceAll('\\', '/')
+      .split('/')
+      .last;
+  final RegExpMatch? match = _shardPattern.firstMatch(originalName);
+  if (match != null) {
+    final int index = int.parse(match.group(2)!);
+    final int count = int.parse(match.group(3)!);
+    if (index < 1 || count < 1 || index > count) {
+      return '分片编号不合法（$index/$count），请核对文件名应为 '
+          '-00001-of-XXXXX.gguf 形式，并确认全部分片已下载到同一目录。';
+    }
+  }
   if (pathInfo.role == GgufFileRole.projector) {
     return '这是 mmproj 多模态投影器，不是独立的聊天主模型。'
         '请下载同仓库的主 GGUF；需要看图时再把 mmproj 放在主模型同一目录。';
@@ -245,16 +266,17 @@ Future<String?> validateMainGguf(File file) async {
         '并确认全部 ${pathInfo.shardCount} 个分片已下载到同一目录。';
   }
 
-  final String originalName = file.path
-      .replaceAll('\\', '/')
-      .split('/')
-      .last;
-  final RegExpMatch? match = _shardPattern.firstMatch(originalName);
   if (match != null) {
     final String prefix = match.group(1)!;
     final int count = int.parse(match.group(3)!);
     final Directory dir = file.parent;
-    final List<File> siblings = dir.listSync().whereType<File>().toList();
+    final List<File> siblings;
+    try {
+      siblings = dir.listSync().whereType<File>().toList();
+    } on Object catch (e) {
+      return '读取分片目录失败，无法核对 $count 个分片是否齐全：$e。'
+          '请确认分片目录可读，并把全部 $count 个分片放在同一目录后再运行。';
+    }
     final Map<String, File> lowerNames = <String, File>{
       for (final File f in siblings)
         f.path.replaceAll('\\', '/').split('/').last.toLowerCase(): f,
@@ -285,6 +307,24 @@ Future<String?> validateMainGguf(File file) async {
         '请重新下载并核对文件大小/SHA-256；不要继续调整 batch 或上下文。';
   }
 
+  if (info.version != 2 && info.version != 3) {
+    return 'GGUF 版本 v${info.version} 不受支持（仅 v2/v3），'
+        '请换用当前运行时支持的权重。';
+  }
+  if (info.tensorCount <= 0) {
+    return 'GGUF 张量数为 ${info.tensorCount}，文件为空壳或已损坏，请重新下载。';
+  }
+  if (info.metadataCount < 0) {
+    return 'GGUF 元数据数为 ${info.metadataCount}，文件已损坏，请重新下载。';
+  }
+  if (info.architecture.isEmpty) {
+    return '缺少 general.architecture 元数据，文件可能已损坏，请重新下载。';
+  }
+  if (info.architecture == 'clip') {
+    return '这是 mmproj 多模态投影器，不是独立的聊天主模型。'
+        '请下载同仓库的主 GGUF；需要看图时再把 mmproj 放在主模型同一目录。';
+  }
+
   // 路径已经明确是 MTP/DFlash 时直接拦截；改名文件则用张量结构复核。
   // 完整主模型即使带 nextn 层，张量数通常远超 128，不会因此被误判。
   bool contentDraft = false;
@@ -295,10 +335,14 @@ Future<String?> validateMainGguf(File file) async {
         info.tensorNames.every(
           (String n) =>
               n == 'output.weight' ||
+              n == 'output_norm.weight' ||
               n == 'token_embd.weight' ||
+              n == 'rope_freqs.weight' ||
               n.startsWith('blk.${info.blockCount - 1}.'),
         );
-    contentDraft = info.hasNextnTensor && onlySingleBlock;
+    contentDraft =
+        (info.hasNextnTensor || info.nextnPredictLayers > 0) &&
+        onlySingleBlock;
   }
   if (pathInfo.role == GgufFileRole.draft || contentDraft) {
     return '这是 MTP/DFlash 辅助草稿权重'
