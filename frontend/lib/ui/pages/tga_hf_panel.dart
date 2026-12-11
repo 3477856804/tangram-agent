@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass.dart';
+import '../../harness/gguf_probe.dart';
 import '../../harness/store.dart';
 import '../../services/model_registry.dart';
 
@@ -372,7 +374,21 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
               ),
             )
           else
-            for (final Map<String, dynamic> f in _files)
+            for (final Map<String, dynamic> f in (_files.toList()
+              ..sort((Map<String, dynamic> a, Map<String, dynamic> b) {
+                final GgufPathInfo ra = classifyGgufPath(
+                  (a['path'] ?? '').toString(),
+                );
+                final GgufPathInfo rb = classifyGgufPath(
+                  (b['path'] ?? '').toString(),
+                );
+                if (ra.canRunAlone != rb.canRunAlone) {
+                  return ra.canRunAlone ? -1 : 1;
+                }
+                final int sa = a['size'] is num ? (a['size'] as num).toInt() : 0;
+                final int sb = b['size'] is num ? (b['size'] as num).toInt() : 0;
+                return sa.compareTo(sb);
+              })))
               _fileRow(f),
         ],
       ],
@@ -383,53 +399,126 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
     final file = (f['path'] ?? '').toString();
     final job = _jobs[file];
     final int size = f['size'] is num ? (f['size'] as num).toInt() : 0;
-    final bool running = job?.status == 'running';
-    final bool done = job?.status == 'done';
-    final double value = job != null && job.total > 0
-        ? (job.received / job.total).clamp(0.0, 1.0)
+    return HfModelFileCard(
+      fileName: file.split('/').last,
+      role: classifyGgufPath(file),
+      sizeBytes: size,
+      running: job != null && job.status == 'running',
+      done: job != null && job.status == 'done',
+      received: job == null ? 0 : job.received,
+      total: job == null ? 0 : job.total,
+      error: job == null ? '' : job.error,
+      onDownload: () => _download(f),
+      onRun: job == null ? null : () => _run(job),
+    );
+  }
+
+}
+
+/// 真实模型文件的玻璃卡片。下载状态由面板轮询后传入，组件本身不伪造任务。
+class HfModelFileCard extends StatelessWidget {
+  const HfModelFileCard({
+    super.key,
+    required this.fileName,
+    required this.role,
+    required this.sizeBytes,
+    required this.running,
+    required this.done,
+    required this.received,
+    required this.total,
+    required this.error,
+    required this.onDownload,
+    required this.onRun,
+  });
+
+  final String fileName;
+  final GgufPathInfo role;
+  final int sizeBytes;
+  final bool running;
+  final bool done;
+  final int received;
+  final int total;
+  final String error;
+  final VoidCallback onDownload;
+  final VoidCallback? onRun;
+
+  static String formatBytes(int n) {
+    if (n <= 0) return '—';
+    const List<String> units = <String>['B', 'KB', 'MB', 'GB', 'TB'];
+    double value = n.toDouble();
+    int index = 0;
+    while (value >= 1024 && index < units.length - 1) {
+      value /= 1024;
+      index++;
+    }
+    return '${value.toStringAsFixed(index == 0 ? 0 : 1)} ${units[index]}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double value = total > 0
+        ? (received / total).clamp(0.0, 1.0)
         : 0;
-    return Card(
-      color: Tga.card,
-      child: Padding(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: TgaLiquidGlass(
+        radius: 20,
         padding: const EdgeInsets.all(12),
+        blurSigma: 18,
+        opacity: 0.07,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Row(
               children: <Widget>[
                 Expanded(
-                  child: Text(file.split('/').last,
-                      style: Tga.body, overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    fileName,
+                    key: ValueKey<String>('hf-model-$fileName'),
+                    style: Tga.body,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 const SizedBox(width: 8),
-                Text(_fmtBytes(size), style: Tga.caption),
+                Text(formatBytes(sizeBytes), style: Tga.caption),
               ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              role.roleLabel,
+              key: const ValueKey<String>('hf-model-role'),
+              style: Tga.caption.copyWith(
+                color: role.canRunAlone ? null : Tga.gold,
+              ),
             ),
             if (running) ...<Widget>[
               const SizedBox(height: 8),
               LinearProgressIndicator(value: value),
               const SizedBox(height: 4),
               Text(
-                '${_fmtBytes(job!.received)} / ${_fmtBytes(job.total)} · '
+                '${formatBytes(received)} / ${formatBytes(total)} · '
                 '${(value * 100).toStringAsFixed(1)}%',
                 style: Tga.caption,
               ),
             ],
-            if (job?.error.isNotEmpty == true)
-              Text(job!.error, style: Tga.caption.copyWith(color: Tga.iconRed)),
+            if (error.isNotEmpty)
+              Text(error, style: Tga.caption.copyWith(color: Tga.iconRed)),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: <Widget>[
-                if (done)
+                if (done && role.canRunAlone)
                   FilledButton.icon(
-                    onPressed: () => _run(job!),
+                    onPressed: onRun,
                     icon: const Icon(Icons.play_arrow_rounded, size: 18),
                     label: const Text('运行'),
                   )
+                else if (done)
+                  const Text('已保存 · 辅助文件')
                 else
                   OutlinedButton.icon(
-                    onPressed: running ? null : () => _download(f),
+                    onPressed: running ? null : onDownload,
                     icon: const Icon(Icons.download_rounded, size: 18),
                     label: Text(running ? '下载中' : '下载'),
                   ),
@@ -439,18 +528,6 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
         ),
       ),
     );
-  }
-
-  static String _fmtBytes(int n) {
-    if (n <= 0) return '—';
-    const units = <String>['B', 'KB', 'MB', 'GB', 'TB'];
-    double v = n.toDouble();
-    int i = 0;
-    while (v >= 1024 && i < units.length - 1) {
-      v /= 1024;
-      i++;
-    }
-    return '${v.toStringAsFixed(i == 0 ? 0 : 1)} ${units[i]}';
   }
 }
 

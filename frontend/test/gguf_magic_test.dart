@@ -33,7 +33,7 @@ void main() {
       if (await tmp.exists()) await tmp.delete(recursive: true);
     });
 
-    test('合法 GGUF 文件返回 null', () async {
+    test('合法 GGUF 魔数返回 null（完整结构由 validateMainGguf 检查）', () async {
       final f = File('${tmp.path}/ok.gguf');
       await f.writeAsBytes(<int>[0x47, 0x47, 0x55, 0x46, 0, 1, 2, 3]);
       expect(await checkGgufMagicFile(f), isNull);

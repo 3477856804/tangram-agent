@@ -285,9 +285,21 @@ class LocalInference {
     if (size < 1024 * 1024) {
       return '权重文件不完整（${size}B），请重新下载';
     }
-    // 1) GGUF 魔数校验：'GGUF' = 0x47 0x47 0x55 0x46。
-    final String? magicError = await _checkGgufMagic(f);
-    if (magicError != null) return magicError;
+    // 1) 文件头、GGUF 元数据、主/辅角色和分片完整性预检。
+    final String? probeError = await validateMainGguf(f);
+    if (probeError != null) {
+      _lastError = probeError;
+      return probeError;
+    }
+    final int? totalMemory = await _totalMemoryBytes();
+    final String? memoryError = oversizedModelError(
+      modelBytes: await _totalWeightBytes(f, size),
+      totalMemoryBytes: totalMemory,
+    );
+    if (memoryError != null) {
+      _lastError = memoryError;
+      return memoryError;
+    }
 
     _loading = true;
     _lastError = null;
@@ -499,8 +511,51 @@ class LocalInference {
     }
   }
 
-  /// 读取文件头 4 字节校验 GGUF 魔数。返回 null 表示合法；否则返回可读错误。
-  Future<String?> _checkGgufMagic(File f) => checkGgufMagicFile(f);
+  /// 分片模型的权重总量必须累加所有分片，不能只用第一片大小。
+  Future<int> _totalWeightBytes(File file, int firstSize) async {
+    final GgufPathInfo info = classifyGgufPath(file.path);
+    if (!info.isSharded) return firstSize;
+    final String name = file.path
+        .replaceAll('\\', '/')
+        .split('/')
+        .last
+        .toLowerCase();
+    final RegExpMatch? match = RegExp(
+      r'^(.*)-\d{5}-of-\d{5}\.gguf$',
+    ).firstMatch(name);
+    if (match == null) return firstSize;
+    int total = 0;
+    await for (final FileSystemEntity entity in file.parent.list()) {
+      if (entity is! File) continue;
+      final String sibling = entity.path
+          .replaceAll('\\', '/')
+          .split('/')
+          .last
+          .toLowerCase();
+      if (sibling.startsWith('${match.group(1)}-') &&
+          RegExp(r'-\d{5}-of-\d{5}\.gguf$').hasMatch(sibling)) {
+        total += await entity.length();
+      }
+    }
+    return total > 0 ? total : firstSize;
+  }
+
+  /// 设备/沙箱可见总内存；读取失败返回 null，不做猜测。
+  Future<int?> _totalMemoryBytes() async {
+    try {
+      if (Platform.isLinux || Platform.isAndroid) {
+        final String info = await File('/proc/meminfo').readAsString();
+        final RegExpMatch? match = RegExp(
+          r'MemTotal:\s*(\d+)\s*kB',
+        ).firstMatch(info);
+        final int kib = int.tryParse(match?.group(1) ?? '') ?? 0;
+        if (kib > 0) return kib * 1024;
+      }
+    } on Object {
+      // 未知内存时仍交给 mmap/引擎尝试，不伪造限制。
+    }
+    return null;
+  }
 
   /// 把 llamadart 的底层异常转成一句话可读原因：去掉 diagnostics 噪声、
   /// 提取根因关键字，避免把整段 `{moduleDir=null,...}` 抛给用户。
@@ -510,26 +565,37 @@ class LocalInference {
     final raw = e?.toString() ?? '未知错误';
     final mb = (size / (1024 * 1024)).toStringAsFixed(0);
     final lower = raw.toLowerCase();
-    // 从 diagnostics / 异常文本里提取真正的根因信号。
+    // 从 diagnostics / 异常文本里提取真正的根因信号。不要只凭
+    // registeredBackends=[CPU,Vulkan] 或“模型名很大”猜测内存不足。
     String cause;
-    if (lower.contains('out of memory') ||
+    String advice = '请核对主模型文件、完整分片和运行时版本后重试';
+    if (lower.contains('unknown architecture') ||
+        lower.contains('unknown model architecture') ||
+        lower.contains('unsupported architecture') ||
+        lower.contains('model architecture') && lower.contains('not supported')) {
+      cause = '当前内置 llama.cpp 运行时不认识该模型架构';
+      advice = '请更新 App/推理运行时，或改用当前版本支持的 GGUF；'
+          '降低 batch/上下文不能解决架构不兼容';
+    } else if (lower.contains('out of memory') ||
         lower.contains('bad_alloc') ||
+        lower.contains('failed to allocate') ||
+        lower.contains('ggml_allocr') && lower.contains('failed') ||
         lower.contains('memory') && lower.contains('alloc')) {
-      cause = '内存不足，模型过大或 batch 过高';
+      cause = '内存不足，模型权重或计算缓冲无法分配';
+      advice = '请换更小量化/更少参数的主模型；已尝试降低 batch 与上下文，'
+          '但这些设置不能消除权重本身的内存占用';
     } else if (lower.contains('invalid magic') ||
-        lower.contains('unknown model') ||
-        lower.contains('unsupported') ||
         lower.contains('invalid model') ||
-        lower.contains('unknown architecture')) {
-      cause = '该权重的架构无法被当前文本引擎解析';
+        lower.contains('failed to load model') ||
+        lower.contains('tensor') && lower.contains('not found')) {
+      cause = '权重结构无法加载，可能是文件截断、分片缺失或版本不兼容';
+      advice = '请重新下载完整主模型并核对文件大小/SHA-256；'
+          'MTP、mmproj 和中间分片不能单独运行';
     } else if (lower.contains('failed to open') ||
         lower.contains('no such file') ||
         lower.contains('cannot open')) {
-      cause = '无法读取权重文件';
-    } else if (lower.contains('registeredbackends=[cpu]')) {
-      // 只是说明 GPU 后端没启用，并不等于内存不足；真正原因通常是
-      // 权重架构不受支持或计算缓冲分配失败。
-      cause = 'GPU 后端未启用，已回落 CPU 仍加载失败';
+      cause = '无法读取权重文件或其关联分片';
+      advice = '请确认文件仍在原目录、存储权限正常，且全部分片位于同一目录';
     } else {
       cause = '底层加载失败';
     }
@@ -538,8 +604,8 @@ class LocalInference {
     final brief = (diagStart > 0 ? raw.substring(0, diagStart) : raw).trim();
     final gb = (size / (1024 * 1024 * 1024)).toStringAsFixed(2);
     return '加载 GGUF 失败（${gb}GB / ${mb}MB）：$cause。$brief'
-        '。已自动尝试降低 batch 与上下文仍失败，请换用更小的量化档位，'
-        '或在训练设置里配置 OpenAI 兼容 API';
+        '。已自动尝试降低 batch、上下文及关闭 Flash Attention。$advice；'
+        '也可在训练设置里配置 OpenAI 兼容 API';
   }
 
   /// 真实推理：逐块发出引擎增量，同时返回完整回复与真实 usage/性能数据。

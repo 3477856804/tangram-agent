@@ -239,11 +239,11 @@ echo TGA_TRAINER_READY
     if (!corpus.existsSync() || await corpus.length() == 0) {
       return _failure('训练语料不存在或为空：$corpusPath');
     }
-    final String? magicError = await checkGgufMagicFile(model);
-    if (magicError != null) return _failure(magicError);
     if (!learningRate.isFinite || learningRate <= 0 || learningRate > 0.1) {
       return _failure('学习率必须在 (0, 0.1] 范围内；未启动训练');
     }
+    final String? probeError = await validateMainGguf(model);
+    if (probeError != null) return _failure(probeError);
 
     // 训练这一次命令额外挂载整个 harness 数据根到 /mnt/tga-data；
     // 普通 shell 仍只看到 sandbox/，不扩大日常执行的可见范围。

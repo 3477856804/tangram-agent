@@ -112,6 +112,57 @@ void main() {
     );
   });
 
+  test('分片下载失败时删除同名旧目标，不留下假完整 GGUF', () async {
+    final List<int> bytes = List<int>.filled(2 * 1024 * 1024 + 17, 9);
+    final HttpServer server = await HttpServer.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+    );
+    addTearDown(() => server.close(force: true));
+    server.listen((HttpRequest request) async {
+      final HttpResponse response = request.response;
+      response.headers.set('accept-ranges', 'bytes');
+      if (request.method == 'HEAD') {
+        response.contentLength = bytes.length;
+        await response.close();
+        return;
+      }
+      final RegExpMatch? range = RegExp(
+        r'bytes=(\d+)-(\d+)',
+      ).firstMatch(request.headers.value('range') ?? '');
+      final int start = int.parse(range!.group(1)!);
+      int end = int.parse(range.group(2)!);
+      // 让最后一片提前结束：服务端声明较短 content-length 并只写一半。
+      if (start > 0 && end == bytes.length - 1) end = start + 10;
+      response.statusCode = 206;
+      response.headers.contentLength = end - start + 1;
+      response.headers.set(
+        'content-range',
+        'bytes $start-$end/${bytes.length}',
+      );
+      response.add(bytes.sublist(start, end + 1));
+      await response.close();
+    });
+
+    final File staleTarget = File('${store.sub('downloads').path}/bad-merge.gguf');
+    await staleTarget.parent.create(recursive: true);
+    await staleTarget.writeAsBytes(<int>[1, 2, 3]);
+
+    final DownloadManager manager = DownloadManager(store);
+    final DownloadJob job = await manager.start(
+      'http://127.0.0.1:${server.port}/bad-merge.gguf',
+      filename: 'bad-merge.gguf',
+      chunks: 2,
+      expectedBytes: bytes.length,
+    );
+    final DateTime deadline = DateTime.now().add(const Duration(seconds: 15));
+    while (job.status == 'running' && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(job.status, 'failed', reason: job.error);
+    expect(File(job.target).existsSync(), isFalse);
+  });
+
   test('响应提前结束且无哈希时按总长度判失败，不保留完整目标', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));

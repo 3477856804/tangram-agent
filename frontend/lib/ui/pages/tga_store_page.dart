@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../harness/gguf_probe.dart';
 import '../../harness/store.dart';
 import '../../services/model_registry.dart';
 import 'tga_hf_panel.dart';
@@ -259,14 +260,16 @@ class _TgaStorePageState extends State<TgaStorePage> {
           final String fname = (fd['name'] ?? '').toString();
           if (fname.isEmpty) continue;
           final int bytes = fd['size'] is num ? (fd['size'] as num).toInt() : 0;
+          final GgufPathInfo role = classifyGgufPath(fname);
           local.add(_ModelItem(
             id: (fd['path'] ?? 'file:$fname').toString(),
             name: fname,
-            desc: '本地已下载权重文件',
+            desc: role.canRunAlone ? '本地已下载主模型' : role.roleLabel,
             type: _classify(fname),
             owner: '本地',
             sizeText: bytes > 0 ? _fmtBytes(bytes) : '—',
             downloaded: true,
+            role: role,
           ));
         }
       } else {
@@ -773,11 +776,13 @@ class _ModelItem {
     this.sizeText = '',
     this.downloaded = false,
     this.online = false,
+    this.role,
   });
   final String id, name, desc, type, owner;
   final List<String> tasks;
   final String downloadsText, sizeText;
   final bool downloaded, online;
+  final GgufPathInfo? role;
 
   Color get color {
     switch (type) {
@@ -915,7 +920,9 @@ class _StoreCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           TgaTag('已下载', color: Tga.green),
-          if (onRun != null) ...<Widget>[
+          if (item.role != null && !item.role!.canRunAlone)
+            TgaTag('辅助文件', color: Tga.gold)
+          else if (onRun != null) ...<Widget>[
             const SizedBox(width: 6),
             TextButton(
               onPressed: onRun,
@@ -931,9 +938,11 @@ class _StoreCard extends StatelessWidget {
 
 /// GGUF 文件条目（ms_files 真实返回，按大小升序）。
 class _MsFile {
-  _MsFile({required this.path, required this.name, required this.size});
+  _MsFile({required this.path, required this.name, required this.size})
+    : role = classifyGgufPath(path);
   final String path, name;
   final int size;
+  final GgufPathInfo role;
 }
 
 /// 量化版仓库候选（原仓库无 GGUF 时，ms_search「仓库名 GGUF」+ ms_files
@@ -1414,10 +1423,17 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
         ),
       );
     }
+    final List<_MsFile> ordered = List<_MsFile>.of(_files)
+      ..sort((_MsFile a, _MsFile b) {
+        if (a.role.canRunAlone != b.role.canRunAlone) {
+          return a.role.canRunAlone ? -1 : 1;
+        }
+        return a.size.compareTo(b.size);
+      });
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-      itemCount: _files.length,
-      itemBuilder: (BuildContext context, int i) => _fileRow(_files[i]),
+      itemCount: ordered.length,
+      itemBuilder: (BuildContext context, int i) => _fileRow(ordered[i]),
     );
   }
 
@@ -1437,9 +1453,15 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Text(f.name,
+                    key: ValueKey<String>('model-file-${f.path}'),
                     style: Tga.body,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 4),
+                Text(f.role.roleLabel,
+                    style: Tga.caption.copyWith(
+                      color: f.role.canRunAlone ? Tga.textSub : Tga.gold,
+                    )),
                 const SizedBox(height: 4),
                 if (running) ...<Widget>[
                   ClipRRect(

@@ -1,4 +1,108 @@
-# 内置沙箱推理 / 训练实测基线（2026-12-11 更新）
+# 内置沙箱推理 / 训练实测基线（2026-12-12 更新）
+
+## 0.0.47：主/辅 GGUF 识别、分片完整性与真实训练复核（2026-12-12）
+
+### 截图故障定位
+
+- 用户截图加载失败的文件为 `Qwen4-35B-A3B-GGUF-mtp-Qwen4-35B-A3B-Q5_K.gguf`，
+  **1,685,523,936 B**。该大小与 unsloth/Qwen4-35B-A3B-GGUF 仓库
+  `MTP/mtp-Qwen4-35B-A3B-Q5_K.gguf` 完全一致。
+- 下载真实文件头并解析：GGUF v3、架构 `qwen4exp`、**32 个张量**、
+  `block_count=41`、`nextn_predict_layers=1`，张量仅含 `token_embd`、
+  `output`、`blk.40` 及 `blk.40.nextn.*`。这是 **MTP 多 token 预测辅助权重**，
+  不是可独立聊天的完整主模型；不是简单的下载长度错误。
+- 同仓库主模型即使最小的 IQ1 量化，两个分片合计也约 **21 GB**；Q8 两个分片
+  合计约 **60 GB**。多数手机首先会遇到权重内存/映射门槛，不能只靠降低
+  batch 或上下文解决。
+- 检查 App 内置 llamadart v0.9.0 的 Android ARM64 与 Linux x64 `libllama.so`，
+  均含 `llama_model_qwen4exp` 符号；沙箱固定 llama.cpp 也包含该架构。
+  因此不能把这次 MTP 误选直接归因为“引擎完全不支持 Qwen4”。
+
+### 代码修复与实测
+
+- 新增纯 Dart GGUF v2/v3 元数据/张量名预检：区分主模型、MTP/DFlash、
+  mmproj、后续分片；中间分片直接拒绝，首片会核对全部分片存在且非空。
+- 注册表保留辅助文件用于投影/后续投机解码，但不放入聊天主模型选择器，
+  也不能被 `setSelected` 保存为当前模型。模型商店和 Hugging Face 列表将
+  主模型排在前面，显示真实用途；MTP 下载完成后不再显示“运行”。
+- 权重超过设备/沙箱可见总内存时，在反复加载前给出明确建议；分片模型按
+  全部同组分片累加体积。未知内存不猜测，仍交给 mmap/引擎尝试。
+- 修复失败下载可能遗留同名完整目标的问题：非 `done` 任务删除 target，
+  `.partN` 保留续传。普通单流/Range 长度、SHA-256 校验保持启用。
+- 预检初版逐个异步读取 tokenizer 字符串，真实 MTP 在约 25 万词表上超过
+  45 秒。改为 1 MiB 缓冲的同步解析、无关大数组跳读后，同一真实文件
+  **首次预检 133 ms、第二次 `LocalInference.load()` 59 ms**，均在启动引擎前
+  返回“辅助草稿，不是完整主模型”。调试探针已移除。
+- Hugging Face 文件卡片改为统一轻量液态玻璃，320 px 窄屏组件测试无溢出；
+  插件内核、Super Agent、沙箱未新增操作页。
+
+### 沙箱优化与推理数据
+
+环境与前两轮一致：Ubuntu 24.04 x86_64、**2 vCPU / 4 GiB cgroup**、
+proot 5.1.0、Alpine 3.20.3；llama.cpp 固定
+`2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737`，`GGML_NATIVE=OFF`、
+CPU 全变体、`-j1`。本轮重新构建 **407/407** 目标，含下载/解包墙钟
+**3,332.75 s**，GNU time 峰值 **615,240 KiB**；这是冷构建，不是增量耗时。
+
+- 继续使用清华 Alpine 镜像和持久 APK 缓存：**53 包 / 105,140,862 B**。
+  删除 `cmake/ninja` 后 `apk add --no-network` 成功，**3.66 s / 55,624 KiB**。
+- 持久 ccache：删除单个 `finetune.cpp.o` 后重建，**1/1 direct hit、0 miss**，
+  含重链接 **0.88 s**。
+- `stories260K`，1,185,376 B，SHA-256
+  `270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d`。
+  prompt `Once upon a time`、请求 64 tokens、ctx 512、batch/ubatch 128、
+  1 线程、seed 42、temp 0、关闭 warmup/prompt 回显，5 次独立进程中位数：
+
+| 指标 | 0.0.47 | 0.0.45 同口径参考 |
+|---|---:|---:|
+| 整进程墙钟 | **118.749 ms** | 111.74 ms |
+| TTFT（启动到首个生成字节） | **73.058 ms** | 40.45 ms |
+| prompt 处理 | **3,311.26 tok/s** | 3,467.41 tok/s |
+| 生成速度 | **2,162.27 tok/s** | 1,053.48 tok/s |
+| 宿主 GNU time 峰值 RSS | **19,704 KiB** | 16,796 KiB |
+
+  本轮 5 次范围：墙钟 113.165–169.167 ms、TTFT 70.666–106.104 ms、
+  生成 1,686.93–2,418.43 tok/s、RSS 19,688–19,988 KiB。每次在 **63 个
+  生成 runs** 后遇 EOS，并非都生成 64 token。跨轮调度差异较大，不能把
+  单次中位数提升解释为代码优化；TTFT 含 proot/加载/prompt/管道调度。
+
+### 真实训练与 App 内推理
+
+- 语料为 TinyShakespeare 前 **30,580 B / 18,931 tokens**；260K 基底、
+  ctx 256、batch/ubatch 16、1 线程、1 epoch、lr `1e-4`、无验证集。
+- 两次独立 SFT 均成功：墙钟 **38.074 s / 37.420 s**，宿主峰值
+  **24,172 / 24,320 KiB**；各解析 **2,320** 个训练回调，最终累计 loss
+  **3.89023 ± 0.01419**、accuracy **16.69 ± 0.19%**。累计值不是最后一个
+  微批的独立 loss/acc。
+- 两次产物均 **1,202,400 B** 且 SHA-256 相同：
+  `1453ad001ad51b323d4c6670351c206016a75a24fcb8b790ca851fa270370354`。
+  第一次产物已回载并生成 63 runs，约 **2,093.23 tok/s**；只证明可训练、
+  可落盘、可加载，不证明小语料带来质量提升。当前仍是全参数 SFT GGUF，
+  不是 LoRA adapter。
+- 另用项目自己的 `LocalInference` 和 llamadart Linux x64 运行时加载
+  `stories260K-r47.gguf`：加载墙钟 **641 ms**（含测试初始化），随后
+  **48 completion tokens / 7 delta chunks**，首 delta **141.793 ms**，
+  引擎 TTFT **31.681 ms**、生成 **1,948.37 tok/s**、prompt
+  **4,641.86 tok/s**，`token_source=engine_usage`。Flutter 测试进程
+  max RSS **203,227,136 B（约 193.8 MiB）**，包含 Dart/测试/原生运行时，
+  不能与沙箱 CLI 的 19.3 MiB 直接比较。
+- 原始沙箱 JSON：`/home/trae/tga-sandbox/data/benchmark-0.0.47-sandbox.json`；
+  App 日志：`/home/trae/tga-sandbox/data/local-inference-0.0.47.log`
+  （均未入库）。BusyBox time 的 RSS 在本环境经 16 MiB 逐页写入探针确认
+  放大 4 倍，报告采用宿主 GNU time/校正后的 wait4 口径。
+
+### 回归与对标限制
+
+- Python **165 passed / 4 skipped**；conformance **30/30**。
+- 新增/更新 GGUF 预检、注册表角色、下载失败清理、模型玻璃卡片等测试；
+  改动涉及的 13 个 Dart 文件 `flutter analyze` **0 issues**。
+- Flutter 全量 **620 passed / 7 skipped / 0 failed**；其中 2 个 skip 是
+  默认未开启的真实 MTP/模型样本 opt-in 测试，已在设置样本路径时实际运行。
+  另以 `TGA_TEST_MTP_HEAD` 跑通真实 MTP `LocalInference.load()` 拦截，
+  以 `TGA_LIVE=1` 跑通真实小模型加载、流式生成和 engine usage 校验。
+- 尚未进行 Android 真机验证，也未做 PocketPal 同机、同模型、同量化 A/B；
+  因此不能宣称启动、TTFT、速度或内存已超过 PocketPal。x86_64 云电脑
+  小模型数据不能外推到手机 ARM64 或 35B 大模型。
 
 ## 0.0.46：可移植 CPU 后端、真实取消与精确请求裁剪（2026-12-11）
 

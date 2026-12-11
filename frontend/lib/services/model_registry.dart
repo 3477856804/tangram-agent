@@ -17,6 +17,7 @@
 
 import 'package:flutter/foundation.dart';
 
+import '../harness/gguf_probe.dart';
 import '../harness/store.dart';
 
 enum ModelKind { local, cloud }
@@ -35,6 +36,7 @@ class ModelEntry {
     this.builtin = false,
     this.free = false,
     this.legacyId,
+    this.fileRole = GgufFileRole.primary,
   });
 
   final String id;
@@ -54,6 +56,12 @@ class ModelEntry {
 
   /// 旧版本只有 `local:文件名`；重名文件需要保留该别名以恢复旧选择。
   final String? legacyId;
+
+  /// 主权重、MTP/DFlash 草稿、mmproj 或分片续片。辅助文件不能作为
+  /// 独立聊天模型，但仍保留在本地文件管理/训练基底列表中。
+  final GgufFileRole fileRole;
+
+  bool get canRunAlone => fileRole.canRunAlone;
 
   /// 是否为内置兜底引擎（不可删除）。
   final bool builtin;
@@ -77,6 +85,7 @@ class ModelEntry {
       return 'OpenAI 兼容 API · ${apiBase ?? ''} · ${modelId ?? ''}';
     }
     final mb = size != null ? '${(size! / 1048576).toStringAsFixed(1)} MB' : '';
+    if (!canRunAlone) return fileRole.roleLabel;
     return '本地权重${mb.isEmpty ? '' : ' · $mb'} · 需端侧推理运行时';
   }
 
@@ -207,7 +216,7 @@ class ModelRegistry extends ChangeNotifier {
   List<ModelEntry> get entries =>
       List<ModelEntry>.unmodifiable(<ModelEntry>[
         ..._cloud,
-        ..._local,
+        ..._local.where((ModelEntry e) => e.canRunAlone),
         ...kBuiltinFreeModels,
         kBuiltinEngine,
       ]);
@@ -290,6 +299,7 @@ class ModelRegistry extends ChangeNotifier {
           kind: ModelKind.local,
           path: path,
           size: f['size'] is int ? f['size'] as int : null,
+          fileRole: classifyGgufPath(path).role,
         ));
       }
     }
@@ -303,12 +313,13 @@ class ModelRegistry extends ChangeNotifier {
     // 被清空），直接回退内置引擎，避免开箱首条消息就 401，违背「无需联网」
     // 承诺。内置免费模型（free=true）本就无需密钥，不受该防御影响。
     _selectedId = candidate != null &&
+            (candidate.kind != ModelKind.local || candidate.canRunAlone) &&
             !(candidate.kind == ModelKind.cloud &&
                 !candidate.free &&
                 (candidate.apiKey ?? '').trim().isEmpty)
         ? candidate.id
         : kBuiltinEngine.id;
-    _selectedPath = candidate?.path ?? '';
+    _selectedPath = _selectedId == candidate?.id ? candidate?.path ?? '' : '';
     _loaded = true;
     // refresh 内部不能调用 byId 之前 _cloud/_local 已赋值，上面顺序正确。
     notifyListeners();
@@ -383,7 +394,12 @@ class ModelRegistry extends ChangeNotifier {
   }
 
   Future<void> setSelected(String id) async {
-    final ModelEntry? entry = byId(id);
+    final ModelEntry? requested = byId(id);
+    final ModelEntry? entry =
+        requested != null &&
+            (requested.kind != ModelKind.local || requested.canRunAlone)
+        ? requested
+        : null;
     _selectedId = entry?.id ?? kBuiltinEngine.id;
     _selectedPath = entry?.path ?? '';
     await _persist();
