@@ -418,6 +418,8 @@ class _WiredHomePageState extends State<_WiredHomePage> {
       onNewChat: () => ctrl.newChat(),
       onSendMessage: (text, thinking, search) =>
           ctrl.sendMessage(text, thinking: thinking, search: search),
+      isStreaming: ctrl.isStreaming,
+      onStopGeneration: ctrl.stopGeneration,
       onConversationTap: (item) => ctrl.selectConversation(item),
       presenceMode: presence?.mode,
       onPresenceTap: presence == null
@@ -430,6 +432,7 @@ class _WiredHomePageState extends State<_WiredHomePage> {
               onSend: (text, thinking, search) =>
                   ctrl.sendMessage(text, thinking: thinking, search: search),
               isStreaming: ctrl.isStreaming,
+              onStop: ctrl.stopGeneration,
               streamingStatus: ctrl.streamingStatus,
               onRetry: (msg) => ctrl.sendMessage(msg.content),
               onRegenerate: (msg) => ctrl.sendMessage(msg.content),

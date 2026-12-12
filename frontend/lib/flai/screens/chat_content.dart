@@ -19,6 +19,7 @@ class FlaiChatContent extends StatefulWidget {
   final ChatExperienceConfig config;
   final FlaiSendHandler onSend;
   final bool isStreaming;
+  final VoidCallback? onStop;
   final void Function(Message)? onRetry;
   final void Function(Message)? onRegenerate;
 
@@ -32,6 +33,7 @@ class FlaiChatContent extends StatefulWidget {
     required this.config,
     required this.onSend,
     this.isStreaming = false,
+    this.onStop,
     this.onRetry,
     this.onRegenerate,
     this.streamingStatus = const <SearchStatus>[],
@@ -365,6 +367,8 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
             child: FlaiComposerV2(
               config: widget.config,
               onSend: widget.onSend,
+              isStreaming: widget.isStreaming,
+              onStop: widget.onStop,
               isRecording: vc?.isRecording ?? false,
               isTranscribing: vc?.isTranscribing ?? false,
               voiceTranscript: vc?.lastTranscript,

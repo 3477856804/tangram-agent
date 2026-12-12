@@ -12,6 +12,7 @@ import 'package:tangram/agent/sandbox/sandboxed_shell.dart';
 import 'package:tangram/app_version.dart';
 import 'package:tangram/harness/core.dart';
 import 'package:tangram/harness/embedded_backend.dart';
+import 'package:tangram/harness/local_inference.dart';
 import 'package:tangram/harness/store.dart';
 import 'package:tangram/services/model_registry.dart';
 
@@ -202,7 +203,7 @@ void main() {
       final String reply = r['reply'].toString();
       expect(reply, contains('`shell`'));
       expect(reply, contains('`page_publish`'));
-      expect(reply, contains('控制域 45 个'));
+      expect(reply, contains('控制域 ${EmbeddedBackend.controlDomains.length} 个'));
     });
 
     test('chat: 记忆真实落盘并可检索', () async {
@@ -379,6 +380,32 @@ void main() {
       // 被拒绝的激活不得改掉上一个有效选择。
       final after = await store.readJson('model_registry.json');
       expect(after['selected_id'], 'local:round36-test.gguf');
+    });
+
+    test('model_route: 激活权重会释放旧引擎，取消控制域如实返回状态', () async {
+      var releases = 0;
+      backend = EmbeddedBackend.forTest(
+        store,
+        modelReleaser: () async => releases++,
+      );
+
+      final File weight = File('${store.sub('models').path}/switch-real.gguf');
+      final RandomAccessFile raf = await weight.open(mode: FileMode.write);
+      await raf.writeFrom(<int>[0x47, 0x47, 0x55, 0x46]);
+      await raf.truncate(128 * 1024);
+      await raf.close();
+      final activated = await call('model_route', <String, dynamic>{
+        'action': 'activate',
+        'path': weight.path,
+      });
+      expect(activated['ok'], isTrue, reason: '${activated['error']}');
+      expect(releases, 1);
+
+      final cancelled = await call('generation_cancel');
+      expect(cancelled['ok'], isTrue);
+      expect(cancelled['cancelled'], isTrue);
+      expect(cancelled['scope'], 'local_inference');
+      await LocalInference.instance.dispose();
     });
 
     test('model_route: 同名下载与训练产物按精确路径切换', () async {

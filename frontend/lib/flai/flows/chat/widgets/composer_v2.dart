@@ -35,6 +35,10 @@ class FlaiComposerV2 extends StatefulWidget {
 
   final FlaiSendHandler onSend;
 
+  /// 当前回复正在生成：发送键变为停止键，回调直通 AiProvider.cancel。
+  final bool isStreaming;
+  final VoidCallback? onStop;
+
   final String? currentModelId;
 
   final ValueChanged<ModelOption>? onModelChanged;
@@ -67,6 +71,8 @@ class FlaiComposerV2 extends StatefulWidget {
     super.key,
     required this.config,
     required this.onSend,
+    this.isStreaming = false,
+    this.onStop,
     this.currentModelId,
     this.onModelChanged,
     this.onVoiceStart,
@@ -781,14 +787,23 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     required bool enabled,
     double size = 34,
   }) {
-    final String label = enabled
+    final bool stopping = widget.isStreaming && widget.onStop != null;
+    final String label = stopping
+        ? context.t('home.stopGenerating', zh: '停止生成')
+        : enabled
         ? context.t('home.send', zh: '发送消息')
         : context.t('home.sendDisabled', zh: '发送消息（暂无可发送内容）');
     return Semantics(
       button: true,
-      enabled: enabled,
+      enabled: stopping || enabled,
       label: label,
-      child: DshSendButton(enabled: enabled, onSend: _handleSend, size: size),
+      child: DshSendButton(
+        enabled: enabled,
+        running: widget.isStreaming,
+        onStop: widget.onStop,
+        onSend: _handleSend,
+        size: size,
+      ),
     );
   }
 

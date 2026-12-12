@@ -637,6 +637,9 @@ class ProotSandbox {
       _installProfile = null;
       // 新装的 rootfs 需要重新做一次环境检查（源/apt.conf/兼容脚本）。
       _envPrepared = false;
+      _workspaceDirsPrepared = false;
+      _workspaceBindCache = null;
+      _workspaceBindSignature = '';
     }
   }
 
@@ -796,6 +799,10 @@ class ProotSandbox {
   /// 此前每条命令都会同步读一遍 rootfs 里的文件，终端连续执行时每一条
   /// 都白白多几次磁盘 I/O；装完包或重装环境后复位即可重新检查。
   bool _envPrepared = false;
+
+  /// 工作区与六个持久缓存目录只需在本进程确保一次；目录被外部删除时
+  /// 写文件/装包会自行报错，下一次 rootfs 安装会重置此标记。
+  bool _workspaceDirsPrepared = false;
 
   /// Ubuntu 的 pkg 兼容层：只映射到 apt-get，绝不覆盖原生 apt/dpkg。
   /// `install` 前先 `apt-get update`：ubuntu-base 镜像首次安装时包索引为空，
@@ -1037,8 +1044,27 @@ APT::Sandbox::User "root";
   /// Android/Termux 式用户态绑定：读取已授权、可写、未禁用的 link 映射，
   /// 用 proot `-b host:/mnt/tga/<id>` 挂进 Linux。无需 root，也不复制文件。
   /// 只读映射不在此绑定（proot -b 不能可靠降为只读），继续走 copy。
+  List<String>? _workspaceBindCache;
+  String _workspaceBindSignature = '';
+
+  /// 供回归测试精确验证缓存键；不读取或暴露任何文件内容。
+  static String workspaceMappingSignature(FileStat stat) {
+    if (stat.type == FileSystemEntityType.notFound) return 'missing';
+    return '${stat.modified.microsecondsSinceEpoch}:${stat.size}';
+  }
+
+  /// 映射 JSON 的 mtime/size 未变时复用解析结果。终端连续执行命令时，
+  /// 不必每条命令都异步读盘、解码并逐个检查宿主机目录；设置页保存后
+  /// 文件签名改变，下一条命令自动重新加载。
   Future<List<String>> _workspaceBindArgs() async {
     try {
+      final File config = store.file('workspace_mappings.json');
+      final FileStat stat = await config.stat();
+      final String signature = workspaceMappingSignature(stat);
+      final List<String>? cached = _workspaceBindCache;
+      if (cached != null && signature == _workspaceBindSignature) {
+        return List<String>.of(cached);
+      }
       final List<dynamic> raw = await store.readList('workspace_mappings.json');
       final List<String> args = <String>[];
       for (final dynamic item in raw) {
@@ -1062,9 +1088,11 @@ APT::Sandbox::User "root";
         Directory('${rootfsDir.path}$guest').createSync(recursive: true);
         args.addAll(<String>['-b', '$host:$guest']);
       }
+      _workspaceBindCache = List<String>.of(args);
+      _workspaceBindSignature = signature;
       return args;
     } on Object {
-      // 映射文件缺失/损坏不影响终端本身。
+      // 映射文件缺失/损坏不影响终端本身；不缓存异常状态，下次重试。
       return const <String>[];
     }
   }
@@ -1104,12 +1132,16 @@ APT::Sandbox::User "root";
     final Directory prootTmp = Directory('${extDir.path}/proot_tmp');
     if (!prootTmp.existsSync()) prootTmp.createSync(recursive: true);
     final Directory appSandbox = store.sub('sandbox');
-    if (!appSandbox.existsSync()) appSandbox.createSync(recursive: true);
-    for (final String name in <String>['apk', 'pip', 'uv', 'npm', 'xdg', 'ccache']) {
-      Directory('${appSandbox.path}/cache/$name').createSync(recursive: true);
+    if (!_workspaceDirsPrepared) {
+      if (!appSandbox.existsSync()) appSandbox.createSync(recursive: true);
+      for (final String name in <String>['apk', 'pip', 'uv', 'npm', 'xdg', 'ccache']) {
+        Directory('${appSandbox.path}/cache/$name').createSync(recursive: true);
+      }
+      _workspaceDirsPrepared = true;
     }
     final List<String> bindArgs = await _workspaceBindArgs();
     final bool link2symlink = await _supportsLink2symlink();
+    // ccache 可能在首次 ensureTrainer 安装后才出现，不能长期缓存 false。
     final bool ccacheAvailable =
         File('${rootfsDir.path}/usr/bin/ccache').existsSync();
 

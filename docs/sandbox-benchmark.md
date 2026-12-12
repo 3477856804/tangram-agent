@@ -1,5 +1,98 @@
 # 内置沙箱推理 / 训练实测基线（2026-12-12 更新）
 
+## 0.0.48：可停止生成、训练后换权重与沙箱启动缓存（2026-12-12）
+
+环境与 0.0.46 相同：云电脑 x86_64、2 vCPU 配额、约 3.8 GiB RAM、
+proot 5.1.0、Alpine 3.20.3。原固定目录和 rootfs 在本轮开始时随云电脑
+重建丢失；已重新克隆仓库、从缓存恢复 rootfs，并复用 `/workspace` 中的
+llama.cpp 工具链与 ccache。下列数据均为本轮真实执行，不是理论估算。
+
+### 本轮修复
+
+- 聊天“停止”不再只取消 UI 订阅：新增独立 `generation_cancel` 控制域，
+  直接调用 `LlamaEngine.cancelGeneration()`；Provider 不等待原 chat 请求
+  即关闭事件流，控制器保留已生成文本并落盘。零 token 时移除空助手占位，
+  取消的残缺回复不进入长期记忆。
+- `LocalInferenceResult.cancelled` 区分主动停止和推理故障；原生流抛出的
+  取消异常也按停止处理。生成期间拒绝并发第二轮，`dispose()` 等待旧流退出，
+  加载纪元防止失效加载在模型切换后写回旧路径。
+- `model_route.activate` 与 `train_sft(activate:true)` 在注册表切换后释放
+  已加载的旧 GGUF；下一轮聊天按新路径重新加载，不会继续复用旧引擎。
+- 沙箱工作区绑定按 `workspace_mappings.json` 的 mtime+size 缓存，六个持久
+  缓存目录与基础目录每进程只确保一次；映射保存后签名变化即失效。
+  ccache 是否存在仍动态检查，避免首次安装后漏用。
+- 输入区生成中显示统一品牌玻璃停止键；未给 Super Agent、插件或沙箱新增页面。
+- 全量回归发现下载失败状态可能早于坏目标清理发布。现改为先删除未完成
+  合并文件，再发布 `failed` 终态；清理期间收到取消则保留 `cancelled`。
+
+### 下载与推理
+
+- 在 Alpine 内通过 curl + HTTP/1.1、经可用代理和 hf-mirror 重新下载
+  `stories260K-r48.gguf`：**1,185,376 B**，墙钟 **6,677 ms**，RUSAGE
+  峰值 **12,820 KiB**；SHA-256
+  `270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d`。
+  首次直连 Hugging Face 出现 TLS EOF，未计为成功样本。
+- 同一可移植工具链，prompt 5 tokens、生成上限 64（实际 63）、ctx512、
+  batch/ubatch 128、1 线程、`--no-warmup`，连续 5 次：
+
+| 次数 | 整进程墙钟 | 加载 | prompt | 生成速度 | RUSAGE 峰值 |
+|---|---:|---:|---:|---:|---:|
+| 1（冷） | 315.42 ms | 10.92 ms | 7.62 ms | 1,673.62 tok/s | 19,188 KiB |
+| 2 | 164.82 ms | 2.07 ms | 1.58 ms | 2,529.10 tok/s | 19,420 KiB |
+| 3 | 114.33 ms | 2.18 ms | 1.55 ms | 2,415.00 tok/s | 19,420 KiB |
+| 4 | 114.30 ms | 2.09 ms | 1.45 ms | 2,337.23 tok/s | 19,520 KiB |
+| 5 | 114.27 ms | 2.02 ms | 1.25 ms | 2,253.06 tok/s | 19,520 KiB |
+
+  后四次墙钟中位数 **114.32 ms**，生成速度中位数 **2,376.12 tok/s**。
+  该 CLI 数字只包含短 prompt/短生成，不代表 App 首 token 或长对话速度。
+
+### 训练、回载与激活闭环
+
+- 与 0.0.46 同口径：`corpus-small.txt` **30,580 B / 140 条**，ctx256、
+  batch/ubatch16、1 线程、1 epoch、学习率 0.0001，经项目
+  `LocalTrainer.run()` 执行。训练器耗时 **49,235 ms**，安装 **0 ms**，
+  final loss **0.47306**，`/proc` 进程树 25 ms 采样峰值 **25,912 KiB**。
+  外层 Flutter live 测试总墙钟 **63,591 ms**，其 RUSAGE 峰值
+  **712,844 KiB** 包含 Dart 测试进程，不能当作训练器内存。
+- 产物 `sft-1797068671589.gguf`：**1,202,400 B**，SHA-256
+  `25e6f05593a6745e242f042be5a4a0ef63e4b5d97f1064a4440c433422b1be86`。
+  llamadart 真实回载：load **248 ms**，引擎 TTFT **32.143 ms**，
+  prompt **4,564.29 tok/s**，生成 **1,971.41 tok/s**（48 tokens），
+  Dart 进程当前 RSS **203,337,728 B**。
+- 另用 24 条样本执行 `train_sft → activate:true → 释放旧引擎 → 重新加载
+  新产物 → 推理`：训练 **7,588 ms**，采样峰值 **25,188 KiB**，
+  final loss **1.26774**，产物 `sft-1797069101446.gguf`；激活后
+  `loadedPath` 先清空，重新加载/推理返回的 `modelPath` 与产物完全一致。
+  这次 8-token 首次推理含新权重加载，外层记录 **2,274 ms / 258.58 tok/s**，
+  不能与上述已加载后的 48-token 解码速度混用。
+
+### 停止生成实测
+
+- 真实 260K GGUF、最大 512 tokens：生成 300 ms 后调用
+  `LocalInference.cancelGeneration()`，请求在 **307 ms** 内以
+  `cancelled:true` 返回，保留 **350 字符 / 22 个增量块**；随后同一引擎
+  普通请求成功，未被取消状态污染。
+- 真实 `EmbeddedBackend` 并发 `agent_command` 与 `generation_cancel`：
+  控制响应 **169 ms**，聊天返回 `cancelled:true`、
+  `engine:local-cancelled`，证明取消没有排在原 chat 请求之后。
+- 沙箱连续 12 次 `proot /bin/sh -c true`（预热 2 次、统计 10 次）：
+  中位数 **12.65 ms**、均值 **11.57 ms**、范围 **3.82–20.31 ms**。
+  该数据只覆盖 proot 轻量命令，不含 Dart 初始化、模型加载或软件安装；
+  本轮没有同机旧实现的逐项对照，因此不把缓存声明为具体百分比提速。
+
+### 最终回归
+
+- Python：**165 passed / 4 skipped**；架构一致性 conformance：**30/30**。
+- `flutter analyze --no-pub`：**No issues found**。
+- Flutter 全量：**627 passed / 7 skipped / 0 failed**。首轮为 626 passed、
+  1 failed，定位到上述下载终态竞态；修复后相关 55 项定向测试及完整套件
+  均通过。真实模型取消、冷启动和训练激活 live 测试另行显式开启执行，
+  不计入默认 opt-in skip 数量。
+
+当前上游训练仍是**全参数 SFT GGUF，不是 LoRA adapter**。以上均为云电脑
+x86_64/proot 数据，不是 Android 真机；本轮未做 PocketPal 同设备 A/B，
+因此不宣称启动、首 token、生成速度或内存已超越对方。
+
 ## 0.0.47：主/辅 GGUF 识别、分片完整性与真实训练复核（2026-12-12）
 
 ### 截图故障定位

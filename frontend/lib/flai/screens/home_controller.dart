@@ -43,6 +43,7 @@ class HomeController extends ChangeNotifier {
 
   bool _isStreaming = false;
   bool get isStreaming => _isStreaming;
+  bool _stopRequested = false;
 
   // StringBuffer 累积流式文本：Dart 字符串不可变，逐 token 用 += 拼接在
   // 长回复上是 O(n²) 复制；写入改为均摊 O(1)，读取时才一次性 toString。
@@ -230,6 +231,7 @@ class HomeController extends ChangeNotifier {
     await storage.saveMessage(_activeConversationId!, userMsg);
 
     _isStreaming = true;
+    _stopRequested = false;
     _streamingText.clear();
     _streamingThinking.clear();
     _lastStreamRepaint = DateTime.now();
@@ -280,6 +282,7 @@ class HomeController extends ChangeNotifier {
           case ThinkingEnd():
             break;
           case TextDone() || ChatDone():
+            if (_stopRequested) break;
             if (_messages.isNotEmpty &&
                 _messages.last.id == assistantId &&
                 _messages.last.status == MessageStatus.streaming) {
@@ -320,9 +323,12 @@ class HomeController extends ChangeNotifier {
         }
       }
     } catch (e) {
-      _finalizeWithError(assistantId, e.toString());
+      if (!_stopRequested) _finalizeWithError(assistantId, e.toString());
     }
 
+    if (_stopRequested) {
+      _finishStoppedMessage(assistantId);
+    }
     _isStreaming = false;
 
     // 本地会话 ID 是唯一真源（PersistentStorageProvider 真实落盘）。
@@ -338,6 +344,28 @@ class HomeController extends ChangeNotifier {
     // 不再用固定 2 秒延时伪造「等待后端同步会话」：会话由
     // PersistentStorageProvider 从磁盘真实恢复，不需要定时器假装在等。
     notifyListeners();
+  }
+
+  /// 用户停止生成：立即关闭事件订阅并通知原生引擎。已有文本作为部分
+  /// 回复保留；一个字都没有时移除空白助手占位，不显示成错误回答。
+  Future<void> stopGeneration() async {
+    if (!_isStreaming || _stopRequested) return;
+    _stopRequested = true;
+    notifyListeners();
+    await ai?.cancel();
+  }
+
+  void _finishStoppedMessage(String assistantId) {
+    if (_messages.isEmpty || _messages.last.id != assistantId) return;
+    if (_streamingText.toString().trim().isEmpty &&
+        _streamingThinking.isEmpty) {
+      _messages = _messages
+          .where((Message m) => m.id != assistantId)
+          .toList(growable: false);
+      notifyListeners();
+      return;
+    }
+    _finalizeMessage(assistantId);
   }
 
   /// 合并高频流式刷新：距上次刷新不足 48ms 且新增不足 24 字符时跳过，

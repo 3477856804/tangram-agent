@@ -280,12 +280,8 @@ class DownloadManager {
       job.status = 'done';
       job.finishedAt = DateTime.now();
     } on Object catch (e) {
-      if (job.status == 'cancelled') {
-        // 保留取消终态；下面统一删除可能已合并的目标。
-      } else {
-        job.status = 'failed';
-        job.error = '$e';
-      }
+      final bool wasCancelled = job.status == 'cancelled';
+      if (!wasCancelled) job.error = '$e';
       // 网络中断、分片缺失或合并失败时，target 可能已被创建/部分写入。
       // 模型扫描只认 .gguf 文件名，绝不能让这种半成品被当成完整权重。
       // .partN 不受影响，仍可在下次任务中按 offset 续传。
@@ -296,6 +292,11 @@ class DownloadManager {
         } on Object {
           // 删除失败时保留原错误；下次同目标下载会以 write 模式截断合并。
         }
+      }
+      // 清理完成后再发布 failed，避免轮询方先看到失败终态、随后又看到
+      // 尚未删除的坏目标。若清理期间用户取消，则保留取消终态。
+      if (!wasCancelled && job.status != 'cancelled') {
+        job.status = 'failed';
       }
     } finally {
       final List<HttpClient> remaining =

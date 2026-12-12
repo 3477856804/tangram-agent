@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tangram/harness/embedded_backend.dart';
 import 'package:tangram/harness/local_inference.dart';
 import 'package:tangram/harness/store.dart';
 
@@ -33,6 +34,17 @@ void main() {
       }
     }
     final LocalInference inference = LocalInference.instance;
+    if (Platform.environment['TGA_LIVE_GENERATE_COLD'] == '1') {
+      await inference.dispose();
+      final cold = await inference.generate(
+        modelPath,
+        'Answer with exactly OK.',
+      );
+      expect(cold.ok, isTrue, reason: cold.error);
+      expect(cold.cancelled, isFalse);
+      expect(cold.modelPath, modelPath);
+      stdout.writeln('TGA_GENERATE_COLD_OK ${cold.metrics['elapsed_ms']}');
+    }
     final List<String> deltas = <String>[];
     final Stopwatch loadWatch = Stopwatch()..start();
     final String? loadError = await inference.load(modelPath);
@@ -80,6 +92,68 @@ void main() {
         ...longResult.metrics,
       }));
       stdout.writeln('TGA_LONG_PROMPT_METRICS_END');
+    }
+    if (Platform.environment['TGA_LIVE_BACKEND_CANCEL'] == '1') {
+      HarnessStore.overrideForTest(Directory(root!));
+      final store = await HarnessStore.instance();
+      final backend = EmbeddedBackend.forTest(store);
+      final chat = backend.dispatch('agent_command', <String, dynamic>{
+        'action': 'chat',
+        'text': 'Write a very long adventure story. ' * 8,
+        'session': 'cancel-live',
+        'max_tokens': 512,
+        'model_kind': 'local',
+        'local_model_path': modelPath,
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final cancelWatch = Stopwatch()..start();
+      final cancel = await backend.dispatch(
+        'generation_cancel',
+        const <String, dynamic>{},
+      );
+      final chatReply = await chat.timeout(const Duration(seconds: 20));
+      cancelWatch.stop();
+      expect(cancel.payload['ok'], isTrue, reason: '${cancel.payload}');
+      expect(chatReply.payload['cancelled'], isTrue,
+          reason: '${chatReply.payload}');
+      stdout.writeln('TGA_BACKEND_CANCEL_METRICS_BEGIN');
+      stdout.writeln(const JsonEncoder.withIndent('  ').convert(<String, dynamic>{
+        'cancel_response_ms': cancelWatch.elapsedMilliseconds,
+        'cancelled': chatReply.payload['cancelled'],
+        'reply_chars': '${chatReply.payload['reply'] ?? ''}'.length,
+        'engine': chatReply.payload['engine'],
+      }));
+      stdout.writeln('TGA_BACKEND_CANCEL_METRICS_END');
+      await backend.dispose();
+    }
+    if (Platform.environment['TGA_LIVE_CANCEL'] == '1') {
+      final Stopwatch cancelWatch = Stopwatch()..start();
+      final Future<LocalInferenceResult> pending = inference.infer(
+        'Write a very long story about a brave traveler. ' * 8,
+        system: 'You are a verbose storyteller.',
+        maxTokens: 512,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(inference.isGenerating, isTrue);
+      inference.cancelGeneration();
+      final cancelled = await pending.timeout(const Duration(seconds: 20));
+      cancelWatch.stop();
+      expect(cancelled.cancelled, isTrue, reason: cancelled.error);
+      expect(inference.isGenerating, isFalse);
+      stdout.writeln('TGA_CANCEL_METRICS_BEGIN');
+      stdout.writeln(const JsonEncoder.withIndent('  ').convert(<String, dynamic>{
+        'cancelled': cancelled.cancelled,
+        'cancel_wall_ms': cancelWatch.elapsedMilliseconds,
+        'text_chars': cancelled.text.length,
+        ...cancelled.metrics,
+      }));
+      stdout.writeln('TGA_CANCEL_METRICS_END');
+      final afterCancel = await inference.infer(
+        'Answer with exactly OK.',
+        maxTokens: 8,
+      );
+      expect(afterCancel.ok, isTrue, reason: afterCancel.error);
+      expect(afterCancel.cancelled, isFalse);
     }
     await inference.dispose();
   }, timeout: const Timeout(Duration(minutes: 10)));

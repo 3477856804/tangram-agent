@@ -35,6 +35,7 @@ class TangramAiProvider implements AiProvider {
   PresenceStore? presence;
 
   StreamSubscription<BridgeEnvelope>? _active;
+  StreamController<ChatEvent>? _activeController;
   int _sequence = 0;
   bool _cancelled = false;
 
@@ -150,11 +151,16 @@ class TangramAiProvider implements AiProvider {
       if (!closed && !controller.isClosed) controller.add(event);
     }
 
+    void detach() {
+      if (identical(_activeController, controller)) _activeController = null;
+    }
+
     Future<void> finish() async {
       if (closed) return;
       closed = true;
       await subscription?.cancel();
       if (_active == subscription) _active = null;
+      detach();
       emit(const ChatDone());
       if (!controller.isClosed) await controller.close();
     }
@@ -216,6 +222,7 @@ class TangramAiProvider implements AiProvider {
         final BridgeEnvelope response = await client
             .sendControl('agent_command', payload)
             .timeout(timeout);
+        if (_cancelled || closed) return;
         if (!emitted) {
           final Map<String, dynamic>? payloadMap =
               response.payload is Map ? response.payload as Map<String, dynamic> : null;
@@ -253,6 +260,7 @@ class TangramAiProvider implements AiProvider {
         }
         await finish();
       } catch (error, stack) {
+        if (_cancelled || closed) return;
         emit(ChatError(StateError(_friendlyCloudError(error.toString())), stack));
         await finish();
       }
@@ -262,10 +270,13 @@ class TangramAiProvider implements AiProvider {
       onListen: start,
       onCancel: () async {
         _cancelled = true;
+        closed = true;
         await subscription?.cancel();
         if (_active == subscription) _active = null;
+        detach();
       },
     );
+    _activeController = controller;
     return controller.stream;
   }
 
@@ -287,9 +298,35 @@ class TangramAiProvider implements AiProvider {
 
   @override
   Future<void> cancel() async {
+    final bool firstCancel = !_cancelled;
     _cancelled = true;
+    if (firstCancel) {
+      // 独立控制请求直接通知原生推理；不能 await 当前 chat 控制请求，
+      // 否则会一直等到生成结束才发出取消。这里也不等待取消响应，避免
+      // 原生桥繁忙时 UI 停止动作反而被拖住。
+      final Future<BridgeEnvelope> request = client.sendControl(
+        'generation_cancel',
+        const <String, dynamic>{},
+      );
+      unawaited(request.catchError((Object _) {
+        // 云端/外部桥可能尚未实现该控制域；关闭事件订阅仍停止 UI 等待。
+        return BridgeEnvelope.control(
+          'generation_cancel',
+          const <String, dynamic>{'ok': false},
+          '',
+          '',
+        );
+      }));
+    }
     await _active?.cancel();
     _active = null;
+    final StreamController<ChatEvent>? controller = _activeController;
+    _activeController = null;
+    if (controller != null && !controller.isClosed) {
+      // 关闭对 UI 的事件流，使 HomeController 的 await for 立即结束；
+      // 不依赖后端 chat 控制请求何时真正退出。
+      await controller.close();
+    }
   }
 
   Future<void> dispose() async {

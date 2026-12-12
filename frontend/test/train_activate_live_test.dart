@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangram/harness/embedded_backend.dart';
+import 'package:tangram/harness/local_inference.dart';
 import 'package:tangram/harness/store.dart';
 
 /// 验证 train_sft → model_route.activate → last_run 回写。
@@ -23,6 +24,11 @@ void main() {
     final store = await HarnessStore.instance();
     final backend = EmbeddedBackend.forTest(store);
     addTearDown(backend.dispose);
+    final inference = LocalInference.instance;
+    addTearDown(inference.dispose);
+    final loadError = await inference.load(model);
+    expect(loadError, isNull, reason: loadError);
+    expect(inference.loadedPath, model);
 
     final samples = List<Map<String, dynamic>>.generate(24, (i) {
       return <String, dynamic>{
@@ -45,6 +51,17 @@ void main() {
     final payload = reply.payload;
     expect(payload['ok'], isTrue, reason: '$payload');
     expect(payload['activated'], isTrue, reason: '$payload');
+    expect(inference.loadedPath, isNull,
+        reason: '激活新权重后必须释放旧 GGUF，不能继续复用旧引擎');
+    final reloadError = await inference.load(payload['model_path'] as String);
+    expect(reloadError, isNull, reason: reloadError);
+    final switched = await inference.infer(
+      'Answer with exactly OK.',
+      maxTokens: 8,
+    );
+    expect(switched.ok, isTrue, reason: switched.error);
+    expect(switched.modelPath, payload['model_path']);
+    expect(inference.loadedPath, payload['model_path']);
     final report = await store.readJson('training/last_run.json');
     expect(report['activated'], isTrue);
     expect(report['model_path'], payload['model_path']);
@@ -53,7 +70,10 @@ void main() {
     expect(registry['selected_id'], payload['selected_id']);
     expect(registry['selected_path'], payload['model_path']);
     stdout.writeln(
-      'TGA_ACTIVATION_OK ${payload['model_path']} ${payload['selected_id']}',
+      'TGA_ACTIVATION_OK ${payload['model_path']} ${payload['selected_id']} '
+      'switch_infer_ms=${switched.metrics['elapsed_ms']} '
+      'switch_tokens=${switched.metrics['completion_tokens']} '
+      'switch_tps=${switched.metrics['generation_tokens_per_second']}',
     );
   }, timeout: const Timeout(Duration(minutes: 30)));
 }

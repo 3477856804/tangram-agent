@@ -13,6 +13,7 @@
 /// 这里不做「假装已接受 N 个起草 token」的统计：Dart 端拿不到逐 token
 /// 核对结果，投机解码的真实参数在 Python 后端（llama_cpp 起草模型）里生效。
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -221,11 +222,15 @@ class LocalInferenceResult {
     this.error = '',
     this.modelPath = '',
     this.metrics = const <String, dynamic>{},
+    this.cancelled = false,
   });
   final bool ok;
   final String text;
   final String error;
   final String modelPath;
+
+  /// 用户主动停止：保留已生成文本，不按引擎故障处理。
+  final bool cancelled;
 
   /// 本次推理的真实耗时/Token 记账（来自 [DeepInferPlanner.record]）。
   final Map<String, dynamic> metrics;
@@ -245,13 +250,25 @@ class LocalInference {
   String? _loadedPath;
   String? _projectorPath;
   bool _loading = false;
+  bool _generating = false;
+  Completer<void>? _generationDone;
+  int _generationEpoch = 0;
+  int _loadEpoch = 0;
   String? _lastError;
   int? _lastLoadMs;
   Map<String, dynamic>? _lastLoadProfile;
 
   bool get isLoaded => _engine != null && _loadedPath != null;
   String? get loadedPath => _loadedPath;
+  bool get isGenerating => _generating;
   String? get lastError => _lastError;
+
+  /// 中止当前原生生成。llamadart 会取消 isolate 内的请求；调用后仍需
+  /// 等待 infer 返回，不能在旧流尚未退出时立刻启动下一轮生成。
+  void cancelGeneration() {
+    _generationEpoch++;
+    _engine?.cancelGeneration();
+  }
 
   /// 当前模型是否已挂载 mmproj 多模态投影器（视觉/音频输入）。
   bool get hasProjector => _projectorPath != null;
@@ -277,6 +294,7 @@ class LocalInference {
   Future<String?> load(String modelPath) async {
     if (_loadedPath == modelPath && _engine != null) return null;
     if (_loading) return '模型正在加载中，请稍候';
+    if (_generating) return '本地模型正在生成，请先停止后再切换权重';
     final f = File(modelPath);
     if (!f.existsSync()) {
       return '权重文件不存在：$modelPath';
@@ -302,9 +320,10 @@ class LocalInference {
     }
 
     _loading = true;
+    final int loadEpoch = ++_loadEpoch;
     _lastError = null;
     try {
-      await dispose();
+      await _releaseEngine();
       // 读取「运行」页保存的参数；缺失字段沿用既有默认值。
       final _RunConfig cfg = await _readRunConfig();
       final int threads = math.min(
@@ -395,6 +414,10 @@ class LocalInference {
                   : GpuBackend.auto,
             ),
           ).timeout(Duration(seconds: p.timeout));
+          if (loadEpoch != _loadEpoch) {
+            await engine.dispose();
+            return false;
+          }
           _engine = engine;
           _loadedPath = modelPath;
           // 兜底 profile 可能降低 ctx/线程；生成预算必须以实际加载值为准。
@@ -409,6 +432,14 @@ class LocalInference {
             'kv_cache': cache.name,
           };
           await _attachProjector(engine, modelPath);
+          if (loadEpoch != _loadEpoch) {
+            await engine.dispose();
+            if (identical(_engine, engine)) {
+              _engine = null;
+              _loadedPath = null;
+            }
+            return false;
+          }
           return true;
         } on Object catch (e) {
           if (engine != null) {
@@ -432,6 +463,7 @@ class LocalInference {
       }
 
       for (final _LoadProfile p in profiles) {
+        if (loadEpoch != _loadEpoch) return '模型加载已取消';
         if (await tryProfile(p, flash, kv)) return null;
       }
       // 某些 CPU/旧驱动不支持 Flash Attention 或量化 KV；最后一轮退回
@@ -615,10 +647,17 @@ class LocalInference {
     int maxTokens = 512,
     List<String> imagePaths = const <String>[],
     void Function(String delta)? onDelta,
+    int? requestEpoch,
   }) async {
     final engine = _engine;
+    if (_loading) {
+      return const LocalInferenceResult(ok: false, error: '模型正在加载，请稍候');
+    }
     if (engine == null) {
       return const LocalInferenceResult(ok: false, error: '端侧模型尚未加载');
+    }
+    if (_generating) {
+      return const LocalInferenceResult(ok: false, error: '已有一轮本地生成正在进行，请先停止并等待结束');
     }
     if (imagePaths.isNotEmpty && !hasProjector) {
       return const LocalInferenceResult(
@@ -628,29 +667,51 @@ class LocalInference {
             '请把同仓库的 mmproj*.gguf 一起下载到模型目录后重新运行。',
       );
     }
-    // 聊天模板、特殊 token 和多轮角色标记没有全部进入字符估算。预算结果
-    // 必须同时用于 plan 和实际 messages，不能只裁剪统计而仍发送原文。
-    final PreparedLocalPrompt prepared = await prepareLocalPrompt(
-      system: system,
-      user: text,
-      contextSize: planner.contextSize,
-      maxTokens: maxTokens,
-      countTokens: engine.getTokenCount,
-    );
-    final GenerationPlan plan = planner.plan(
-      system: prepared.system,
-      user: prepared.user,
-      maxTokens: maxTokens,
-    );
     final Stopwatch sw = Stopwatch()..start();
+    final int generationEpoch = requestEpoch ?? _generationEpoch;
+    final Completer<void> generationDone = Completer<void>();
+    _generationDone = generationDone;
+    _generating = true;
     Duration? firstDeltaAt;
     int deltaCount = 0;
     final StringBuffer replyBuffer = StringBuffer();
     LlamaGenerationUsage? usage;
+    bool cancelRequested() => generationEpoch != _generationEpoch;
     try {
+      // 聊天模板、特殊 token 和多轮角色标记没有全部进入字符估算。预算结果
+      // 必须同时用于 plan 和实际 messages，不能只裁剪统计而仍发送原文。
+      PreparedLocalPrompt? prepared;
+      GenerationPlan? plan;
+      if (!cancelRequested()) {
+        prepared = await prepareLocalPrompt(
+          system: system,
+          user: text,
+          contextSize: planner.contextSize,
+          maxTokens: maxTokens,
+          countTokens: engine.getTokenCount,
+        );
+        plan = planner.plan(
+          system: prepared.system,
+          user: prepared.user,
+          maxTokens: maxTokens,
+        );
+      }
+      if (cancelRequested()) {
+        return LocalInferenceResult(
+          ok: true,
+          text: '',
+          cancelled: true,
+          modelPath: _loadedPath ?? '',
+          metrics: <String, dynamic>{
+            'elapsed_ms': sw.elapsedMilliseconds,
+            'cancelled': true,
+            'before_decode': true,
+          },
+        );
+      }
       final messages = buildLocalChatMessages(
-        system: plan.stableSystem,
-        user: prepared.user,
+        system: plan!.stableSystem,
+        user: prepared!.user,
         imagePaths: imagePaths,
       );
       final stream = engine.create(
@@ -658,6 +719,7 @@ class LocalInference {
         params: GenerationParams(maxTokens: plan.maxTokens),
       );
       await for (final LlamaCompletionChunk chunk in stream) {
+        if (cancelRequested()) break;
         final LlamaGenerationUsage? chunkUsage = chunk.usage;
         if (chunkUsage != null) usage = chunkUsage;
         final String delta = chunk.text;
@@ -668,6 +730,7 @@ class LocalInference {
         onDelta?.call(delta);
       }
       sw.stop();
+      final bool wasCancelled = cancelRequested();
       final String reply = replyBuffer.toString().trim();
       final BackendPerfContextData? perf = await engine.getPerformanceContext().timeout(
         const Duration(seconds: 2),
@@ -712,7 +775,7 @@ class LocalInference {
         'process_max_rss_bytes': ProcessInfo.maxRss,
         'process_current_rss_bytes': ProcessInfo.currentRss,
       };
-      if (reply.isEmpty) {
+      if (reply.isEmpty && !wasCancelled) {
         planner.record(
           promptTokens: promptTokens,
           completionTokens: 0,
@@ -735,15 +798,32 @@ class LocalInference {
       return LocalInferenceResult(
         ok: true,
         text: reply,
+        cancelled: wasCancelled,
         modelPath: _loadedPath ?? '',
         metrics: <String, dynamic>{
           'plan': plan.toJson(),
           ...requestMetrics,
+          'cancelled': wasCancelled,
           'exact_tokens': exactTokens,
         },
       );
     } on Object catch (e) {
       sw.stop();
+      if (cancelRequested()) {
+        return LocalInferenceResult(
+          ok: true,
+          text: replyBuffer.toString().trim(),
+          cancelled: true,
+          modelPath: _loadedPath ?? '',
+          metrics: <String, dynamic>{
+            'elapsed_ms': sw.elapsedMilliseconds,
+            'delta_chunks': deltaCount,
+            'cancelled': true,
+            'cancel_exception': '$e',
+            'process_max_rss_bytes': ProcessInfo.maxRss,
+          },
+        );
+      }
       _lastError = e.toString();
       return LocalInferenceResult(
         ok: false,
@@ -757,6 +837,12 @@ class LocalInference {
           'process_max_rss_bytes': ProcessInfo.maxRss,
         },
       );
+    } finally {
+      if (identical(_generationDone, generationDone)) {
+        _generating = false;
+        _generationDone = null;
+      }
+      if (!generationDone.isCompleted) generationDone.complete();
     }
   }
 
@@ -768,14 +854,46 @@ class LocalInference {
     List<String> imagePaths = const <String>[],
     void Function(String delta)? onDelta,
   }) async {
+    final int requestEpoch = _generationEpoch;
     final err = await load(modelPath);
     if (err != null) {
       return LocalInferenceResult(ok: false, error: err, modelPath: modelPath);
     }
-    return infer(text, system: system, imagePaths: imagePaths, onDelta: onDelta);
+    if (requestEpoch != _generationEpoch) {
+      return LocalInferenceResult(
+        ok: true,
+        cancelled: true,
+        modelPath: modelPath,
+        metrics: <String, dynamic>{'cancelled': true, 'before_decode': true},
+      );
+    }
+    return infer(
+      text,
+      system: system,
+      imagePaths: imagePaths,
+      onDelta: onDelta,
+      requestEpoch: requestEpoch,
+    );
   }
 
   Future<void> dispose() async {
+    _loadEpoch++;
+    await _releaseEngine();
+  }
+
+  Future<void> _releaseEngine() async {
+    // 没有活动生成时不能推进 generationEpoch：load() 内部也会调用这里，
+    // 否则 generate() 在冷启动加载后会把自己误判为已取消。
+    if (_generating) cancelGeneration();
+    // 不与尚未退出的 isolate 生成流并发 dispose；先等 infer 的 finally
+    // 完成。取消信号已发出，正常会在数百毫秒内返回。
+    final Completer<void>? pending = _generationDone;
+    if (pending != null && !pending.isCompleted) {
+      await pending.future.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {},
+      );
+    }
     final e = _engine;
     _engine = null;
     _loadedPath = null;

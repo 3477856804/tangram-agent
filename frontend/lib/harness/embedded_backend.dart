@@ -122,7 +122,8 @@ class EmbeddedBackend implements QqShellRunner {
   /// 仅供测试注入真实/可控 HTTP 客户端；生产默认 package:http。
   static http.Client Function() httpClientFactory = http.Client.new;
 
-  EmbeddedBackend._(this.store, this.downloads) {
+  EmbeddedBackend._(this.store, this.downloads, {Future<void> Function()? modelReleaser})
+      : _modelReleaser = modelReleaser ?? LocalInference.instance.dispose {
     _registerTools();
     // round13：ToolRegistry 的 exec/write 级工具过策略——策略引擎与
     // 审批单入口由此接线（未接线时 run() 不拦截，见 core.dart）。
@@ -263,6 +264,7 @@ class EmbeddedBackend implements QqShellRunner {
 
   final HarnessStore store;
   final DownloadManager downloads;
+  final Future<void> Function() _modelReleaser;
 
   /// 工作区来源：内置沙箱 / 本机电脑。平台差异由 WorkspacePlatform 收敛。
   late final WorkspaceModeStore _workspaceModeStore = WorkspaceModeStore(store);
@@ -491,8 +493,14 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   /// 供测试注入。
-  static EmbeddedBackend forTest(HarnessStore store) =>
-      EmbeddedBackend._(store, DownloadManager(store));
+  static EmbeddedBackend forTest(
+    HarnessStore store, {
+    Future<void> Function()? modelReleaser,
+  }) => EmbeddedBackend._(
+    store,
+    DownloadManager(store),
+    modelReleaser: modelReleaser,
+  );
 
   /// 版本真源：全平台共用 app_version.dart 的 kAppVersion。
   static const String version = kAppVersion;
@@ -502,6 +510,7 @@ class EmbeddedBackend implements QqShellRunner {
     'rpc',
     'chat',
     'agent_command',
+    'generation_cancel',
     'code_task',
     'model_route',
     'model_store',
@@ -1656,6 +1665,7 @@ class EmbeddedBackend implements QqShellRunner {
         'capability_negotiation' => _capabilities(),
         'rpc' => await _rpc(payload),
         'chat' || 'agent_command' => await _chat(payload),
+        'generation_cancel' => _cancelGeneration(),
         'code_task' => await _codeTask(payload),
         'model_route' => await _modelRoute(payload),
         'model_store' => await _modelStore(payload),
@@ -2700,6 +2710,19 @@ class EmbeddedBackend implements QqShellRunner {
 
   // ---- chat / agent_command：真实 AgentLoop ----
 
+  /// 停止当前端侧生成。该控制域独立于 chat 请求，不能等待正在生成的
+  /// `_chat` 返回；云端 HTTP 取消由前端关闭事件订阅处理。
+  Map<String, dynamic> _cancelGeneration() {
+    final LocalInference inference = LocalInference.instance;
+    final bool wasGenerating = inference.isGenerating;
+    inference.cancelGeneration();
+    return _ok(<String, dynamic>{
+      'cancelled': true,
+      'was_generating': wasGenerating,
+      'scope': 'local_inference',
+    });
+  }
+
   /// 从输入区拼接的 `[图片] /abs/path` 标记里提取真实存在的图片路径。
   /// 文件不存在时直接跳过，绝不把空路径交给视觉引擎。
   List<String> _imagePathsFrom(String text) {
@@ -2992,7 +3015,10 @@ class EmbeddedBackend implements QqShellRunner {
         },
       );
       lastLocalMetrics = local.metrics;
-      if (local.ok) {
+      if (local.cancelled) {
+        reply = local.text;
+        engine = 'local-cancelled';
+      } else if (local.ok) {
         reply = local.text;
         engine = 'llama.cpp[${local.modelPath.split('/').last}]$modeSuffix';
       } else {
@@ -3017,18 +3043,23 @@ class EmbeddedBackend implements QqShellRunner {
       reply = stripFreehandContextBlocks(reply);
       if (reply.isEmpty) reply = '（已更新上下文摘要）';
     }
-    await store.insert('turns', <String, dynamic>{
-      'session_id': session,
-      'role': 'assistant',
-      'text': reply,
-      'ts': _now(),
-    });
-    // 会话要点：每轮真实学习进三层记忆（learn 关闭时内部直接跳过）。
-    try {
-      await memory.learnTurn(session, 'user', text);
-      await memory.learnTurn(session, 'assistant', reply);
-    } on Object {
-      // 记忆写盘失败不影响本轮回答。
+    final bool generationCancelled = engine == 'local-cancelled';
+    if (reply.isNotEmpty || !generationCancelled) {
+      await store.insert('turns', <String, dynamic>{
+        'session_id': session,
+        'role': 'assistant',
+        'text': reply,
+        'ts': _now(),
+      });
+    }
+    // 停止后的残缺回答不进入长期记忆，避免把半句话当成完整事实学习。
+    if (!generationCancelled) {
+      try {
+        await memory.learnTurn(session, 'user', text);
+        await memory.learnTurn(session, 'assistant', reply);
+      } on Object {
+        // 记忆写盘失败不影响本轮回答。
+      }
     }
     await _appendTrace(<String, dynamic>{
       'kind': 'chat',
@@ -3044,7 +3075,10 @@ class EmbeddedBackend implements QqShellRunner {
     // 渲染各投一次、导致同一段错误在 UI 上重复显示两遍。
     final bool failedEngine =
         engine == 'local-inference-failed' || engine == 'remote-failed';
-    if (_streamedRemoteTokens < 1 && _streamedLocalTokens < 1 && !failedEngine) {
+    if (!generationCancelled &&
+        _streamedRemoteTokens < 1 &&
+        _streamedLocalTokens < 1 &&
+        !failedEngine) {
       for (final chunk in _chunks(reply, 24)) {
         _emit('stream_token', <String, dynamic>{'token': chunk});
       }
@@ -3053,6 +3087,7 @@ class EmbeddedBackend implements QqShellRunner {
       'ok': true,
       'reply': reply,
       'text': reply,
+      'cancelled': generationCancelled,
       'engine': engine,
       if (lastLocalMetrics != null) 'local_metrics': lastLocalMetrics,
       'recorded': true,
@@ -6989,6 +7024,9 @@ class EmbeddedBackend implements QqShellRunner {
           'selected_id': selectedId,
           'activated_at': DateTime.now().toIso8601String(),
         });
+        // 注册表切换不会自动卸载已经 load 的旧 GGUF。若不释放，下一轮
+        // infer() 会继续使用旧权重，训练后“直接切模型”只是界面选中态变化。
+        await _modelReleaser();
         _emit('model_changed', <String, dynamic>{
           'selected_id': selectedId,
           'path': path,

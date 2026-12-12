@@ -49,6 +49,9 @@ class FlaiHomeScreen extends StatefulWidget {
   /// 发送回调：文本 + 深度思考 / 智能搜索开关（见 composer_v2 的 FlaiSendHandler）。
   final FlaiSendHandler? onSendMessage;
 
+  final bool isStreaming;
+  final VoidCallback? onStopGeneration;
+
   final VoidCallback? onNewChat;
 
   final void Function(ConversationItem)? onConversationTap;
@@ -73,6 +76,8 @@ class FlaiHomeScreen extends StatefulWidget {
     this.activeConversationId,
     this.chatContent,
     this.onSendMessage,
+    this.isStreaming = false,
+    this.onStopGeneration,
     this.onNewChat,
     this.onConversationTap,
     this.onOpenSettings,
@@ -390,6 +395,8 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     return FlaiComposerV2(
       config: widget.chatExperienceConfig,
       onSend: widget.onSendMessage ?? ((_, __, ___) {}),
+      isStreaming: widget.isStreaming,
+      onStop: widget.onStopGeneration,
       isRecording: vc?.isRecording ?? false,
       isTranscribing: vc?.isTranscribing ?? false,
       voiceTranscript: vc?.lastTranscript,

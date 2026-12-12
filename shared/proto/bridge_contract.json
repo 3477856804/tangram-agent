@@ -11,6 +11,7 @@
       "capability_negotiation",
       "reload",
       "agent_command",
+      "generation_cancel",
       "model_route",
       "plugin_lifecycle",
       "im_event",
