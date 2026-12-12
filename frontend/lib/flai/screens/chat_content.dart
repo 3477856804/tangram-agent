@@ -23,8 +23,6 @@ class FlaiChatContent extends StatefulWidget {
   final void Function(Message)? onRetry;
   final void Function(Message)? onRegenerate;
 
-  /// 后端 chat_status 真实过程事件（联网检索 / 深度推理，问题 #4b），
-  /// 仅在本次流式回复期间渲染于流式气泡上方。
   final List<SearchStatus> streamingStatus;
 
   const FlaiChatContent({
@@ -49,16 +47,10 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
   VoidCallback? _voiceListener;
   bool _showScrollToBottom = false;
 
-  /// 用户是否处于「贴底阅读」。上翻查看历史时置 false，流式新内容不再
-  /// 强行把视图拽回底部，避免打断阅读；点「回到底部」后恢复。
   bool _stickToBottom = true;
 
-  /// 合并同一帧内的多次滚动请求。流式输出时原本每个 token 都会启动一条
-  /// 150ms 滚动动画，动画互相打断既抖动又掉帧。
   bool _scrollScheduled = false;
 
-  /// itemBuilder 内向前找上一条用户消息会让整列表退化成 O(n²)；
-  /// 改在每次 build 前线性预计算一次，构建时按索引直接取。
   List<Message?> _previousUsers = const <Message?>[];
 
   static const double _stickThreshold = 96;
@@ -92,8 +84,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
     if (!widget.config.enableVoice) return;
     final vp = FlaiProviders.of(context).voiceProvider;
     if (vp == null) return;
-    // 持有具名回调，dispose 时才能正确摘除监听；原先的匿名闭包会
-    // 在语音控制器释放后仍被引用，属于潜在的内存 / 回调泄漏。
+
     _voiceListener = () {
       if (mounted) setState(() {});
     };
@@ -119,8 +110,6 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
         widget.messages.last.content != old.messages.last.content;
     if (!countChanged && !lastChanged) return;
 
-    // 用户刚发出一条消息时回到输入流；否则只在用户本来就贴底时跟随，
-    // 上翻查看历史期间收到回复不会被强行拽回底部。
     final bool userJustSent =
         countChanged &&
         widget.messages.length > old.messages.length &&
@@ -128,8 +117,6 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
     _followBottom(animated: countChanged, force: userJustSent);
   }
 
-  /// 跟随到底部：高频流式更新走无动画 [ScrollController.jumpTo]，
-  /// 低频的新消息追加才走短动画；同一帧内多次请求合并为一次。
   void _followBottom({required bool animated, bool force = false}) {
     if (!force && !_stickToBottom) return;
     if (_scrollScheduled) return;
@@ -169,7 +156,6 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
     super.dispose();
   }
 
-  /// 一次线性扫描为所有消息预存「上一条用户消息」，供「重新生成」使用。
   void _recomputePreviousUsers() {
     final int n = widget.messages.length;
     final List<Message?> result = List<Message?>.filled(
@@ -200,7 +186,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
             children: [
               ListView.builder(
                 controller: _scrollController,
-                // 拖动消息列表时收起键盘：手机上更自然，也避免键盘压住输入区。
+
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -216,7 +202,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
                         child: FlaiTypingIndicator(),
                       ),
                     );
-                    // 等待首 token 期间，检索/推理状态条显示在指示器上方。
+
                     if (widget.streamingStatus.isEmpty) return indicator;
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,7 +232,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 历史消息仍可展开查看当时的检索/推理路径。
+
                           if (msg.processStatuses != null &&
                               msg.processStatuses!.isNotEmpty)
                             _ChatStatusStrip(statuses: msg.processStatuses!),
@@ -286,7 +272,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
                     message: msg,
                     onRetry: widget.onRetry,
                   );
-                  // 流式气泡已有内容时，状态条继续渲染在其上方。
+
                   if (msg.isStreaming && widget.streamingStatus.isNotEmpty) {
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -391,13 +377,9 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
   }
 }
 
-/// 流式气泡上方的真实过程状态条（问题 #4b）：内容全部来自后端
-/// chat_status 热点事件（联网检索开始/完成、深度推理规划完成），
-/// 不展示任何编造进度；来源列表可折叠展开查看标题 + URL。
 class _ChatStatusStrip extends StatefulWidget {
   const _ChatStatusStrip({required this.statuses});
 
-  /// 用可持久化的 ProcessStatus，流式与历史消息统一渲染。
   final List<ProcessStatus> statuses;
 
   @override
@@ -451,7 +433,7 @@ class _ChatStatusStripState extends State<_ChatStatusStrip> {
           break;
       }
     }
-    // 检索已完成后不再显示「正在检索」（该阶段真实结束）。
+
     if (searchDone != null) searchingQuery = null;
 
     final List<Widget> lines = <Widget>[];
@@ -530,7 +512,7 @@ class _ChatStatusStripState extends State<_ChatStatusStrip> {
                   ),
               ],
             ),
-            // 详情展开 / 收起走高度缓动，不再「啪」地跳一下。
+
             AnimatedSize(
               duration: DshMotion.fast,
               curve: DshMotion.standard,

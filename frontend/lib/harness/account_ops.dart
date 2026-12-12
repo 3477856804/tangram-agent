@@ -1,15 +1,3 @@
-/// AI 账号自主运营（人工确认）：账号、草稿、审批、发布与审计。
-///
-/// 设计红线：
-///  * 账号只保存 `credential_ref`（凭据**引用**，如 `env:WECHAT_TOKEN`），
-///    绝不保存明文密钥；检测到疑似明文密钥直接拒绝落盘。
-///  * 草稿状态机：draft → pending → approved / rejected → published / failed。
-///  * **publish 只允许 approved 草稿调用注入的 send**；send 失败 / 抛异常时
-///    如实写 failed 与错误，绝不伪造 published。
-///  * 审计日志 append-only：账号增删启停、草稿创建提交审批发布全部留痕。
-///  * 平台规则（不刷量 / 不造假 / 人工确认）作为只读字段返回，不做假开关。
-///
-/// 落盘：`account_ops.json`。
 
 import 'store.dart';
 
@@ -26,7 +14,6 @@ class AccountOps {
 
   static const String _file = 'account_ops.json';
 
-  /// 平台规则提示：只读字段，不存在“自动刷量”“跳过人工确认”的开关。
   static const List<String> platformRules = <String>[
     '不刷量：不购买或伪造阅读、点赞、评论、粉丝、播放等数据',
     '不造假：不虚构用户评价、销量、效果或平台认证',
@@ -108,8 +95,6 @@ class AccountOps {
     return null;
   }
 
-  // ---- 审计（append-only）----
-
   Map<String, dynamic> _appendAudit({
     required String action,
     required String object,
@@ -134,8 +119,6 @@ class AccountOps {
     }
     return entry;
   }
-
-  // ---- 账号 ----
 
   Future<List<Map<String, dynamic>>> listAccounts() async {
     await _load();
@@ -173,7 +156,7 @@ class AccountOps {
       'id': _id('acct'),
       'channel': ch,
       'name': n,
-      // 只保存引用，绝不保存明文密钥。
+
       'credential_ref': ref,
       'enabled': true,
       'created_at': now,
@@ -225,7 +208,6 @@ class AccountOps {
     return <String, dynamic>{'ok': true, 'account': _copyAccount(account)};
   }
 
-  /// 检测疑似明文密钥；返回错误文案，合法引用返回 null。
   String? _credentialRefError(String ref) {
     if (ref.isEmpty) return 'credential_ref 不能为空，请填写凭据引用';
     if (ref.trim() != ref) return 'credential_ref 不能包含首尾空格';
@@ -259,7 +241,6 @@ class AccountOps {
   Map<String, dynamic> _copyAccount(Map<String, dynamic> a) =>
       Map<String, dynamic>.from(a);
 
-  /// 互动/订单只允许业务元数据：命中疑似密钥形态时拒绝落盘。
   bool _containsLikelySecret(String text) {
     final String lower = text.toLowerCase();
     if (RegExp(
@@ -272,11 +253,9 @@ class AccountOps {
         .hasMatch(text.trim())) {
       return true;
     }
-    // 长串高熵 token（Base64/十六进制形态）同样不写入业务记录。
+
     return RegExp(r'[A-Za-z0-9+/=_-]{32,}').hasMatch(text);
   }
-
-  // ---- 互动记录（只存业务元数据，不存密钥/隐私正文）----
 
   Future<List<Map<String, dynamic>>> listInteractions({
     String accountId = '',
@@ -407,8 +386,6 @@ class AccountOps {
   Map<String, dynamic> _copyInteraction(Map<String, dynamic> i) =>
       Map<String, dynamic>.from(i);
 
-  // ---- 订单记录（只存业务元数据）----
-
   Future<List<Map<String, dynamic>>> listOrders({
     String accountId = '',
     String status = '',
@@ -430,7 +407,6 @@ class AccountOps {
     return filtered.map(_copyOrder).toList();
   }
 
-  /// 按 account_id + platform_order_id 幂等写入：存在即更新，不产生重复订单。
   Future<Map<String, dynamic>> upsertOrder({
     required String accountId,
     required String platformOrderId,
@@ -553,10 +529,6 @@ class AccountOps {
   Map<String, dynamic> _copyOrder(Map<String, dynamic> o) =>
       Map<String, dynamic>.from(o);
 
-  // ---- 定时发布（绝不自动审批）----
-
-  /// 到期草稿：status=approved、scheduled_at 非空且 <= now、关联账号 enabled。
-  /// 只读筛选，绝不修改任何状态，更不会自动审批 pending 草稿。
   Future<List<Map<String, dynamic>>> dueDrafts({DateTime? now}) async {
     await _load();
     final DateTime ref = now ?? DateTime.now();
@@ -577,8 +549,6 @@ class AccountOps {
     return due;
   }
 
-  /// 逐个发布到期草稿（内部仍走 [publishDraft]，只允许 approved）。
-  /// 真实成功/失败分别计数，失败原因原样保留在草稿 error 与本结果中。
   Future<Map<String, dynamic>> publishDue({
     DateTime? now,
     int limit = 10,
@@ -623,8 +593,6 @@ class AccountOps {
       'results': results,
     };
   }
-
-  // ---- 草稿 ----
 
   Future<Map<String, dynamic>> createDraft({
     required String accountId,
@@ -790,7 +758,6 @@ class AccountOps {
     return <String, dynamic>{'ok': true, 'draft': _copyDraft(draft)};
   }
 
-  /// 发布：只有 approved 草稿才允许调用 send；失败如实写 failed。
   Future<Map<String, dynamic>> publishDraft(String id) async {
     await _load();
     final Map<String, dynamic>? draft = _findDraft(id);
@@ -846,7 +813,7 @@ class AccountOps {
       'account_id': account['id'],
       'account_name': account['name'],
       'channel': channel,
-      // 只传引用，send 由宿主按引用取真实凭据；明文密钥永不进入本模块。
+
       'credential_ref': account['credential_ref'],
       'content': draft['content'],
       'media_paths': draft['media_paths'] is List
@@ -929,7 +896,6 @@ class AccountOps {
             : <dynamic>[],
       };
 
-  /// 审计日志（append-only，按时间正序返回）。
   Future<List<Map<String, dynamic>>> audit({int limit = 200}) async {
     await _load();
     final int take = limit <= 0 ? _auditLog.length : limit;

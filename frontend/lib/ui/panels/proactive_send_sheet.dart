@@ -5,12 +5,6 @@ import '../../bridge/backend_client.dart';
 import '../../bridge/bridge_protocol.dart';
 import '../../design/tga_design.dart';
 
-/// 主动发送面板：把一条消息真正推到已接入的 QQ / 微信 / 飞书。
-///
-/// 目标列表来自后端 `im_event{action:send_targets}`——只包含**真实收到过
-/// 消息**的会话（收消息时自动记账、重启可恢复），也可手填
-/// openid / group_openid / to_user_id / open_id / chat_id。
-/// 发送结果逐渠道回显真实回执或官方错误，不把「点了按钮」当成已发送。
 Future<void> showProactiveSendSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,

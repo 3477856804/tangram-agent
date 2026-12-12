@@ -5,7 +5,6 @@ import 'package:tangram/harness/embedded_backend.dart';
 import 'package:tangram/harness/store.dart';
 import 'package:tangram/harness/workspace_mode.dart';
 
-/// 工作区来源 / 本机电脑 / 桌面操控降级的真实回归。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -102,7 +101,7 @@ void main() {
       expect(sandbox['status']['provider'], 'proot');
     } else {
       expect(sandbox['error'].toString(), isNotEmpty);
-      // 失败时不保存选择，仍是本机电脑，且错误可操作。
+
       final Map<String, dynamic> after = await control('status');
       expect(after['mode'], 'local');
     }

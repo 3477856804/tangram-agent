@@ -1,5 +1,4 @@
-/// DeepInfer 规划器测试：token 估算、分块预填充、稳定前缀、预算、
-/// 起草长度与真实指标记账。全部为确定性断言，不依赖模型权重。
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangram/harness/deep_infer.dart';
 
@@ -7,7 +6,7 @@ void main() {
   group('token 估算', () {
     test('CJK 按字、拉丁按词、符号计数', () {
       expect(DeepInferPlanner.estimateTokens('你好世界'), 4);
-      expect(DeepInferPlanner.estimateTokens('hello world'), 3); // 2 词 → 3
+      expect(DeepInferPlanner.estimateTokens('hello world'), 3);
       expect(DeepInferPlanner.estimateTokens(''), 0);
       expect(DeepInferPlanner.estimateTokens('中文 and English!'),
           greaterThan(6));

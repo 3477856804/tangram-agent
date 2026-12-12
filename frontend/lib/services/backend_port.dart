@@ -113,8 +113,6 @@ class BridgeBackendPort implements BackendPort {
     workingDirectory: workingDirectory,
   );
 
-  // 协商完成前不编造能力信息；真实 name/version/transport/domains 来自
-  // 后端 capability_negotiation 响应。
   BackendCapabilities _capabilities = const BackendCapabilities(
     name: 'unknown',
     version: kAppVersion,

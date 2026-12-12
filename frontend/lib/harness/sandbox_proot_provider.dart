@@ -1,20 +1,10 @@
-/// proot 沙箱适配器：把现有 [ProotSandbox] 包成 [SandboxProvider]。
-///
-/// 不改 proot 内部行为（下载 / 解包 / 执行链路原样），只包一层：
-/// 统一接口、超时与输出上限、接管门禁、guest 路径映射。
-///
-/// 单独成文件的原因：`proot_sandbox.dart` 经 `store.dart` →
-/// `path_provider` → Flutter `dart:ui`，纯 Dart VM 里加载不起来；
-/// 接口与注册表留在 `sandbox_provider.dart`（纯 Dart），VM 断言脚本
-/// 才能直接验证核心语义；本适配器由 `flutter analyze` 与 flutter_test
-/// 覆盖（本机跑不了 flutter test：llamadart .so 是 arm64、宿主 x64）。
+
 import 'dart:io';
 
 import 'proot_sandbox.dart';
 import 'sandbox_provider.dart';
 import 'sandbox_takeover.dart';
 
-/// proot 用户态后端：Android 本地 Linux（proot + Ubuntu/Alpine rootfs）。
 class ProotSandboxProvider extends SandboxProvider {
   ProotSandboxProvider(this.proot, {SandboxTakeover? takeover}) {
     this.takeover = takeover;
@@ -73,8 +63,7 @@ class ProotSandboxProvider extends SandboxProvider {
   }) async {
     final SandboxExecResult? refused = takeoverRefusal();
     if (refused != null) return refused;
-    // round15 第二阶段：deny 预检（只查 deny；接管门禁优先，仍以接管拒绝为准）。
-    // 预检在 installed 检查之前：被拒的命令不触碰任何执行状态。
+
     final Stopwatch execSw = Stopwatch()..start();
     final SandboxExecResult? denied = await checkDeny(
       command,
@@ -82,18 +71,14 @@ class ProotSandboxProvider extends SandboxProvider {
       ms: execSw.elapsedMilliseconds,
     );
     if (denied != null) return denied;
-    // round18：ask 预检（只查 ask；未接线时放行，行为与之前完全一致；
-    // ask 获批后继续执行，尾部审计仍按 ok 记 allowed/failed）。
+
     final SandboxExecResult? askDenied = await checkAsk(
       command,
       cwd: cwd,
       ms: execSw.elapsedMilliseconds,
     );
     if (askDenied != null) return askDenied;
-    // round18：执行错误分支审计（与生产 `_shellExec` 同款：未安装 /
-    // 环境启动失败记 failed、exit -1；round15“执行体启动前不记执行审计”
-    // 的旧约定至此废止，见 CODE-AUDIT §13）。接管拒绝与 deny/ask 拒绝
-    // 各有自己的审计语义，不走这里。
+
     SandboxExecResult execFailed(SandboxExecResult result) {
       fireAudit(SandboxAuditEvent.fromCommand(
         tool: 'shell',
@@ -134,9 +119,7 @@ class ProotSandboxProvider extends SandboxProvider {
     final int exitCode = r['exit_code'] is num
         ? (r['exit_code'] as num).toInt()
         : (r['ok'] == true ? 0 : 1);
-    // round15 第二阶段：执行收尾审计（只记元数据；deny 由 checkDeny 代发、
-    // ask 被拒由 checkAsk 代发、执行错误分支由 execFailed 代发，均不重复
-    // 记；接管拒绝在 exec 入口处直接返回，不记执行审计）。
+
     final SandboxExecResult result = SandboxExecResult(
       ok: r['ok'] == true,
       kind: kind,
@@ -160,8 +143,6 @@ class ProotSandboxProvider extends SandboxProvider {
     return result;
   }
 
-  /// guest 路径 → 宿主真实路径：`/workspace/...` 走 App 沙箱工作区，
-  /// 其余走 rootfs；含 `..` 穿越返回 null。
   String? _hostPath(String guestPath) =>
       SandboxProvider.resolveGuestPath(
         rootfsPath: proot.rootfsDir.path,
@@ -209,10 +190,7 @@ class ProotSandboxProvider extends SandboxProvider {
     String guestPath,
     String content,
   ) async {
-    // round18：写策略预检（deny → ask；未接线时放行，行为与之前完全一
-    // 致）+ 写审计（成功记 allowed、拒绝记 denied、失败记 failed；每次
-    // 写动作恰一条事件，与 exec 审计同款）。预检在路径解析之前：被拒的
-    // 写入不触碰任何磁盘状态；接管门禁不拦写（文件读写不受接管影响）。
+
     final Stopwatch writeSw = Stopwatch()..start();
     final Map<String, dynamic>? refused = await checkWritePolicy(
       guestPath,

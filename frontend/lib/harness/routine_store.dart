@@ -1,31 +1,3 @@
-/// Routine 持久化仓储：纯 Dart，真实落盘到 App 私有目录，不依赖 Flutter。
-///
-/// 产品语义对照 Rakazo `packages/contracts/src/routines/routine.ts`：
-///   * 一条 Routine 有多条 cron 时间表、时区、启用状态、通知开关、模型固定；
-///   * `next_run_at` 由仓储按真实 cron + 时区计算，不由 UI 猜；
-///   * 每次执行写一条 Run 记录（状态 / 开始 / 结束 / 迟到 / 错误 / 结果摘要）；
-///   * 一次性 Routine（`@once`）必须显式给出运行时刻，执行后自动停用。
-///
-/// 存储布局：
-///   `routines/routines.json` —— `{"routines": [...]}`
-///   `routines/runs.json`     —— `{"runs": [...]}`（最多 [maxRuns] 条）
-/// 所有写操作串行执行，先写 `.tmp` 再原子改名，避免半个 JSON。
-///
-/// 本批次只实现「时间表触发 + 手动触发」；webhook / 邮件 / GitHub / 变更
-/// 触发字段保留在记录里，但未接通前不允许作为唯一触发条件，避免假能力。
-///
-/// Webhook 与变化检测触发（round-7，对照 Rakazo 的运行模型「事件触发
-/// Routine」）：`trigger` 为 `webhook` 的 Routine 由外部投递触发，
-/// 须显式开启 `webhook_enabled`，投递时按 `delivery_id` 做重放防护；
-/// `trigger` 为 `change` 的 Routine 由调用方喂文本快照触发，仓储只比对
-/// 快照的 sha256，变化时执行一次，首次快照只建基线。两种触发都不做真实
-/// 网络轮询、不主动拉取外部内容；运行历史里分别记 `webhook` /
-/// `change_detect`，失败同样进重试队列。
-///
-/// 失败重试与崩溃对账（对照 Rakazo 的运行模型）：一次运行失败后记录保留
-/// attempts 与 nextAttemptAt，由调度器到点重跑，最多 3 次；进程被杀时
-/// 残留的 running 记录在下次启动时由 reconcileStaleRuns 改为失败并安排
-/// 重试，绝不静默丢弃。
 
 import 'dart:async';
 import 'dart:convert';
@@ -36,27 +8,16 @@ import 'package:crypto/crypto.dart';
 
 import 'routine_schedule.dart';
 
-/// Routine 触发类型：`schedule`（时间表，默认）、`webhook`（外部投递）、
-/// `change`（被 watch 内容变化）。
 const Set<String> routineTriggerTypes = <String>{
   'schedule',
   'webhook',
   'change',
 };
 
-/// webhook 投递去重记录：每个 Routine 最多保留的 delivery_id 条数。
 const int maxWebhookDeliveriesPerRoutine = 200;
 
-/// 名称上限与 Rakazo 一致。
 const int routineNameMaxLength = 80;
 
-/// 一次 Routine 运行记录。
-///
-/// 失败重试（对照 Rakazo 的运行模型「先执行、失败则由持久化备份任务兜底」）：
-/// 一次运行失败后不会静默消失——记录保留 `attempts`（已失败次数）与
-/// `nextAttemptAt`（下次重试时刻，指数退避 60s / 300s / 900s，最多 3 次），
-/// 调度器到点重跑；进程被杀时残留的 `running` 记录由
-/// `reconcileStaleRuns` 在下次启动时改为失败并安排重试，而不是丢弃。
 class RoutineRunRecord {
   const RoutineRunRecord({
     required this.id,
@@ -84,14 +45,10 @@ class RoutineRunRecord {
   final String error;
   final String result;
 
-  /// 已失败次数（成功为 0）。达到 [RoutineStore.maxRetries] 后不再重试。
   final int attempts;
 
-  /// 下次重试时刻；为 null 表示不重试（成功、或已达最大重试次数）。
   final DateTime? nextAttemptAt;
 
-  /// 失败后是否还应重试（attempts 记失败次数：首跑失败为 1，
-  /// 第 3 次重试失败为 4，此时不再重试）。
   bool get retryDue =>
       status == 'failure' &&
       attempts <= RoutineStore.maxRetries &&
@@ -143,7 +100,7 @@ class RoutineRunRecord {
       lateSince: DateTime.tryParse('${raw['late_since']}'),
       error: (raw['error'] ?? '').toString(),
       result: (raw['result'] ?? '').toString(),
-      // 旧记录没有这两个字段时默认 0 / null，不影响历史读取。
+
       attempts: raw['attempts'] is num
           ? (raw['attempts'] as num).toInt()
           : int.tryParse('${raw['attempts']}') ?? 0,
@@ -152,12 +109,6 @@ class RoutineRunRecord {
   }
 }
 
-/// 一条 Routine。
-///
-/// `trigger` 决定触发方式：`schedule` 按 crons 时间表；`webhook` 由外部
-/// 投递触发（须同时开启 [webhookEnabled]）；`change` 由调用方喂文本快照
-/// 触发（仓储比对快照 sha256）。非时间表触发的 Routine 可以没有 crons，
-/// 也不参与 [RoutineStore.due] 的到点判定。
 class RoutineRecord {
   const RoutineRecord({
     required this.id,
@@ -201,17 +152,12 @@ class RoutineRecord {
   final String? modelId;
   final String? thinkingLevel;
 
-  /// 触发类型：'schedule' | 'webhook' | 'change'。
   final String trigger;
 
-  /// 变化检测触发时被 watch 内容的描述（如地址、文件路径或标签），
-  /// 仅作展示与排查用；快照本身由调用方传入，不由仓储拉取。
   final String? watchTarget;
 
-  /// 上次变化检测快照的 sha256（hex）；为 null 表示尚未建立基线。
   final String? lastChangeHash;
 
-  /// 间隔相位锚点：非整除步长从这次计划触发开始递推。
   final DateTime? anchorAt;
   final DateTime? lastRunAt;
   final DateTime? nextRunAt;
@@ -325,7 +271,7 @@ class RoutineRecord {
               .where((String e) => e.isNotEmpty)
               .toList()
         : <String>[];
-    // 触发类型未知时按时间表处理，不崩；非时间表触发允许没有 crons。
+
     final String trigger = routineTriggerTypes.contains(raw['trigger'])
         ? '${raw['trigger']}'
         : 'schedule';
@@ -367,24 +313,17 @@ class RoutineRecord {
   }
 }
 
-/// Routine 仓储。
 class RoutineStore {
   RoutineStore(this.root);
 
   final Directory root;
 
-  /// 全局最多保留的运行记录条数。
   static const int maxRuns = 500;
 
-  /// 失败重试的最大次数（与 TaskRetryPolicy 的 3 次一致）。
   static const int maxRetries = 3;
 
-  /// 第 1/2/3 次失败后的等待秒数（与 TaskRetryPolicy.backoffSeconds 一致，
-  /// 此处单独定义以免 harness 层反向依赖 services 层造成循环引用）。
   static const List<int> retryBackoffSeconds = <int>[60, 300, 900];
 
-  /// 第 [attempts] 次失败（从 1 开始）后的下次重试时刻；
-  /// attempts 已达上限时返回 null，表示不再重试。
   static DateTime? nextRetryAt(int attempts, DateTime now) {
     if (attempts < 1 || attempts > retryBackoffSeconds.length) return null;
     return now.add(Duration(seconds: retryBackoffSeconds[attempts - 1]));
@@ -396,8 +335,6 @@ class RoutineStore {
   File get _indexFile => File('${_dir.path}/routines.json');
   File get _runsFile => File('${_dir.path}/runs.json');
 
-  /// webhook 投递去重记录：`{"deliveries": {routineId: {deliveryId: runId}}}`。
-  /// 只记 delivery_id → 首次运行 id 的映射，不存载荷内容。
   File get _webhookFile => File('${_dir.path}/webhook_deliveries.json');
 
   Future<Map<String, Map<String, String>>> _readWebhookDeliveries() async {
@@ -420,8 +357,7 @@ class RoutineStore {
         return out;
       }
     } on Object {
-      // 去重记录损坏时按空处理（最坏是重复投递多跑一次，
-      // 不阻塞 webhook 本身）；不冒充数据。
+
     }
     return <String, Map<String, String>>{};
   }
@@ -433,7 +369,6 @@ class RoutineStore {
     await _writeJson(_webhookFile, <String, dynamic>{'deliveries': all});
   }
 
-  /// 所有写操作串行执行，避免并发创建/推进 next_run 时互相覆盖。
   Future<T> _guard<T>(Future<T> Function() work) {
     final Completer<T> done = Completer<T>();
     _tail = _tail.then((_) async {
@@ -468,7 +403,7 @@ class RoutineStore {
         return out;
       }
     } on Object {
-      // 损坏的索引不冒充数据；list 会返回空并标记损坏。
+
     }
     throw const FormatException('routines.json 无法解析');
   }
@@ -496,7 +431,7 @@ class RoutineStore {
         return out;
       }
     } on Object {
-      // 运行历史损坏时保持空态，不影响 Routine 本身。
+
     }
     return <RoutineRunRecord>[];
   }
@@ -520,9 +455,6 @@ class RoutineStore {
     await tmp.rename(file.path);
   }
 
-  // ---------------------------------------------------------------- 校验
-
-  /// 校验一组 cron + 时区；返回 null 表示合法，否则返回中文错误。
   static String? validateSchedule(List<String> crons, String timezone) {
     if (crons.isEmpty) return '至少设置一个时间表';
     if (hasMixedOneShotSchedule(crons)) {
@@ -552,9 +484,6 @@ class RoutineStore {
     return out;
   }
 
-  // ---------------------------------------------------------------- 查询
-
-  /// 列表；`activeOnly` 只返回启用中的 Routine。
   Future<Map<String, dynamic>> list({
     String query = '',
     bool activeOnly = false,
@@ -601,7 +530,6 @@ class RoutineStore {
     }
   }
 
-  /// 到点且启用中的 Routine。
   Future<Map<String, dynamic>> due({DateTime? now}) async {
     try {
       final DateTime at = (now ?? DateTime.now()).toUtc();
@@ -623,12 +551,6 @@ class RoutineStore {
     }
   }
 
-  // ---------------------------------------------------------------- 写入
-
-  /// 创建 Routine。`oneShotAt` 仅用于 `@once`。
-  ///
-  /// `trigger` 为 `webhook` / `change` 时 crons 可以为空（不参与到点
-  /// 判定，`next_run_at` 为 null）；为 `schedule` 时仍按时间表校验与排期。
   Future<Map<String, dynamic>> create({
     required String name,
     required String prompt,
@@ -714,7 +636,6 @@ class RoutineStore {
     }).catchError((Object e) => _err('创建 Routine 失败：$e'));
   }
 
-  /// 更新 Routine；时间表 / 时区 / 启用状态 / 触发类型变化时重算下次运行。
   Future<Map<String, dynamic>> update(
     String id, {
     String? name,
@@ -847,7 +768,6 @@ class RoutineStore {
     }).catchError((Object e) => _err('删除 Routine 失败：$e'));
   }
 
-  /// 复制为暂停状态，避免与原 Routine 同时运行；一次性 Routine 不支持复制。
   Future<Map<String, dynamic>> duplicate(String id, {String? name}) async {
     return _guard(() async {
       final List<RoutineRecord> all = await _readIndex();
@@ -891,15 +811,6 @@ class RoutineStore {
     }).catchError((Object e) => _err('复制 Routine 失败：$e'));
   }
 
-  // ---------------------------------------------------------------- 运行记录
-
-  /// 开始一次运行：推进 last/next，写入 running 记录。
-  ///
-  /// 对一次性 Routine，开始即停用（即使最终失败，也不会再次误触发）。
-  ///
-  /// [trigger] 为本次运行的触发来源（'schedule' / 'manual' / 'webhook' /
-  /// 'change_detect'），记入运行历史；只有时间表触发的 Routine 才按
-  /// cron 推进下次运行，webhook / 变化检测触发不碰时间表。
   Future<Map<String, dynamic>> startRun(
     String id, {
     String trigger = 'schedule',
@@ -918,11 +829,6 @@ class RoutineStore {
     }).catchError((Object e) => _err('启动 Routine 失败：$e'));
   }
 
-  /// 在一次 [_guard] 内开始运行（供 startRun / deliverWebhook /
-  /// checkChange 共用，避免在 guard 内再调 startRun 造成死锁）。
-  ///
-  /// 调用方须已在 guard 内读好 [routines] 并确认 [index] 有效；
-  /// 本方法负责写索引与运行记录。
   Future<Map<String, dynamic>> _beginRunLocked(
     List<RoutineRecord> routines,
     int index, {
@@ -934,7 +840,7 @@ class RoutineStore {
     DateTime? next = routine.nextRunAt;
     DateTime? anchor = routine.anchorAt;
     bool active = routine.active;
-    // 手动运行暂停中的 Routine 只执行一次，不替用户重新启用或改期。
+
     if (!active) {
       next = routine.nextRunAt;
       anchor = routine.anchorAt;
@@ -955,8 +861,7 @@ class RoutineStore {
         next = null;
       }
     }
-    // webhook / change 触发：不推进时间表（next/anchor 保持原值，
-    // 这类 Routine 的 next_run_at 本来就是 null）。
+
     final RoutineRecord updated = routine.copyWith(
       active: active,
       nextRunAt: next,
@@ -988,17 +893,6 @@ class RoutineStore {
     };
   }
 
-  // ------------------------------------------------------------ webhook 触发
-
-  /// 外部 webhook 投递：仅当 Routine 存在、`webhook_enabled` 为真且未暂停
-  /// 时开始一次运行（运行历史 trigger 记 `webhook`）；否则返回明确的
-  /// 拒绝原因，不执行、不记运行。
-  ///
-  /// 重放防护：同一 [deliveryId] 重复投递只执行一次，再次投递返回
-  /// `{'ok': true, 'duplicate': true, 'run': 首次运行记录}`，不产生新运行。
-  /// 不传 [deliveryId] 时不去重，每次投递都执行一次。
-  /// [payloadSummary] 为调用方提供的载荷摘要（不存原始载荷），只原样返回
-  /// 给后端拼进执行提示词，最长 500 字。
   Future<Map<String, dynamic>> deliverWebhook(
     String id, {
     String? deliveryId,
@@ -1065,15 +959,6 @@ class RoutineStore {
     }).catchError((Object e) => _err('webhook 投递失败：$e'));
   }
 
-  // ---------------------------------------------------------- 变化检测触发
-
-  /// 变化检测：调用方传入被 watch 内容的当前文本快照（仓储不做真实网络
-  /// 轮询、不拉取外部内容），对快照算 sha256 并与上次记录比对。
-  ///
-  /// 仅当 Routine 存在、触发类型为 `change` 且未暂停时才可能执行：
-  /// 首次快照只记录基线（`baseline: true`）不触发；内容不变（哈希相同）
-  /// 不跑；内容变了更新哈希并开始一次运行（运行历史 trigger 记
-  /// `change_detect`），失败同样进重试队列。
   Future<Map<String, dynamic>> checkChange(
     String id,
     String currentSnapshot, {
@@ -1138,10 +1023,6 @@ class RoutineStore {
     }).catchError((Object e) => _err('变化检测失败：$e'));
   }
 
-  /// 结束一次运行：写 success / failure 与结果摘要。
-  ///
-  /// 失败时如实记 attempts + 1，并按退避安排下次重试（最多 [maxRetries]
-  /// 次）；成功或已达上限时 nextAttemptAt 为 null，不再重试。
   Future<Map<String, dynamic>> finishRun(
     String runId, {
     required bool ok,
@@ -1180,7 +1061,6 @@ class RoutineStore {
     }).catchError((Object e) => _err('记录运行结果失败：$e'));
   }
 
-  /// 取一条运行记录。
   Future<Map<String, dynamic>> getRun(String runId) async {
     final List<RoutineRunRecord> runs = await _readRuns();
     final List<RoutineRunRecord> found =
@@ -1189,10 +1069,6 @@ class RoutineStore {
     return <String, dynamic>{'ok': true, 'run': found.first.toJson()};
   }
 
-  /// 把一条失败运行恢复为 running，准备重跑。
-  ///
-  /// 仅接受 status == 'failure' 且未达最大重试次数的记录；重跑本身不推进
-  /// next_run（首跑时已推进），只更新开始时间并清空上次错误。
   Future<Map<String, dynamic>> resumeRun(
     String runId, {
     DateTime? now,
@@ -1230,7 +1106,6 @@ class RoutineStore {
     }).catchError((Object e) => _err('恢复运行失败：$e'));
   }
 
-  /// 把一条失败运行标记为跳过（Routine 已停用等原因，不再重跑）。
   Future<Map<String, dynamic>> skipRun(
     String runId, {
     DateTime? now,
@@ -1264,7 +1139,6 @@ class RoutineStore {
     }).catchError((Object e) => _err('跳过运行失败：$e'));
   }
 
-  /// 已到重试时刻的失败运行（最早到期的在前），供调度器重跑。
   Future<Map<String, dynamic>> dueRetries({
     DateTime? now,
     int limit = 10,
@@ -1291,9 +1165,6 @@ class RoutineStore {
     }
   }
 
-  /// 崩溃对账：进程被杀时残留的 `running` 记录，在下次启动时改为失败
-  /// 并安排重试（而不是丢弃）；已达最大重试次数的则不再安排。
-  /// 返回本次对账的条数。进程启动后调用一次即可。
   Future<Map<String, dynamic>> reconcileStaleRuns({
     DateTime? now,
   }) async {
@@ -1326,7 +1197,6 @@ class RoutineStore {
     }).catchError((Object e) => _err('对账残留运行失败：$e'));
   }
 
-  /// 运行历史，按时间倒序；`before` 为上一页最后一条的 `{created_at,id}`。
   Future<Map<String, dynamic>> history(
     String id, {
     Map<String, dynamic>? before,
@@ -1370,7 +1240,6 @@ class RoutineStore {
     }
   }
 
-  /// 运行记录（含 duration 与迟到信息），供页面展示。
   Future<Map<String, dynamic>> historyDetailed(
     String id, {
     Map<String, dynamic>? before,

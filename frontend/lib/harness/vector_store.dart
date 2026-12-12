@@ -1,17 +1,3 @@
-/// 可切换向量存储：本地真实落盘 + 远程 Qdrant / Chroma HTTP 适配。
-///
-/// 设计红线（与知识库一致）：
-///  * 本地向量真实写入 App 私有目录 `vectors/<collection>.json`，重启后可恢复；
-///    文本用 Hashing Trick 映射到 256 维并 L2 归一化，余弦相似度真实计算。
-///  * 远程库只发真实 HTTP 请求；未配置 baseUrl、超时、非 2xx、响应结构异常
-///    都抛 [VectorStoreException]，绝不返回假命中或假装写入成功。
-///  * 不 eval、不反序列化任意对象；元数据只保留 JSON 兼容值。
-///
-/// 远程接口约定（构造时 style 选择）：
-///  * `qdrant`：PUT /collections/{c}/points、POST /collections/{c}/points/search、
-///    POST /collections/{c}/points/delete、GET /collections/{c}。
-///  * `chroma`：POST /api/v1/collections/{c}/upsert、/query、/delete、
-///    GET /api/v1/collections/{c}/count。这里的 c 需要是 Chroma collection id。
 
 import 'dart:async';
 import 'dart:convert';
@@ -22,7 +8,6 @@ import 'package:crypto/crypto.dart';
 
 import 'store.dart';
 
-/// 向量库统一错误：带稳定错误码，调用方可据此决定降级或如实报错。
 class VectorStoreException implements Exception {
   VectorStoreException(this.message, {this.code = 'vector_error'});
 
@@ -47,11 +32,9 @@ class VectorMatch {
       };
 }
 
-/// 向量库抽象。collection 是逻辑集合名，具体落点由实现决定。
 abstract class VectorStore {
   String get backendName;
 
-  /// 配置完整且当前可尝试读写；远程未配置时为 false。
   bool get available;
 
   Future<void> upsert(
@@ -72,11 +55,9 @@ abstract class VectorStore {
   Future<Map<String, dynamic>> stats(String collection);
 }
 
-/// Hashing Trick 词项向量化 + 余弦相似度（确定性、无外部模型依赖）。
 class HashingTrick {
   static const int defaultDimensions = 256;
 
-  /// 中文单字 + 二元组，英文/数字按词；与 BM25 分词保持同一口径。
   static List<String> tokenize(String text) {
     final String lower = text.toLowerCase();
     final List<String> out = <String>[];
@@ -91,17 +72,14 @@ class HashingTrick {
       if (cjk.length == 1) out.add(cjk[i]);
       if (i + 1 < cjk.length) out.add('${cjk[i]}${cjk[i + 1]}');
     }
-    // 单个英文/数字字符或纯符号文本：用整段非空文本兜底，避免合法输入
-    // 被误判为空向量；空文本仍由 embedTerms 明确报错。
+
     if (out.isEmpty && lower.trim().isNotEmpty) out.add(lower.trim());
     return out;
   }
 
-  /// 把一段文本映射为 L2 归一化的 [dimensions] 维向量；空文本明确报错。
   static List<double> embed(String text, {int dimensions = defaultDimensions}) =>
       embedTerms(tokenize(text), dimensions: dimensions);
 
-  /// 把词项列表映射为向量。同一词项固定落同一个桶与符号（确定性）。
   static List<double> embedTerms(
     Iterable<String> terms, {
     int dimensions = defaultDimensions,
@@ -124,13 +102,12 @@ class HashingTrick {
       final int hash = _fnv1a(term);
       final int bucket = hash % dimensions;
       final double sign = ((hash >> 16) & 1) == 0 ? 1.0 : -1.0;
-      // 次线性 TF，避免长片段被高频词支配。
+
       vector[bucket] += sign * (1.0 + math.log(tf.toDouble()));
     });
     return normalize(vector);
   }
 
-  /// L2 归一化；空向量 / 非有限值明确拒绝。
   static List<double> normalize(List<double> vector) {
     if (vector.isEmpty) {
       throw VectorStoreException('空向量被拒绝', code: 'empty_vector');
@@ -151,7 +128,6 @@ class HashingTrick {
         growable: false);
   }
 
-  /// 余弦相似度；维度不符 / 空向量 / 非有限值明确拒绝。
   static double cosine(List<double> a, List<double> b) {
     if (a.isEmpty || b.isEmpty) {
       throw VectorStoreException('空向量无法计算余弦相似度',
@@ -182,7 +158,6 @@ class HashingTrick {
     return (dot / (math.sqrt(na) * math.sqrt(nb))).clamp(-1.0, 1.0).toDouble();
   }
 
-  /// 校验向量维度与非零模长（写入/查询前的统一入口）。
   static void validate(List<double> vector, int expected, {String what = '向量'}) {
     if (vector.isEmpty) {
       throw VectorStoreException('$what 为空被拒绝', code: 'empty_vector');
@@ -240,7 +215,6 @@ class _StoredVector {
   }
 }
 
-/// 本地向量库：真实落盘到 `vectors/<collection>.json`，读写串行化。
 class LocalHashedVectorStore implements VectorStore {
   LocalHashedVectorStore(this.store, {this.dimensions = HashingTrick.defaultDimensions});
 
@@ -288,7 +262,7 @@ class LocalHashedVectorStore implements VectorStore {
         if (entry is! Map) continue;
         final String id = (entry['id'] ?? '').toString();
         if (id.isEmpty) continue;
-        // 统一按当前维度解析：旧文件里维度不符的条目直接跳过，不冒充可用。
+
         final _StoredVector? stored = _StoredVector.fromJson(entry, dimensions);
         if (stored != null) loaded[id] = stored;
       }
@@ -314,7 +288,7 @@ class LocalHashedVectorStore implements VectorStore {
             .toList(),
       });
     });
-    // 单次失败不把串行链焊死：后续写入仍要执行，调用方拿到本次异常。
+
     _writeChains[collection] = next.catchError((Object _) {});
     return next;
   }
@@ -383,17 +357,12 @@ class LocalHashedVectorStore implements VectorStore {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 远程 HTTP 适配
-// ---------------------------------------------------------------------------
-
 class VectorHttpResponse {
   const VectorHttpResponse(this.statusCode, this.body);
   final int statusCode;
   final String body;
 }
 
-/// 最小 HTTP 传输契约，方便注入真实客户端或测试替身。
 abstract class VectorHttpClient {
   Future<VectorHttpResponse> send(
     String method,
@@ -467,7 +436,6 @@ class _IoVectorHttpClient implements VectorHttpClient {
   }
 }
 
-/// 通用远程向量库适配器：支持 Qdrant 与 Chroma 风格端点。
 class RemoteVectorStore implements VectorStore {
   RemoteVectorStore({
     String style = 'qdrant',
@@ -604,8 +572,7 @@ class RemoteVectorStore implements VectorStore {
         .hasMatch(id)) {
       return id;
     }
-    // Qdrant 只接受 uint64 / UUID；用 SHA-1 派生确定性 UUIDv5 风格 id，
-    // 原始 chunk id 仍放在 payload，查询时取回。
+
     final String hex = sha1
         .convert(utf8.encode('tangram-vector-point:$id'))
         .bytes
@@ -807,7 +774,6 @@ class RemoteVectorStore implements VectorStore {
   }
 }
 
-/// 向量存储配置。backend ∈ local / qdrant / chroma，默认 local。
 class VectorStoreConfig {
   const VectorStoreConfig({
     this.backend = 'local',

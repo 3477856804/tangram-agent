@@ -6,8 +6,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../harness/sandbox_provider.dart';
 
-/// 远端沙箱（SSH）配置。密码/私钥与主机信息一起加密存于本机
-/// （flutter_secure_storage），仅在真实握手/执行时经 SSH 协议发送。
 class SshConfig {
   SshConfig({
     required this.host,
@@ -23,11 +21,9 @@ class SshConfig {
   final int port;
   final String user;
 
-  /// '密码' 或 '私钥'。
   final String auth;
   final String password;
 
-  /// PEM 私钥文本（auth == '私钥' 时使用）。
   final String privateKey;
   final String passphrase;
 
@@ -63,10 +59,6 @@ class SshConfig {
       );
 }
 
-/// 沙箱终端「远端沙箱（SSH）」环境的真实执行通道：
-/// dartssh2 完整协议握手 + 密码/公钥认证 + 远端真实 shell。
-/// 终端里所有命令（apt/pip/python…）都在远端 Linux 上真实执行，
-/// 输出/退出码原样回传；连接失败如实报错，绝不回退本地冒充。
 class SshSandbox {
   SshSandbox._();
 
@@ -83,7 +75,6 @@ class SshSandbox {
 
   bool get isConnected => _client != null && _alive;
 
-  /// 从加密存储加载配置（内存缓存一次）。
   Future<SshConfig?> loadConfig() async {
     if (_config != null) return _config;
     try {
@@ -93,12 +84,11 @@ class SshSandbox {
             Map<String, dynamic>.from(jsonDecode(raw) as Map));
       }
     } on Object {
-      // 存储不可用/损坏：保持未配置态，不谎称有配置。
+
     }
     return _config;
   }
 
-  /// 保存配置；返回是否真实落盘（桌面缺少密钥环服务时可能失败）。
   Future<bool> saveConfig(SshConfig cfg) async {
     _config = cfg;
     disconnect();
@@ -116,7 +106,7 @@ class SshSandbox {
     try {
       await _storage.delete(key: _key);
     } on Object {
-      // 已断开即可，删除失败不谎报。
+
     }
   }
 
@@ -128,7 +118,7 @@ class SshSandbox {
       try {
         c.close();
       } on Object {
-        // 关闭失败无需上报：连接已弃用。
+
       }
     }
   }
@@ -164,8 +154,6 @@ class SshSandbox {
     return fresh;
   }
 
-  /// 真实连接测试：完整 SSH 握手 + 认证 + 远端执行 `uname -a`。
-  /// 返回远端真实系统信息；任何一步失败都抛真实异常。
   Future<String> testConnection(SshConfig cfg) async {
     final SSHClient client = await _connect(cfg);
     try {
@@ -182,8 +170,6 @@ class SshSandbox {
     }
   }
 
-  /// 在远端真实执行一条命令。协议与本地真实 shell 一致：
-  /// 用唯一 marker 分离「真实输出 / 新 cwd / 退出码」。
   Future<Map<String, dynamic>> run(String raw, String cwd) async {
     final SshConfig? cfg = _config ?? await loadConfig();
     if (cfg == null || !cfg.usable) {
@@ -213,10 +199,7 @@ class SshSandbox {
           utf8.decode(r.stdout, allowMalformed: true);
       final String stderrAll =
           utf8.decode(r.stderr, allowMalformed: true);
-      // round24：SSH marker 解析委托 SandboxProvider.parseCwdTracking，与
-      // Local / _realShellExec / proot 三处同款（round23）。脚本的 printf 在
-      // marker 前固定输出一个 `\n` 分隔符，解析去恰好一个尾换行，out 才等于
-      // 命令的真实输出；否则每条命令输出都多一个尾换行（round23 漏掉的第四处）。
+
       final ({String out, String newCwd, int exitCode}) parsed =
           SandboxProvider.parseCwdTracking(
         stdoutAll,
@@ -224,8 +207,7 @@ class SshSandbox {
         fallbackExitCode: r.exitCode ?? 1,
       );
       final String out = parsed.out;
-      // SSH 的 pwd 是远端绝对路径，不做工作区相对化；marker 缺失或 pwd 为空
-      // 时保留原 cwd（parseCwdTracking 此时 newCwd 为 ''）。
+
       final String newCwd =
           parsed.newCwd.isNotEmpty ? parsed.newCwd : cwd;
       final int exitCode = parsed.exitCode;

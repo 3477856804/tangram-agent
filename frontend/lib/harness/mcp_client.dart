@@ -1,16 +1,3 @@
-/// 真实 MCP（Model Context Protocol）客户端——HTTP/SSE（streamable HTTP）传输。
-///
-/// 为什么只做 HTTP 传输：MCP 的 stdio 传输需要父进程 spawn 子进程，
-/// Android / iOS 沙箱不允许启动外部进程，因此 stdio 服务只能在桌面端或
-/// 自建网关侧运行；移动端能真实连接的是暴露 HTTP 端点的 MCP 服务。
-///
-/// 协议流程（JSON-RPC 2.0 over HTTP POST）：
-///   1. initialize（携带 protocolVersion / capabilities / clientInfo）
-///      → 读回 server 的 capabilities，若响应头带 Mcp-Session-Id 则后续透传。
-///   2. notifications/initialized（通知，无 id）。
-///   3. tools/list → 得到 [{name, description, inputSchema}]。
-///   4. tools/call {name, arguments} → 得到 content（文本 / 资源）。
-/// 每一步都真实发请求；失败如实返回错误，不编造工具或结果。
 
 import 'dart:async';
 import 'dart:convert';
@@ -32,7 +19,6 @@ class McpToolInfo {
   final Map<String, dynamic> inputSchema;
 }
 
-/// 工具发现的一页结果：工具列表 + 是否因上限截断 + 原因 + 已取页数。
 class McpToolPage {
   const McpToolPage({
     required this.tools,
@@ -76,7 +62,6 @@ class McpClient {
         if (_sessionId != null) 'Mcp-Session-Id': _sessionId!,
       };
 
-  /// 握手：initialize + initialized 通知。返回 server 标题（若有）。
   Future<String> initialize() async {
     final resp = await _rpc('initialize', <String, dynamic>{
       'protocolVersion': protocolVersion,
@@ -92,18 +77,16 @@ class McpClient {
       final info = result['serverInfo'];
       if (info is Map) title = (info['name'] ?? '').toString();
     }
-    // initialized 是通知（无 id），失败不致命。
+
     try {
       await _notify('notifications/initialized', <String, dynamic>{});
     } on Object {
-      // 有些服务端不接受该通知名，忽略即可。
+
     }
     _initialized = true;
     return title;
   }
 
-  /// 列出工具（分页跟进 nextCursor，上限 250 个工具 / 20 页，超了截断并记原因）。
-  /// 未初始化会先 initialize。
   Future<McpToolPage> listToolsPaged() async {
     if (!_initialized) await initialize();
     final List<McpToolInfo> out = <McpToolInfo>[];
@@ -158,13 +141,11 @@ class McpClient {
     );
   }
 
-  /// 列出工具。未初始化会先 initialize（走分页版，同样受上限约束）。
   Future<List<McpToolInfo>> listTools() async {
     final McpToolPage page = await listToolsPaged();
     return page.tools;
   }
 
-  /// 调用工具，返回聚合文本内容。
   Future<McpCallResult> callTool(
       String name, Map<String, dynamic> arguments) async {
     if (!_initialized) {
@@ -230,7 +211,7 @@ class McpClient {
     if (resp.statusCode ~/ 100 != 2) {
       throw StateError('HTTP ${resp.statusCode}：${_trim(resp.body)}');
     }
-    // 兼容两种响应体：纯 JSON，或 SSE（text/event-stream）里的 data: 行。
+
     final decoded = _parseBody(resp.body);
     if (decoded == null) throw StateError('MCP 返回空响应');
     return decoded;
@@ -258,7 +239,7 @@ class McpClient {
       }
       return null;
     }
-    // SSE：取最后一条含 id 的 data: JSON。
+
     Map<String, dynamic>? last;
     for (final line in const LineSplitter().convert(raw)) {
       if (!line.startsWith('data:')) continue;
@@ -268,7 +249,7 @@ class McpClient {
         final d = jsonDecode(payload);
         if (d is Map) last = Map<String, dynamic>.from(d);
       } on Object {
-        // 忽略非 JSON 行。
+
       }
     }
     return last;

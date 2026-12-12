@@ -1,5 +1,3 @@
-/// 扫码登录协议测试：验证对三套真实上游字段的兼容解析，以及
-/// 「上游没下发二维码就拒绝渲染」这条诚实约束。
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -271,8 +269,7 @@ void main() {
 
   group('默认网关（构建注入，源码不写死）', () {
     test('默认地址不含已下线的沙箱转发域名，注入时才可推导 REST 源', () {
-      // 历史教训：写死的 Cloud Studio 沙箱地址下线后只剩 403，
-      // 「点连接出码」实际是死链。默认地址只能由构建方注入。
+
       expect(kDefaultGatewayUrl, isNot(contains('cloudstudio')));
       expect(kDefaultGatewayUrl, isNot(contains('sandbox')));
       if (kDefaultGatewayUrl.isNotEmpty) {
@@ -283,13 +280,12 @@ void main() {
     });
 
     test('飞书走官方设备授权流的真实端点（扫码建应用，不伪造二维码）', () {
-      // im/serve.py 已实现 /api/login/feishu/*：走 lark_oapi.register_app()
-      // 设备授权流，返回飞书官方验证链接渲染的真二维码。
+
       expect(QrLoginClient.loginPathFor('feishu'),
           '/api/login/feishu/qr');
       expect(QrLoginClient.statusPathFor('feishu'),
           '/api/login/feishu/status');
-      // 未登记/自定义通道仍回落通用网关协议，保证向后兼容。
+
       expect(QrLoginClient.loginPathFor('custom'),
           QrLoginClient.kGenericLoginPath);
     });

@@ -1,4 +1,3 @@
-// mosaic · 宿主：左侧导航 + 右侧面板；支持热替换 registry 与空态兜底。
 
 import 'package:flutter/material.dart';
 
@@ -42,8 +41,7 @@ class _MosaicHostState extends State<MosaicHost> {
         NavigationRail(
           selectedIndex:
               panels.indexWhere((MosaicPanel p) => p.id == current.id),
-          // 此前是空实现 `(_) {}`，点导航栏不切换面板；现在真正切面板，
-          // _KeepAlive 在 id 变化时重建内容（旧面板状态不保留）。
+
           onDestinationSelected: (int index) {
             setState(() {
               _selectedId = panels[index].id;

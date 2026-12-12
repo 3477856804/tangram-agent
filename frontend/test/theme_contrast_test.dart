@@ -1,5 +1,3 @@
-/// 深浅主题文字对比度回归测试。
-/// 锁定「次要文字在深浅主题下均可读」，防止再次出现深色模式文字发暗不可见。
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +7,7 @@ import 'package:tangram/design/tga_design.dart';
 import 'package:tangram/flai/core/theme/tangram_palette.dart';
 
 double _luminance(Color c) {
-  // Flutter 3.27+ 的 Color.r/g/b 已是 0..1 的 double；兼容旧版 0..255。
+
   double norm(num v) => v > 1 ? v / 255 : v.toDouble();
   double f(num v) {
     final double s = norm(v);
@@ -85,8 +83,6 @@ void main() {
     });
   });
 
-  // Muse 基准改为「浅色近黑 #111111 / 深色纯白」+ 灰阶层级，
-  // 主文字必须保持高对比；次要层级对比度仍按 WCAG AA 校验。
   group('深浅模式文字颜色：深色亮字、浅色深字', () {
     test('Flai 调色板文本令牌', () {
       expect(TangramColors.textPrimary, const Color(0xFF111112));
@@ -148,7 +144,7 @@ void main() {
       ]) {
         expect(contrast(c, DshPalette.light.bgBase), greaterThanOrEqualTo(4.5));
       }
-      // labelDimmed 只用于装饰性辅助信息（占位/禁用），按 3:1 校验。
+
       expect(
         contrast(DshPalette.light.labelDimmed, DshPalette.light.bgBase),
         greaterThanOrEqualTo(3.0),
@@ -193,9 +189,7 @@ void main() {
   });
 
   group('开关滑块：白色圆圈在两种主题、两种状态下都可见', () {
-    // 回归：设置抽屉开关曾用 inactiveTrackColor = labelDimmed（深色为纯白），
-    // 配白色滑块变成「白轨白球」，关闭态圆圈完全看不见。改用中性灰轨道后，
-    // 白球与轨道须有足够对比度（控件非文字，按 WCAG 图形 3:1 口径）。
+
     const Color thumb = Colors.white;
     test('浅色：关闭态白球 on switchTrackOff 达标', () {
       expect(

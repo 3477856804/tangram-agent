@@ -60,9 +60,8 @@ void main() {
     expect(provider.stops, 1);
     provider.emit(const VoiceTranscript('取消时补发的尾句'));
     await Future<void>.delayed(Duration.zero);
-    expect(transcripts, <String>['正常一句']); // 取消的尾句不写入
+    expect(transcripts, <String>['正常一句']);
 
-    // 下一次录音恢复正常接收。
     await c.startRecording();
     provider.emit(const VoiceTranscript('新一句'));
     await Future<void>.delayed(Duration.zero);

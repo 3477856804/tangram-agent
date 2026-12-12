@@ -13,21 +13,6 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import 'auth_provider.dart';
 
-/// 本机账号体系（真实实现，不再是「一律返回假失败」）。
-///
-/// TGA 是本地优先的 Agent：没有服务端账号，但登录界面背后的能力必须是真的：
-/// * 邮箱 + 口令：PBKDF2-HMAC-SHA256（真实加盐哈希）落在
-///   flutter_secure_storage，注册 / 登录 / 改密 / 会话恢复全程真实。
-/// * 验证码 / 找回密码：真实生成一次性码，带过期与尝试次数限制，
-///   写入本机私有目录的离线投递文件（因为本应用无邮件服务端），
-///   并把同一份码通过 [localDelivery] 真实呈现给界面，绝不假装「已发邮件」。
-/// * 会话：真实随机 token + 过期时间，tokenChanges 落 SecureAuthStorage，
-///   tryRestoreSession 做常量时间比对，重启可恢复。
-/// * 第三方：Google / Apple 真实调用已随包的官方插件；Microsoft 走真实的
-///   OAuth 2.0 设备授权流（RFC 8628，login.microsoftonline.com 真端点）。
-///   任一环节失败都把**真实错误**返回，绝不返回写死的「未接入」。
-///
-/// 本机离线身份（未注册账号时）依然是真实的本机身份，不是伪造的登录态。
 class TangramLocalAuthProvider implements AuthProvider {
   TangramLocalAuthProvider({FlutterSecureStorage? storage})
       : _storage = storage ?? const FlutterSecureStorage(),
@@ -48,7 +33,6 @@ class TangramLocalAuthProvider implements AuthProvider {
   static const Duration _sessionTtl = Duration(days: 30);
   static const Duration _codeTtl = Duration(minutes: 10);
 
-  /// 离线验证码的真实本机投递内容（界面据此显示，不谎称发邮件）。
   static final ValueNotifier<String?> localDelivery = ValueNotifier<String?>(null);
 
   final StreamController<AuthUser?> _userController =
@@ -69,9 +53,6 @@ class TangramLocalAuthProvider implements AuthProvider {
   Stream<({String? accessToken, String? refreshToken})> get tokenChanges =>
       _tokenController.stream;
 
-  // ---------------------------------------------------------------------------
-  // 真实密码学工具（不依赖服务端）
-  // ---------------------------------------------------------------------------
   static String _randomHex(int bytes) {
     final Random r = Random.secure();
     final List<int> data = List<int>.generate(bytes, (_) => r.nextInt(256));
@@ -110,9 +91,6 @@ class TangramLocalAuthProvider implements AuthProvider {
   AuthFailure _fail(String message, {String? code}) =>
       AuthFailure(message, code: code);
 
-  // ---------------------------------------------------------------------------
-  // 真实本地账号
-  // ---------------------------------------------------------------------------
   Future<Map<String, dynamic>?> _readAccount() async {
     try {
       final String? raw = await _storage.read(key: _accountKey);
@@ -147,7 +125,7 @@ class TangramLocalAuthProvider implements AuthProvider {
         'email': account['email'],
       }),
     );
-    // 与 FlaiApp 里的 SecureAuthStorage 使用同一组键，保证重启可恢复。
+
     await _storage.write(key: _accessKey, value: token);
     await _storage.write(key: _refreshKey, value: refresh);
     final AuthUser user = _userFromAccount(account);
@@ -237,7 +215,7 @@ class TangramLocalAuthProvider implements AuthProvider {
 
   @override
   Future<void> signOut() async {
-    // 真实清除会话；本机离线身份仍然常驻（它不是伪造的登录态）。
+
     for (final String key in <String>[
       _sessionKey,
       _accessKey,
@@ -250,9 +228,6 @@ class TangramLocalAuthProvider implements AuthProvider {
     _tokenController.add((accessToken: null, refreshToken: null));
   }
 
-  // ---------------------------------------------------------------------------
-  // 真实一次性验证码（离线本机投递，不谎称发邮件）
-  // ---------------------------------------------------------------------------
   Future<String> _deliverCode(String email, String purpose) async {
     final Random r = Random.secure();
     final String code = (100000 + r.nextInt(900000)).toString();
@@ -272,7 +247,7 @@ class TangramLocalAuthProvider implements AuthProvider {
         '邮箱：${email.trim()}\n'
         '有效期：${_codeTtl.inMinutes} 分钟\n'
         '本应用没有邮件服务端，验证码只保存在本机，不会发送给任何第三方。';
-    // 真实落盘到 App 私有目录（离线投递），并真实呈现给界面。
+
     try {
       final Directory dir = await getApplicationDocumentsDirectory();
       final File outbox = File('${dir.path}/tga_local_auth_outbox.txt');
@@ -282,7 +257,7 @@ class TangramLocalAuthProvider implements AuthProvider {
         flush: true,
       );
     } on Object {
-      // 落盘失败如实留在内存通知里，不假装已发送邮件。
+
     }
     localDelivery.value = message;
     return code;
@@ -380,9 +355,6 @@ class TangramLocalAuthProvider implements AuthProvider {
     localDelivery.value = null;
   }
 
-  // ---------------------------------------------------------------------------
-  // 第三方：真实调用官方插件 / 真实 OAuth 设备授权流，返回真实结果或真实错误
-  // ---------------------------------------------------------------------------
   Future<AuthResult> _upsertExternalUser({
     required String id,
     required String email,
@@ -398,7 +370,7 @@ class TangramLocalAuthProvider implements AuthProvider {
       'display_name': displayName ?? '个人',
       'salt': _randomHex(16),
       'rounds': int.parse(_pbkdf2Rounds),
-      // 外部渠道没有本地口令：hash 为随机值，禁止用口令登录该账号。
+
       'hash': _randomHex(32),
       'external_id': id,
       'provider': provider,
@@ -457,7 +429,6 @@ class TangramLocalAuthProvider implements AuthProvider {
     }
   }
 
-  /// Microsoft OAuth 2.0 设备授权流（RFC 8628）：真实 HTTP 请求微软官方端点。
   @override
   Future<AuthResult> signInWithMicrosoft() async {
     const String clientId = String.fromEnvironment('TGA_MS_CLIENT_ID');

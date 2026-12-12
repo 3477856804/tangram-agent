@@ -1,13 +1,3 @@
-/// 私有知识库：多库隔离、增量入库、本地检索与引用溯源。
-///
-/// 设计红线（与项目其它模块一致）：
-///  * 所有数据真实落盘在 App 私有目录（`knowledge_base.json` 与
-///    `knowledge_snapshots/`），不上传任何第三方，也不伪造向量库。
-///  * 检索使用本地 BM25（中文单字 + 二元组 + 英文/数字词），返回真实命中的
-///    文档、片段与分数；没有命中就是空列表，绝不编造引用。
-///  * 二进制/暂不支持的格式（PDF、图片等）如实报错，提示先在沙箱用真实
-///    解析工具转成文本再入库，不假装已解析。
-///  * 每个库可独立启停、绑定人格、做版本快照；删除库同时清理其文档与片段。
 
 import 'dart:convert';
 import 'dart:io';
@@ -23,7 +13,6 @@ class KnowledgeBase {
 
   final HarnessStore store;
 
-  /// 可切换向量库；默认本地哈希向量库（真实落盘）。
   final VectorStore vectorStore;
   Map<String, dynamic>? _data;
 
@@ -453,7 +442,7 @@ class KnowledgeBase {
         );
         vectorCount++;
       } on Object catch (e) {
-        // 向量库失败不伪造成功：文本仍真实入库，响应里如实标注降级。
+
         vectorError = _vectorErrorText(e);
       }
     }
@@ -582,7 +571,6 @@ class KnowledgeBase {
     return out;
   }
 
-  /// 中文按单字 + 二元组，英文/数字按词切分；用于本地 BM25 检索。
   Map<String, int> _tokenize(String text) {
     final String lower = text.toLowerCase();
     final Map<String, int> tf = <String, int>{};
@@ -597,7 +585,7 @@ class KnowledgeBase {
     }
     final List<String> cjk =
         RegExp(r'[\u4e00-\u9fff]').allMatches(lower).map((RegExpMatch m) => m.group(0)!).toList();
-    // 中文只用二元组打分：单字命中会把无关查询误判为命中。
+
     if (cjk.length == 1) add(cjk.first);
     for (int i = 0; i + 1 < cjk.length; i++) {
       add('${cjk[i]}${cjk[i + 1]}');
@@ -605,10 +593,6 @@ class KnowledgeBase {
     return tf;
   }
 
-  /// 混合检索：BM25 词法分 + 0.35 * 余弦向量分。
-  ///
-  /// 向量库不可用时如实降级为纯 BM25，并在响应与每条结果上标注
-  /// `degraded=true`；此时不会伪造 vector_score，也不会编造命中。
   Future<Map<String, dynamic>> _search(Map<String, dynamic> p) async {
     final String query = (p['query'] ?? '').toString().trim();
     final int topK =
@@ -659,7 +643,6 @@ class KnowledgeBase {
       };
     }
 
-    // ---- BM25 词法分 ----
     final int totalLength = pool.fold<int>(
         0, (int a, Map<String, dynamic> c) => a + _intOf(c['length']));
     final double avgdl = totalLength <= 0 ? 1.0 : totalLength / pool.length;
@@ -692,7 +675,6 @@ class KnowledgeBase {
       if (score > 0) bm25[(c['id'] ?? '').toString()] = score;
     }
 
-    // ---- 向量分（失败如实降级，不编造）----
     final Map<String, double> vectorScores = <String, double>{};
     bool degraded = false;
     String vectorError = '';
@@ -727,8 +709,7 @@ class KnowledgeBase {
       if (chunk == null) continue;
       final double lexical = bm25[id] ?? 0;
       final double cosine = vectorScores[id] ?? 0;
-      // 纯向量候选需要达到最低相似度，避免哈希碰撞带来的噪声命中；
-      // BM25 命中的片段始终保留。
+
       if (lexical <= 0 && cosine < 0.15) continue;
       final double hybrid = lexical + 0.35 * cosine;
       if (hybrid <= 0) continue;
@@ -800,15 +781,13 @@ class KnowledgeBase {
   String _vectorErrorText(Object e) =>
       e is VectorStoreException ? e.message : '$e';
 
-  /// 删除文档/库时清理对应向量；尽力而为，陈留向量不会在检索中被匹配，
-  /// 因为结果只接受当前仍存在的 chunk id。
   Future<void> _deleteVectors(Iterable<Map<String, dynamic>> chunks) async {
     for (final Map<String, dynamic> chunk in chunks) {
       try {
         await vectorStore.delete(
             _vectorCollection, (chunk['id'] ?? '').toString());
       } on Object {
-        // 清理失败不掩盖文本删除；检索侧按现有 chunk 过滤。
+
       }
     }
   }
@@ -838,7 +817,6 @@ class KnowledgeBase {
     }
   }
 
-  /// 真实重建：删除当前 chunk 的旧向量，再按最新文本重新 embedding 写入。
   Future<Map<String, dynamic>> _rebuildVectors(Map<String, dynamic> p) async {
     final String libraryId = (p['library_id'] ?? '').toString();
     final List<Map<String, dynamic>> chunks = _chunks
@@ -904,7 +882,6 @@ class KnowledgeBase {
     return '${start > 0 ? '…' : ''}$s${end < text.length ? '…' : ''}';
   }
 
-  /// 供聊天注入的检索上下文：真实命中才注入，并明确要求标注来源。
   Future<String> contextBlock(
     String query, {
     String personaId = '',
@@ -966,7 +943,7 @@ class KnowledgeBase {
     };
     final List<dynamic> snaps =
         lib['snapshots'] is List ? lib['snapshots'] as List : <dynamic>[];
-    // 只保留最近 10 个版本元数据；快照文件本身保留在磁盘，便于恢复。
+
     lib['snapshots'] = <dynamic>[...snaps, meta].take(10).toList();
     _setList('libraries', _libraries);
     await _save();

@@ -6,9 +6,6 @@ import '../core/theme/tangram_palette.dart';
 
 enum GlassQuality { minimal, standard, premium }
 
-/// 品牌标记：单色的七巧板图形（对应 dsh 的鲸鱼标）。
-///
-/// 旧参数（label / fontSize / elevated）保留，方便已有调用点不改代码。
 class BrandMark extends StatelessWidget {
   const BrandMark({
     super.key,
@@ -31,7 +28,6 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-/// 页面底色：dsh 是纯色表面，没有背景光晕/网格。
 class BrandBackground extends StatelessWidget {
   const BrandBackground({super.key, this.child});
 
@@ -47,7 +43,6 @@ class BrandBackground extends StatelessWidget {
   }
 }
 
-/// 卡片：平铺表面 + 0.5dp 描边（旧 GlassCard 的名字保持不变）。
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -104,7 +99,6 @@ class GlassCard extends StatelessWidget {
   }
 }
 
-/// 面板：R28 的大容器（旧名 GlassPanel）。
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
@@ -130,7 +124,6 @@ class GlassPanel extends StatelessWidget {
   }
 }
 
-/// 分组标题：dsh 用一枚次级色小标题，不用色条。
 class SectionTitle extends StatelessWidget {
   const SectionTitle({
     super.key,
@@ -186,7 +179,6 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// 状态胶囊（dsh Tag）。
 class StatusPill extends StatelessWidget {
   const StatusPill({
     super.key,
@@ -233,7 +225,6 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-/// 空状态：图标 + 标题 + 说明 + 动作，全部中性色。
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -297,8 +288,6 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// 错误态：图标 + 中文原因 +（可选）技术详情 +（可选）重试。
-/// 中性偏警示配色，与 EmptyState 同源但表达失败，供云端调用失败等场景复用。
 class ErrorState extends StatelessWidget {
   const ErrorState({
     super.key,
@@ -383,7 +372,6 @@ class ErrorState extends StatelessWidget {
   }
 }
 
-/// 信息行：图标 + 标题 + 副标题 + 尾随控件。
 class InfoTile extends StatelessWidget {
   const InfoTile({
     super.key,

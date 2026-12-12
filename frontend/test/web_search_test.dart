@@ -4,11 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangram/harness/web_search.dart';
 
-/// 全部用例只用本地 HttpServer 模拟，绝不访问公网。
 void main() {
   setUpAll(() {
-    // flutter_test 会安装屏蔽真实网络的 HttpOverrides；这里显式还原，
-    // 让 dart:io HttpClient 能连本地回环端口（仍然不会发往公网）。
+
     HttpOverrides.global = null;
   });
 
@@ -33,7 +31,7 @@ void main() {
         }
         await _write(request, 'not found', status: 404);
       } on Object {
-        // 测试服务器容错：客户端提前断开等异常不影响断言。
+
       }
     });
   });

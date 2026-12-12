@@ -5,14 +5,11 @@ import '../../../../design/dsh_tokens.dart';
 import '../../../../ui/i18n/tga_strings.dart';
 import '../chat_experience_config.dart';
 
-/// 空会话态：居中的时段问候语，遵循 Muse 视觉克制（不摆吉祥物、无大标题、无快捷卡片）。
 class FlaiEmptyChatState extends StatelessWidget {
   final ChatExperienceConfig config;
 
-  /// 输入区（保留兼容旧调用点；主界面由 home 单独放置在底部）。
   final Widget? footer;
 
-  /// 保留兼容签名：快捷指令已从空态移除，回调不再使用。
   final ValueChanged<String>? onSuggestion;
 
   const FlaiEmptyChatState({

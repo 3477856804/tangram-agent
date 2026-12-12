@@ -1,5 +1,3 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
-
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -11,9 +9,6 @@ import 'package:tangram/flai/widgets/tangram_surfaces.dart';
 import 'package:tangram/ui/panels/async_panel_mixin.dart';
 import 'package:tangram/ui/panels/plugin_panel.dart';
 
-/// 插件社区：拉取 GitHub / Gitee 的 md 技能、DSH 插件、.cosmo 插件，
-/// 按热度排序、一键安装；后端复用 plugin_host.py，技能侧复用 skill.dart。
-/// 原生物识别审计日志已移除，个人身份设置改为独立页面。
 class IdentityPanel extends StatefulWidget {
   const IdentityPanel({super.key});
 

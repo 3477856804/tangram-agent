@@ -7,24 +7,18 @@ import '../harness/account_ops.dart';
 import '../harness/embedded_backend.dart';
 import 'persona_store.dart';
 
-/// 定时任务失败重试策略（纯逻辑，便于单元测试）。
 class TaskRetryPolicy {
   const TaskRetryPolicy._();
 
-  /// 第 1/2/3 次重试前的等待秒数。
   static const List<int> backoffSeconds = <int>[60, 300, 900];
 
-  /// runHistory 最多保留的条数。
   static const int maxRunHistory = 100;
 
-  /// 返回第 [attempt] 次重试（从 1 开始）前的等待秒数；
-  /// attempt > 3 时返回 null，表示不再重试。
   static int? delayForAttempt(int attempt) {
     if (attempt < 1 || attempt > backoffSeconds.length) return null;
     return backoffSeconds[attempt - 1];
   }
 
-  /// 追加一条运行记录并按上限裁剪（纯逻辑；超出时丢弃最旧记录）。
   static void appendRunHistory(
     List<Map<String, dynamic>> history,
     Map<String, dynamic> entry,
@@ -36,9 +30,6 @@ class TaskRetryPolicy {
   }
 }
 
-/// 定时任务标题约定：后端 proactive_task 的 add 只收 title，
-/// 因此前端把每日执行时间与说明编码进 title：
-///   第一行「任务名 @HH:mm」，第二行起为任务说明（可为空）。
 @immutable
 class ParsedTask {
   const ParsedTask({
@@ -53,18 +44,10 @@ class ParsedTask {
   final int minute;
   final String description;
 
-  /// 「HH:mm」展示串。
   String get timeLabel =>
       '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 }
 
-/// 定时任务真实调度器。
-///
-/// 后端只负责把规则落库（list/add/toggle/delete），不执行任何触发；
-/// 这里每 30 秒轮询一次 proactive_task list，解析标题里的每日「@HH:mm」，
-/// 到点就经 chat 控制域真实执行一次（结果按普通对话写入 turns 记录，
-/// 因此也会真实出现在「我的日记」里），并用 [PersonaStore.taskLastRun]
-/// 记录最近执行日防止同一天重复触发。
 class TaskScheduler extends ChangeNotifier {
   TaskScheduler({required this.backend, required this.persona});
 
@@ -73,7 +56,6 @@ class TaskScheduler extends ChangeNotifier {
 
   static const Duration _interval = Duration(seconds: 30);
 
-  /// 解析「任务名 @HH:mm（第二行起为说明）」；不符合约定返回 null（不会被调度）。
   static ParsedTask? parseTitle(String title) {
     final List<String> lines = title.split('\n');
     final RegExpMatch? m =
@@ -89,7 +71,6 @@ class TaskScheduler extends ChangeNotifier {
         name: name, hour: hour, minute: minute, description: desc);
   }
 
-  /// 组装落库 title：第一行「任务名 @HH:mm」，说明另起一行。
   static String encodeTitle(String name, String timeLabel, String description) {
     final String head = '${name.trim()} @$timeLabel';
     return description.trim().isEmpty ? head : '$head\n${description.trim()}';
@@ -98,37 +79,28 @@ class TaskScheduler extends ChangeNotifier {
   Timer? _timer;
   bool _running = false;
 
-  /// 进程启动后是否已对 Routine 的残留 running 记录做过崩溃对账。
   bool _routineReconciled = false;
 
-  /// 运行历史（最近 [TaskRetryPolicy.maxRunHistory] 条）。
-  /// 元素字段：id / name / attempt / ok / error / ts / outcome；
-  /// outcome 取 'success' | 'failure' | 'retry_scheduled'，attempt 为 1 基尝试次数。
   final List<Map<String, dynamic>> _runHistory = <Map<String, dynamic>>[];
 
   List<Map<String, dynamic>> get runHistory =>
       List<Map<String, dynamic>>.unmodifiable(_runHistory);
 
-  /// 失败重试队列，key 为 '$id@$dayKey'。
   final Map<String, _RetryState> _retries = <String, _RetryState>{};
 
-  /// 持久化文件（相对 HarnessStore 根目录）。
   static const String _statePath = 'scheduler/state.json';
   Future<void>? _loadFuture;
   Future<void> _persistChain = Future<void>.value();
 
-  /// 最近一次「定时发布到期草稿」的真实结果（失败原因原样保留以供排查）。
-  /// 只在本 App 进程内累积，作为给 UI 的日志/通知，不伪造发布成功。
   String _lastPublishNote = '';
   final List<String> _publishLog = <String>[];
 
   String get lastPublishNote => _lastPublishNote;
   List<String> get publishLog => List<String>.unmodifiable(_publishLog);
 
-  /// 启动周期检查（幂等）。
   void start() {
     _timer ??= Timer.periodic(_interval, (_) => checkNow());
-    // 启动后懒加载重试队列与运行历史（后端此时通常已连接）。
+
     unawaited(_ensureStateLoaded());
   }
 
@@ -139,14 +111,12 @@ class TaskScheduler extends ChangeNotifier {
     super.dispose();
   }
 
-  /// 立即检查一轮：UI 新建/修改任务后也可调用它让状态尽快生效。
   Future<void> checkNow() async {
     if (_running) return;
     _running = true;
     try {
       await _ensureStateLoaded();
-      // 先处理已到点的重试：直接执行，不再走 dayKey / 触发点判断，
-      // 避免被首次失败时写入的 taskLastRun 拦住。
+
       await _processDueRetries();
       final env = await backend.sendControl(
           'proactive_task', <String, dynamic>{'action': 'list'});
@@ -163,13 +133,12 @@ class TaskScheduler extends ChangeNotifier {
         if (task == null) continue;
         final String id = '${r['id'] ?? ''}';
         if (id.isEmpty) continue;
-        // 同一天已执行过 → 跳过。
+
         if (persona.taskLastRun[id] == today) continue;
         final DateTime scheduled =
             DateTime(now.year, now.month, now.day, task.hour, task.minute);
         if (now.isBefore(scheduled)) continue;
-        // 创建时间晚于今天的触发点（如 10 点建了个 9 点的任务）→
-        // 不立刻补跑，等明天到点再说。
+
         final dynamic ts = r['ts'];
         if (ts is num) {
           final DateTime created =
@@ -178,8 +147,7 @@ class TaskScheduler extends ChangeNotifier {
         }
         await _runTask(id: id, task: task, dayKey: today);
       }
-      // 自动化工作流的每日定时触发：由 workflow.due 真实判定到点且今天未跑，
-      // 逐个调用 run；执行结果与状态由工作流引擎落盘。
+
       final env2 = await backend.sendControl(
           'workflow', <String, dynamic>{'action': 'due'});
       final dynamic wp = env2.payload;
@@ -197,16 +165,14 @@ class TaskScheduler extends ChangeNotifier {
           notifyListeners();
         }
       }
-      // Super Agent：周期性触发一次队列调度，让延后到点的工单按时开始。
+
       try {
         await backend.sendControl(
             'super_agent', <String, dynamic>{'action': 'queue'});
       } on Object {
-        // Super Agent 未就绪不影响定时任务。
+
       }
-      // 多时间表 Routine：由本调度器在进程存活期间真实触发。
-      // 后端 `routine` 控制域会再次校验「是否到点」并推进 next_run，
-      // 同时把执行结果写入运行历史，页面与这里并发 tick 也不会重复执行。
+
       try {
         final env3 = await backend.sendControl(
             'routine', <String, dynamic>{'action': 'due'});
@@ -218,8 +184,7 @@ class TaskScheduler extends ChangeNotifier {
             if (raw is! Map) continue;
             final String id = '${raw['id'] ?? ''}';
             if (id.isEmpty) continue;
-            // 不阻塞调度循环：startRun 会在 chat 之前先推进 next_run，
-            // 即使推理耗时较长，下一轮 tick 也不会重复触发。
+
             unawaited(backend.sendControl('routine', <String, dynamic>{
               'action': 'run',
               'id': id,
@@ -229,18 +194,16 @@ class TaskScheduler extends ChangeNotifier {
           }
         }
       } on Object {
-        // Routine 调度失败不影响其它定时能力；下一轮重试。
+
       }
-      // Routine 失败重试与崩溃对账：进程启动后先对账一次（残留 running
-      // 记录改为失败并安排重试），再把到点的失败运行逐个重跑；失败会继续
-      // 记 attempts 与下次重试时刻，最多 3 次，绝不静默丢弃。
+
       try {        if (!_routineReconciled) {
           _routineReconciled = true;
           try {
             await backend.sendControl(
                 'routine', <String, dynamic>{'action': 'reconcile'});
           } on Object {
-            // 对账失败留待下一轮再试。
+
             _routineReconciled = false;
           }
         }
@@ -254,8 +217,7 @@ class TaskScheduler extends ChangeNotifier {
             if (raw is! Map) continue;
             final String runId = '${raw['id'] ?? ''}';
             if (runId.isEmpty) continue;
-            // 不阻塞调度循环：resumeRun 会先把记录恢复为 running，
-            // 并发 tick 也不会重复重跑同一条记录。
+
             unawaited(backend.sendControl('routine', <String, dynamic>{
               'action': 'retry',
               'run_id': runId,
@@ -264,30 +226,17 @@ class TaskScheduler extends ChangeNotifier {
           }
         }
       } on Object {
-        // Routine 重试失败不影响其它定时能力；下一轮重试。
+
       }
-      // 变化检测触发（change_detect）钩子：本调度器不做真实网络轮询、
-      // 不主动拉取任何外部内容；需要变化检测的 Routine 由调用方（页面 /
-      // 集成）在拿到被 watch 内容的新快照时调 feedChangeSnapshot 喂快照，
-      // 后端仓储只比对 sha256，变化时执行一次、首次快照只建基线。
-      // 见 RoutineStore.checkChange 与后端 routine 控制域 check_changes。
-      // 账号运营：发布「approved + 已到点」的定时草稿。
-      // 如实说明：Timer 只随 App 进程存活而运行；进程被系统杀死/退到后台
-      // 停止执行时不会发布，重新启动后的下一轮检查会补发已到期草稿。
-      // 放在 workflow / super_agent 调度之后并整体 try/catch，失败绝不抛出、
-      // 也不阻塞前两者；结果写入 publishLog 供 UI 展示。
+
       await _publishDueDrafts();
     } on Object {
-      // 后端未连接等异常：本轮静默跳过，下个周期再试（不谎报执行）。
+
     } finally {
       _running = false;
     }
   }
 
-  /// 变化检测喂快照钩子：调用方拿到被 watch 内容的新文本快照后调这里，
-  /// 经后端 `routine` 控制域的 `check_changes` 动作喂给仓储；
-  /// 仓储比对快照 sha256，变化时执行一次、首次只建基线、不变不跑。
-  /// 本方法不拉取任何外部内容；后端未连接等异常返回 ok=false，不抛异常。
   Future<Map<String, dynamic>> feedChangeSnapshot(
     String routineId,
     String snapshot,
@@ -310,11 +259,8 @@ class TaskScheduler extends ChangeNotifier {
     }
   }
 
-  /// 调用 AccountOps.publishDue 发布到期草稿；不自动审批任何草稿。
-  /// 单轮最多 5 条，20 秒超时，避免占用调度循环太久。
   Future<void> _publishDueDrafts() async {
-    // 仅 inProcess 内嵌后端能拿到真实发布通道（accountOps）；其它桥接模式
-    // 没有可用的 send，如实跳过而不是伪造发布。
+
     final EmbeddedBackend? embedded = backend.embeddedBackend;
     if (embedded == null) return;
     try {
@@ -349,17 +295,13 @@ class TaskScheduler extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 执行一次任务并判定成败。
-  /// [attempt] 为本次执行前的重试序号：0 表示首次执行，1 表示第 1 次重试。
-  /// 历史记录中的 attempt 存 1 基的尝试次数（attempt + 1）。
   Future<void> _runTask({
     required String id,
     required ParsedTask task,
     required String dayKey,
     int attempt = 0,
   }) async {
-    // 先记 lastRun 再执行：每日触发不会在同一天被重复调度；
-    // 失败重试由重试队列直接执行，不受这个标记拦截。
+
     persona.setTaskLastRun(id, dayKey);
     final String prompt = task.description.isEmpty
         ? '【定时任务 · ${task.name}】现在是约定时间 ${task.timeLabel}，'
@@ -386,7 +328,7 @@ class TaskScheduler extends ChangeNotifier {
     }
 
     if (ok) {
-      // 成功：清空该任务的重试安排并记录 success。
+
       _retries.removeWhere((String _, _RetryState s) => s.id == id);
       _appendHistory(id, task.name, attempt, true, '', 'success');
       _schedulePersist();
@@ -394,7 +336,6 @@ class TaskScheduler extends ChangeNotifier {
       return;
     }
 
-    // 失败（含异常/超时）：如实记录 failure。
     _appendHistory(id, task.name, attempt, false, error, 'failure');
     final int? delay = TaskRetryPolicy.delayForAttempt(attempt + 1);
     if (delay == null) {
@@ -402,7 +343,7 @@ class TaskScheduler extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    // 加入/更新重试队列，等 nextAt 到点由 tick 直接执行。
+
     _retries['$id@$dayKey'] = _RetryState(
       id: id,
       dayKey: dayKey,
@@ -417,7 +358,6 @@ class TaskScheduler extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 执行 nextAt 已到的重试。直接执行，不参与每日触发点/延迟补跑判断。
   Future<void> _processDueRetries() async {
     if (_retries.isEmpty) return;
     final DateTime now = DateTime.now();
@@ -454,12 +394,10 @@ class TaskScheduler extends ChangeNotifier {
     });
   }
 
-  /// 懒加载 scheduler/state.json。embeddedBackend 为 null 时仅内存运行：
-  /// 不读盘也不落盘，等后端就绪后的下一轮再加载。
   Future<void> _ensureStateLoaded() {
     final EmbeddedBackend? embedded = backend.embeddedBackend;
     if (embedded == null) return Future<void>.value();
-    // 记录同一个 Future：并发触发的检查会等首次加载完成，避免读到空态后覆盖落盘。
+
     return _loadFuture ??= _loadState(embedded);
   }
 
@@ -485,18 +423,16 @@ class TaskScheduler extends ChangeNotifier {
       }
       if (_retries.isNotEmpty || _runHistory.isNotEmpty) notifyListeners();
     } on Object {
-      // 读取失败保持空态，不伪造历史；下一轮仍可正常调度。
+
     }
   }
 
-  /// 变更后落盘（串行，避免并发写同一临时文件）。
-  /// 失败静默：内存中的重试/历史仍真实，不谎报已持久化。
   void _schedulePersist() {
     _persistChain = _persistChain.then((_) => _persistState());
   }
 
   Future<void> _persistState() async {
-    // 仅内存运行：没有内嵌后端就没有可写的真实数据目录。
+
     final EmbeddedBackend? embedded = backend.embeddedBackend;
     if (embedded == null) return;
     try {
@@ -505,7 +441,7 @@ class TaskScheduler extends ChangeNotifier {
         'history': _runHistory,
       });
     } on Object {
-      // 落盘失败不影响调度，也不改写内存状态。
+
     }
   }
 
@@ -515,7 +451,6 @@ class TaskScheduler extends ChangeNotifier {
       '${d.day.toString().padLeft(2, '0')}';
 }
 
-/// 单条失败重试状态（随 scheduler/state.json 持久化）。
 class _RetryState {
   _RetryState({
     required this.id,
@@ -528,7 +463,6 @@ class _RetryState {
   final String id;
   final String dayKey;
 
-  /// 下一次重试序号（1 基）。
   final int attempt;
   final DateTime nextAt;
   final ParsedTask task;

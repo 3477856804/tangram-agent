@@ -1,17 +1,3 @@
-/// 全平台真实 OTA 更新服务（2026-11-14）。
-///
-/// 流程：GET GitHub Releases API `releases/latest` → 语义化版本比较 →
-/// 按当前平台挑选对应安装包 → 分片并行下载 + SHA256 digest 真实校验
-/// （哈希取自 asset 的 digest 字段，不写进公开公告；校验不过拒绝安装）→
-/// Android: MethodChannel('tangram/update').installApk 调起系统安装器覆盖安装;
-/// Windows/Linux/macOS: 落盘更新脚本(杀进程→解包覆盖安装目录→自动重启),
-/// 应用退出后脚本接管完成覆盖更新。
-/// **不卸载、保留数据**——前提是新旧包同签名（debug keystore 每次 CI
-/// 不同会导致 INSTALL_FAILED_UPDATE_INCOMPATIBLE，见 build.gradle.kts 的
-/// release signingConfig 骨架：发布前必须固定 keystore）。
-///
-/// 仓库 owner/name 与 token 都是常量，用户换成自己的 GitHub 仓库即可。
-/// 网络失败如实返回 available=false + error，绝不假装有更新。
 
 import 'dart:async';
 import 'dart:convert';
@@ -26,7 +12,6 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// 一次「检查最新真实版本」的结果。error 非空表示检查失败（如实上报）。
 class UpdateInfo {
   const UpdateInfo({
     required this.available,
@@ -41,35 +26,24 @@ class UpdateInfo {
     this.sha256,
   });
 
-  /// 是否有可安装的新版本（latest 语义化比较 > current 且带本平台安装包资产）。
   final bool available;
 
-  /// 当前构建版本（[UpdateService.currentVersion]）。
   final String current;
 
-  /// Releases API tag_name 去掉前导 v 后的版本号；检查失败时为 null。
   final String? latest;
 
-  /// 最新 Release 里本平台安装包（Android 为 .apk）的 browser_download_url。
   final String? apkUrl;
 
-  /// 安装包资产文件名（校验 SHA256SUMS 时按名匹配）。
   final String? assetName;
 
-  /// Release 里 SHA256SUMS.txt 资产地址（兼容历史发布的校验清单）。
   final String? sumsUrl;
 
-  /// 本平台资产的 SHA256（GitHub asset 的 digest 字段）。
-  /// 完整性校验的真源，不再依赖把哈希写进公开更新公告。
   final String? sha256;
 
-  /// APK 真实字节大小（GitHub asset.size）；未知时为 null。
   final int? size;
 
-  /// Release 正文（更新说明），空则为 null。
   final String? notes;
 
-  /// 网络/API 失败原因；成功时为 null。
   final String? error;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -85,7 +59,6 @@ class UpdateInfo {
       };
 }
 
-/// 下载 + 调起安装的结果。
 class InstallOutcome {
   const InstallOutcome({
     required this.ok,
@@ -94,11 +67,8 @@ class InstallOutcome {
     this.error,
   });
 
-  /// 系统安装器已调起。
   final bool ok;
 
-  /// 未授予「安装未知应用」权限：原生侧已跳转系统授权页，
-  /// 授权后重新点「检查更新」即可直接安装（APK 已下载，不会重复下载）。
   final bool pendingPermission;
 
   final String? apkPath;
@@ -108,44 +78,28 @@ class InstallOutcome {
 class UpdateService {
   UpdateService();
 
-  // ---- 更新源常量：换成自己的 GitHub 仓库时只改这里 ----
-
-  /// 仓库 owner（发布通道：3477856804/tangram-agent-releases）。
   static const String repoOwner = '3477856804';
 
-  /// 发布通道仓库名——公开，但只含 Release 构建产物，无任何源码
-  /// （源码仓库 tangram-agent 为闭源私有，OTA 匿名可读产物清单）。
   static const String repoName = 'tangram-agent-releases';
 
-  /// 可选 GitHub token：构建时 --dart-define=TANGRAM_GITHUB_TOKEN=xxx 注入
-  /// （私有仓库 / 提高匿名 60 次/小时限流）。空串表示匿名访问。
   static const String githubToken =
       String.fromEnvironment('TANGRAM_GITHUB_TOKEN', defaultValue: '');
 
-  // ---- 版本真源 ----
-
-  /// 用户可见的更新公告恒为这一句：公开 Release 正文不写 commit、产物清单、
-  /// SHA256、签名或证书指纹，App 侧也不透出远端正文。
   static const String releaseNotes = '已修复已知问题';
 
-  /// 构建注入版本（--dart-define=TANGRAM_VERSION），仅作兜底；
-  /// 与 UI / 能力协商 / MCP 握手共用 app_version.dart 的单一真源。
   static const String fallbackVersion = kAppVersion;
 
-  /// 真实安装包版本真源：读系统包信息（Android versionName / 桌面 pubspec），
-  /// OTA 覆盖安装后立即反映新版本，不再依赖写死常量（问题 #7）。
   static Future<String> installedVersion() async {
     try {
       final PackageInfo info = await PackageInfo.fromPlatform();
       final String v = info.version.trim();
       if (v.isNotEmpty) return v.split('+').first;
     } on Object {
-      // 平台通道不可用时回退构建注入值。
+
     }
     return fallbackVersion;
   }
 
-  /// 兼容旧引用：构建注入值。UI 展示一律改用 [installedVersion]。
   static String get currentVersion => fallbackVersion;
 
   static const MethodChannel _channel = MethodChannel('tangram/update');
@@ -155,9 +109,6 @@ class UpdateService {
   Uri get _latestReleaseUri => Uri.parse(
       'https://api.github.com/repos/$repoOwner/$repoName/releases/latest');
 
-  /// 拉取 releases/latest，语义化比较（0.0.1 vs 0.0.2）。
-  /// 当前版本读真实安装包（[installedVersion]），已是最新不会再误报（问题 #7）。
-  /// 任何网络/解析失败都如实返回 available=false + error。
   Future<UpdateInfo> checkLatest() async {
     final String current = await installedVersion();
     http.Client? client;
@@ -215,8 +166,7 @@ class UpdateService {
             apkUrl = url;
             final dynamic s = a['size'];
             size = s is num ? s.toInt() : null;
-            // GitHub asset API 自带 integrity digest；校验改用它，
-            // SHA256 不再写进用户可见的公开更新公告。
+
             final dynamic dg = a['digest'];
             if (dg is String && dg.startsWith('sha256:')) {
               sha256 = dg.substring(7).toLowerCase();
@@ -224,8 +174,7 @@ class UpdateService {
           }
         }
       }
-      // 公告统一为固定一句，不读取远端 body：Release 正文属于构建细节，
-      // 不进入任何用户可见界面。
+
       final bool newer = compareVersions(latest, current) > 0;
       if (newer && apkUrl == null) {
         return UpdateInfo(
@@ -265,8 +214,6 @@ class UpdateService {
     }
   }
 
-  /// 资产名是否匹配当前平台安装包（六文件格式：exe/dmg/deb/apk/ipa/hap，
-  /// 兼容历史 zip/tar.gz）。
   static bool _matchesPlatform(String name) {
     final String n = name.toLowerCase();
     if (Platform.isAndroid) return n.endsWith('.apk');
@@ -285,7 +232,6 @@ class UpdateService {
     return false;
   }
 
-  /// 从 Release 正文的「产物校验」代码块解析本资产的期望 SHA256。
   static String? _sha256FromNotes(String? notes, String? assetName) {
     if (notes == null || assetName == null) return null;
     final RegExp line = RegExp(
@@ -294,11 +240,6 @@ class UpdateService {
     return m?.group(1);
   }
 
-  /// 真实下载本平台安装包到应用私有目录（ota/ 子目录），
-  /// 边下边回调真实字节进度；SHA256SUMS 校验通过后：
-  /// Android 经 MethodChannel 调起系统安装器；桌面平台落盘更新脚本并退出,
-  /// 由脚本完成覆盖与重启。
-  /// 文件已完整下载过（大小与 asset.size 一致）时跳过下载直接安装。
   Future<InstallOutcome> downloadAndInstall(
     UpdateInfo info, {
     void Function(int received, int total)? onProgress,
@@ -321,7 +262,7 @@ class UpdateService {
         if (expected != null && expected > 0 && file.lengthSync() == expected) {
           alreadyComplete = true;
         } else {
-          // 上次中断的残留：字节数与真实大小不符，删掉重下。
+
           await file.delete();
         }
       }
@@ -331,19 +272,17 @@ class UpdateService {
       } else {
         await _downloadResilient(url, file, expected, onProgress);
       }
-      // 先做 APK 魔数校验：下载到登录页/错误页/被截断的包时直接拒绝，
-      // 避免把损坏文件交给系统安装器后抛 JThrowable/ClassNotFound。
+
       if (!await _looksLikeApk(file)) {
         try {
           await file.delete();
         } on Object {
-          // 删不掉也如实报错，绝不安装。
+
         }
         return const InstallOutcome(
             ok: false, error: '安装包不是有效 APK（可能下载到错误页面或被截断），请重试');
       }
-      // 完整性校验：优先 GitHub asset 自带 digest，兼容历史 Release 正文
-      // 清单与 SHA256SUMS.txt 资产。校验不过删包拒装。
+
       String? verifyError = await _verifyAgainstExpected(
           info.sha256 ?? _sha256FromNotes(info.notes, info.assetName), file);
       if (verifyError == null &&
@@ -355,7 +294,7 @@ class UpdateService {
         try {
           await file.delete();
         } on Object {
-          // 删不掉也只如实报错,绝不装校验不过的包。
+
         }
         return InstallOutcome(ok: false, error: verifyError);
       }
@@ -390,27 +329,24 @@ class UpdateService {
     }
   }
 
-  /// 把原生/JNI 异常压成一句话，避免 JThrowable.toString()（message 与
-  /// stackTrace 首行重复）在更新弹窗里刷屏两遍冗长 DexPathList。
   String describeInstallError(Object e) {
     final String raw = e.toString();
     final String type = e.runtimeType.toString();
-    // JThrowable: "Exception in Java: <msg>\n<stack>"——取第一行即可。
+
     String first = raw.split(RegExp(r'\r?\n')).first.trim();
     if (first.isEmpty) first = type;
-    // 已知 JNI 拿 Context 失败：给可操作的提示，而不是倒出整段堆栈。
+
     if (raw.contains('ClassNotFoundException') ||
         raw.contains('Landroid/content/Context;') ||
         raw.contains('Exception in Java')) {
       return '系统组件暂时不可用（$first）。请稍后重试，'
           '或到 GitHub Releases 页面手动下载最新 APK 安装。';
     }
-    // 其它 JNI/平台异常同样只留首行，去掉重复 DexPathList 噪声。
+
     if (first.length > 200) first = '${first.substring(0, 200)}…';
     return '$type: $first';
   }
 
-  /// APK 必须是 ZIP（PK\x03\x04）；HTML 错误页、JSON、截断文件都不放行。
   Future<bool> _looksLikeApk(File file) async {
     try {
       if (!await file.exists() || await file.length() < 1024) return false;
@@ -418,8 +354,8 @@ class UpdateService {
       try {
         final List<int> head = await raf.read(4);
         return head.length == 4 &&
-            head[0] == 0x50 && // P
-            head[1] == 0x4B && // K
+            head[0] == 0x50 &&
+            head[1] == 0x4B &&
             head[2] == 0x03 &&
             head[3] == 0x04;
       } finally {
@@ -430,7 +366,6 @@ class UpdateService {
     }
   }
 
-  /// 与期望 SHA256 比对；期望为空则跳过。不匹配返回错误描述。
   Future<String?> _verifyAgainstExpected(String? expected, File file) async {
     if (expected == null || expected.isEmpty) return null;
     try {
@@ -444,7 +379,6 @@ class UpdateService {
     }
   }
 
-  /// 下载 SHA256SUMS.txt 并按资产名比对；不匹配返回错误描述。
   Future<String?> _verifySha256(
       String sumsUrl, String assetName, File file) async {
     try {
@@ -466,7 +400,7 @@ class UpdateService {
           break;
         }
       }
-      if (want == null) return null; // 清单里没有该资产：不阻塞（如实跳过）
+      if (want == null) return null;
       final crypto.Hash h = crypto.sha256;
       final crypto.Digest d = await h.bind(file.openRead()).first;
       if (d.toString() != want) {
@@ -474,14 +408,11 @@ class UpdateService {
       }
       return null;
     } on Object {
-      // 校验清单拉不到：如实跳过,不因镜像问题卡更新。
+
       return null;
     }
   }
 
-  /// 桌面平台（Windows/Linux/macOS）覆盖更新：
-  /// 落盘更新脚本 → 脚本等待本进程退出 → 安装/解包覆盖 → 重启应用。
-  /// 支持新六文件格式（exe 安装器 / deb / dmg）与历史 zip/tar.gz。
   Future<InstallOutcome> _applyDesktopUpdate(File pkg) async {
     final Directory dir = pkg.parent;
     final String exe = Platform.resolvedExecutable;
@@ -495,7 +426,7 @@ class UpdateService {
       final String appDir = File(exe).parent.path;
       final String exeName = exe.split('\\').last;
       final bool portable = lower.endsWith('.exe');
-      // 便携单文件 exe:自解压到 %LOCALAPPDATA%\tangram 并自行拉起新应用。
+
       final String installStep = portable
           ? '"$v"\r\n'
           : 'rmdir /s /q "$tmp" >nul 2>&1\r\n'
@@ -518,12 +449,12 @@ class UpdateService {
       String unpack;
       if (Platform.isLinux) {
         if (lower.endsWith('.appimage')) {
-          // 单文件 AppImage:直接以新包拉起,旧文件由用户/缓存清理替换。
+
           unpack = 'chmod +x "$v"\n';
           relaunch = '"$v" >/dev/null 2>&1 &\n';
           target = '';
         } else {
-          target = File(exe).parent.path; // bundle 目录
+          target = File(exe).parent.path;
           relaunch = '"$exe"';
           unpack = lower.endsWith('.deb')
               ? '(cd "$tmp" && ar x "$v")\n'
@@ -532,7 +463,7 @@ class UpdateService {
               : 'tar -xzf "$v" -C "$tmp"\n' 'cp -a "$tmp"/. "$target/"\n';
         }
       } else {
-        // macOS: .../tangram.app/Contents/MacOS/tangram → 覆盖 .app
+
         target = File(exe).parent.parent.parent.parent.path;
         relaunch = 'open "$target/tangram.app"';
         unpack = lower.endsWith('.dmg')
@@ -560,7 +491,7 @@ class UpdateService {
       cmd.skip(1).toList(),
       mode: ProcessStartMode.detached,
     );
-    // 脚本已接管:2 秒后本进程退出,脚本等待期间完成覆盖并重启应用。
+
     Future<void>.delayed(const Duration(seconds: 2), () => exit(0));
     return InstallOutcome(
       ok: true,
@@ -569,24 +500,20 @@ class UpdateService {
     );
   }
 
-  /// 「自动检查更新」开关持久化（FlutterSecureStorage，随 App 卸载清除）。
   Future<bool> loadAutoCheck() async {
     try {
       final String? v = await _secure.read(key: _autoKey);
       return v == '1' || v == 'true';
     } on Object {
-      // 存储不可用：如实视为关闭，不假装开启。
+
       return false;
     }
   }
 
-  /// 持久化开关；失败会 rethrow，由调用方如实提示，不静默吞掉。
   Future<void> saveAutoCheck(bool enabled) async {
     await _secure.write(key: _autoKey, value: enabled ? '1' : '0');
   }
 
-  /// 语义化版本比较：逐段数字比较（0.0.1 < 0.0.2 < 0.1.0）。
-  /// 返回 >0 表示 a 新于 b；非数字段按 0 处理；忽略 -/+/build 后缀。
   static int compareVersions(String a, String b) {
     final List<int> pa = _semverParts(a);
     final List<int> pb = _semverParts(b);
@@ -617,10 +544,7 @@ class UpdateService {
   }
 
   Future<Directory> _otaDir() async {
-    // path_provider 在 Android 上经 jni_flutter 拿 Context；个别版本组合下
-    // 会抛 JThrowable(ClassNotFoundException: Landroid/content/Context;)。
-    // 这里对**每一次**目录获取都独立兜底，绝不让平台/JNI 异常冒泡到 OTA 流程
-    // （此前 ext 有 try 而 documents 无 try，异常直达下载弹窗导致更新失败）。
+
     Directory? ext;
     if (Platform.isAndroid) {
       try {
@@ -635,21 +559,15 @@ class UpdateService {
     } on Object {
       docs = null;
     }
-    // 三级降级：外置私有目录 → 应用文档目录 → 系统临时目录。
-    // 三者都是真实磁盘目录，APK 依旧真实落盘，OTA 不受 JNI 异常阻断。
+
     final Directory base = ext ?? docs ?? Directory.systemTemp;
     final Directory dir = Directory('${base.path}/ota');
     if (!dir.existsSync()) await dir.create(recursive: true);
     return dir;
   }
 
-  /// 韧性强下载：
-  ///  1. 镜像并行竞速，取首字节最快的通道，不再串行等慢镜像超时；
-  ///  2. Range 分片 8 路并行下载，各分片断点续传（.part 文件记进度）；
-  ///  3. 超时按"分片空闲"计——只要还在收字节就不超时；
-  ///  4. 服务器不支持 Range（返回 200）时自动回退单流边下边落盘。
   static const List<String> _mirrors = <String>[
-    '', // 原 URL 直连优先
+    '',
     'https://gh-proxy.com/',
     'https://ghfast.top/',
     'https://ghproxy.net/',
@@ -658,8 +576,6 @@ class UpdateService {
   static Uri? _mirrorUrl(String original, String prefix) =>
       prefix.isEmpty ? Uri.parse(original) : Uri.parse('$prefix$original');
 
-  /// 并行探测所有通道，谁先给出首字节谁胜出。
-  /// 串行试错时一个不可达镜像要等满超时才换下一个，是 OTA 慢的主因。
   Future<Uri?> _raceMirror(String url) async {
     final Completer<Uri?> winner = Completer<Uri?>();
     int pending = _mirrors.length;
@@ -679,9 +595,6 @@ class UpdateService {
     return winner.future;
   }
 
-  /// 吞吐探测：下载一小段样本，谁先传完谁胜出。旧实现用 bytes=0-0 只测
-  /// 首字节，而 GitHub 直连在国内常「首字节快、吞吐慢」，竞速反而选中
-  /// 最慢的直连——这是 OTA 慢的主因。改为下载 512KB 样本，最快传完者胜出。
   Future<bool> _probeMirror(Uri u) async {
     const int probeBytes = 512 * 1024;
     final HttpClient c = HttpClient()
@@ -703,10 +616,10 @@ class UpdateService {
       await for (final List<int> chunk
           in resp.timeout(const Duration(seconds: 8))) {
         got += chunk.length;
-        // 拿到足够样本即胜出（不必等满 512KB，容忍短流代理）。
+
         if (got >= probeBytes ~/ 2) return true;
       }
-      return false; // 样本不足视为通道不可用
+      return false;
     } on Object {
       return false;
     } finally {
@@ -720,7 +633,7 @@ class UpdateService {
     int? expectedSize,
     void Function(int received, int total)? onProgress,
   ) async {
-    // 竞速胜出者排在最前，其余通道仍作为兜底；去重避免重复下载。
+
     final Uri? fast = await _raceMirror(url);
     final List<Uri?> candidates = <Uri?>[
       fast,
@@ -749,7 +662,7 @@ class UpdateService {
     final HttpClient client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 8);
     try {
-      // 探测总大小与 Range 支持。竞速已选出可用通道，这里无需长超时。
+
       int total = expectedSize ?? 0;
       bool rangeOk = true;
       if (total <= 0) {
@@ -762,9 +675,9 @@ class UpdateService {
         await headResp.drain<void>();
         total = headResp.contentLength;
       }
-      if (total <= 0) rangeOk = false; // 大小未知：单流
+      if (total <= 0) rangeOk = false;
       if (rangeOk) {
-        // 校验镜像是否真支持 Range（有些代理会吞掉 Range 头返回 200）。
+
         final HttpClientRequest probe = await client.openUrl('GET', url);
         probe.headers.set('Range', 'bytes=0-0');
         final HttpClientResponse probeResp =
@@ -776,15 +689,14 @@ class UpdateService {
         await _downloadSingle(client, url, file, onProgress);
         return;
       }
-      // 8 路分片并行 + 断点续传：提高弱网下大包吞吐。
+
       const int kChunks = 8;
       final int chunkSize = (total / kChunks).ceil();
       final Directory dir = file.parent;
       final String base = file.uri.pathSegments.last;
       final List<Future<void>> jobs = <Future<void>>[];
       final List<File> parts = <File>[];
-      // 每个分片只累加自己的增量字节，不再逐 chunk 对所有分片做
-      // parts.fold(lengthSync())——那是同步磁盘 I/O，高频回调会拖住 UI。
+
       final List<int> received = <int>[];
       void report() => onProgress?.call(
           math.min(received.fold<int>(0, (int s, int n) => s + n), total), total);
@@ -802,7 +714,7 @@ class UpdateService {
       }
       report();
       await Future.wait(jobs);
-      // 合并分片。
+
       final IOSink sink = file.openWrite();
       try {
         for (final File p in parts) {
@@ -816,7 +728,7 @@ class UpdateService {
         try {
           await p.delete();
         } on Object {
-          // 残留 part 由清理缓存负责回收。
+
         }
       }
       if (file.lengthSync() != total) {
@@ -828,8 +740,6 @@ class UpdateService {
     }
   }
 
-  /// 单分片下载：写入 .partN（已存在则从断点续传），30s 空闲超时重试 3 次。
-  /// [onBytes] 回传每个数据块的字节数，调用方增量累加，避免逐块同步读盘。
   Future<void> _fetchRange(HttpClient client, Uri url, File part, int start,
       int end, void Function(int n) onBytes) async {
     Object? lastError;
@@ -837,7 +747,7 @@ class UpdateService {
       try {
         final int have = part.existsSync() ? part.lengthSync() : 0;
         final int from = start + have;
-        if (from > end) return; // 分片已完成
+        if (from > end) return;
         final HttpClientRequest req = await client.openUrl('GET', url);
         req.headers.set('Range', 'bytes=$from-$end');
         if (githubToken.isNotEmpty) {
@@ -869,13 +779,12 @@ class UpdateService {
         }
         return;
       } on Object catch (e) {
-        lastError = e; // 保留 .part 断点，重试续传
+        lastError = e;
       }
     }
     throw StateError('分片 $start-$end 重试 3 次仍失败：$lastError');
   }
 
-  /// 单流回退：服务器不支持 Range 时边下边落盘，空闲 30s 才超时。
   Future<void> _downloadSingle(
     HttpClient client,
     Uri url,

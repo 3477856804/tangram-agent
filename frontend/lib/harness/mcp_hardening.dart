@@ -1,34 +1,20 @@
-/// MCP 接入安全加固（Rakazo 调研报告机制 #5 的 clean-room 实现）。
-///
-/// 纯 Dart，不依赖 flutter / package:http，可被 Dart VM 断言脚本直接引用。
-/// 覆盖四件事：
-///   * stdio MCP 默认关闭 + 命令白名单 + 仅管理员可添加；
-///   * 远程 MCP 单服务器超时 20 秒、失败退避、工具发现上限；
-///   * OAuth 令牌快过期自动刷新入口，刷新失败标记需重绑定；
-///   * 凭据永不经接口返回明文（redaction 自查）。
+
 library;
 
-/// 加固常量：集中一处，注册表与客户端共用同一份数字。
 class McpHardening {
-  /// 远程 MCP 单服务器请求超时。
+
   static const Duration requestTimeout = Duration(seconds: 20);
 
-  /// 工具发现上限：单个服务器最多保留的工具数。
   static const int maxTools = 250;
 
-  /// 工具发现上限：tools/list 最多跟进的分页数。
   static const int maxPages = 20;
 
-  /// 失败退避起点。
   static const Duration initialBackoff = Duration(seconds: 30);
 
-  /// 失败退避封顶。
   static const Duration maxBackoff = Duration(minutes: 5);
 
-  /// OAuth 令牌过期前多少秒开始尝试刷新。
   static const Duration refreshAhead = Duration(seconds: 60);
 
-  /// 连续失败 n 次（n >= 1）后的下一次退避时长：30 秒起翻倍，5 分钟封顶。
   static Duration nextBackoffDelay(int consecutiveFailures) {
     if (consecutiveFailures <= 0) return Duration.zero;
     int seconds = initialBackoff.inSeconds;
@@ -40,9 +26,6 @@ class McpHardening {
     return Duration(seconds: seconds);
   }
 
-  // ---- 凭据 redaction 自查 ----
-
-  /// 视为凭据的键名片段（小写匹配）。出现在返回体里的这类键一律不带真值。
   static const List<String> secretKeySubstrings = <String>[
     'token',
     'secret',
@@ -57,8 +40,6 @@ class McpHardening {
     'client_secret',
   ];
 
-  /// 形似凭据但只表示「是否存在 / 存在哪」的元数据键，不能被打码，
-  /// 否则界面无法判断「已保存凭据」。例如 has_secret 含有 secret 片段。
   static const Set<String> metadataKeys = <String>{
     'has_secret',
     'has_token',
@@ -75,7 +56,6 @@ class McpHardening {
     return false;
   }
 
-  /// 深拷贝并清洗：凭据键的值替换为 `[redacted]`，其余原样保留。
   static Map<String, dynamic> scrubSecrets(Map<String, dynamic> input) {
     final Map<String, dynamic> out = <String, dynamic>{};
     input.forEach((String key, dynamic value) {
@@ -100,7 +80,6 @@ class McpHardening {
     return out;
   }
 
-  /// 返回体里是否还残留凭据键的真值（已是 `[redacted]` 的不算）。
   static bool containsSecretValue(Map<String, dynamic> input) {
     bool found = false;
     void walk(dynamic value) {
@@ -129,10 +108,9 @@ class McpHardening {
     return found;
   }
 
-  /// 已知凭据值是否以明文出现在待返回结构里（转 JSON 后子串检查）。
   static bool leaksSecret(Map<String, dynamic> payload, String secret) {
     if (secret.isEmpty) return false;
-    // 简化 JSON 编码：只做子串检查，不依赖 dart:convert 之外的能力。
+
     final StringBuffer buf = StringBuffer();
     void walk(dynamic value) {
       if (value is Map) {
@@ -154,21 +132,14 @@ class McpHardening {
   }
 }
 
-/// stdio MCP 校验结果。
 class StdioValidation {
   const StdioValidation({required this.ok, this.error = ''});
   final bool ok;
   final String error;
 }
 
-/// stdio MCP 策略：默认关闭；开启需显式配置 + 管理员确认 + 命令白名单。
-///
-/// 白名单只放「启动 MCP 服务器的常规方式」：npx / node / uvx / uv /
-/// python3 / deno。命令必须是裸可执行名（不含路径分隔符），首个参数
-/// 必须符合该命令允许的前缀；任何参数含 shell 元字符一律拒绝。
-/// 本移动端不 spawn 进程——通过校验只是「配置准入」，服务本身仍不启动。
 class McpStdioPolicy {
-  /// 可执行名 → 允许的首参数前缀；空串前缀表示任意首参数（仍受元字符检查）。
+
   static const Map<String, List<String>> allowedCommands =
       <String, List<String>>{
     'npx': <String>['-y', '--yes', '@'],
@@ -248,7 +219,6 @@ class McpStdioPolicy {
   }
 }
 
-/// 工具发现截断结果。
 class ToolTruncation {
   const ToolTruncation({
     required this.tools,
@@ -260,7 +230,6 @@ class ToolTruncation {
   final String reason;
 }
 
-/// 工具发现上限：超过 250 个工具或 20 页时截断并记原因。
 ToolTruncation truncateTools(
   List<Map<String, dynamic>> tools, {
   required int pagesFetched,
@@ -283,7 +252,6 @@ ToolTruncation truncateTools(
   return ToolTruncation(tools: tools, truncated: false, reason: '');
 }
 
-/// OAuth 令牌束：只存安全存储（Vault），永不进入集成记录与返回体。
 class OAuthTokenBundle {
   const OAuthTokenBundle({
     required this.accessToken,
@@ -294,10 +262,8 @@ class OAuthTokenBundle {
   final String accessToken;
   final String refreshToken;
 
-  /// access_token 过期时刻（UTC）。为 null 表示未知，视为需要刷新。
   final DateTime? expiresAt;
 
-  /// 快过期（过期前 60 秒内）或已过期时需要刷新。
   bool needsRefresh({DateTime? now}) {
     final DateTime at = now ?? DateTime.now();
     if (expiresAt == null) return true;
@@ -330,8 +296,6 @@ class OAuthTokenBundle {
     );
   }
 
-  /// 兼容旧的纯 token 字符串：无过期信息，视为需要刷新。
-  /// JSON 形式的令牌束由调用方用 jsonDecode 后走 [OAuthTokenBundle.fromJson]。
   factory OAuthTokenBundle.fromVaultString(String raw) {
     return OAuthTokenBundle(
       accessToken: raw,
@@ -341,7 +305,6 @@ class OAuthTokenBundle {
   }
 }
 
-/// OAuth 刷新结果：成功带新令牌束；失败时调用方标记需重绑定。
 class TokenRefreshResult {
   const TokenRefreshResult({
     required this.ok,

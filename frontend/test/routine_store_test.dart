@@ -1,6 +1,3 @@
-/// Routine 持久化仓储测试：真实落盘、校验、下次运行、运行历史与并发写。
-///
-/// 使用临时目录，不触碰 App 目录；全部断言真实 JSON 文件与返回结构。
 
 import 'dart:convert';
 import 'dart:io';
@@ -327,7 +324,7 @@ void main() {
       await store.startRun(id, trigger: 'manual');
       final Map<String, dynamic> history =
           await store.history(id, limit: 100);
-      // 读取接口按页返回，直接看文件确认总量被裁剪。
+
       final Map<String, dynamic> raw = jsonDecode(
         await runsFile.readAsString(),
       ) as Map<String, dynamic>;

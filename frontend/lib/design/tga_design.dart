@@ -5,10 +5,6 @@ import 'package:flutter/material.dart';
 
 import 'dsh_motion.dart';
 
-/// TGA 设计系统双主题色板（2026-11-13 深/浅两套满分配色）。
-///
-/// [TgaTokens.light] / [TgaTokens.dark] 是两个不可变实例；
-/// [Tga] 的静态 getter 始终读取 [Tga.syncFrom] 同步后的当前激活实例。
 class TgaTokens {
   const TgaTokens({
     required this.bg,
@@ -50,7 +46,6 @@ class TgaTokens {
     required this.shadowAlpha,
   });
 
-  // ---- 浅色：纯白画布 + #F5F5F5 系统灰 + Muse 蓝 #0064E0 ----
   static const TgaTokens light = TgaTokens(
     bg: Color(0xFFFFFFFF),
     bgSoft: Color(0xFFF2F2F7),
@@ -87,17 +82,16 @@ class TgaTokens {
     gold: Color(0xFFFF9F0A),
     pink: Color(0xFFFF2D55),
     sphereNodes: <Color>[
-      Color(0xFF0064E0), // 蓝
-      Color(0xFFAF52DE), // 紫
-      Color(0xFF0A99B5), // 青
-      Color(0xFFFF2D55), // 粉
-      Color(0xFFFF9F0A), // 金
+      Color(0xFF0064E0),
+      Color(0xFFAF52DE),
+      Color(0xFF0A99B5),
+      Color(0xFFFF2D55),
+      Color(0xFFFF9F0A),
     ],
     shadowBase: Color(0xFF000000),
     shadowAlpha: 0.08,
   );
 
-  // ---- 深色：纯黑画布 + #1C1C1E 卡片 + Muse 蓝 #0082FB ----
   static const TgaTokens dark = TgaTokens(
     bg: Color(0xFF000000),
     bgSoft: Color(0xFF000000),
@@ -134,38 +128,33 @@ class TgaTokens {
     gold: Color(0xFFFFB84D),
     pink: Color(0xFFFF7A9E),
     sphereNodes: <Color>[
-      Color(0xFF6E9BFF), // 蓝
-      Color(0xFFBF5AF2), // 紫
-      Color(0xFF5EE0E8), // 青
-      Color(0xFFFF7A9E), // 粉
-      Color(0xFFFFB84D), // 金
+      Color(0xFF6E9BFF),
+      Color(0xFFBF5AF2),
+      Color(0xFF5EE0E8),
+      Color(0xFFFF7A9E),
+      Color(0xFFFFB84D),
     ],
     shadowBase: Color(0xFF000000),
     shadowAlpha: 0.5,
   );
 
-  // ---- 背景与卡片 ----
   final Color bg;
   final Color bgSoft;
   final Color card;
   final Color cardAlt;
 
-  // ---- 品牌与文字 ----
   final Color primary;
   final Color primaryDeep;
   final Color groupTitle;
 
-  /// filled 主按钮 / 选中胶囊上的前景色（深底主题下转深色保证对比）。
   final Color onPrimary;
   final Color text;
   final Color textSub;
   final Color textDim;
   final Color divider;
 
-  /// 输入框 / 胶囊描边（浅色海盐蓝 #B9DDD7 系）。
   final Color border;
 
-  // ---- 圆形图标底 ----
   final Color iconBlueBg;
   final Color iconBlue;
   final Color iconPurpleBg;
@@ -181,7 +170,6 @@ class TgaTokens {
   final Color iconRedBg;
   final Color iconRed;
 
-  // ---- 语义色 ----
   final Color green;
   final Color orange;
   final Color red;
@@ -190,41 +178,29 @@ class TgaTokens {
   final Color gold;
   final Color pink;
 
-  // ---- 知识图谱七彩节点 ----
   final List<Color> sphereNodes;
 
-  // ---- 卡片投影 ----
   final Color shadowBase;
   final double shadowAlpha;
 }
 
-/// TGA 新设计稿统一视觉系统（2026-11-12 老板提供的 13 张设计稿）。
-///
-/// 浅蓝灰底 + 白色圆角卡片 + 蓝色分组标题，圆形浅蓝 / 浅紫图标底 +
-/// 线性图标，胶囊分段，统计双卡。深/浅两套色板由 [TgaTokens] 承载，
-/// [TgaPage.build] 每帧经 [Tga.syncFrom] 跟随 [ThemeData.brightness]。
-/// 纯 Flutter 实现，不引入第三方包，所有页面共用。
 class Tga {
-  // ---- 当前激活色板（TgaPage 构建时按主题亮度同步）----
+
   static TgaTokens _active = TgaTokens.light;
 
-  /// 按最近一次 [syncFrom] 的上下文主题读取激活色板（供自定义绘制等场景）。
   static TgaTokens get tokens => _active;
 
-  /// 依据 [context] 的主题亮度切换全局激活色板。
   static void syncFrom(BuildContext context) {
     _active = Theme.of(context).brightness == Brightness.dark
         ? TgaTokens.dark
         : TgaTokens.light;
   }
 
-  // ---- 背景与卡片 ----
   static Color get bg => _active.bg;
   static Color get bgSoft => _active.bgSoft;
   static Color get card => _active.card;
   static Color get cardAlt => _active.cardAlt;
 
-  // ---- 品牌与文字 ----
   static Color get primary => _active.primary;
   static Color get primaryDeep => _active.primaryDeep;
   static Color get groupTitle => _active.groupTitle;
@@ -235,7 +211,6 @@ class Tga {
   static Color get divider => _active.divider;
   static Color get border => _active.border;
 
-  // ---- 圆形图标底 ----
   static Color get iconBlueBg => _active.iconBlueBg;
   static Color get iconBlue => _active.iconBlue;
   static Color get iconPurpleBg => _active.iconPurpleBg;
@@ -251,7 +226,6 @@ class Tga {
   static Color get iconRedBg => _active.iconRedBg;
   static Color get iconRed => _active.iconRed;
 
-  // ---- 语义色 ----
   static Color get green => _active.green;
   static Color get orange => _active.orange;
   static Color get red => _active.red;
@@ -260,10 +234,8 @@ class Tga {
   static Color get gold => _active.gold;
   static Color get pink => _active.pink;
 
-  // ---- 知识图谱七彩节点 ----
   static List<Color> get sphereNodes => _active.sphereNodes;
 
-  // ---- 尺寸（豆包式大圆角、宽松留白）----
   static const double rCard = 20;
   static const double rChip = 999;
   static const double pagePad = 18;
@@ -305,8 +277,6 @@ class Tga {
     offset: const Offset(0, 6),
   );
 
-  /// 卡片专用双层投影：大范围环境光 + 贴边接触阴影，比单层投影更接近
-  /// 真实材质的抬升感；深色主题下自动压低强度，避免糊成黑块。
   static List<BoxShadow> get cardShadow => <BoxShadow>[
     BoxShadow(
       color: _active.shadowBase.withValues(alpha: _active.shadowAlpha * 0.85),
@@ -321,7 +291,6 @@ class Tga {
   ];
 }
 
-/// 页面骨架：主题底色 + 可选标题栏。构建时同步全局激活色板。
 class TgaPage extends StatelessWidget {
   const TgaPage({
     super.key,
@@ -340,10 +309,10 @@ class TgaPage extends StatelessWidget {
   Widget build(BuildContext context) {
     Tga.syncFrom(context);
     return Scaffold(
-      // 透明让全局液态玻璃背景图透出；页面卡片各自带表面保证可读。
+
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        // Muse 式顶栏：与画布同色、无阴影、无彩色分隔线。
+
         backgroundColor: Tga.bg,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -362,8 +331,7 @@ class TgaPage extends StatelessWidget {
         actions: actions,
       ),
       bottomNavigationBar: bottom,
-      // 页面首次进入时轻微上浮淡入，避免硬切；动画一次性结束，
-      // 且尊重系统「减少动态效果」设置。
+
       body: SafeArea(
         child: DshFadeSlideIn(
           duration: DshMotion.normal,
@@ -375,7 +343,6 @@ class TgaPage extends StatelessWidget {
   }
 }
 
-/// 蓝色分组标题。
 class TgaGroupTitle extends StatelessWidget {
   const TgaGroupTitle(this.text, {super.key, this.trailing});
 
@@ -406,7 +373,6 @@ class TgaGroupTitle extends StatelessWidget {
   }
 }
 
-/// 白色圆角卡片容器。
 class TgaCard extends StatelessWidget {
   const TgaCard({super.key, required this.child, this.padding, this.onTap});
 
@@ -419,8 +385,7 @@ class TgaCard extends StatelessWidget {
     Tga.syncFrom(context);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final BorderRadius radius = BorderRadius.circular(Tga.rCard);
-    // Muse 式平面卡片：纯色表面 + 一道发丝描边，深色下不再加投影，
-    // 避免纯黑画布上出现灰雾；浅色只保留极淡的环境阴影。
+
     final Widget inner = Container(
       width: double.infinity,
       padding: padding ?? const EdgeInsets.all(16),
@@ -451,7 +416,6 @@ class TgaCard extends StatelessWidget {
   }
 }
 
-/// 圆形浅色图标底 + 线性图标 + 标题 + 副标题 + 尾部。
 class TgaIconTile extends StatelessWidget {
   const TgaIconTile({
     super.key,
@@ -526,7 +490,6 @@ class TgaIconTile extends StatelessWidget {
   }
 }
 
-/// 卡片内分隔线。
 class TgaTileDivider extends StatelessWidget {
   const TgaTileDivider({super.key});
   @override
@@ -536,7 +499,6 @@ class TgaTileDivider extends StatelessWidget {
   }
 }
 
-/// 通用胶囊分段控件（如：跟随系统 / 浅色 / 深色）。
 class TgaSegmented<T> extends StatelessWidget {
   const TgaSegmented({
     super.key,
@@ -618,7 +580,6 @@ class _SegPill<T> extends StatelessWidget {
   }
 }
 
-/// 小标签（状态 / 类型 / 计数）。
 class TgaTag extends StatelessWidget {
   const TgaTag(this.label, {super.key, this.color, this.filled = false});
 
@@ -652,7 +613,6 @@ class TgaTag extends StatelessWidget {
   }
 }
 
-/// 统计数字卡（模型管理顶部双卡、更多通信计数等）。
 class TgaStatCard extends StatelessWidget {
   const TgaStatCard({
     super.key,
@@ -709,7 +669,7 @@ class TgaStatCard extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     color: color,
                     height: 1.1,
-                    // 数字等宽：数值刷新时不会左右跳动。
+
                     fontFeatures: const <FontFeature>[
                       FontFeature.tabularFigures(),
                     ],
@@ -726,7 +686,6 @@ class TgaStatCard extends StatelessWidget {
   }
 }
 
-/// 空态。
 class TgaEmpty extends StatelessWidget {
   const TgaEmpty(this.text, {super.key, this.icon = Icons.inbox_outlined});
   final String text;
@@ -740,7 +699,7 @@ class TgaEmpty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            // 柔和的圆形底座让空态不再是「孤零零一个灰图标」。
+
             Container(
               width: 62,
               height: 62,
@@ -764,7 +723,6 @@ class TgaEmpty extends StatelessWidget {
   }
 }
 
-/// 线性小按钮（对话 / 启动 / 删除 / 去授权 / 下载）。
 class TgaButton extends StatelessWidget {
   const TgaButton({
     super.key,
@@ -836,10 +794,6 @@ class TgaButton extends StatelessWidget {
   }
 }
 
-/// 搜索框（可粘贴名字、链接）。
-///
-/// 交互补全：聚焦时描边点亮、输入后提供一键清除、清除后保持焦点继续输入。
-/// 外部传入的 [controller] 只订阅不销毁，内部创建的才在 dispose 时释放。
 class TgaSearchField extends StatefulWidget {
   const TgaSearchField({
     super.key,
@@ -968,7 +922,6 @@ class _TgaSearchFieldState extends State<TgaSearchField> {
   }
 }
 
-/// 数学工具：斐波那契球面采样（知识图谱 3D 球体用）。
 List<Offset> fibonacciSphere(int count, double radius) {
   final List<Offset> pts = <Offset>[];
   final double golden = math.pi * (3 - math.sqrt(5));
@@ -976,23 +929,11 @@ List<Offset> fibonacciSphere(int count, double radius) {
     final double y = 1 - (i / (count - 1)) * 2;
     final double r = math.sqrt(math.max(0, 1 - y * y));
     final double theta = golden * i;
-    pts.add(Offset(math.cos(theta) * r, y)); // x,z 平面 + 高度
+    pts.add(Offset(math.cos(theta) * r, y));
   }
   return pts;
 }
 
-/// 统一开关 —— 修复图一「安全中心」里开启态白球被蓝色轨道吞掉的问题。
-///
-/// 根因：Material Switch 只给 `activeColor` 时，新版 Flutter 用同一颜色画
-/// 轨道与滑块，蓝色轨道上再也看不见白球，表现为「按钮坏了 / 点不动」。
-///
-/// 实现选择：直接用 Material Switch 的标准配色参数（白球 + 中性灰关闭轨
-/// + 品牌蓝开启轨），不再自绘手势/弹簧/发光。原因：自绘版曾用
-/// HitTestBehavior.opaque 吞掉父级 InkWell/ListTile 的点击，导致整行点不动，
-/// 才是「程序用不了」的真凶。这里回归原生组件，点击照常冒泡，最稳。
-/// - API 与 Material Switch 完全兼容：存量 `Switch(value:, onChanged:)` 连同
-///   activeColor/activeThumbColor/trackOutlineColor 等参数可原样替换。
-/// - 白球恒为纯白，开/关两态都清晰可见。
 class TgaSwitch extends StatelessWidget {
   const TgaSwitch({
     super.key,
@@ -1010,7 +951,6 @@ class TgaSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
 
-  // 兼容存量 Material Switch 调用点；颜色统一由 Tga 主题决定，故忽略。
   final Color? activeColor;
   final Color? activeThumbColor;
   final Color? activeTrackColor;
@@ -1023,23 +963,20 @@ class TgaSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     Tga.syncFrom(context);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    // Muse AuraDimensionsSwitch 实测 64×28 / thumb 24（§10.5）。原生 Switch
-    // shrinkWrap 约 52×20，用 1.23 倍纯视觉缩放到 ~64×25，thumb ~24。
-    // 关键：Transform 只改绘制不改命中测试与手势，仍是原生 Switch，点击照常
-    // 冒泡到父级 InkWell/ListTile——不重蹈自绘版吞点击、整行点不动的覆辙。
+
     return Transform.scale(
       scale: 1.23,
       alignment: Alignment.center,
       child: Switch(
         value: value,
         onChanged: onChanged,
-        // 白球两态恒纯白，蓝色轨道上清晰可见（修图一 bug）。
+
         activeThumbColor: Colors.white,
         inactiveThumbColor: Colors.white,
-        // 开启品牌蓝轨、关闭中性灰轨，出场即原生手感。
+
         activeTrackColor: Tga.primary,
         inactiveTrackColor: isDark ? const Color(0xFF414A5E) : const Color(0xFF8A93A6),
-        // 透明描边，去掉默认的灰色 outline。
+
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),

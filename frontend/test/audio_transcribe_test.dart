@@ -1,5 +1,3 @@
-/// 录音文件转文字服务测试：验证真实 HTTP 契约与诚实报错。
-/// 用 MockClient 模拟网关响应，不伪造识别内容。
 
 import 'dart:convert';
 import 'dart:io';
@@ -17,7 +15,7 @@ void main() {
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('tga_asr_test_');
     audio = File('${tmp.path}/voice.m4a');
-    // 仅测试 HTTP 契约与载荷，写入一个最小字节序列代表录音文件。
+
     await audio.writeAsBytes(<int>[0x00, 0x01, 0x02, 0x03]);
   });
 

@@ -1,17 +1,3 @@
-/// 端侧 GGUF 真推理服务（llama.cpp / llamadart）。
-///
-/// 把用户在「模型」页下载完成的 .gguf 权重真实加载进 llama.cpp 引擎，
-/// 生成回复；不伪造任何 token。所有错误如实上抛，由调用方决定降级。
-///
-/// 参考：`flutter_agent_harness` 的 provider 契约（load → infer → dispose），
-/// 实现：`llamadart 0.19.0`（Dart FFI + llama.cpp native assets）。
-///
-/// 推理加速（DeepInfer 思路，见 `deep_infer.dart`）：
-///  * system 段逐字稳定 → 引擎的 prompt cache 有命中机会，减少重复预填充；
-///  * 生成长度按 `context - prompt - 64` 预算，避免超出上下文被硬截断；
-///  * 线程数按 CPU 核数设定（留一核给 UI），不再固定 4 线程。
-/// 这里不做「假装已接受 N 个起草 token」的统计：Dart 端拿不到逐 token
-/// 核对结果，投机解码的真实参数在 Python 后端（llama_cpp 起草模型）里生效。
 
 import 'dart:async';
 import 'dart:io';
@@ -24,7 +10,6 @@ import 'gguf_probe.dart';
 import 'prompt_kit.dart';
 import 'store.dart';
 
-/// 一次 GGUF 加载档位：从快到稳逐级降级，兼顾速度与移动端内存。
 class _LoadProfile {
   const _LoadProfile({
     required this.gpuLayers,
@@ -40,7 +25,6 @@ class _LoadProfile {
   final int timeout;
 }
 
-/// run_config.json 中与加载相关的配置子集（null = 未配置）。
 class _RunConfig {
   const _RunConfig({
     this.contextSize,
@@ -57,8 +41,6 @@ class _RunConfig {
   final KvCacheType? kvCacheType;
 }
 
-/// 按估算 token 预算裁剪文本，避免按字符截断中文时超出上下文。
-/// [keepTail] 用于最新对话/用户输入；系统指令保留开头。
 String fitTextToTokenBudget(String text, int maxTokens, {bool keepTail = false}) {
   if (maxTokens <= 0 || text.isEmpty) return '';
   if (DeepInferPlanner.estimateTokens(text) <= maxTokens) return text;
@@ -80,8 +62,6 @@ String fitTextToTokenBudget(String text, int maxTokens, {bool keepTail = false})
   return keepTail ? '…[较早内容已裁剪]$cut' : '$cut…[后续内容已裁剪]';
 }
 
-/// 使用模型自身 tokenizer 的精确裁剪。中文在部分词表中会拆成多个字节 token，
-/// 单靠字符估算可能低估数倍；[countTokens] 必须返回不含特殊 token 的数量。
 Future<String> fitTextToExactTokenBudget(
   String text,
   int maxTokens,
@@ -107,7 +87,6 @@ Future<String> fitTextToExactTokenBudget(
   return keepTail ? '…[较早内容已裁剪]$cut' : '$cut…[后续内容已裁剪]';
 }
 
-/// 已按模型真实 tokenizer 裁剪、可直接发送给聊天模板的提示词。
 typedef PreparedLocalPrompt = ({
   String system,
   String user,
@@ -117,8 +96,6 @@ typedef PreparedLocalPrompt = ({
   bool userTrimmed,
 });
 
-/// 为聊天模板、特殊 token 和回复预留上下文。返回的 system/user 是唯一
-/// 允许进入后续消息构造的文本，避免预算计算与实际请求使用两套变量。
 Future<PreparedLocalPrompt> prepareLocalPrompt({
   required String system,
   required String user,
@@ -130,7 +107,7 @@ Future<PreparedLocalPrompt> prepareLocalPrompt({
     math.max(1, maxTokens),
     math.max(8, contextSize ~/ 4),
   );
-  // 128 ctx 的 fallback 不能机械预留 96 token；模板开销随小上下文收缩。
+
   final int templateReserve = math.min(96, math.max(8, contextSize ~/ 4));
   final int promptTokenBudget = math.max(
     8,
@@ -192,7 +169,6 @@ Future<PreparedLocalPrompt> prepareLocalPrompt({
   );
 }
 
-/// 构造真正交给引擎的消息；调用方必须传入已完成预算裁剪的文本。
 List<LlamaChatMessage> buildLocalChatMessages({
   required String system,
   required String user,
@@ -214,7 +190,6 @@ List<LlamaChatMessage> buildLocalChatMessages({
   ];
 }
 
-/// 一次端侧推理的结果。
 class LocalInferenceResult {
   const LocalInferenceResult({
     required this.ok,
@@ -229,21 +204,16 @@ class LocalInferenceResult {
   final String error;
   final String modelPath;
 
-  /// 用户主动停止：保留已生成文本，不按引擎故障处理。
   final bool cancelled;
 
-  /// 本次推理的真实耗时/Token 记账（来自 [DeepInferPlanner.record]）。
   final Map<String, dynamic> metrics;
 }
 
-/// 单例端侧推理引擎：复用已加载的模型，避免每次消息都重新加载权重。
 class LocalInference {
   LocalInference._();
 
   static final LocalInference instance = LocalInference._();
 
-  /// 端侧推理规划器（稳定前缀 / 预算 / 线程 / 起草长度）。
-  /// 加载时按 run_config.json 重建，保证生成长度预算与真实上下文一致。
   DeepInferPlanner planner = DeepInferPlanner(contextSize: 2048);
 
   LlamaEngine? _engine;
@@ -263,17 +233,13 @@ class LocalInference {
   bool get isGenerating => _generating;
   String? get lastError => _lastError;
 
-  /// 中止当前原生生成。llamadart 会取消 isolate 内的请求；调用后仍需
-  /// 等待 infer 返回，不能在旧流尚未退出时立刻启动下一轮生成。
   void cancelGeneration() {
     _generationEpoch++;
     _engine?.cancelGeneration();
   }
 
-  /// 当前模型是否已挂载 mmproj 多模态投影器（视觉/音频输入）。
   bool get hasProjector => _projectorPath != null;
 
-  /// 累计推理指标与最近一次加载/请求的真实资源读数。
   Map<String, dynamic> get metrics => <String, dynamic>{
     ...planner.metrics(),
     if (_lastLoadMs != null) 'last_load_ms': _lastLoadMs,
@@ -282,15 +248,6 @@ class LocalInference {
     'process_current_rss_bytes': ProcessInfo.currentRss,
   };
 
-  /// 加载（或复用）真实 GGUF 权重。文件不存在 / 加载失败如实返回原因。
-  ///
-  /// 稳定性策略（针对移动端真实加载失败的根因）：
-  ///  1. 加载前先做 GGUF 魔数校验：下载中断/HTML 错误页会在文件头留下非 GGUF
-  ///     内容，此时直接给出「文件损坏」结论，不让 llama.cpp 吐一堆 diagnostics。
-  ///  2. 分级降级加载：GPU(大 batch) → CPU(中 batch) → CPU(小 batch + 小上下文)。
-  ///     5GB 级模型在低内存手机上用 batchSize=512 会因计算缓冲不足而 OOM；
-  ///     逐级收紧内存占用，尽可能把大模型真正加载起来。
-  ///  3. 失败信息去重、去噪：过滤底层 diagnostics，输出可读的一句话原因。
   Future<String?> load(String modelPath) async {
     if (_loadedPath == modelPath && _engine != null) return null;
     if (_loading) return '模型正在加载中，请稍候';
@@ -303,7 +260,7 @@ class LocalInference {
     if (size < 1024 * 1024) {
       return '权重文件不完整（${size}B），请重新下载';
     }
-    // 1) 文件头、GGUF 元数据、主/辅角色和分片完整性预检。
+
     final String? probeError = await validateMainGguf(f);
     if (probeError != null) {
       _lastError = probeError;
@@ -324,7 +281,7 @@ class LocalInference {
     _lastError = null;
     try {
       await _releaseEngine();
-      // 读取「运行」页保存的参数；缺失字段沿用既有默认值。
+
       final _RunConfig cfg = await _readRunConfig();
       final int threads = math.min(
         math.max(1, cfg.threads ?? planner.threads),
@@ -340,11 +297,11 @@ class LocalInference {
       final KvCacheType kv = cfg.kvCacheType ?? KvCacheType.f16;
       FlashAttention flash = cfg.flashAttention ?? FlashAttention.auto;
       if (kv != KvCacheType.f16 && flash != FlashAttention.enabled) {
-        // llama.cpp 拒绝非 F16 KV 搭配关闭的 Flash Attention。
+
         flash = FlashAttention.enabled;
       }
       final source = LlamaModel(ModelSource.path(modelPath));
-      // 2) 三级加载档位：从快到稳。
+
       final List<_LoadProfile> profiles = <_LoadProfile>[
         _LoadProfile(
           gpuLayers: gpuLayers,
@@ -367,8 +324,7 @@ class LocalInference {
           threads: threads < 2 ? threads : 2,
           timeout: 180,
         ),
-        // 6GB 级权重在 12–16GB 手机上最后再试一次极小计算缓冲，
-        // 避免 CPU 后端因 batch/上下文缓冲直接 OOM。
+
         _LoadProfile(
           gpuLayers: 0,
           batchSize: 32,
@@ -376,8 +332,7 @@ class LocalInference {
           threads: threads < 2 ? threads : 2,
           timeout: 180,
         ),
-        // 最后兜底：极小上下文 + 单线程，把计算缓冲压到最低，
-        // 让尽可能大的权重也能在手机上真正加载并推理。
+
         _LoadProfile(
           gpuLayers: 0,
           batchSize: 8,
@@ -407,8 +362,7 @@ class LocalInference {
               cacheTypeK: cache,
               cacheTypeV: cache,
               useMmap: true,
-              // 第一档显式要 Vulkan；模块缺失时 llamadart 会回落 CPU，
-              // 后面的纯 CPU 档位继续兜底。
+
               preferredBackend: p.gpuLayers > 0
                   ? GpuBackend.vulkan
                   : GpuBackend.auto,
@@ -420,7 +374,7 @@ class LocalInference {
           }
           _engine = engine;
           _loadedPath = modelPath;
-          // 兜底 profile 可能降低 ctx/线程；生成预算必须以实际加载值为准。
+
           planner = DeepInferPlanner(contextSize: p.contextSize, threads: p.threads);
           _lastLoadMs = loadWatch.elapsedMilliseconds;
           _lastLoadProfile = <String, dynamic>{
@@ -446,14 +400,13 @@ class LocalInference {
             try {
               await engine.dispose();
             } on Object {
-              // 加载成功但投影器初始化失败时不能遗留引擎 isolate。
+
             }
           }
           if (identical(_engine, engine)) {
             _engine = null;
             _loadedPath = null;
-            // 本次加载在投影器挂载前已写入加载读数：失败时一并清零，
-            // 否则 metrics 会把一次失败加载当作最近一次加载指标上报。
+
             _lastLoadMs = null;
             _lastLoadProfile = null;
           }
@@ -466,8 +419,7 @@ class LocalInference {
         if (loadEpoch != _loadEpoch) return '模型加载已取消';
         if (await tryProfile(p, flash, kv)) return null;
       }
-      // 某些 CPU/旧驱动不支持 Flash Attention 或量化 KV；最后一轮退回
-      // F16 KV + 关闭 Flash Attention，避免参数组合把可加载的权重挡在门外。
+
       if (flash != FlashAttention.disabled || kv != KvCacheType.f16) {
         for (final _LoadProfile p in profiles.where(
           (_LoadProfile p) => p.gpuLayers == 0,
@@ -477,7 +429,7 @@ class LocalInference {
           }
         }
       }
-      // 3) 所有档位都失败：输出精简、可读、无重复的原因。
+
       _lastError = lastFailure?.toString() ?? '未知错误';
       return _friendlyLoadError(lastFailure, size);
     } on Object catch (e) {
@@ -490,7 +442,6 @@ class LocalInference {
     }
   }
 
-  /// 读取「运行」页写入的 run_config.json（缺失/损坏时返回空配置）。
   Future<_RunConfig> _readRunConfig() async {
     try {
       final HarnessStore store = await HarnessStore.instance();
@@ -520,8 +471,6 @@ class LocalInference {
     }
   }
 
-  /// 同一目录下的 mmproj*.gguf 自动挂载为多模态投影器。
-  /// 没有投影器时保持纯文本，不影响正常对话。
   Future<void> _attachProjector(LlamaEngine engine, String modelPath) async {
     _projectorPath = null;
     try {
@@ -538,12 +487,11 @@ class LocalInference {
           .timeout(const Duration(seconds: 180));
       _projectorPath = candidates.first.path;
     } on Object {
-      // 投影器不兼容时退回文本推理，由调用方按 hasProjector 判断能否收图。
+
       _projectorPath = null;
     }
   }
 
-  /// 分片模型的权重总量必须累加所有分片，不能只用第一片大小。
   Future<int> _totalWeightBytes(File file, int firstSize) async {
     final GgufPathInfo info = classifyGgufPath(file.path);
     if (!info.isSharded) return firstSize;
@@ -572,7 +520,6 @@ class LocalInference {
     return total > 0 ? total : firstSize;
   }
 
-  /// 设备/沙箱可见总内存；读取失败返回 null，不做猜测。
   Future<int?> _totalMemoryBytes() async {
     try {
       if (Platform.isLinux || Platform.isAndroid) {
@@ -584,21 +531,18 @@ class LocalInference {
         if (kib > 0) return kib * 1024;
       }
     } on Object {
-      // 未知内存时仍交给 mmap/引擎尝试，不伪造限制。
+
     }
     return null;
   }
 
-  /// 把 llamadart 的底层异常转成一句话可读原因：去掉 diagnostics 噪声、
-  /// 提取根因关键字，避免把整段 `{moduleDir=null,...}` 抛给用户。
   String _friendlyLoadError(Object? e, int size) {
     _engine = null;
     _loadedPath = null;
     final raw = e?.toString() ?? '未知错误';
     final mb = (size / (1024 * 1024)).toStringAsFixed(0);
     final lower = raw.toLowerCase();
-    // 从 diagnostics / 异常文本里提取真正的根因信号。不要只凭
-    // registeredBackends=[CPU,Vulkan] 或“模型名很大”猜测内存不足。
+
     String cause;
     String advice = '请核对主模型文件、完整分片和运行时版本后重试';
     if (lower.contains('unknown architecture') ||
@@ -631,7 +575,7 @@ class LocalInference {
     } else {
       cause = '底层加载失败';
     }
-    // 去掉 diagnostics 大括号内容，只留 llama.cpp 真正的一行错误，避免噪声。
+
     final diagStart = raw.indexOf('(diagnostics=');
     final brief = (diagStart > 0 ? raw.substring(0, diagStart) : raw).trim();
     final gb = (size / (1024 * 1024 * 1024)).toStringAsFixed(2);
@@ -640,7 +584,6 @@ class LocalInference {
         '也可在训练设置里配置 OpenAI 兼容 API';
   }
 
-  /// 真实推理：逐块发出引擎增量，同时返回完整回复与真实 usage/性能数据。
   Future<LocalInferenceResult> infer(
     String text, {
     String system = PromptKit.defaultSystem,
@@ -678,8 +621,7 @@ class LocalInference {
     LlamaGenerationUsage? usage;
     bool cancelRequested() => generationEpoch != _generationEpoch;
     try {
-      // 聊天模板、特殊 token 和多轮角色标记没有全部进入字符估算。预算结果
-      // 必须同时用于 plan 和实际 messages，不能只裁剪统计而仍发送原文。
+
       PreparedLocalPrompt? prepared;
       GenerationPlan? plan;
       if (!cancelRequested()) {
@@ -846,7 +788,6 @@ class LocalInference {
     }
   }
 
-  /// 加载并推理一步到位（供 _chat / IM 网桥直接调用）。
   Future<LocalInferenceResult> generate(
     String modelPath,
     String text, {
@@ -882,11 +823,9 @@ class LocalInference {
   }
 
   Future<void> _releaseEngine() async {
-    // 没有活动生成时不能推进 generationEpoch：load() 内部也会调用这里，
-    // 否则 generate() 在冷启动加载后会把自己误判为已取消。
+
     if (_generating) cancelGeneration();
-    // 不与尚未退出的 isolate 生成流并发 dispose；先等 infer 的 finally
-    // 完成。取消信号已发出，正常会在数百毫秒内返回。
+
     final Completer<void>? pending = _generationDone;
     if (pending != null && !pending.isCompleted) {
       await pending.future.timeout(
@@ -902,7 +841,7 @@ class LocalInference {
       try {
         await e.dispose();
       } on Object {
-        // 释放失败无需上报。
+
       }
     }
   }

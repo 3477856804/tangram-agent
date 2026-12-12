@@ -1,8 +1,4 @@
-/// 工作区来源选择（一套源码，多平台适配）。
-///
-/// 桌面端可在「内置 Linux 沙箱」与「本机电脑」之间选择；Android 固定使用
-/// 内置沙箱，并通过目录授权把用户选定目录真实映射进工作区。平台差异只
-/// 收敛在本文件与 [DesktopAccessibility] 适配层，UI 与 Agent 不写平台分支。
+
 library;
 
 import 'dart:io';
@@ -10,10 +6,9 @@ import 'dart:io';
 import 'store.dart';
 
 enum WorkspaceMode {
-  /// 内置沙箱：隔离的可写目录（Android 为 proot 用户态）。
+
   sandbox('sandbox', '内置 Linux 沙箱'),
 
-  /// 本机电脑：模型直接使用宿主 shell 与用户主目录。
   localComputer('local', '本机电脑');
 
   const WorkspaceMode(this.wire, this.label);
@@ -24,8 +19,7 @@ enum WorkspaceMode {
   static WorkspaceMode parse(String? raw) {
     if (raw == localComputer.wire) return localComputer;
     if (raw == sandbox.wire) return sandbox;
-    // 未知值必须报错而不是静默回落：调用方传错模式（如 'loca'）时
-    // 静默切到沙箱并持久化，会把配置错误藏起来（F-11）。
+
     throw FormatException('未知工作区模式：$raw，可选 sandbox / local');
   }
 }
@@ -49,8 +43,7 @@ class WorkspaceModeStore {
       try {
         return WorkspaceMode.parse(saved);
       } on FormatException {
-        // 已存值损坏/拼错时落到隔离沙箱，不按"无值"回落到本机电脑；
-        // 只捕 FormatException，读文件失败仍走外层兜底（平台默认）。
+
         return WorkspaceMode.sandbox;
       }
     } on Object {
@@ -68,7 +61,6 @@ class WorkspaceModeStore {
   }
 }
 
-/// 平台能力声明：只报告真实支持项；不支持时给出可操作的降级原因。
 class WorkspacePlatform {
   static bool get isDesktop =>
       Platform.isLinux || Platform.isMacOS || Platform.isWindows;
@@ -84,10 +76,8 @@ class WorkspacePlatform {
     return Platform.operatingSystem;
   }
 
-  /// 本机电脑模式只对桌面三端开放；移动端没有宿主 shell 权限模型。
   static bool get supportsLocalComputer => isDesktop;
 
-  /// Android 目录授权映射：依赖系统「所有文件访问」授权。
   static bool get supportsDirectoryMapping => isAndroid || isDesktop;
 
   static Map<String, dynamic> capabilities() => <String, dynamic>{

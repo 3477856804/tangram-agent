@@ -1,7 +1,3 @@
-/// Routine 控制域集成测试：能力声明、CRUD、到点查询与旧数据迁移。
-///
-/// 走真实 `EmbeddedBackend.dispatch` 与临时目录，不 mock 返回结构；
-/// 不触发 chat 推理（运行链路由 RoutineStore 的单元测试覆盖）。
 
 import 'dart:convert';
 import 'dart:io';
@@ -208,7 +204,6 @@ void main() {
     );
     expect(File('${tmp.path}/schedules.json.migrated').existsSync(), isTrue);
 
-    // 再次 list 不会重复导入。
     final Map<String, dynamic> second = await call('routine', <String, dynamic>{
       'action': 'list',
     });

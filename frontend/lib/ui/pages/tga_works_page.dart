@@ -9,13 +9,6 @@ import '../../design/tga_design.dart';
 import '../../services/persona_store.dart';
 import '../../services/works_registry.dart';
 
-/// 我的作品（#13 真实化）：WorksRegistry 扫描 Agent 真实写文件的
-/// 工作区目录（本地工作区 + 内置沙箱 sandbox/），把含产物的子目录识别为
-/// 网站 / App / 脚本。
-/// - 网站 → webview_flutter 加载真实 file:// HTML；平台不支持 WebView 时
-///   真实调用系统默认程序（xdg-open / open / start）打开该文件，
-///   不再只给「请在移动端预览」的死路提示，也绝不伪造渲染。
-/// - App / 脚本 → 目录内真实文件列表，可点开文本内容预览。
 class TgaWorksPage extends StatefulWidget {
   const TgaWorksPage({super.key});
 
@@ -191,13 +184,6 @@ class _WorkTile extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 网站作品：webview_flutter 加载真实 file:// HTML
-// ---------------------------------------------------------------------------
-
-/// 用 WebViewController（platform 接口，跨 Android/iOS）加载本地 HTML。
-/// 桌面等未注册 WebView 实现的平台创建控制器会抛异常，此时真实调用系统
-/// 默认程序打开本地 HTML（不是伪造渲染，也不是一句「请在移动端预览」）。
 class TgaWorkWebPage extends StatefulWidget {
   const TgaWorkWebPage({super.key, required this.work, required this.htmlPath});
   final TgaWork work;
@@ -240,8 +226,6 @@ class _TgaWorkWebPageState extends State<TgaWorkWebPage> {
     }
   }
 
-  /// 真实兜底：把本地 HTML 交给操作系统默认浏览器打开并回报真实结果。
-  /// 桌面端 WebView 插件缺失时，这比「请在移动端预览」是真正可用的动作。
   Future<void> _openWithSystem() async {
     if (!File(widget.htmlPath).existsSync()) {
       if (!mounted) return;
@@ -315,10 +299,6 @@ class _TgaWorkWebPageState extends State<TgaWorkWebPage> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// App / 脚本作品：真实文件列表 + 文本预览
-// ---------------------------------------------------------------------------
-
 class TgaWorkFilesPage extends StatefulWidget {
   const TgaWorkFilesPage({super.key, required this.work});
   final TgaWork work;
@@ -390,7 +370,7 @@ class _FileTile extends StatelessWidget {
       size = st.size;
       mtime = _fmtTime(st.modified);
     } on Object {
-      // 文件刚被删除：照常显示，点开时如实报错。
+
     }
     final String rel = file.path.startsWith('$baseDir/')
         ? file.path.substring(baseDir.length + 1)
@@ -405,7 +385,6 @@ class _FileTile extends StatelessWidget {
   }
 }
 
-/// 文本内容预览：真实读盘，超大 / 二进制如实提示。
 class TgaFilePreviewPage extends StatefulWidget {
   const TgaFilePreviewPage({super.key, required this.file});
   final File file;
@@ -490,10 +469,6 @@ class _TgaFilePreviewPageState extends State<TgaFilePreviewPage> {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// 小工具
-// ---------------------------------------------------------------------------
 
 String _fmtTime(DateTime t) {
   String two(int v) => v.toString().padLeft(2, '0');

@@ -1,5 +1,3 @@
-/// 生产环境的凭据仓库：只写 FlutterSecureStorage（Android Keystore /
-/// iOS Keychain / 桌面安全存储），绝不落明文文件，也不进入模型上下文。
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 

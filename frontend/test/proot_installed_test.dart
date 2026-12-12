@@ -5,8 +5,6 @@ import 'package:tangram/harness/downloader.dart';
 import 'package:tangram/harness/proot_sandbox.dart';
 import 'package:tangram/harness/store.dart';
 
-/// 回归：Alpine rootfs 的 /bin/sh 是绝对路径符号链接，宿主解析会指向
-/// 不存在的 /bin/busybox；安装完成判断不能因此永远返回「未安装」。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

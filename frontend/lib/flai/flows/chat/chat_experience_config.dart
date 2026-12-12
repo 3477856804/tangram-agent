@@ -81,7 +81,6 @@ class ModelOption {
 
   final IconData? icon;
 
-  /// 分组标题（如「云端模型」「本地模型」），选择器据此分节展示。
   final String? group;
 
   const ModelOption({

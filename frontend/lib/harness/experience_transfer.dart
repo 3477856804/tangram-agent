@@ -1,16 +1,3 @@
-/// 经验类比迁移：把真实成功过的工单 / 工作流运行沉淀为可复用经验，
-/// 再用本地 BM25 检索并在新任务上做迁移。
-///
-/// 红线：
-///  * 只从真实来源导入：手工录入、`super_tickets` 里 status=done 的工单、
-///    `workflow_runs` 里 status=done 的运行；失败记录一律不导入。
-///  * 检索是本地词项 BM25（中文单字 + 二元组 + 英文/数字词），返回真实命中
-///    与分数；没有命中就是空列表，绝不编造经验。
-///  * `adapt` 只有在注入的 chat 返回**真实模型**结果时才使用模型方案；
-///    缺模型 / 内置兜底 / 远端失败时返回基于 pattern 的确定性清单，并如实
-///    标注 `engine=heuristic`，绝不假装模型已经给出迁移方案。
-///  * 使用次数 / 成功率由 `recordOutcome` 真实累加，落盘
-///    `experience_library.json`。
 
 import 'store.dart';
 
@@ -65,7 +52,6 @@ class ExperienceLibrary {
 
   String _id() => 'exp-${DateTime.now().microsecondsSinceEpoch}';
 
-  /// 列表：真实落盘的全部经验模式。
   Future<List<Map<String, dynamic>>> list() async {
     await _load();
     return _patterns.map(_copyPattern).toList();
@@ -97,7 +83,6 @@ class ExperienceLibrary {
     return false;
   }
 
-  /// 手工录入一条经验 pattern。
   Future<Map<String, dynamic>> addManual({
     required String name,
     required String task,
@@ -151,7 +136,6 @@ class ExperienceLibrary {
     return <String, dynamic>{'ok': true, 'pattern': _copyPattern(pattern)};
   }
 
-  /// 手工录入的别名，便于控制域 / 页面按语义调用。
   Future<Map<String, dynamic>> addPattern({
     required String name,
     required String task,
@@ -161,7 +145,6 @@ class ExperienceLibrary {
   }) =>
       addManual(name: name, task: task, approach: approach, tags: tags, steps: steps);
 
-  /// 从成功工单（super_tickets status=done）导入经验。
   Future<Map<String, dynamic>> importFromTickets() async {
     await _load();
     final List<Map<String, dynamic>> tickets =
@@ -238,7 +221,6 @@ class ExperienceLibrary {
 
   Future<Map<String, dynamic>> importTickets() => importFromTickets();
 
-  /// 从成功工作流运行（workflow_runs status=done）导入经验。
   Future<Map<String, dynamic>> importFromRuns() async {
     await _load();
     final List<Map<String, dynamic>> runs =
@@ -321,7 +303,6 @@ class ExperienceLibrary {
 
   Future<Map<String, dynamic>> importWorkflowRuns() => importFromRuns();
 
-  /// 一次导入两类真实来源。
   Future<Map<String, dynamic>> importAll() async {
     final Map<String, dynamic> tickets = await importFromTickets();
     final Map<String, dynamic> runs = await importFromRuns();
@@ -338,7 +319,6 @@ class ExperienceLibrary {
     };
   }
 
-  /// 本地 BM25 检索，返回真实命中与分数；没有命中时返回空列表。
   Future<List<Map<String, dynamic>>> search(String query, [int topK = 5]) async {
     await _load();
     final String q = query.trim();
@@ -417,10 +397,6 @@ class ExperienceLibrary {
     return results;
   }
 
-  /// 把一条经验迁移到新任务。
-  ///
-  /// 注入了真实 chat 时用模型生成；否则（或模型不可用）返回确定性清单并
-  /// 标注 `engine=heuristic`。
   Future<Map<String, dynamic>> adapt(
     String patternId,
     String newTask, {
@@ -516,7 +492,6 @@ class ExperienceLibrary {
     };
   }
 
-  /// 真实累加使用次数与成功次数。
   Future<Map<String, dynamic>> recordOutcome(
     String patternId,
     bool success, [
@@ -557,7 +532,6 @@ class ExperienceLibrary {
     };
   }
 
-  /// 删除一条经验（仅本地记录，不影响来源工单/运行）。
   Future<Map<String, dynamic>> remove(String id) async {
     await _load();
     final int before = _patterns.length;
@@ -616,8 +590,6 @@ class ExperienceLibrary {
     }
   }
 
-  // ---- 本地检索工具 ----
-
   Map<String, int> _tokenize(String text) {
     final String lower = text.toLowerCase();
     final Map<String, int> tf = <String, int>{};
@@ -633,7 +605,7 @@ class ExperienceLibrary {
         .allMatches(lower)
         .map((RegExpMatch m) => m.group(0)!)
         .toList();
-    // 中文只用二元组参与打分：单字命中会把「剪辑」误配到「逻辑」这类无关经验。
+
     if (cjk.length == 1) add(cjk.first);
     for (int i = 0; i + 1 < cjk.length; i++) {
       add('${cjk[i]}${cjk[i + 1]}');
@@ -705,7 +677,6 @@ class ExperienceLibrary {
       ? raw.map((dynamic e) => e.toString()).toList()
       : <String>[];
 
-  /// 调试 / 自检：真实落盘文件的可读快照。
   Future<Map<String, dynamic>> describe() async {
     await _load();
     return <String, dynamic>{

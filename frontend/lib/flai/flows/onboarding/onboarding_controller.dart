@@ -16,7 +16,6 @@ class OnboardingController extends ChangeNotifier {
 
   bool _isComplete = false;
 
-
   OnboardingConfig get config => _config;
   int get currentIndex => _currentIndex;
   int get totalSteps => _config.steps.length;
@@ -30,7 +29,6 @@ class OnboardingController extends ChangeNotifier {
   bool get canGoBack => _currentIndex > 0;
 
   List<String> get selectedOptions => _selectedOptions;
-
 
   void next() {
     if (_currentIndex < _config.steps.length - 1) {
@@ -50,7 +48,6 @@ class OnboardingController extends ChangeNotifier {
 
   void skip() => next();
 
-
   void setAssistantName(String name) {
     _assistantName = name.trim();
     notifyListeners();
@@ -60,7 +57,6 @@ class OnboardingController extends ChangeNotifier {
     _selectedOptions = options;
     notifyListeners();
   }
-
 
   String get _defaultName {
     for (final step in _config.steps) {

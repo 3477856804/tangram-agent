@@ -1,9 +1,3 @@
-/// TGA 内置三语词典（简体中文 /繁體中文 / English）。
-///
-/// 轻量实现：key→三语 Map + [BuildContext] 扩展 `context.t(key)`，
-/// 不引 gen-l10n 重型工具链。语言真源是 PersonaStore.language，
-/// [TgaL10n.localeOf] 把它映射为 MaterialApp.locale，同时驱动
-/// 系统组件（时间/日期选择器等）经 flutter_localizations 本地化。
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -25,20 +19,15 @@ class TgaL10n {
     Locale('en'),
   ];
 
-  /// PersonaStore.language（简体中文/繁體中文/English）→ Locale。
   static Locale localeOf(String language) => switch (language) {
     '繁體中文' => const Locale('zh', 'TW'),
     'English' => const Locale('en'),
     _ => const Locale('zh', 'CN'),
   };
 
-  /// 当前激活语言（由 [_TgaLocalizations] 加载时同步，供 Tga 组件与
-  /// 非 Widget 代码读取）。
   static String activeLanguage = '简体中文';
 }
 
-/// 词典本地化实例：加载时把语言写入 [TgaL10n.activeLanguage]，
-/// 让不经过 context 的代码也能取到当前语言文案。
 class _TgaLocalizations {
   _TgaLocalizations(this.locale) {
     TgaL10n.activeLanguage = switch (locale.languageCode +
@@ -72,7 +61,6 @@ class _TgaDictDelegate extends LocalizationsDelegate<_TgaLocalizations> {
   bool shouldReload(_TgaDictDelegate old) => false;
 }
 
-/// 推荐用法：`context.t('settings.title')`。
 extension TgaT on BuildContext {
   String t(String key, {String? zh}) {
     final _TgaLocalizations? loc = Localizations.of<_TgaLocalizations>(
@@ -84,14 +72,12 @@ extension TgaT on BuildContext {
   }
 }
 
-/// key → {cn, tw, en}。覆盖高频界面：侧边栏/首页/设置/个人/
-/// 工作台页标题/通用按钮与状态词。
 class TgaStrings {
   TgaStrings._();
 
   static const Map<String, Map<String, String>>
   table = <String, Map<String, String>>{
-    // ---- 通用 ----
+
     'common.cancel': {'cn': '取消', 'tw': '取消', 'en': 'Cancel'},
     'common.ok': {'cn': '确定', 'tw': '確定', 'en': 'OK'},
     'common.save': {'cn': '保存', 'tw': '儲存', 'en': 'Save'},
@@ -108,8 +94,7 @@ class TgaStrings {
     'common.connected': {'cn': '已连接', 'tw': '已連線', 'en': 'Connected'},
     'common.disconnected': {'cn': '未连接', 'tw': '未連線', 'en': 'Disconnected'},
     'common.connecting': {'cn': '连接中', 'tw': '連線中', 'en': 'Connecting'},
-    // ---- 首页问候 ----
-    // Muse strings.xml 实测 0x7f1201cf How can I help? = 请问需要什么帮助？
+
     'muse.homeTitle': {
       'cn': '请问需要什么帮助？',
       'tw': '請問需要什麼幫助？',
@@ -145,12 +130,12 @@ class TgaStrings {
       'tw': '晚上好，我能幫你做什麼？',
       'en': 'Good evening. How can I help?',
     },
-    // Muse strings.xml: "Ask Muse"/"问问 Muse" 祈使句品牌占位（0x7f120006）。
+
     'home.inputHint': {'cn': '问问 TGA…', 'tw': '問問 TGA…', 'en': 'Ask TGA…'},
     'home.deepThink': {'cn': '深度思考', 'tw': '深度思考', 'en': 'Deep Think'},
     'home.smartSearch': {'cn': '智能搜索', 'tw': '智慧搜尋', 'en': 'Smart Search'},
     'home.engine': {'cn': 'TGA 引擎', 'tw': 'TGA 引擎', 'en': 'TGA Engine'},
-    // ---- 侧边栏 ----
+
     'sidebar.newChat': {'cn': '新对话', 'tw': '新對話', 'en': 'New Chat'},
     'sidebar.overview': {'cn': '概览', 'tw': '概覽', 'en': 'Overview'},
     'sidebar.run': {'cn': '运行', 'tw': '運行', 'en': 'Run'},
@@ -194,14 +179,14 @@ class TgaStrings {
       'en': 'Collaboration',
     },
     'sidebar.group.system': {'cn': '系统', 'tw': '系統', 'en': 'System'},
-    // Muse IA 折叠分组（strings.xml 实测中文文案，非英文直译）
+
     'sidebar.group.feed': {'cn': '动态', 'tw': '動態', 'en': 'Feed'},
     'sidebar.group.ideas': {'cn': '点子', 'tw': '點子', 'en': 'Ideas'},
     'sidebar.group.goals': {'cn': '目标', 'tw': '目標', 'en': 'Goals'},
     'sidebar.group.connections': {'cn': '网络', 'tw': '網絡', 'en': 'Network'},
     'sidebar.group.connectors': {'cn': '连接器', 'tw': '連接器', 'en': 'Connectors'},
     'sidebar.group.library': {'cn': '资源库', 'tw': '資源庫', 'en': 'Library'},
-    // Muse 侧栏真实分区（strings.xml 0x7f120996-0x7f1209b5）
+
     'muse.mainChat': {'cn': '主聊天', 'tw': '主聊天', 'en': 'Main chat'},
     'muse.sideChats': {'cn': '旁聊', 'tw': '旁聊', 'en': 'Side chats'},
     'muse.spaces': {'cn': '空间', 'tw': '空間', 'en': 'Spaces'},
@@ -216,7 +201,7 @@ class TgaStrings {
       'tw': '移至資源庫',
       'en': 'Move to library',
     },
-    // Muse 各内容页空态（strings.xml c0f/2de 等实测语义）
+
     'muse.empty.feed': {'cn': '暂无动态', 'tw': '暫無動態', 'en': 'No feed yet'},
     'muse.empty.ideas': {'cn': '暂无点子', 'tw': '暫無點子', 'en': 'No ideas yet'},
     'muse.empty.goals': {'cn': '暂无目标', 'tw': '暫無目標', 'en': 'No goals yet'},
@@ -241,7 +226,7 @@ class TgaStrings {
     'sidebar.superAgent': {'cn': '智能体', 'tw': '智能體', 'en': 'Super Agent'},
     'sidebar.settings': {'cn': '设置', 'tw': '設定', 'en': 'Settings'},
     'sidebar.profile': {'cn': '个人', 'tw': '個人', 'en': 'Profile'},
-    // ---- 页面标题 ----
+
     'settings.title': {'cn': '设置', 'tw': '設定', 'en': 'Settings'},
     'profile.title': {'cn': '个人', 'tw': '個人', 'en': 'Profile'},
     'channels.title': {'cn': '更多通信', 'tw': '更多通訊', 'en': 'Channels'},
@@ -255,7 +240,7 @@ class TgaStrings {
     'models.title': {'cn': '模型管理', 'tw': '模型管理', 'en': 'Model Manager'},
     'kernel.title': {'cn': '插件内核', 'tw': '外掛核心', 'en': 'Plugin Kernel'},
     'superAgent.title': {'cn': '超级智能体', 'tw': '超級智能體', 'en': 'Super Agent'},
-    // ---- 设置页 ----
+
     'settings.general': {'cn': '通用设置', 'tw': '通用設定', 'en': 'General'},
     'settings.notifications': {
       'cn': '消息通知',
@@ -316,13 +301,13 @@ class TgaStrings {
       'tw': 'Tangram Agent · 讓每個人擁有自己的模型',
       'en': 'Tangram Agent · Your own model for everyone',
     },
-    // ---- 个人页 ----
+
     'profile.diary': {'cn': '我的日记', 'tw': '我的日記', 'en': 'My Diary'},
     'profile.works': {'cn': '我的作品', 'tw': '我的作品', 'en': 'My Works'},
     'profile.agents': {'cn': '智能体中心', 'tw': '智慧體中心', 'en': 'Agents'},
     'profile.messages': {'cn': '消息中心', 'tw': '訊息中心', 'en': 'Messages'},
     'profile.tasks': {'cn': '定时任务', 'tw': '定時任務', 'en': 'Scheduled Tasks'},
-    // ---- 通信页 ----
+
     'channels.authorize': {'cn': '去授权', 'tw': '去授權', 'en': 'Authorize'},
     'channels.qrExpiry': {
       'cn': '二维码 5 分钟内有效',
@@ -330,7 +315,7 @@ class TgaStrings {
       'en': 'QR code valid for 5 minutes',
     },
     'channels.newCode': {'cn': '要新码', 'tw': '要新碼', 'en': 'New code'},
-    // ---- 侧边栏（问题#11 收尾：抽屉/会话行） ----
+
     'sidebar.collapse': {'cn': '收起', 'tw': '收起', 'en': 'Collapse'},
     'sidebar.more': {'cn': '更多…', 'tw': '更多…', 'en': 'More…'},
     'sidebar.conversations': {'cn': '会话', 'tw': '對話', 'en': 'Chats'},
@@ -351,7 +336,7 @@ class TgaStrings {
     'sidebar.unstar': {'cn': '取消收藏', 'tw': '取消收藏', 'en': 'Unstar'},
     'sidebar.rename': {'cn': '重命名', 'tw': '重命名', 'en': 'Rename'},
     'sidebar.share': {'cn': '分享', 'tw': '分享', 'en': 'Share'},
-    // ---- 首页输入区（composer） ----
+
     'home.listening': {'cn': '正在听…', 'tw': '正在聽…', 'en': 'Listening…'},
     'home.transcribing': {'cn': '识别中…', 'tw': '辨識中…', 'en': 'Transcribing…'},
     'home.stopRecording': {'cn': '停止录音', 'tw': '停止錄音', 'en': 'Stop recording'},

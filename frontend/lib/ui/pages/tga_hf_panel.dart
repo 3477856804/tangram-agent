@@ -10,11 +10,6 @@ import '../../harness/gguf_probe.dart';
 import '../../harness/store.dart';
 import '../../services/model_registry.dart';
 
-/// 抱脸（HuggingFace）模型面板：
-/// - 直接搜索模型名，或粘贴 huggingface.co / hf-mirror.com 链接；
-/// - 列出仓库里真实的 .gguf 文件与大小；
-/// - 真实 Range 分片下载，进度按落盘字节回写；
-/// - 下载完成后直接「运行」，把本地权重设为当前模型并回到对话页。
 class TgaHfPanel extends StatefulWidget {
   const TgaHfPanel({super.key, required this.onDownloaded});
 
@@ -64,7 +59,7 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
         });
       }
     } on Object {
-      // 本地记录读取失败不影响搜索。
+
     }
   }
 
@@ -80,7 +75,7 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
       final store = await HarnessStore.instance();
       await store.writeJson(_recentsFile, <String, dynamic>{'items': _recents});
     } on Object {
-      // 写失败只影响下次启动的记录，不阻断搜索。
+
     }
   }
 
@@ -118,7 +113,7 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
           _note = '结果来自 ${(p['source'] ?? 'huggingface.co')} · '
               '共 ${models.length} 个仓库';
         });
-        // 粘贴的链接只有一条结果，直接展开文件列表。
+
         if (models.length == 1) {
           await _openRepo(models.first);
         }
@@ -235,7 +230,7 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
             if (status == 'done') widget.onDownloaded();
           }
         } on Object {
-          // 单次轮询失败继续，不中断其它任务。
+
         }
       }
     });
@@ -415,7 +410,6 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
 
 }
 
-/// 真实模型文件的玻璃卡片。下载状态由面板轮询后传入，组件本身不伪造任务。
 class HfModelFileCard extends StatelessWidget {
   const HfModelFileCard({
     super.key,

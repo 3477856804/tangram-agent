@@ -97,7 +97,6 @@ GoRouter createAppRouter({required AppScaffoldConfig config}) {
   );
 }
 
-
 class _AuthFlowPage extends StatefulWidget {
   const _AuthFlowPage({required this.config});
 
@@ -157,7 +156,6 @@ class _AuthFlowPageState extends State<_AuthFlowPage> {
   }
 }
 
-
 class _OnboardingFlowPage extends StatefulWidget {
   const _OnboardingFlowPage({required this.config});
 
@@ -216,7 +214,6 @@ class _OnboardingFlowPageState extends State<_OnboardingFlowPage> {
     );
   }
 }
-
 
 class _WiredHomePage extends StatefulWidget {
   const _WiredHomePage({required this.config});
@@ -379,8 +376,7 @@ class _WiredHomePageState extends State<_WiredHomePage> {
     try {
       presence = context.watch<PresenceStore>();
     } on Object {
-      // 独立构建 FlaiHomeScreen 的测试/预览没有注入 PresenceStore：
-      // 此时不显示模式按钮，其余行为保持不变。
+
       presence = null;
     }
 
@@ -441,7 +437,6 @@ class _WiredHomePageState extends State<_WiredHomePage> {
     );
   }
 }
-
 
 class _AuthStateNotifier extends ChangeNotifier {
   late final StreamSubscription<AuthUser?> _subscription;

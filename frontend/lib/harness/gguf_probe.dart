@@ -1,15 +1,9 @@
-/// GGUF 权重预检（纯 Dart，不依赖 llamadart native）。
-///
-/// 除文件魔数外，还读取元数据与张量名，区分完整主模型、MTP/DFlash 草稿层、
-/// mmproj 投影器和分片权重。下载中断或选错文件时，尽量在启动 llama.cpp 前
-/// 给出可操作的原因，而不是把所有失败都笼统归因于“模型太大”。
 
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// 字节序列是否为合法 GGUF 文件头（'GGUF' = 47 47 55 46）。
 bool isGgufMagic(List<int> bytes) =>
     bytes.length >= 4 &&
     bytes[0] == 0x47 &&
@@ -17,7 +11,6 @@ bool isGgufMagic(List<int> bytes) =>
     bytes[2] == 0x55 &&
     bytes[3] == 0x46;
 
-/// 读取文件头 4 字节校验 GGUF 魔数；返回 null 表示合法，否则返回可读错误。
 Future<String?> checkGgufMagicFile(File f) async {
   try {
     final header = f.openSync(mode: FileMode.read);
@@ -67,7 +60,6 @@ class GgufPathInfo {
 
   final GgufFileRole role;
 
-  /// 非分片文件为 0；分片文件从 1 开始。
   final int shardIndex;
   final int shardCount;
 
@@ -99,8 +91,6 @@ final RegExp _shardPattern = RegExp(
   caseSensitive: false,
 );
 
-/// 仅根据仓库路径/文件名分类，供在线文件列表在下载前提示。
-/// 改名后的辅助权重仍需由 [inspectGgufFile] 做内容级识别。
 GgufPathInfo classifyGgufPath(String path) {
   final String normalized = path.replaceAll('\\', '/');
   final String lower = normalized.toLowerCase();
@@ -111,8 +101,7 @@ GgufPathInfo classifyGgufPath(String path) {
   final RegExpMatch? shard = _shardPattern.firstMatch(base);
   final int shardIndex = shard == null ? 0 : int.parse(shard.group(2)!);
   final int shardCount = shard == null ? 0 : int.parse(shard.group(3)!);
-  // mtp 目录段只对仓库相对路径生效；本地绝对路径中名为 mtp 的文件夹
-  // 是用户自己的目录组织，不能据此把主模型判成草稿。
+
   final bool isAbsolutePath =
       normalized.startsWith('/') ||
       RegExp(r'^[a-zA-Z]:/').hasMatch(normalized);
@@ -131,7 +120,7 @@ GgufPathInfo classifyGgufPath(String path) {
       shardCount: shardCount,
     );
   }
-  // 编号不合法（0 号、超总数、总数为 0）同样不可单独运行。
+
   if (shard != null && (shardIndex != 1 || shardCount < 1)) {
     return GgufPathInfo(
       role: GgufFileRole.continuation,
@@ -166,7 +155,6 @@ class GgufInspection {
   final int blockCount;
   final int nextnPredictLayers;
 
-  /// 仅当张量数不超过 128 时读取；大模型不需要枚举全部张量即可排除草稿。
   final List<String> tensorNames;
 
   bool get hasNextnTensor => tensorNames.any(
@@ -174,7 +162,6 @@ class GgufInspection {
   );
 }
 
-/// 读取 GGUF v2/v3 的元数据和少量张量名。大数组只跳过、不分配内存。
 Future<GgufInspection> inspectGgufFile(File file) async {
   final _GgufReader reader = await _GgufReader.open(file);
   try {
@@ -216,8 +203,8 @@ Future<GgufInspection> inspectGgufFile(File file) async {
         names.add(reader.string(maxLength: 1024));
         final int dimensions = reader.u32();
         reader.skip(dimensions * 8);
-        reader.u32(); // tensor type
-        reader.u64(); // data offset
+        reader.u32();
+        reader.u64();
       }
     }
     return GgufInspection(
@@ -235,8 +222,6 @@ Future<GgufInspection> inspectGgufFile(File file) async {
   }
 }
 
-/// 加载主模型前的完整预检。返回 null 表示可以交给 llama.cpp；
-/// 返回非空字符串时应直接展示给用户，不再进行无意义的 batch 降级。
 Future<String?> validateMainGguf(File file) async {
   final String? magicError = await checkGgufMagicFile(file);
   if (magicError != null) return magicError;
@@ -325,8 +310,6 @@ Future<String?> validateMainGguf(File file) async {
         '请下载同仓库的主 GGUF；需要看图时再把 mmproj 放在主模型同一目录。';
   }
 
-  // 路径已经明确是 MTP/DFlash 时直接拦截；改名文件则用张量结构复核。
-  // 完整主模型即使带 nextn 层，张量数通常远超 128，不会因此被误判。
   bool contentDraft = false;
   if (info.tensorCount > 0 && info.tensorCount <= 128) {
     final bool onlySingleBlock =
@@ -354,8 +337,6 @@ Future<String?> validateMainGguf(File file) async {
   return null;
 }
 
-/// 设备内存不足时提前给出的提示。只在权重文件本身超过可见总内存时阻止
-/// 长时间反复加载；不根据“可用内存较少”武断阻止 mmap 可尝试的模型。
 String? oversizedModelError({
   required int modelBytes,
   required int? totalMemoryBytes,
@@ -443,7 +424,7 @@ class _GgufReader {
         _bufferOffset += count;
         remaining -= count;
       } else if (remaining >= _bufferSize) {
-        // 大数组直接调整文件位置，不为 tokenizer 每个字符串分配/等待。
+
         file.setPositionSync(_filePosition + remaining);
         _filePosition += remaining;
         _buffer = Uint8List(0);
@@ -501,7 +482,7 @@ class _GgufReader {
       final int elementType = u32();
       final int count = u64();
       if (elementType == 8) {
-        // 字符串数组仍需逐项读取长度以跳过内容，但不再做异步文件 I/O。
+
         for (int i = 0; i < count; i++) {
           string(maxLength: 0);
         }

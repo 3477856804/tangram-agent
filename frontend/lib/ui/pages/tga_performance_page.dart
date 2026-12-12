@@ -5,10 +5,6 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// 性能诊断：真实读取后端启动阶段耗时、数据目录占用、知识库计数与审计文件。
-///
-/// 所有数字都来自 `rpc` 域 `perf` 动作的真实响应；
-/// 缺字段如实显示未知，不构造任何示例数据，也不做虚假进度动画。
 class TgaPerformancePage extends StatefulWidget {
   const TgaPerformancePage({super.key});
 
@@ -46,7 +42,7 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
       setState(() {
         _loading = false;
         if (r['ok'] != true) {
-          // 失败时清空旧数据，避免把上一次结果当成当前状态展示。
+
           _error = (r['error'] ?? '性能诊断失败').toString();
           _timeline = const <String, dynamic>{};
           _storage = const <String, dynamic>{};
@@ -81,7 +77,6 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
     _load();
   }
 
-  /// 复制脱敏诊断包：json 由后端真实生成，失败如实提示，不谎报成功。
   Future<void> _copyDiagnostics() async {
     if (_copying) return;
     setState(() => _copying = true);
@@ -138,14 +133,12 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
           .toList()
       : <Map<String, dynamic>>[];
 
-  /// 毫秒：整数按原样，小数保留 1 位；缺字段如实显示未知。
   String _ms(dynamic v) {
     if (v is int) return '$v ms';
     if (v is num) return '${v.toStringAsFixed(1)} ms';
     return '未知';
   }
 
-  /// 真实字节数按 B / KB / MB / GB 格式化，非数字如实显示未知。
   String _bytes(dynamic v) {
     if (v is! num) return '未知';
     final double b = v.toDouble();
@@ -155,8 +148,6 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
     return '${(b / 1073741824).toStringAsFixed(2)} GB';
   }
 
-  /// 知识库原始计数：兼容直接字段与嵌套在 stats 里的两种结构，
-  /// 只展示标量值，未知字段名原样保留，不做任何推算。
   List<MapEntry<String, String>> _knowledgeRows() {
     final Map<String, dynamic> merged = <String, dynamic>{};
     final dynamic nested = _knowledge['stats'];
@@ -329,8 +320,6 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
     );
   }
 
-  /// 阶段是否超标：优先用后端显式标记；后端只给耗时与预算时，
-  /// 按其后端同一规则（预算 > 0 且耗时超出）判定。
   bool _stageOver(Map<String, dynamic> s) {
     final dynamic flag = s['over_budget'];
     if (flag is bool) return flag;

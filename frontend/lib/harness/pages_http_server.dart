@@ -1,19 +1,3 @@
-/// Pages 本地分享服务：把已保存的页面版本通过本机回环 HTTP 服务出去，
-/// 让「链接可见」的页面得到一个真实能打开的地址。
-///
-/// 对照 Rakazo Pages「可分享链接」的产品语义，在端侧的真实落地：没有公网
-/// 服务，因此只绑定 127.0.0.1、端口由系统分配（port 0），返回的 URL 形如
-/// `http://127.0.0.1:<port>/pages/<id>`，在本机浏览器里真实可打开；
-/// 绝不伪造公网地址。服务只读页面文件，绝不接受写请求。
-///
-///  * 仅 GET；其它方法返回 405；
-///  * 路径只接受 `/pages/<id>`（当前版本）与 `/pages/<id>/v<n>`（指定版本），
-///    id 只允许字母数字与 `-` `_`，杜绝 `..` 穿越；
-///  * 页面不存在 / 版本不存在返回 404，绝不返回假内容；
-///  * 只有 visibility == link 的页面才能分享，private 页面返回 403 并
-///    如实说明原因（先在页面元数据里设为链接可见）。
-///
-/// 纯 Dart，不依赖 Flutter，便于独立回归测试。
 
 import 'dart:async';
 import 'dart:io';
@@ -35,7 +19,6 @@ class PagesHttpServer {
 
   static final RegExp _idPattern = RegExp(r'^[A-Za-z0-9\-_]+$');
 
-  /// 启动服务（幂等：已在运行则直接返回当前地址）。
   Future<Map<String, dynamic>> start() async {
     if (_server != null) {
       return <String, dynamic>{
@@ -59,14 +42,12 @@ class PagesHttpServer {
     };
   }
 
-  /// 停止服务（幂等）。
   Future<void> stop() async {
     final HttpServer? server = _server;
     _server = null;
     if (server != null) await server.close(force: true);
   }
 
-  /// 给一个链接可见页面生成真实可打开的本机地址。
   Future<Map<String, dynamic>> shareUrl(String id) async {
     if (_server == null) {
       return <String, dynamic>{'ok': false, 'error': '分享服务未启动'};
@@ -83,7 +64,7 @@ class PagesHttpServer {
     return <String, dynamic>{
       'ok': true,
       'url': '${baseUrl!}/pages/$id',
-      // 实际提供的版本：有钉选时为钉选版本，否则为最新版（与 get 的默认一致）。
+
       'version': detail['version'],
       'pinned_version': page['pinned_version'],
       'port': _server!.port,

@@ -1,6 +1,3 @@
-/// Routine 时间表纯逻辑测试：cron 解析、时区换算、预设双向转换与展示文案。
-///
-/// 全部使用 UTC / 固定偏移，不依赖运行机器的本地时区，结果可重复。
 
 import 'package:test/test.dart';
 import 'package:tangram/harness/routine_schedule.dart';
@@ -19,7 +16,7 @@ void main() {
       final DateTime friday = DateTime.utc(2026, 1, 2, 10, 0);
       final DateTime? next =
           nextCronDate('0 9 * * 1-5', friday, RoutineZone.utc);
-      // 2026-01-02 是周五；下一次工作日 09:00 为 01-05 周一。
+
       expect(next!.toUtc(), DateTime.utc(2026, 1, 5, 9, 0));
     });
 
@@ -45,15 +42,15 @@ void main() {
     });
 
     test('星期 7 等价于星期日', () {
-      final DateTime from = DateTime.utc(2026, 1, 1, 12); // 周四
+      final DateTime from = DateTime.utc(2026, 1, 1, 12);
       final DateTime? next =
           nextCronDate('0 9 * * 7', from, RoutineZone.utc);
       expect(next!.toUtc(), DateTime.utc(2026, 1, 4, 9));
     });
 
     test('日与周同时受限时取「或」语义', () {
-      final DateTime from = DateTime.utc(2026, 1, 2, 12); // 周五
-      // 每月 15 日或每周一；最近的是 01-05 周一。
+      final DateTime from = DateTime.utc(2026, 1, 2, 12);
+
       final DateTime? next =
           nextCronDate('0 9 15 * 1', from, RoutineZone.utc);
       expect(next!.toUtc(), DateTime.utc(2026, 1, 5, 9));

@@ -1,16 +1,3 @@
-/// AI 视频剪辑工作室：真实 ffmpeg / video_edit.py 命令生成与执行。
-///
-/// 设计红线：
-///  * `buildAutoEditCommand` 生成的是**可直接执行**的参数（`argv` 不做任何
-///    字符串拼接；`command` 对每个 argv 做 POSIX 单引号转义），素材名、输出
-///    路径、字幕、配乐都作为独立参数传入，杜绝 shell 注入。
-///  * 命令调用 `backend/app/runtime/video_edit.py` 的 `auto_edit`，因此
-///    stdout 是该项目真实输出的 JSON（{ok, output, steps, info}）。
-///  * `runJob` 通过注入的 shell 真实执行；退出码非 0、JSON 不可解析或
-///    ok=false 一律如实记 failed 与错误，绝不伪造成功。
-///  * 每次执行落盘 `video_jobs.json`，支持列表与删除。
-///
-/// 依赖：ffmpeg / ffprobe / python3（由页面展示 dependency_check 命令）。
 
 import 'dart:convert';
 
@@ -32,13 +19,6 @@ class VideoStudio {
       'command -v ffprobe >/dev/null 2>&1 && '
       'command -v python3 >/dev/null 2>&1';
 
-  /// 生成自动粗剪命令。
-  ///
-  /// 返回：
-  ///  * `argv`：可直接交给 Process.run 的参数列表（无 shell 拼接）；
-  ///  * `command`：安全单引号转义后的 shell 命令，供注入的 shell 回调使用；
-  ///  * `dependency_check`：真实的 ffmpeg/ffprobe/python3 检查命令；
-  ///  * `import_check`：确认 video_edit 模块可导入。
   Map<String, dynamic> buildAutoEditCommand(
     List<String> assets,
     String output, {
@@ -82,8 +62,7 @@ class VideoStudio {
       'subtitles': subs,
       'music': bgm,
     };
-    // jsonEncode(jsonEncode(...)) 得到可被 Python 直接解析的双引号字符串，
-    // 素材路径里的引号/反斜杠/换行都由 JSON 规则转义，不会成为代码。
+
     final String dataLiteral = jsonEncode(jsonEncode(data));
     final String code = <String>[
       'import json',
@@ -124,7 +103,6 @@ class VideoStudio {
     };
   }
 
-  /// 真实执行一次自动剪辑并落盘任务记录。
   Future<Map<String, dynamic>> runJob({
     required List<String> assets,
     required String output,
@@ -244,7 +222,6 @@ class VideoStudio {
     return job;
   }
 
-  /// 任务历史（最新在前）。
   Future<List<Map<String, dynamic>>> listJobs() async {
     final List<Map<String, dynamic>> jobs =
         await store.readRecords(_jobsKey);
@@ -340,7 +317,7 @@ class VideoStudio {
               (dynamic k, dynamic v) => MapEntry(k.toString(), v));
         }
       } on Object {
-        // 继续尝试截取最后一段 JSON。
+
       }
       return null;
     }

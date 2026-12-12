@@ -11,14 +11,6 @@ import 'tga_run_page.dart';
 import 'tga_settings_page.dart';
 import 'tga_store_page.dart';
 
-/// 概览页（LocModel 风格）：一屏汇总本机真实运行态势、模型、下载与轨迹。
-///
-/// 所有数字都来自真实来源，读取失败如实标注，绝不写死假数据：
-///   * 物理内存 = `model_store hardware` 的 memory_gb（读不到显示「未知」）；
-///   * 已装本地模型 = [ModelRegistry.localEntries]（真实磁盘扫描）；
-///   * 模型文件数量 / 总字节 = `model_store list` 的 local_files；
-///   * 下载任务 = 内嵌后端 [DownloadManager] 的真实 job 状态与落盘字节；
-///   * 最近轨迹 = `distill traces`（harness work_traces）真实分页返回。
 class TgaOverviewPage extends StatefulWidget {
   const TgaOverviewPage({super.key});
 
@@ -29,27 +21,22 @@ class TgaOverviewPage extends StatefulWidget {
 class _TgaOverviewPageState extends State<TgaOverviewPage> {
   bool _loading = true;
 
-  /// 真实物理内存（GB）；null = 未读到，显示「未知」而非猜测。
   double? _memoryGb;
 
-  /// `model_store list` 的 local_files 真实统计。
   int? _localCount;
   int? _localBytes;
   List<_LocalFile> _localFiles = <_LocalFile>[];
   String _listError = '';
 
-  /// `distill traces` 真实返回：最近一页记录 + 总条数。
   int _traceTotal = 0;
   List<_TraceRow> _traces = <_TraceRow>[];
   String _traceError = '';
   String _traceFilter = '全部';
 
-  /// 真实下载任务（仅 running 状态）。
   List<_DownloadRow> _downloads = <_DownloadRow>[];
   bool _downloadsKnown = false;
   Timer? _poll;
 
-  /// 请求代际号：刷新时旧请求的结果直接作废，避免乱序覆盖。
   int _loadGen = 0;
 
   @override
@@ -71,7 +58,6 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
     final int gen = ++_loadGen;
     if (mounted) setState(() => _loading = true);
 
-    // ---- 1. 真实物理内存 ----
     double? memory;
     try {
       final envelope = await backend.sendControl(
@@ -80,10 +66,9 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
       final dynamic raw = payload is Map ? payload['memory_gb'] : null;
       memory = raw is num ? raw.toDouble() : null;
     } on Object {
-      memory = null; // 后端未就绪：保持「未知」，不猜硬件
+      memory = null;
     }
 
-    // ---- 2. 本地模型文件真实扫描 ----
     int? count;
     int? bytes;
     final List<_LocalFile> files = <_LocalFile>[];
@@ -111,7 +96,6 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
       listError = '本地文件读取失败：$e';
     }
 
-    // ---- 3. 最近真实轨迹 ----
     int total = 0;
     final List<_TraceRow> traces = <_TraceRow>[];
     String traceError = '';
@@ -160,9 +144,6 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
     _loadDownloads();
   }
 
-  /// 从内嵌后端的 DownloadManager 读真实任务：`all` 拿全部 job，
-  /// `job(id)` + `progress(job)` 拿真实落盘字节百分比。
-  /// 仅 inProcess 模式能拿到实例，拿不到时如实标注、不编造任务。
   void _loadDownloads() {
     if (!mounted) return;
     final BackendClient backend = context.read<BackendClient>();
@@ -201,7 +182,6 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
     _syncPolling();
   }
 
-  /// 有运行中的下载才轮询真实进度；没有则停掉定时器省电。
   void _syncPolling() {
     if (_downloads.isEmpty) {
       _poll?.cancel();
@@ -217,7 +197,6 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
         .push(MaterialPageRoute<void>(builder: (BuildContext _) => page));
   }
 
-  /// 对话入口：概览页是从首页推进来的，回退到首个路由即回到对话首页。
   void _backHome() {
     Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
   }
@@ -677,7 +656,6 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
   }
 }
 
-/// 快捷入口卡：圆形图标底 + 2–3 字功能名。
 class _QuickCard extends StatelessWidget {
   const _QuickCard({
     required this.icon,
@@ -787,7 +765,6 @@ class _TraceRow {
   }
 }
 
-/// 轨迹时间戳（秒，double），缺失记 0。
 double _tsOf(Map<dynamic, dynamic> record) {
   final dynamic v = record['ts'];
   if (v is num) return v.toDouble();
@@ -795,7 +772,6 @@ double _tsOf(Map<dynamic, dynamic> record) {
   return 0;
 }
 
-/// 秒级时间戳 → 「MM-dd HH:mm」本地时间；0 显示「时间未知」。
 String _fmtTime(double tsSeconds) {
   if (tsSeconds <= 0) return '时间未知';
   final DateTime t =
@@ -804,7 +780,6 @@ String _fmtTime(double tsSeconds) {
   return '${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
 }
 
-/// 人类可读字节大小（真实数值，不缩写不编造）。
 String _fmtBytes(int bytes) {
   if (bytes >= 1024 * 1024 * 1024) {
     return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';

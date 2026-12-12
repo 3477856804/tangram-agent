@@ -37,7 +37,6 @@ class _AttachmentMenuSheet extends StatefulWidget {
   final ValueChanged<PickedAttachment>? onAttachmentPicked;
   final ValueChanged<PickedAttachment>? onAudioPicked;
 
-  /// 真实语音通话入口（设备识别 + TTS）；为空时不显示该行。
   final VoidCallback? onCall;
 
   const _AttachmentMenuSheet({
@@ -76,8 +75,6 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
       return;
     }
 
-    // 录音文件走独立回调：选择后由 composer 触发真实 ASR 转写，
-    // 而不是当作普通二进制附件登记元信息。
     if (item.label == FlaiAttachmentPicker.audioLabel) {
       final PickedAttachment? audio = await FlaiAttachmentPicker.openAudio();
       if (audio != null) {

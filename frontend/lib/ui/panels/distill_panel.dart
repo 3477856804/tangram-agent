@@ -1,5 +1,3 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
-
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -126,7 +124,7 @@ class _DistillPanelState extends State<DistillPanel> with AsyncPanelMixin {
         _ownModels = _listOfMaps(d['own_models']);
       }
     } on Object {
-      // 离线时保持当前列表，不编造数据。
+
     }
     if (mounted) setState(() {});
   }
@@ -191,8 +189,6 @@ class _DistillPanelState extends State<DistillPanel> with AsyncPanelMixin {
     setState(() {});
   }
 
-  /// 把当前填好的 API 配置真实保存为可选云端模型。
-  /// 保存后立刻出现在右下角模型选择器里，并带「（云端）」标记。
   Future<void> _saveCloudModel() async {
     final ModelRegistry registry = context.read<ModelRegistry>();
     final String? err = await registry.addCloud(
@@ -215,8 +211,6 @@ class _DistillPanelState extends State<DistillPanel> with AsyncPanelMixin {
     setState(() {});
   }
 
-  /// 真实发起一次 OpenAI 兼容 API 调用，验证凭据/地址/模型是否可用。
-  /// 不编造结果：成功展示真实回复，失败如实展示错误。
   Future<void> _testApi() => runGuarded(() async {
         final BackendClient backend = context.read<BackendClient>();
         final env = await backend.sendControl(
@@ -606,7 +600,6 @@ class _DistillPanelState extends State<DistillPanel> with AsyncPanelMixin {
         ),
       ];
 
-  /// 已添加的云端模型（真实落盘，可删除）。监听注册表即时刷新。
   Widget _buildCloudModels() {
     final ModelRegistry registry = context.watch<ModelRegistry>();
     final List<ModelEntry> clouds = registry.cloudEntries;

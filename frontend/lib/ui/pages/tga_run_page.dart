@@ -11,14 +11,6 @@ import '../../harness/store.dart';
 import '../../services/model_registry.dart';
 import 'tga_store_page.dart';
 
-/// 端侧「运行」页：选本地权重、看真实分层规划、调推理参数并启动。
-///
-/// 数据全部来自真实来源：
-///   * 模型列表 = [ModelRegistry.localEntries]（磁盘扫描的已完成权重）；
-///   * 文件大小 = [File.length] 实际字节；
-///   * 本机内存 = 后端 `model_store hardware` 的 memory_gb；
-///   * 参数落盘 = [HarnessStore] 的 run_config.json，由
-///     [LocalInference] 加载模型时读取。
 class TgaRunPage extends StatefulWidget {
   const TgaRunPage({super.key});
 
@@ -27,16 +19,14 @@ class TgaRunPage extends StatefulWidget {
 }
 
 class _TgaRunPageState extends State<TgaRunPage> {
-  /// 驻留判断留 20% 给系统与运行时缓冲。
+
   static const double _kUsableRatio = 0.8;
 
-  /// 加载耗时估算吞吐：GPU 走显存映射、CPU 走主机内存拷贝。
   static const double _kGpuBytesPerSec = 1.0e9;
   static const double _kCpuBytesPerSec = 3.5e8;
 
   static const List<int> _ctxOptions = <int>[8192, 16384, 32768, 65536];
 
-  /// 文件大小按路径缓存，避免滑杆每次重建都重新 stat。
   final Map<String, Future<int>> _sizeFutures = <String, Future<int>>{};
 
   String? _selectedId;
@@ -74,7 +64,7 @@ class _TgaRunPageState extends State<TgaRunPage> {
       });
     } on Object {
       if (!mounted) return;
-      // 探测失败如实显示未知，不猜硬件。
+
       setState(() => _hardwareLoading = false);
     }
   }
@@ -104,7 +94,7 @@ class _TgaRunPageState extends State<TgaRunPage> {
         if (_kv != 'f16') _flash = true;
       });
     } on Object {
-      // 没有配置就用默认值，不阻塞页面。
+
     }
   }
 
@@ -130,7 +120,7 @@ class _TgaRunPageState extends State<TgaRunPage> {
   void _setKV(String kv) {
     setState(() {
       _kv = kv;
-      // llama.cpp 拒绝非 F16 KV 搭配关闭的 Flash Attention。
+
       if (kv != 'f16') _flash = true;
     });
     unawaited(_saveConfig());

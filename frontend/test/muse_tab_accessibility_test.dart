@@ -31,7 +31,7 @@ Widget _app({
 }
 
 void main() {
-  // 内容页要呈现分组内的全部真实入口，而不只是侧栏的高频子集。
+
   final List<NavItem> items = buildCommandNavItems();
 
   testWidgets('六个功能 Tab 的页头菜单与真实功能回调可用', (tester) async {

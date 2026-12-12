@@ -1,5 +1,3 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
-
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -18,10 +16,6 @@ class CodeColumn {
   final List<String> lines;
 }
 
-/// 内置沙箱共用控件：环境切换 + 后端策略摘要 + Python 运行时状态。
-///
-/// 路线 B：内置沙箱面板与训练蒸馏页共用同一套控件和离线诚实组件，
-/// 不再各自硬写「未连接后端」静态文本。
 class SandboxControls extends StatelessWidget {
   const SandboxControls({super.key});
 
@@ -30,8 +24,7 @@ class SandboxControls extends StatelessWidget {
     final SandboxRuntime runtime = context.watch<SandboxRuntime>();
     final SandboxView sandboxView = context.watch<SandboxView>();
     final SandboxStatus policy = sandboxView.status;
-    // 仅外部桥模式且确实缺 python3 时才提示；纯 Dart 内嵌后端不需要 Python，
-    // 「Python 不可用」是设计使然，不是错误。
+
     final bool needsPythonHint = runtime.needsPythonHint;
 
     return Column(
@@ -200,7 +193,6 @@ class _CodeWorkspacePanelState extends State<CodeWorkspacePanel>
     return const <String>[];
   }
 
-  /// 从内置 Dart 沙箱的能力契约加载真实可执行的 cube 清单。
   Future<void> _load() => runGuarded(() async {
         await SandboxedShell.instance.ensureLoaded();
         final contract = SandboxedShell.instance.contract;
@@ -278,7 +270,7 @@ class _CodeWorkspacePanelState extends State<CodeWorkspacePanel>
           accent: TangramColors.gold,
         ),
         const SandboxControls(),
-        // 离线/错误/加载统一交给 BackendStatusBanner（含「启动内置沙箱」按钮）。
+
         buildStatusBlock(),
         const SizedBox(height: TangramSpacing.md),
         TextField(

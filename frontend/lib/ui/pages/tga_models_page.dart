@@ -13,21 +13,6 @@ import '../../bridge/bridge_protocol.dart';
 import '../../design/tga_design.dart';
 import 'tga_training_page.dart';
 
-/// 蒸馏模型管理（真实化改造）：
-/// - 列表数据源为 distill {action:'models'} 的 own_models，含两类真实产物：
-///   * kind='gguf'：本地 GGUF 权重；
-///   * kind='knowledge'：训练设置页「开始蒸馏」(distill run) 产出的
-///     知识蒸馏包 JSON（统计抽取，非神经网络权重，卡片如实标注）。
-///   均含 name/path/size，空态引导去训练设置开始蒸馏。
-/// - 每张卡：名称/大小/路径；操作：
-///   * 详情：知识包读自身 JSON 展示真实统计（话题簇/问答对/语料/token）；
-///     GGUF 走 distill describe 的 harness 统计 + 文件大小/修改时间（真实 stat）
-///   * 重命名：distill rename_model 真实改文件名（知识包补 .json）
-///   * 删除：distill delete_model 真实删文件
-///   * 切割：compute isolate 里按字节把权重切成 N 卷（默认 4），
-///     产出 xxx.gguf.part1..N；原文件保留，可另行删除（仅权重）
-///   * 跑分：内置 5 道中文评测题经 chat RPC 对该权重真实推理，
-///     按关键词命中率计分；推理失败如实显示失败，不编造分数（仅权重）。
 class TgaModelsPage extends StatefulWidget {
   const TgaModelsPage({super.key});
 
@@ -35,7 +20,6 @@ class TgaModelsPage extends StatefulWidget {
   State<TgaModelsPage> createState() => _TgaModelsPageState();
 }
 
-/// 一道评测题：问题 + 判分关键词（回复命中任意一个即算该题得分）。
 class _BenchQuestion {
   const _BenchQuestion(this.question, this.keywords);
   final String question;
@@ -55,7 +39,6 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
   bool _loading = true;
   String? _error;
 
-  /// 正在跑分的模型名（跑分期间禁用其按钮并显示进度）。
   String? _benchRunning;
 
   @override
@@ -73,7 +56,6 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     ));
   }
 
-  /// 拉真实蒸馏/本地 GGUF 列表（distill models → own_models）。
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -124,10 +106,6 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     return '${(bytes / 1048576).toStringAsFixed(1)} MB';
   }
 
-  // ------------------------------------------------------------------
-  // 详情：知识包读自身 JSON 真实统计；GGUF 走 distill describe + 磁盘 stat
-  // ------------------------------------------------------------------
-
   static String _sizeTextAuto(int bytes) {
     if (bytes <= 0) return '大小未知';
     if (bytes >= 1073741824) {
@@ -139,7 +117,6 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     return '${(bytes / 1024).toStringAsFixed(1)} KB';
   }
 
-  /// 知识蒸馏包详情：解析包内真实统计（话题数/问答对数/语料统计/偏好摘要）。
   Future<void> _showKnowledgeDetail(Map<String, dynamic> m) async {
     final String path = _pathOf(m);
     String packText = '知识包文件不存在或不可解析：$path';
@@ -258,9 +235,9 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
         harnessText = lines.join('\n');
       }
     } on Object {
-      // 保持失败文案，不编造统计。
+
     }
-    // 文件大小/修改时间：对真实权重文件做磁盘 stat。
+
     final File f = File(path);
     String fileText = '权重文件不存在或不可读：$path';
     if (f.existsSync()) {
@@ -297,10 +274,6 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
       ),
     );
   }
-
-  // ------------------------------------------------------------------
-  // 重命名：distill rename_model 真实改文件名
-  // ------------------------------------------------------------------
 
   Future<void> _renameModel(Map<String, dynamic> m) async {
     final String oldName = _nameOf(m);
@@ -358,10 +331,6 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     }
   }
 
-  // ------------------------------------------------------------------
-  // 删除：distill delete_model 真实删除权重
-  // ------------------------------------------------------------------
-
   Future<void> _deleteModel(Map<String, dynamic> m) async {
     final String name = _nameOf(m);
     final bool isKnowledge = (m['kind'] ?? '').toString() == 'knowledge';
@@ -401,10 +370,6 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
       _toast('删除失败：$e', error: true);
     }
   }
-
-  // ------------------------------------------------------------------
-  // 切割：把权重文件按字节切成 N 卷（compute isolate 真实读写字节）
-  // ------------------------------------------------------------------
 
   Future<void> _splitModel(Map<String, dynamic> m) async {
     final TextEditingController partsCtrl = TextEditingController(text: '4');
@@ -450,7 +415,7 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     }
     _toast('开始切割为 $n 卷…');
     try {
-      // compute：在后台 isolate 用 dart:io 真实读写字节，不阻塞 UI。
+
       final List<String> outPaths = await compute(
         _splitFileIsolate,
         <String, dynamic>{'path': path, 'parts': n},
@@ -480,10 +445,6 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     }
   }
 
-  // ------------------------------------------------------------------
-  // 跑分：5 道中文评测题经 chat RPC 对该权重真实推理
-  // ------------------------------------------------------------------
-
   Future<void> _benchModel(Map<String, dynamic> m) async {
     final String name = _nameOf(m);
     final String path = _pathOf(m);
@@ -509,8 +470,7 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
         final String reply = payload is Map
             ? (payload['reply'] ?? payload['text'] ?? '').toString()
             : '';
-        // 只有真实走通端侧 llama.cpp 推理才算成功；
-        // 失败回复（local-inference-failed 等）如实记录，不参与命中计分。
+
         ok = engine.startsWith('llama.cpp');
         answer = ok
             ? reply
@@ -580,10 +540,6 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
       ),
     );
   }
-
-  // ------------------------------------------------------------------
-  // UI
-  // ------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -695,8 +651,6 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
   }
 }
 
-/// 在后台 isolate 里按字节切分权重文件，产出 path.part1..N，返回分卷路径。
-/// 原文件保留不删。RandomAccessFile 分块读写，不把整文件读进内存。
 List<String> _splitFileIsolate(Map<String, dynamic> args) {
   final String path = args['path'] as String;
   final int parts = (args['parts'] as int).clamp(2, 10);
@@ -726,7 +680,6 @@ List<String> _splitFileIsolate(Map<String, dynamic> args) {
   return out;
 }
 
-/// 蒸馏模型卡片：名称/大小/路径 + 详情/重命名/删除/切割/跑分。
 class _DistillModelCard extends StatelessWidget {
   const _DistillModelCard({
     required this.model,
@@ -813,7 +766,7 @@ class _DistillModelCard extends StatelessWidget {
                   icon: Icons.info_outline_rounded),
               TgaButton(label: '重命名', filled: false, onTap: onRename,
                   icon: Icons.drive_file_rename_outline_rounded),
-              // 知识蒸馏包是 JSON 知识条目，不是权重：切割/跑分不适用。
+
               if (!isKnowledge) ...<Widget>[
                 TgaButton(label: '切割', filled: false, onTap: onSplit,
                     icon: Icons.content_cut_rounded),

@@ -7,11 +7,6 @@ import 'package:tangram/harness/local_trainer.dart';
 import 'package:tangram/harness/proot_sandbox.dart';
 import 'package:tangram/harness/store.dart';
 
-/// 真实 proot 沙箱训练 opt-in：
-/// TGA_LIVE=1 TGA_LIVE_STORE=/path/to/harness \
-/// TGA_LIVE_TRAIN_MODEL=/path/in/store/models/base.gguf \
-/// TGA_LIVE_TRAIN_CORPUS=/path/in/store/training/corpus.txt \
-/// flutter test test/sandbox_training_live_test.dart
 void main() {
   test('项目训练器在真实沙箱完成 token 校验、SFT 和 GGUF 落盘', () async {
     if (Platform.environment['TGA_LIVE'] != '1') {

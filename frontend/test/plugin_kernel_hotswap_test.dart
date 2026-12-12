@@ -1,6 +1,3 @@
-/// 万物皆插件内核深化能力测试：原子热替换 + 依赖健康检查。
-/// 与 plugin_kernel_test.dart 同规范：真实落盘语义（内存持久化真实实现），
-/// 逐项断言，绝不使用 mock 冒充结果。
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangram/harness/plugin_kernel.dart';
@@ -30,8 +27,7 @@ class _BaseProvider extends Plugin {
         (String method, Map<String, dynamic> args) async {
       return <String, dynamic>{'ok': true, 'value': marker};
     });
-    // round13 起 ctx.seam() 返回只读 SeamView，消费者须走内核正规入口注册，
-    // 不再直接改 view.consumers（那只是副本，无副作用且类型不匹配）。
+
     ctx.consumeSeam('hot/swap', 'hot-consumer');
   }
 }
@@ -61,7 +57,7 @@ void main() {
       );
 
   Future<void> boot(PluginKernel k) async {
-    // 注册初始 provider（v1）到目录，再启动内核。
+
     k.registerPlugin(_BaseProvider('v1', '1.0.0'));
     await k.boot(
       builtinPlugins: <Plugin>[],
@@ -104,7 +100,7 @@ void main() {
       );
       expect(r['ok'], false);
       expect(r['rollback_ok'], true);
-      // 旧插件已挂回：仍能返回 v1，且槽位存在。
+
       final Map<String, dynamic> inv =
           await k.invoke('hot/swap', 'x', <String, dynamic>{}, trustedRoot: true);
       expect((inv['result'] as Map)['value'], 'v1');
@@ -132,7 +128,6 @@ void main() {
       expect(ok['ok'], true);
       expect((ok['broken'] as List).isEmpty, true);
 
-      // 卸载依赖提供者后，依赖方的服务消失 → 如实报告不一致。
       await k.unmount('hot.swap');
       Map<String, dynamic> bad = k.verifyDependencies();
       expect(bad['ok'], false);

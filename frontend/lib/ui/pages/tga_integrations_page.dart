@@ -4,10 +4,6 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// Integrations：真实接入 MCP / OpenAPI / GraphQL。
-///
-/// 页面只展示后端返回的真实状态：连接测试结果、工具列表、调用输出与追加日志。
-/// 凭据输入后进入系统安全存储，列表与工具结果都不会回显凭据。
 class TgaIntegrationsPage extends StatefulWidget {
   const TgaIntegrationsPage({super.key});
 

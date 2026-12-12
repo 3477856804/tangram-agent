@@ -1,18 +1,6 @@
-/// 轻量 HTML 快照解析（纯 Dart，无第三方依赖）。
-///
-/// Team Computer 的浏览器走真实 HTTP 请求，本文件负责把返回的 HTML 解析成
-/// 「可被模型/用户操作」的结构：
-///   * 页面标题与可见正文；
-///   * 链接（L1、L2…）及解析后的绝对地址；
-///   * 表单（F1…）与字段（I1…），含默认值 / hidden / 密码类型；
-///   * `render()` 生成稳定的文字快照，供 Agent 工具与页面直接展示。
-///
-/// 真实性边界：解析器只处理服务端返回的 HTML，不执行 JavaScript，
-/// 因此脚本渲染出来的内容不会被伪造出来；调用方必须如实告知这一限制。
 
 library;
 
-/// 页面上的一个链接。
 class HtmlLink {
   const HtmlLink({required this.ref, required this.text, required this.href});
 
@@ -27,7 +15,6 @@ class HtmlLink {
   };
 }
 
-/// 表单里的一个字段。
 class HtmlField {
   const HtmlField({
     required this.ref,
@@ -62,7 +49,6 @@ class HtmlField {
   };
 }
 
-/// 一个表单。
 class HtmlForm {
   const HtmlForm({
     required this.ref,
@@ -87,7 +73,6 @@ class HtmlForm {
   };
 }
 
-/// 一次页面快照。
 class HtmlSnapshot {
   const HtmlSnapshot({
     required this.url,
@@ -134,7 +119,6 @@ class HtmlSnapshot {
     'forms': forms.map((HtmlForm f) => f.toJson()).toList(),
   };
 
-  /// 稳定的文字快照：模型可读，页面也可直接渲染。
   String render({Map<String, String> filled = const <String, String>{}}) {
     final StringBuffer buf = StringBuffer();
     buf.writeln('URL: $url');
@@ -174,9 +158,6 @@ class HtmlSnapshot {
   }
 }
 
-/// 解析 HTML，生成 [HtmlSnapshot]。
-///
-/// [maxText] / [maxLinks] / [maxFields] 为上限，避免恶意大页面撑爆上下文。
 HtmlSnapshot parseHtmlSnapshot({
   required String url,
   required String html,

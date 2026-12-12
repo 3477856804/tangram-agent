@@ -1,17 +1,8 @@
-/// 拟人化交互 / 情绪感知与连贯 —— 纯 Dart 词库 + EMA 平滑的真实底座。
-///
-/// 参考 mem0 / LangMem 把「情绪」当作记忆元数据的思路：一条消息只提供一次
-/// 弱证据，真实情绪由词库打分（valence / arousal / confidence）与 EMA
-/// 连续状态共同决定，不因一句话突然反转。全部本地、零依赖，状态真实落盘
-/// 到 `presence/emotion_state.json`，重启后可恢复。
-///
-/// 这里输出的是交互风格提示，不是心理诊断，也不推测病因。
 
 import 'dart:async';
 
 import 'store.dart';
 
-/// 情绪标签：只用于调整交互风格，不构成心理诊断。
 enum EmotionLabel {
   joy('愉快'),
   calm('平静'),
@@ -33,11 +24,6 @@ enum EmotionLabel {
   }
 }
 
-/// 一次词库分析的结果。
-///
-/// - [valence] 效价：-1（负面）..1（正面）。
-/// - [arousal] 唤醒 / 能量：0..1。
-/// - [confidence] 置信度：无任何命中时为 0，绝不编造。
 class EmotionReading {
   const EmotionReading({
     required this.label,
@@ -52,10 +38,8 @@ class EmotionReading {
   final double arousal;
   final double confidence;
 
-  /// 命中的词条（被否定的词条以 `不·xxx` 标记），便于如实解释来源。
   final List<String> hits;
 
-  /// 空文本 / 无命中的基线：不猜测用户情绪。
   static const EmotionReading neutral = EmotionReading(
     label: EmotionLabel.neutral,
     valence: 0,
@@ -71,7 +55,6 @@ class EmotionReading {
         'hits': List<String>.of(hits),
       };
 
-  /// 解析失败或字段缺失时返回 null，由调用方决定回退，不伪造读数。
   static EmotionReading? fromJson(Map<String, dynamic>? raw) {
     if (raw == null || raw.isEmpty) return null;
     final String rawLabel = (raw['label'] ?? '').toString();
@@ -96,7 +79,6 @@ class EmotionReading {
   }
 }
 
-/// 一个带强度权重的词条。
 class _Term {
   const _Term(this.text, this.weight);
 
@@ -104,9 +86,8 @@ class _Term {
   final double weight;
 }
 
-/// 内置中英情绪词库与启发式分析。
 abstract final class EmotionLexicon {
-  /// 每个类别至少 6 个词条；权重 0.4..1.0 表示强度。
+
   static const Map<EmotionLabel, List<_Term>> _terms =
       <EmotionLabel, List<_Term>>{
     EmotionLabel.joy: <_Term>[
@@ -227,8 +208,6 @@ abstract final class EmotionLexicon {
     EmotionLabel.neutral: 0.3,
   };
 
-  /// 否定词反转后，把原类别映射到语义上最近的类别，避免出现
-  /// 「愉快 + 负效价」这种自相矛盾的标签。
   static const Map<EmotionLabel, EmotionLabel> _inverted =
       <EmotionLabel, EmotionLabel>{
     EmotionLabel.joy: EmotionLabel.sad,
@@ -261,9 +240,6 @@ abstract final class EmotionLexicon {
     'hardly',
   };
 
-  /// 分析一条文本：命中词按权重累加，否定词翻转邻近词极性，
-  /// 问号 / 感叹号只轻微抬高 arousal。空文本或无命中返回
-  /// [EmotionReading.neutral]（confidence 0），不推测。
   static EmotionReading analyze(String text) {
     final String raw = text.trim();
     if (raw.isEmpty) return EmotionReading.neutral;
@@ -277,7 +253,7 @@ abstract final class EmotionLexicon {
         while (true) {
           final int at = lower.indexOf(term.text, from);
           if (at < 0) break;
-          // 英文词条按单词边界匹配，避免 down 命中 download、mad 命中 made。
+
           if (!_wordBoundary(lower, term.text, at)) {
             from = at + term.text.length;
             continue;
@@ -307,7 +283,7 @@ abstract final class EmotionLexicon {
         best = entry.key;
       }
     }
-    // 正负证据完全抵消：如实返回中性，不强行贴标签。
+
     if (bestAbs < 0.05) {
       return EmotionReading(
         label: EmotionLabel.neutral,
@@ -318,8 +294,6 @@ abstract final class EmotionLexicon {
       );
     }
 
-    // 只有「否定后的负分」才需要映射到语义相反类别；正常的负向情绪
-    // （难过/生气/焦虑）分数为正，不能被误当成否定。
     final bool negatedLabel = bestSigned < 0;
     final EmotionLabel label =
         negatedLabel ? (_inverted[best] ?? best) : best;
@@ -333,7 +307,7 @@ abstract final class EmotionLexicon {
     );
 
     final double magnitude = (bestAbs / 2.0).clamp(0.0, 1.0).toDouble();
-    // 效价符号必须跟最终标签一致：难过/生气/焦虑/疲惫为负，愉快/平静为正。
+
     final bool negativeLabel = label == EmotionLabel.sad ||
         label == EmotionLabel.angry ||
         label == EmotionLabel.anxious ||
@@ -349,7 +323,6 @@ abstract final class EmotionLexicon {
     );
   }
 
-  /// 英文词条要求左右不是字母；中文词条按子串匹配。
   static bool _wordBoundary(String text, String term, int at) {
     if (!RegExp(r'^[a-z]+$').hasMatch(term)) return true;
     if (at > 0 && _isAsciiLetter(text.codeUnitAt(at - 1))) return false;
@@ -363,7 +336,6 @@ abstract final class EmotionLexicon {
   static bool _isAsciiLetter(int code) =>
       (code >= 0x61 && code <= 0x7a) || (code >= 0x41 && code <= 0x5a);
 
-  /// 判断 [index] 前的邻近窗口是否存在否定词；同句标点截断，避免跨句误判。
   static bool _negatedAt(String text, int index) {
     final int start = index - 16 < 0 ? 0 : index - 16;
     String window = text.substring(start, index);
@@ -376,7 +348,7 @@ abstract final class EmotionLexicon {
       while (true) {
         final int at = window.indexOf(negator, from);
         if (at < 0) break;
-        // 「特别」「不错」「不但」不是否定。
+
         if (negator == '别' && at > 0 && window[at - 1] == '特') {
           from = at + negator.length;
           continue;
@@ -410,11 +382,6 @@ abstract final class EmotionLexicon {
   }
 }
 
-/// 情绪连续状态：EMA 平滑 + 最近 20 条历史 + 真实落盘。
-///
-/// 新读数权重 0.35、旧状态 0.65，使单条消息不会让情绪跳变；标签取本轮
-/// 置信度更高者，低置信度的中性消息不改变状态（保持连贯）。状态写入
-/// `presence/emotion_state.json`；文件损坏或缺失时回退中性，不伪造。
 class EmotionContinuity {
   EmotionContinuity({HarnessStore? store, EmotionReading? initial})
       : _store = store,
@@ -433,7 +400,6 @@ class EmotionContinuity {
 
   Future<void> _pendingSave = Future<void>.value();
 
-  /// 从磁盘恢复；任何异常都回退到中性状态，不阻断对话。
   static Future<EmotionContinuity> load(HarnessStore? store) async {
     final EmotionContinuity c = EmotionContinuity(store: store);
     if (store == null) return c;
@@ -464,13 +430,11 @@ class EmotionContinuity {
           DateTime.tryParse((doc['updatedAt'] ?? '').toString());
       if (at != null) c.updatedAt = at;
     } on Object {
-      // 损坏的状态不冒充数据，保持中性。
+
     }
     return c;
   }
 
-  /// 用新读数更新连续状态：EMA 平滑 valence / arousal，
-  /// 标签取置信度更高者；confidence 为 0 的读数视为无证据，直接忽略。
   EmotionReading update(EmotionReading reading) {
     if (reading.confidence <= 0) return current;
     final EmotionLabel label =
@@ -495,7 +459,6 @@ class EmotionContinuity {
     return current;
   }
 
-  /// 时间衰减：每次向中性回退 10%，长期没有新证据时情绪自然平复。
   EmotionReading decay() {
     final double valence = _clampSigned(current.valence * 0.9);
     final double confidence = _clamp01(current.confidence * 0.9);
@@ -529,16 +492,14 @@ class EmotionContinuity {
       try {
         await store.writeJson(filePath, toJson());
       } on Object {
-        // 落盘失败不阻断交互；内存态仍然正确。
+
       }
     });
     return _pendingSave;
   }
 
-  /// 等待已排队的写入完成（测试与退出前使用）。
   Future<void> flush() => _pendingSave;
 
-  /// 注入系统提示词的中文约束：当前情绪、能量与边界。
   String summaryBlock() {
     final int energy = (current.arousal * 100).round();
     final StringBuffer b = StringBuffer('【情绪连续】\n');

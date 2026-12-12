@@ -1,20 +1,3 @@
-/// Tangram Creator 创造模式 —— 声明式插件包运行时。
-///
-/// 设计边界（不撒谎、不做假热加载）：
-///  * **不动态编译 Dart**。Flutter AOT 下没有可用的运行时编译链，本文件
-///    只实现真实的**声明式插件包**：一份 JSON manifest 描述插件元数据、
-///    权限与动作（prompt / http / shell），运行时解释执行这些动作。
-///  * manifest 真实落盘到 `plugins/creator/<id>.json`，`list` 每次从磁盘
-///    装载并缓存为本地 catalog；`save` / `import` 立即写盘并进 catalog。
-///  * `activate` 把动作真实注册为 [AgentTool]（注入 [PluginKernel] 时）并
-///    登记为已激活；`deactivate` 调 `kernel.unmount` 逆序撤销 effects。
-///    未注入 kernel 时仍维护内部激活表，`list` / `run` 直接可用，供集成方
-///    自行接线——两条路径都不伪造"已挂载"。
-///  * `run` 只执行已激活插件的动作：prompt 走注入的 chat 回调，http 用真实
-///    [HttpClient]（超时 / 响应上限 / 仅 http(s) / host allowlist / 默认
-///    不发送 Authorization 与 Cookie），shell 走注入的 shell 回调且必须
-///    在 manifest 里显式声明 `shell` 权限，默认拒绝。任何缺失都如实返回
-///    `ok=false` 与原因，绝不编造成功。
 
 import 'dart:async';
 import 'dart:convert';
@@ -25,17 +8,14 @@ import 'package:tangram/harness/plugin_kernel.dart';
 import 'package:tangram/harness/plugin_tier.dart';
 import 'package:tangram/harness/store.dart';
 
-/// prompt 动作的注入回调：拿到渲染后的提示词与原始参数，返回结构化结果。
 typedef CreatorChatHandler = Future<Map<String, dynamic>> Function(
     String prompt, Map<String, dynamic> args);
 
-/// shell 动作的注入回调：命令与工作目录由运行时给出，执行由宿主负责。
 typedef CreatorShellHandler = Future<Map<String, dynamic>> Function(
     String command, String cwd);
 typedef CreatorMcpHandler = Future<Map<String, dynamic>> Function(
     String server, String tool, Map<String, dynamic> args);
 
-/// HTTP 客户端工厂（测试可注入，业务默认直接 new HttpClient）。
 typedef CreatorHttpClientFactory = HttpClient Function();
 
 const Set<String> _actionTypes = <String>{'prompt', 'http', 'shell', 'mcp'};
@@ -56,7 +36,6 @@ final RegExp _versionPattern =
 final RegExp _placeholderPattern =
     RegExp(r'\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}');
 
-/// 一个声明式动作。字段按类型取用，未使用的字段保持默认值。
 class CreatorAction {
   const CreatorAction({
     required this.id,
@@ -75,27 +54,21 @@ class CreatorAction {
 
   final String id;
 
-  /// `prompt` / `http` / `shell`；未知类型由校验报错，不在运行时猜测。
   final String type;
   final String description;
 
-  /// prompt 动作的模板，支持 `{{key}}` 占位符。
   final String promptTemplate;
 
-  /// http 动作字段。
   final String method;
   final String url;
   final Map<String, String> headers;
   final int timeoutMs;
 
-  /// shell 动作字段。
   final String command;
 
-  /// mcp 动作字段：已配置的 MCP 服务端 id 与工具名。
   final String server;
   final String tool;
 
-  /// 必填参数名（prompt 会校验；其余动作同样拒绝缺参）。
   final List<String> requiredArgs;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -149,8 +122,6 @@ class CreatorAction {
   }
 }
 
-/// 声明式插件 manifest。`tryParse` 只做结构解析，语义问题交给
-/// [CreatorRuntime.validate] 汇总为 errors / warnings。
 class CreatorManifest {
   const CreatorManifest({
     required this.id,
@@ -169,17 +140,13 @@ class CreatorManifest {
   final String version;
   final String description;
 
-  /// 能力声明，如 `prompt` / `network` / `shell`。
   final List<String> permissions;
 
-  /// 依赖的其它 Creator 插件 id（激活时必须是已激活状态）。
   final List<String> dependencies;
   final List<CreatorAction> actions;
 
-  /// UI 插件槽：key 为槽位 id，value 为声明式组件树；激活时注册到插件内核。
   final Map<String, Map<String, dynamic>> uiSlots;
 
-  /// 权限策略插件：key 为策略 id，value 为 allow/ask/deny 策略；激活时注册。
   final Map<String, Map<String, dynamic>> policies;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -240,7 +207,6 @@ class CreatorManifest {
   }
 }
 
-/// 校验结果：errors 为空才可通过；warnings 是真实风险提示，不阻断保存。
 class CreatorValidation {
   const CreatorValidation(this.errors, this.warnings);
 
@@ -270,8 +236,6 @@ class _ActiveCreator {
   final bool registeredToKernel;
 }
 
-/// Creator 运行时。`kernel` 可为空：为空时仍真实维护激活表与动作执行，
-/// 只是不往内核注册工具，由集成方通过 [list] / [run] 自行接线。
 class CreatorRuntime {
   CreatorRuntime(
     this.store, {
@@ -293,16 +257,11 @@ class CreatorRuntime {
   final CreatorMcpHandler? mcp;
   final CreatorHttpClientFactory? httpClientFactory;
 
-  /// http 动作目标 host 白名单，支持精确匹配与 `*.example.com` 通配。
-  /// 空集合 = 默认拒绝任何网络目标。
   final Set<String> allowedHosts;
   final Duration httpTimeout;
 
-  /// 单次响应最多读取的字节数，超过即中止并如实报错。
   final int maxResponseBytes;
 
-  /// 是否允许透传 Authorization / Cookie / Proxy-Authorization 头。
-  /// 默认 false：manifest 里声明的凭据头会被丢弃并在结果里列出。
   final bool allowCredentialHeaders;
 
   static const String creatorDir = 'plugins/creator';
@@ -311,7 +270,6 @@ class CreatorRuntime {
   final Map<String, _ActiveCreator> _active = <String, _ActiveCreator>{};
   bool _loaded = false;
 
-  /// 装载 catalog 时的真实错误（损坏文件不冒充数据）。
   String loadError = '';
 
   bool get hasChat => chat != null;
@@ -322,7 +280,6 @@ class CreatorRuntime {
 
   String pluginIdFor(String id) => 'creator.$id';
 
-  /// 动作对应的 AgentTool 名（kernel 注入时真实注册，也可供集成方查找）。
   String toolName(String pluginId, String actionId) {
     final String p =
         pluginId.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
@@ -350,7 +307,6 @@ class CreatorRuntime {
     }
   }
 
-  /// 本地 catalog：manifest + 真实激活状态 + 工具名 + 落盘路径。
   Future<List<Map<String, dynamic>>> list() async {
     await _ensureLoaded();
     final List<Map<String, dynamic>> out = _catalog.values.map(
@@ -376,8 +332,6 @@ class CreatorRuntime {
     return _catalog[id];
   }
 
-  /// 校验 manifest（接受 JSON 字符串、已解码 Map 或 [CreatorManifest]）。
-  /// 不写盘、不改状态。
   CreatorValidation validate(Object json) {
     final List<String> errors = <String>[];
     final List<String> warnings = <String>[];
@@ -531,7 +485,6 @@ class CreatorRuntime {
     }
   }
 
-  /// host 白名单匹配：精确 host 或 `*.suffix`。空 allowlist 一律拒绝。
   bool isHostAllowed(String host) {
     final String target = host.toLowerCase();
     if (target.isEmpty || allowedHosts.isEmpty) return false;
@@ -539,7 +492,7 @@ class CreatorRuntime {
       final String r = rule.toLowerCase();
       if (r == target) return true;
       if (r.startsWith('*.')) {
-        final String suffix = r.substring(1); // ".example.com"
+        final String suffix = r.substring(1);
         if (target.endsWith(suffix) && target.length > suffix.length) {
           return true;
         }
@@ -548,8 +501,6 @@ class CreatorRuntime {
     return false;
   }
 
-  /// 保存 manifest 到 `plugins/creator/<id>.json` 并进 catalog。
-  /// 已激活的插件会在保存后重载（停用 → 激活）；重载失败会如实附在结果里。
   Future<Map<String, dynamic>> save(Object json) async {
     await _ensureLoaded();
     final CreatorValidation v = validate(json);
@@ -600,7 +551,6 @@ class CreatorRuntime {
     return result;
   }
 
-  /// 把已保存插件真实注册进注入的 kernel；未注入时登记内部激活表。
   Future<Map<String, dynamic>> activate(String id) async {
     await _ensureLoaded();
     final CreatorManifest? manifest = _catalog[id];
@@ -680,8 +630,6 @@ class CreatorRuntime {
     };
   }
 
-  /// 停用：先在 kernel 上真实卸载（失败就保持激活状态，不谎称已停用），
-  /// 再移除内部激活表。停用后 [run] 一律拒绝。
   Future<Map<String, dynamic>> deactivate(String id) async {
     await _ensureLoaded();
     final _ActiveCreator? active = _active[id];
@@ -702,7 +650,6 @@ class CreatorRuntime {
     return <String, dynamic>{'ok': true, 'id': id};
   }
 
-  /// 执行已激活插件的一个动作。`pluginId` 用于动作 id 跨插件重名时消歧。
   Future<Map<String, dynamic>> run(
     String actionId, [
     Map<String, dynamic> args = const <String, dynamic>{},
@@ -783,7 +730,6 @@ class CreatorRuntime {
     };
   }
 
-  /// `{{key}}` 模板替换；未提供的占位符按字面保留，并在 [unresolved] 记录。
   String renderTemplate(
     String template,
     Map<String, dynamic> args, {
@@ -866,7 +812,7 @@ class CreatorRuntime {
     try {
       final HttpClientRequest request =
           await client.openUrl(action.method.toUpperCase(), uri).timeout(timeout);
-      // 不跟随重定向，避免 allowlist 之外的地址被间接触达。
+
       request.followRedirects = false;
       action.headers.forEach((String key, String value) {
         final String lower = key.toLowerCase();
@@ -1011,7 +957,6 @@ class CreatorRuntime {
     };
   }
 
-  /// 导出单个 manifest 的格式化 JSON。
   Future<Map<String, dynamic>> exportJson(String id) async {
     await _ensureLoaded();
     final CreatorManifest? m = _catalog[id];
@@ -1025,7 +970,6 @@ class CreatorRuntime {
     };
   }
 
-  /// 导入 manifest JSON：先校验，通过后走 [save] 真实落盘。
   Future<Map<String, dynamic>> importJson(String json) async {
     final CreatorValidation v = validate(json);
     if (!v.ok) {
@@ -1040,7 +984,6 @@ class CreatorRuntime {
     return <String, dynamic>{...saved, 'imported': saved['ok'] == true};
   }
 
-  /// 删除插件文件并从 catalog 移除；激活中的插件先真实停用。
   Future<Map<String, dynamic>> delete(String id) async {
     await _ensureLoaded();
     if (!_catalog.containsKey(id)) {
@@ -1063,8 +1006,6 @@ class CreatorRuntime {
   }
 }
 
-/// 激活到内核的桥接插件：每个动作注册一个真实 [AgentTool]，
-/// 由 [PluginContext.registerTool] 的可逆 effect 在 unmount 时撤销。
 class _CreatorPlugin extends Plugin {
   _CreatorPlugin(this.manifest, this.runtime);
 
@@ -1083,8 +1024,6 @@ class _CreatorPlugin extends Plugin {
   @override
   String get description => manifest.description;
 
-  /// 用户自建插件＝T2（不是内核自带的 T1）。
-  /// 分级目前只在 consumeSeam 判定，等能力门接线后此处即生效。
   @override
   PluginTier get tier => PluginTier.user;
 

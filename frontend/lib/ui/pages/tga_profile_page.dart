@@ -15,17 +15,6 @@ import 'tga_persona_page.dart';
 import 'tga_settings_page.dart';
 import 'tga_works_page.dart';
 
-/// 个人页：顶部身份卡 + 三功能入口（我的作品 / 智能体中心 / 消息中心）
-/// + 偏好卡（外观 / 音色）+ 设置。
-///
-/// 真实化（2026-11-14，问题 #13/#14/#15/#17）：
-/// - 我的作品 → TgaWorksPage（扫描工作区真实产物）；
-/// - 智能体中心 → TgaAgentsPage（agents.json 落盘，启用即注入对话人设）；
-/// - 消息中心 → TgaMessagesPage（发布仓库真实公告，未读持久化），
-///   入口带未读红点（拉取失败无红点）；
-/// - 音色设置 → showTgaVoiceSheet（真实 TTS 多音色）；
-/// - 帮助与反馈入口移除（#17）；
-/// - 底部版本读真实安装包（UpdateService.installedVersion）。
 class TgaProfilePage extends StatefulWidget {
   const TgaProfilePage({super.key});
 
@@ -44,7 +33,6 @@ class _TgaProfilePageState extends State<TgaProfilePage> {
     _loadVersion();
   }
 
-  /// 未读红点：真实拉公告 + 已读集合比对；任何失败保持无红点（宁缺毋假）。
   Future<void> _loadUnread() async {
     final int n = await Announcements.unreadCount();
     if (!mounted) return;
@@ -70,9 +58,7 @@ class _TgaProfilePageState extends State<TgaProfilePage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(Tga.pagePad, 8, Tga.pagePad, 40),
         children: <Widget>[
-          // ---------- 顶部身份 ----------
-          // 头像与 AI 名字与人格设置页同源：默认 TGA 鹿标 + aiName（默认 TGA），
-          // 用户在人格页上传头像/改名后这里实时跟随。
+
           Builder(builder: (BuildContext context) {
             final String? avatar = store.avatarPath;
             final File? custom =
@@ -80,7 +66,7 @@ class _TgaProfilePageState extends State<TgaProfilePage> {
                     ? File(avatar)
                     : null;
             return TgaCard(
-              // 整卡可点：头像 / AI 名字的真实编辑入口在人格设置页。
+
               onTap: () => _push(const TgaPersonaPage()),
               padding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
@@ -133,7 +119,6 @@ class _TgaProfilePageState extends State<TgaProfilePage> {
             );
           }),
 
-          // ---------- 三功能入口（真实页面）----------
           const SizedBox(height: 14),
           TgaCard(
             padding: const EdgeInsets.symmetric(vertical: 18),
@@ -154,7 +139,6 @@ class _TgaProfilePageState extends State<TgaProfilePage> {
             ),
           ),
 
-          // ---------- 偏好卡片 ----------
           const TgaGroupTitle('偏好'),
           TgaCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -179,7 +163,6 @@ class _TgaProfilePageState extends State<TgaProfilePage> {
             ),
           ),
 
-          // ---------- 设置（#17：帮助与反馈入口已移除）----------
           const TgaGroupTitle('其他'),
           TgaCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -221,7 +204,6 @@ class _Entry extends StatelessWidget {
   final Color fg;
   final VoidCallback onTap;
 
-  /// 未读红点（消息中心）。
   final bool badge;
 
   @override
@@ -266,7 +248,6 @@ class _Entry extends StatelessWidget {
   }
 }
 
-/// 外观设置：主题三选真实落 PersonaStore.themeMode（全局即时生效 + 持久化）。
 Future<void> _pickTheme(BuildContext context, PersonaStore store) async {
   final String? picked = await showDialog<String>(
     context: context,

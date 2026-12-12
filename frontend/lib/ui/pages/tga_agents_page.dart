@@ -6,13 +6,6 @@ import 'package:flutter/services.dart';
 import '../../design/tga_design.dart';
 import '../../services/agents_store.dart';
 
-/// 智能体中心：自定义智能体 JSON 落盘（agents.json），
-/// 列表带「对话注入」与「子 Agent 调度」两个独立开关、角色/知识库/权限摘要，
-/// 右上「+」新建，另有导入/导出全部 agents JSON。
-///
-/// 真实接入对话：启用（enabled）的智能体 systemPrompt 由 TangramAiProvider
-/// 在每次聊天请求时经 [AgentsStore.enabledSystemPromptBlock] 追加进 system
-/// 提示词；executionEnabled 只表示是否可作为子 Agent 被调度，不参与注入。
 class TgaAgentsPage extends StatefulWidget {
   const TgaAgentsPage({super.key});
 
@@ -393,10 +386,6 @@ class _AgentTile extends StatelessWidget {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// 新建 / 编辑表单（名称必填，权限 JSON 结构校验）
-// ---------------------------------------------------------------------------
 
 class _AgentFormPage extends StatefulWidget {
   const _AgentFormPage({this.existing});

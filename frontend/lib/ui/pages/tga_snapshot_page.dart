@@ -4,10 +4,6 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// 快照与备份：把 Harness 真实数据目录打成可恢复的文件快照。
-///
-/// 本地快照带逐文件 SHA256；恢复前自动生成「恢复前备份」，恢复时校验失败
-/// 的文件不会被覆盖。加密云端同步未配置时如实展示为不可用。
 class TgaSnapshotPage extends StatefulWidget {
   const TgaSnapshotPage({super.key});
 

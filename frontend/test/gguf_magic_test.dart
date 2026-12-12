@@ -1,7 +1,3 @@
-/// GGUF 文件头魔数校验测试 + 错误文案去噪验证。
-///
-/// 只校验字节魔数与文件读取，不加载 llamadart native，
-/// 因此可在任意宿主（含 x64 CI）直接运行。
 
 import 'dart:io';
 
@@ -12,15 +8,15 @@ void main() {
   group('isGgufMagic', () {
     test('合法 GGUF 头返回 true', () {
       expect(isGgufMagic(<int>[0x47, 0x47, 0x55, 0x46]), isTrue);
-      // 带后续字节的真实文件头也应命中。
+
       expect(isGgufMagic(<int>[0x47, 0x47, 0x55, 0x46, 0x00, 0x00]), isTrue);
     });
 
     test('非法/截断/HTML 错误页返回 false', () {
-      expect(isGgufMagic(<int>[0x47, 0x47, 0x55]), isFalse); // 截断
+      expect(isGgufMagic(<int>[0x47, 0x47, 0x55]), isFalse);
       expect(isGgufMagic(<int>[]), isFalse);
-      expect(isGgufMagic('<ht'.codeUnits), isFalse); // HTML 错误页
-      expect(isGgufMagic(<int>[0x50, 0x4b, 0x03, 0x04]), isFalse); // ZIP
+      expect(isGgufMagic('<ht'.codeUnits), isFalse);
+      expect(isGgufMagic(<int>[0x50, 0x4b, 0x03, 0x04]), isFalse);
     });
   });
 

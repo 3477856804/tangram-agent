@@ -1,5 +1,3 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
-
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -8,11 +6,6 @@ import 'package:tangram/flai/core/theme/tangram_palette.dart';
 import 'package:tangram/flai/widgets/tangram_surfaces.dart';
 import 'package:tangram/services/sandbox_runtime.dart';
 
-/// 全应用统一的离线诚实组件。
-///
-/// 所有面板只允许通过它表达「后端未就绪」，禁止再硬写「未连接后端」静态文本。
-/// 离线态提供「启动内置沙箱」可点击按钮与沙箱环境切换；仅外部桥模式
-/// 且缺 python3 时展示 [kNoPythonHint]，不谎称已连接、不填充假数据。
 const String kOfflineBannerHint =
     '内置沙箱未启动，暂无真实数据。启动内置沙箱后将在此显示实际内容。';
 

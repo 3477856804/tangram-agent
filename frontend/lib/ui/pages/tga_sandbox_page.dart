@@ -12,18 +12,6 @@ import '../../services/persona_store.dart';
 import '../../services/sandbox_runtime.dart';
 import '../../services/ssh_sandbox.dart';
 
-/// 沙箱终端（问题 #2/#22 真实化）：
-/// - 「内置沙箱」：桌面端系统 bash/sh（apt/pkg/pip 真命令）；安卓
-///   /system/bin/sh（toybox，如实报 command not found），并提供
-///   「Linux 用户态」入口——真实下载 proot + Ubuntu 24.04 base（新装）
-///   或 Alpine（老环境）rootfs 后，apt/apk/python/pip 在用户态里真跑
-///   （exec 被 ROM 拒绝时如实报错）。
-/// - 「远端沙箱（SSH）」：dartssh2 真实握手 + 密码/私钥认证，终端所有
-///   命令在远端真实 Linux 执行；右上「⚙」配置主机/凭据，「连接测试」
-///   走完整 SSH 认证并在远端执行 uname。
-/// - #22 紧凑真实 tty：等宽 12 号、行高 1.3、80x24、欢迎横幅 2~3 行。
-/// - 命令输入内联在缓冲区末尾（Termux 式）：提示符 + 实时回显 + 光标，
-///   不再有独立底部输入框；↑/↓ 翻历史、点空白聚焦、提交后自动滚到底。
 class TgaSandboxPage extends StatefulWidget {
   const TgaSandboxPage({super.key});
 
@@ -31,7 +19,6 @@ class TgaSandboxPage extends StatefulWidget {
   State<TgaSandboxPage> createState() => _TgaSandboxPageState();
 }
 
-// 终端配色（页面与 SSH 配置对话框共用）。
 const Color _termBg = Color(0xFF000000);
 const Color _termFg = Color(0xFFE6E6E6);
 const Color _termGreen = Color(0xFF5FD6A0);
@@ -44,16 +31,13 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
   final ScrollController _scroll = ScrollController();
   final List<String> _lines = <String>[];
 
-  // ↑/↓ 翻命令历史；-1 表示正在起草新命令，_draft 暂存被历史覆盖前的输入。
   final List<String> _history = <String>[];
   int _historyIndex = -1;
   String _draft = '';
   bool _running = false;
 
-  /// 已加载的 SSH 配置（null = 未配置）。
   SshConfig? _ssh;
 
-  /// Android Linux 用户态（proot）状态（code_task debian_status 真实回执）。
   Map<String, dynamic> _debian = const <String, dynamic>{};
   Timer? _debianTimer;
   bool _autoInstallTried = false;
@@ -69,7 +53,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // 会话建立时间真实取当前时刻（打开本页即一次真实登录）。
+
     final DateTime now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
     _lines.add('Last login: ${two(now.month)} ${two(now.day)} '
@@ -93,7 +77,6 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
     super.dispose();
   }
 
-  // 不可见时停掉 Debian 进度轮询，回前台再恢复，避免退后台仍空转发热。
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
@@ -104,12 +87,8 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
     }
   }
 
-  /// 后端维护的真实 cwd：'.'=沙箱根；相对路径=根内子目录；
-  /// '/' 开头=已 cd 到系统绝对路径（和真 Linux 一样）。
   String _cwd = '.';
 
-  /// 是否已就「回退到内置受限解释器」提示过一次，避免每条命令刷屏。
-  /// 环境切换（远端/本地）时可重置。
   bool _degradedNotified = false;
 
   String get _cwdShown => _cwd == '.'
@@ -125,7 +104,6 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
 
   bool get _debianReady => _debian['installed'] == true;
 
-  /// 后端 status 里的真实 profile；未拿到状态时按新装默认 Ubuntu。
   String get _profile {
     final String p = (_debian['profile'] ?? '').toString().toLowerCase();
     return p == 'alpine' ? 'alpine' : 'ubuntu';
@@ -139,7 +117,6 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
     return _ubuntu ? 'Ubuntu 24.04 base' : 'Alpine 3.20';
   }
 
-  /// 安装体积文案：优先读后端 status 的真实 total（字节）。
   String get _installSizeLabel {
     final int t = (_debian['total'] as num?)?.toInt() ?? 0;
     final int bytes = t > 0 ? t : 30243739;
@@ -149,7 +126,6 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
         : '${mb.toStringAsFixed(1)} MB';
   }
 
-  /// 提示符主机名：远端 user@host / Debian root@debian / 本地 tga@sandbox。
   String get _hostShown {
     if (_remote) {
       final c = _ssh;
@@ -157,8 +133,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
           ? '${c.user}@${c.host.split('.').first}'
           : 'tga@remote';
     }
-    // 安卓端只有唯一那套 Linux 用户态（proot + Ubuntu/Alpine）环境，
-    // 提示符不再出现「debian/toybox 两个主机名」的暗示。
+
     if (Platform.isAndroid && _debianReady) return 'root@linux';
     if (Platform.isAndroid) return 'tga@linux';
     return 'tga@sandbox';
@@ -199,8 +174,6 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
     }
   }
 
-  /// 内联命令输入行：渲染在缓冲区末尾而非独立底部输入框，输入随光标实时
-  /// 可见（真实 tty 手感）；↑/↓ 翻历史，点执行或软键盘「发送」提交。
   Widget _inlineInput(String host) {
     return Padding(
       padding: const EdgeInsets.only(top: 2),
@@ -238,7 +211,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
                 maxLines: 1,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _submit(),
-                // 点终端其它区域不丢焦点：保持聚焦，软键盘/物理键盘始终能输入。
+
                 onTapOutside: (_) => _inputFocus.requestFocus(),
                 style: _ts,
                 cursorColor: _termGreen,
@@ -256,13 +229,10 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
     );
   }
 
-  /// 执行一条命令：走 code_task shell RPC，由后端按沙箱环境分流
-  /// （远端 SSH / Debian 用户态 / 系统真实 shell / 内置解释器兜底）。
-  /// 输出/退出码/失败原因全部如实回显，失败不编造。
   Future<void> _submit() async {
     final String cmd = _input.text.trim();
     if (cmd.isEmpty || _running) return;
-    // 开箱即用：环境没装好时不让命令静默落到宿主 shell，先自动初始化。
+
     if (Platform.isAndroid && !_remote && !_debianReady) {
       final String step = (_debian['step'] ?? 'idle').toString();
       final bool installing =
@@ -303,9 +273,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
       setState(() {
         if (payload is Map) {
           _cwd = (payload['cwd'] ?? '.').toString();
-          // 如实标注执行引擎：real=false 表示系统 shell 不可用、已回退到
-          // 受限内置解释器（pwd/ls/cat 等是真实文件操作，但不是系统 shell）。
-          // 只在首次降级时提示一次，不刷屏。
+
           if (payload['real'] == false && !_degradedNotified && !_remote) {
             _degradedNotified = true;
             _lines.add('[提示] 当前为受限内置解释器（系统 shell 不可用）；'
@@ -337,8 +305,6 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
     }
   }
 
-  // ---- Debian 扩展包：真实下载进度 ----
-
   Future<void> _refreshDebianStatus() async {
     try {
       final BackendClient backend = context.read<BackendClient>();
@@ -354,7 +320,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
         } else {
           _debianTimer?.cancel();
           _debianTimer = null;
-          // 开箱即用：首次进入终端就自动装好环境，不需要用户再找「下载」。
+
           if (!_debianReady &&
               _debian['installing'] != true &&
               !_autoInstallTried &&
@@ -365,11 +331,10 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
         }
       }
     } on Object {
-      // 后端未就绪：保持上次状态，不谎报。
+
     }
   }
 
-  /// 首次启动自动安装 Linux 用户态；失败如实回显，可手动点「下载」重试。
   Future<void> _autoInstallLinux() async {
     if (!mounted) return;
     setState(() => _lines.add(
@@ -397,9 +362,6 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
     }
   }
 
-  /// 环境自检：只读后端那一份统一报告（内核/uid/发行版/磁盘/包管理器/
-/// 可写性）。安卓端恒为唯一那套 proot Linux——不会再出现两份互相矛盾的
-/// 机器描述。
   Future<void> _showEnvReport() async {
     final SandboxRuntime runtime = context.read<SandboxRuntime>();
     final Map<String, dynamic> r = await runtime.report();
@@ -436,14 +398,12 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
       builder: (BuildContext ctx) => _DebianSheetBody(
         client: context.read<BackendClient>(),
         onChanged: () {
-          // 安装状态变化同步回页面（图标 / 主机名 / 欢迎语）。
+
           if (mounted) _refreshDebianStatus();
         },
       ),
     );
   }
-
-  // ---- 远端 SSH 配置 ----
 
   void _showSshDialog() {
     showDialog<void>(
@@ -452,7 +412,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
         initial: _ssh,
         onSaved: (SshConfig cfg, bool savedReal) async {
           setState(() => _ssh = cfg);
-          // 切到远端环境（本地记录 + 后端策略真实同步）。
+
           if (context.mounted) {
             context.read<SandboxRuntime>().setEnvironment('远端沙箱（SSH）');
           }
@@ -472,7 +432,6 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
     );
   }
 
-  /// 欢迎横幅：按环境如实描述（2~3 行，真实 tty 风格）。
   List<String> get _welcome {
     if (_remote) {
       final c = _ssh;
@@ -513,7 +472,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
   @override
   Widget build(BuildContext context) {
     Tga.syncFrom(context);
-    context.watch<PersonaStore>(); // 环境切换实时刷新
+    context.watch<PersonaStore>();
     final String host = _hostShown;
     final bool remote = _remote;
     return Scaffold(
@@ -549,7 +508,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
       ),
       body: Column(
         children: <Widget>[
-          // ---------- 深色终端（从顶部延伸到底部）----------
+
           Expanded(
             child: Container(
               margin: const EdgeInsets.fromLTRB(Tga.pagePad, 6, Tga.pagePad, Tga.pagePad),
@@ -562,7 +521,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  // 终端标题条：主机 + 80x24
+
                   Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 8),
@@ -599,11 +558,10 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
                       ],
                     ),
                   ),
-                  // 欢迎语 + 执行历史 + 内联输入行（同一缓冲区，贴着最新输出）
+
                   Expanded(
                     child: GestureDetector(
-                      // opaque：确保点终端任何空白区域都能命中并聚焦输入，
-                      // 否则 translucent 会让点击穿透，出现「只有点输入框才能打字」。
+
                       behavior: HitTestBehavior.opaque,
                       onTap: () => _inputFocus.requestFocus(),
                       child: ListView(
@@ -658,11 +616,6 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
       );
 }
 
-// ---------------------------------------------------------------------------
-// Linux 用户态（proot）面板：监听 proot_progress hot-path 事件，
-// 进度条按真实接收字节推进；解包显示「正在解包…」；失败如实显示
-// 错误并恢复按钮；已装显示「已安装」。debian_status 轮询作兜底。
-// ---------------------------------------------------------------------------
 class _DebianSheetBody extends StatefulWidget {
   const _DebianSheetBody({required this.client, required this.onChanged});
 
@@ -681,8 +634,6 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
   Map<String, dynamic> _status = const <String, dynamic>{};
   bool _starting = false;
 
-  // proot_progress 事件上报的最新进度（received/total 为累计真实字节，
-  // total=-1 表示 Content-Length 未知；speed 为 bytes/s）。
   String _phase = '';
   int _received = 0;
   int _total = -1;
@@ -733,7 +684,6 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
     super.dispose();
   }
 
-  // 退后台停轮询、回前台按真实状态恢复，避免不可见时空转发热。
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
@@ -753,7 +703,7 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
       if (p is! Map) return;
       setState(() {
         _status = Map<String, dynamic>.from(p);
-        // 兜底：事件迟到时，进度条也按真实字节推进。
+
         if (_status['installing'] == true) {
           final int d = (_status['downloaded'] as num?)?.toInt() ?? 0;
           if (d > _received) _received = d;
@@ -776,7 +726,7 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
         widget.onChanged();
       }
     } on Object {
-      // 后端未就绪：保持上次状态，不谎报。
+
     }
   }
 
@@ -848,9 +798,9 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
     } else if (!_busy) {
       barValue = frac != null && _received > 0 ? frac : 0.0;
     } else if (_phase == 'extract') {
-      barValue = null; // 解包：不确定进度
+      barValue = null;
     } else {
-      barValue = frac; // total 未知时如实走不确定进度
+      barValue = frac;
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -933,9 +883,6 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
   }
 }
 
-// ---------------------------------------------------------------------------
-// 远端沙箱（SSH）配置：主机/端口/用户/密码或私钥 + 真实握手连接测试
-// ---------------------------------------------------------------------------
 class _SshConfigDialog extends StatefulWidget {
   const _SshConfigDialog({
     required this.initial,
@@ -1002,7 +949,6 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
         passphrase: _auth == '私钥' ? _passphrase.text : '',
       );
 
-  /// 真实握手测试：完整 SSH 传输层协商 + 认证 + 远端执行 uname -a。
   Future<void> _test() async {
     final SshConfig cfg = _collect();
     if (cfg.host.isEmpty || cfg.user.isEmpty || !cfg.usable) {

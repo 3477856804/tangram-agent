@@ -1,4 +1,3 @@
-/// Creator 插件同时支持 UI 槽位与权限策略：激活注册、停用撤销。
 
 import 'dart:convert';
 import 'dart:io';

@@ -5,14 +5,6 @@ import '../../bridge/backend_client.dart';
 import '../../bridge/bridge_protocol.dart';
 import '../../design/tga_design.dart';
 
-/// UI 插件槽宿主页：真实读取内核注册的 widget_slots / pages 并渲染。
-///
-/// 数据来源只有 `plugin_kernel {action:'widget_slots'}` 与
-/// `plugin_kernel {action:'pages', op:'list'}`，不做任何本地编造。
-///
-/// 安全边界：槽位元数据只按声明式白名单（title / text / button / link / card）
-/// 渲染成原生 Flutter 组件；**绝不执行任意 HTML / JS**，未知类型如实显示
-/// 「不支持的组件类型」，按钮/链接只展示、不绑定可执行动作。
 class TgaUiPluginsPage extends StatefulWidget {
   const TgaUiPluginsPage({super.key});
 
@@ -37,7 +29,7 @@ class _TgaUiPluginsPageState extends State<TgaUiPluginsPage> {
   @override
   void initState() {
     super.initState();
-    // 首帧后拉取，避免在 initState 内同步 setState。
+
     WidgetsBinding.instance.addPostFrameCallback((Duration _) => _load());
   }
 
@@ -123,8 +115,6 @@ class _TgaUiPluginsPageState extends State<TgaUiPluginsPage> {
     return fallback;
   }
 
-  /// 声明式组件列表：兼容 components / widgets / children / items / blocks，
-  /// 也接受「meta 自身就是一个组件」（含 type）。
   static List<Map<String, dynamic>> _componentsOf(Map<String, dynamic> meta) {
     for (final String key in const <String>[
       'components',

@@ -104,7 +104,7 @@ class Skill {
     var hit = 0;
     for (final t in qTokens) {
       if (nameText.contains(t)) {
-        hit += 2; // 名称命中加权
+        hit += 2;
       } else if (descText.contains(t) || paramText.contains(t)) {
         hit += 1;
       }

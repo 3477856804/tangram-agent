@@ -1,8 +1,3 @@
-/// Super Agent L3 认知闭环测试。
-///
-/// 只依赖 SuperAgent + HarnessStore，不加载 embedded_backend、不访问网络。
-/// fake chat 对 clarify / implicit_goal / risk_scan / options / 复盘 请求返回
-/// 严格 JSON，其它请求返回逐步变化的文本；所有断言都基于真实调用与真实落盘。
 
 import 'dart:convert';
 import 'dart:io';
@@ -17,8 +12,6 @@ Map<String, dynamic> _reply(String text) => <String, dynamic>{
       'reply': text,
     };
 
-/// 等待工单进入终态且 Worker 真正退出（避免 finally 尚未清理的竞态）；
-/// 返回前最多轮询约 4 秒。
 Future<void> _waitDone(SuperAgent sa, String id) async {
   for (int i = 0; i < 80; i++) {
     final Map<String, dynamic> r =
@@ -71,7 +64,7 @@ void main() {
       chat: (Map<String, dynamic> p) async {
         final String text = (p['text'] ?? '').toString();
         prompts?.add(text);
-        // 澄清：clarity 优先于 implicit_goal（澄清 prompt 也列出该字段名）。
+
         if (text.contains('clarify')) {
           return _reply(jsonEncode(<String, dynamic>{
             'questions': <String>[
@@ -358,7 +351,6 @@ void main() {
           contains('补充验收标准：必须可回滚'));
       await _waitDone(sa, id);
 
-      // 运行中的工单不允许修订，避免破坏步数账本。
       final SuperAgent slow = SuperAgent(
         store: store,
         chat: (Map<String, dynamic> p) async {

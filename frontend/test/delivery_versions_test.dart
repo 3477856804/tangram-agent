@@ -1,4 +1,3 @@
-/// 交付物版本化底座测试：真实文件、SHA-256、状态机与目录穿越防护。
 
 import 'dart:convert';
 import 'dart:io';
@@ -70,7 +69,7 @@ void main() {
       versions.finalize('方案', draft.version),
       throwsStateError,
     );
-    // 非法跳转不落盘，状态仍是 draft。
+
     expect((await versions.list('方案')).single.status, VersionStatus.draft);
 
     final DeliverableVersion reviewed =
@@ -84,7 +83,6 @@ void main() {
     final List<DeliverableVersion> persisted = await versions.list('方案');
     expect(persisted.single.status, VersionStatus.final_);
 
-    // final 之后再次 submit 也是非法转换。
     await expectLater(
       versions.submit('方案', draft.version),
       throwsStateError,

@@ -1,7 +1,3 @@
-/// Creator 声明式插件 + UI 自定义的真实行为测试。
-///
-/// 全部使用临时 [HarnessStore] 真实落盘；不访问网络（HTTP 动作只测校验），
-/// 不 mock 插件内核 —— 注入真实 PluginKernel / ToolRegistry 验证激活与撤销。
 
 import 'dart:convert';
 import 'dart:io';

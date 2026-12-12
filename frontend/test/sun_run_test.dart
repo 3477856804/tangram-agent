@@ -1,8 +1,3 @@
-/// 「爱阳光跑」引擎的真实行为测试（纯 Dart，无 UI、无外部网络）。
-///
-/// 断言全部来自引擎真实输出：同 seed 可复现、运动学合理、红绿灯会真实
-/// 减速到 0、疲劳让后半程变慢、达到目标后停止、暂停不增长，以及历史
-/// JSON 在临时 [HarnessStore] 上的真实往返。
 
 import 'dart:io';
 
@@ -66,7 +61,7 @@ void main() {
       }
       final SunRunStats s = engine.stats;
       expect(s.distanceM, greaterThan(0));
-      // 3–8 min/km。
+
       expect(s.paceSecPerKm, inInclusiveRange(180, 480));
       expect(s.steps, greaterThan(0));
       expect(s.calories, greaterThan(0));
@@ -97,7 +92,6 @@ void main() {
         reason: '停顿后应当重新起步',
       );
 
-      // 只看运动中的速度，避免把停顿长度差异混入疲劳比较。
       final double firstHalf =
           _avg(speeds.take(600).where((double s) => s > 1.5));
       final double secondHalf =
@@ -246,7 +240,6 @@ void main() {
       expect(first['distance_km'], isA<num>());
       expect(first['pace_sec_per_km'], isA<num>());
 
-      // 再跑一次会话，历史按最新在前追加。
       await runtime.handle(
         'start',
         <String, dynamic>{
@@ -261,7 +254,6 @@ void main() {
           (again['items'] as List<dynamic>).first as Map);
       expect(newest['mode'], 'walk');
 
-      // 状态在 stop 后如实回到 idle，不伪造仍在运行。
       final Map<String, dynamic> status =
           await runtime.handle('status', <String, dynamic>{});
       expect(status['state'], 'idle');

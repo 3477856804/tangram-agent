@@ -14,22 +14,6 @@ import '../../services/agents_store.dart';
 import '../../services/persona_store.dart';
 import '../../services/tts_edge.dart';
 
-/// 语音通话：设备识别 → chat 控制域 → Edge TTS 播放，转写真实落盘。
-///
-/// 真实链路：
-///   * `SpeechToTextVoiceProvider` 走平台麦克风识别，最终结果才进入对话；
-///   * 文本经 `chat` 控制域交给内置 AgentLoop / 已配置模型；
-///   * 回复用 Edge TTS 真实合成 mp3 并播放（音色来自人格设置）；
-///   * 挂断时把逐句转写写入 `call` 控制域（calls.json）。
-///
-/// 诚实边界：麦克风不可用时显示真实错误并提供文字输入；TTS 失败保留文字
-/// 转写并标注失败原因；不伪造「机器人主动打来」的通话。
-
-/// 直接发起语音通话（对齐 Muse `HatchAssistVoiceCallKt`：点通话即进入通话态）。
-///
-/// Muse 的语音通话从聊天直接发起，没有独立「选号对话框 + 通话记录页」两步。
-/// 这里沿用同一链路，但跳过中间界面：默认对象取当前智能体（无则「助手」），
-/// 直接打开真正的通话界面 [_CallSheet]。历史记录仍在通话界面内可达，不丢功能。
 Future<void> startDirectCall(BuildContext context, {String? botName}) async {
   String resolved = botName?.trim() ?? '';
   if (resolved.isEmpty) {
@@ -41,7 +25,7 @@ Future<void> startDirectCall(BuildContext context, {String? botName}) async {
           .toList();
       if (names.isNotEmpty) resolved = names.first;
     } on Object {
-      // 读取智能体失败不影响通话，回落到默认对象。
+
     }
   }
   if (resolved.isEmpty) resolved = '助手';
@@ -100,7 +84,7 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
           agents.agents.map((TgaAgent a) => a.name.trim()).where((String n) => n.isNotEmpty).toList();
       if (list.isNotEmpty) names = <String>[...list, '助手'];
     } on Object {
-      // 智能体读取失败不影响使用默认通话对象。
+
     }
     if (!mounted) return;
     setState(() {
@@ -114,7 +98,7 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
   }
 
   Future<void> _start() async {
-    // 对齐 Muse：点通话直接进通话态，不再弹「选号对话框」。
+
     await startDirectCall(
       context,
       botName: _botNames.isEmpty ? null : _botNames.first,
@@ -337,15 +321,14 @@ class _CallSheetState extends State<_CallSheet> {
       if (!mounted || _ended) return;
       setState(() {});
     });
-    // 真实打开麦克风；失败时 VoiceError 会把原因显示出来。
+
     _startListening();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    // 路由被直接销毁（而非按挂断按钮）时也要释放平台麦克风会话；
-    // stopConversation 自身幂等，正常挂断后再次调用会直接返回。
+
     unawaited(_voice.stopConversation().catchError((Object _) {}));
     _sub?.cancel();
     _player.dispose();
@@ -498,7 +481,7 @@ class _CallSheetState extends State<_CallSheet> {
     try {
       await _voice.stopConversation();
     } on Object {
-      // 识别器已结束时忽略。
+
     }
     await _player.stop();
     try {
@@ -512,7 +495,7 @@ class _CallSheetState extends State<_CallSheet> {
         'transcript': _entries,
       });
     } on Object {
-      // 保存失败时页面仍关闭，历史列表会如实没有这条记录。
+
     }
     if (mounted) Navigator.of(context).pop();
   }
@@ -546,7 +529,7 @@ class _CallSheetState extends State<_CallSheet> {
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                // 历史入口：通话态内可达，替代原先必须先经过的「通话记录页」。
+
                 Align(
                   alignment: Alignment.centerRight,
                   child: Padding(
@@ -607,7 +590,7 @@ class _CallSheetState extends State<_CallSheet> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          // TGA 自有吉祥物：语音通话空态的助手形象。
+
                           Image.asset(
                             'assets/brand/tga_mascot_white.webp',
                             width: 96,
@@ -715,7 +698,7 @@ class _CallSheetState extends State<_CallSheet> {
                   ),
                   _roundButton(
                     icon: Icons.call_end_rounded,
-                    // Muse strings.xml: "End call"/"结束通话"（0x7f120775）。
+
                     label: '结束通话',
                     color: Tga.red,
                     iconColor: Tga.onPrimary,

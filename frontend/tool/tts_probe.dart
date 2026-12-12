@@ -1,5 +1,4 @@
-// 临时验证脚本：真实跑 Edge TTS 协议（音色列表 + Sec-MS-GEC v2 + WS 合成）。
-// 用法：dart run tool/tts_probe.dart（或独立包内 dart run tts_probe.dart）
+
 import 'dart:io';
 import 'dart:typed_data';
 

@@ -8,12 +8,6 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// 安全中心：审批队列 / 权限策略 / 审计日志。
-///
-/// 所有读写都经 `security_approval` 控制域真实下发（list / approve / deny /
-/// policy_list / policy_set / policy_remove / policy_evaluate / audit_list /
-/// audit_export），本页不缓存任何伪造记录，也不在本地推断审批或审计结果：
-/// 后端未实现、未连接或返回异常时如实展示错误，列表为空时如实展示空态。
 class TgaSecurityPage extends StatefulWidget {
   const TgaSecurityPage({super.key});
 
@@ -22,13 +16,12 @@ class TgaSecurityPage extends StatefulWidget {
 }
 
 class _TgaSecurityPageState extends State<TgaSecurityPage> {
-  // ---- ① 审批队列 ----
+
   List<Map<String, dynamic>> _approvals = <Map<String, dynamic>>[];
   bool _approvalsLoading = true;
   String _approvalsError = '';
   final Set<String> _approvalBusy = <String>{};
 
-  // ---- ② 权限策略 ----
   List<Map<String, dynamic>> _rules = <Map<String, dynamic>>[];
   String _fallback = '';
   bool _policyLoading = true;
@@ -43,7 +36,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
   String _newDecision = 'ask';
   bool _newEnabled = true;
 
-  // ---- 策略试算 ----
   final TextEditingController _evalTool = TextEditingController();
   final TextEditingController _evalPath = TextEditingController();
   final TextEditingController _evalArgs = TextEditingController();
@@ -51,7 +43,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
   String _evalError = '';
   bool _evalBusy = false;
 
-  // ---- ③ 审计日志 ----
   List<Map<String, dynamic>> _events = <Map<String, dynamic>>[];
   bool _auditLoading = true;
   String _auditError = '';
@@ -81,10 +72,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
     super.dispose();
   }
 
-  // -------------------------------------------------------------------------
-  // 通用工具
-  // -------------------------------------------------------------------------
-
   Map<String, dynamic> _asMap(dynamic m) => m is Map
       ? m.map(
           (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v),
@@ -98,7 +85,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
             .toList()
       : <Map<String, dynamic>>[];
 
-  /// 调一次 security_approval：统一是 action + 扁平参数。
   Future<Map<String, dynamic>> _call(
     String action, [
     Map<String, dynamic> payload = const <String, dynamic>{},
@@ -115,7 +101,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
     return _asMap(raw);
   }
 
-  /// 后端未显式给 ok=false 且无 error 也视为成功（兼容裸 payload 返回）。
   bool _ok(Map<String, dynamic> p) =>
       p['ok'] == true || (p['ok'] == null && p['error'] == null);
 
@@ -135,7 +120,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
   String _fmtTs(dynamic v) {
     if (v == null) return '时间未知';
     if (v is num && v > 0) {
-      // 后端既有秒级时间戳，也兼容毫秒。
+
       final int ms = v > 1e11 ? v.round() : (v * 1000).round();
       final DateTime t = DateTime.fromMillisecondsSinceEpoch(ms);
       String two(int n) => n.toString().padLeft(2, '0');
@@ -244,10 +229,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
       ],
     ),
   );
-
-  // -------------------------------------------------------------------------
-  // ① 审批队列
-  // -------------------------------------------------------------------------
 
   Future<void> _loadApprovals() async {
     if (mounted) {
@@ -389,10 +370,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
     );
   }
 
-  // -------------------------------------------------------------------------
-  // ② 权限策略
-  // -------------------------------------------------------------------------
-
   Future<void> _loadPolicy() async {
     if (mounted) {
       setState(() {
@@ -423,7 +400,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
     }
   }
 
-  /// 把规则展开成扁平字段提交；新增时不带 id。
   Map<String, dynamic> _rulePayload(
     Map<String, dynamic> rule, {
     bool includeId = true,
@@ -518,7 +494,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
       _toast('请填写工具名（tool）');
       return;
     }
-    // 契约里 tool/path/args 都是正则；非空时先在本地校验，避免提交坏正则。
+
     for (final MapEntry<String, String> entry in <String, String>{
       'tool': tool,
       'path': _newPath.text.trim(),
@@ -534,7 +510,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
     }
     setState(() => _ruleSaving = true);
     try {
-      // 后端 policy_set 要求规则带 id：新增时用时间戳生成，更新走原 id。
+
       final String newId = 'rule-${DateTime.now().microsecondsSinceEpoch}';
       final Map<String, dynamic> p =
           await _call('policy_set', <String, dynamic>{
@@ -859,10 +835,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
     );
   }
 
-  // -------------------------------------------------------------------------
-  // ③ 审计日志
-  // -------------------------------------------------------------------------
-
   Future<void> _loadAudit() async {
     if (mounted) {
       setState(() {
@@ -877,7 +849,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
         _auditLoading = false;
         if (_ok(p) && p['events'] is List) {
           final List<Map<String, dynamic>> events = _mapList(p['events']);
-          // 后端按时间升序返回；页面按「最近事件」倒序展示。
+
           events.sort(
             (Map<String, dynamic> a, Map<String, dynamic> b) =>
                 _tsValue(b['ts']).compareTo(_tsValue(a['ts'])),
@@ -1025,7 +997,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
     if (r == null) return '校验 append-only 哈希链，检测日志是否被改写';
     final String reason = (r['reason'] ?? '').toString().trim();
     if (r['ok'] != true) {
-      // 失败时如实带上后端原因与断点；字段缺失则逐级降级，不伪造位置。
+
       final String why = reason.isNotEmpty
           ? reason
           : (r['error'] ?? '').toString().trim();
@@ -1137,10 +1109,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
       ],
     );
   }
-
-  // -------------------------------------------------------------------------
-  // 页面
-  // -------------------------------------------------------------------------
 
   Future<void> _refreshAll() async {
     await Future.wait(<Future<void>>[

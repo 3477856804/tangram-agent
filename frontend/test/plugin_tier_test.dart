@@ -1,5 +1,3 @@
-// 插件分级与能力令牌（T0–T3）测试。
-// 对应 0.0.41 融合：caps 为空＝不限制；T3 未声明即拒绝；地址非法即抛。
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangram/harness/plugin_tier.dart';

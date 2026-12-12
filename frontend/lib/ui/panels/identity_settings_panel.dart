@@ -1,5 +1,3 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
-
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -10,7 +8,6 @@ import 'package:tangram/flai/core/theme/tangram_palette.dart';
 import 'package:tangram/flai/widgets/tangram_surfaces.dart';
 import 'package:tangram/services/persona_store.dart';
 
-/// 打开独立的「个人」身份设置页。
 void openIdentitySettings(BuildContext context) {
   Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -36,7 +33,6 @@ void openIdentitySettings(BuildContext context) {
   );
 }
 
-/// 个人身份：仅保存在本机，不伪造登录态。
 class IdentitySettingsPanel extends StatefulWidget {
   const IdentitySettingsPanel({super.key});
 

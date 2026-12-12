@@ -5,11 +5,6 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// 私有知识库（多库隔离 RAG）。
-///
-/// 真实数据源：内嵌后端 `knowledge_base` 控制域。文档、片段、快照全部落在
-/// App 私有目录；检索为本地 BM25，命中结果带分数与出处；未支持的二进制格式
-/// 如实提示先在沙箱解析，不伪造已入库。
 class TgaKnowledgePage extends StatefulWidget {
   const TgaKnowledgePage({super.key});
 

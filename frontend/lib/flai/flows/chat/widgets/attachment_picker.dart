@@ -22,7 +22,6 @@ class PickedAttachment {
   File get file => File(path);
 }
 
-/// 附件选择入口：中文文案由菜单统一使用，避免出现英文标签。
 class FlaiAttachmentPicker {
   FlaiAttachmentPicker._();
 
@@ -31,7 +30,6 @@ class FlaiAttachmentPicker {
   static const String filesLabel = '文件';
   static const String audioLabel = '录音文件';
 
-  /// 常见录音容器：m4a（微信/QQ 默认）、mp3、wav、aac、ogg、flac、webm。
   static const List<String> audioExtensions = <String>[
     'm4a', 'mp3', 'wav', 'aac', 'ogg', 'flac', 'webm', 'amr', 'opus',
   ];
@@ -77,7 +75,6 @@ class FlaiAttachmentPicker {
     );
   }
 
-  /// 选择录音文件（真实文件），仅过滤扩展名，不做任何内容伪造。
   static Future<PickedAttachment?> openAudio() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,

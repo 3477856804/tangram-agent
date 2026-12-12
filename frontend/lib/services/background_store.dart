@@ -8,8 +8,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 背景图条目：内置两张（打包在 assets/backgrounds/）+ 用户自定义一张
-/// （压缩后落在 App 私有目录）。两者统一用 [imageProvider] 渲染。
 @immutable
 class BackgroundPreset {
   const BackgroundPreset({
@@ -23,30 +21,23 @@ class BackgroundPreset {
           '背景图必须有 asset 或 filePath 之一',
         );
 
-  /// 稳定标识，用于持久化（不随数组顺序变化）。
   final String id;
 
-  /// 展示标题。
   final String label;
 
-  /// 来源标注。
   final String credit;
 
-  /// 内置资源相对路径（自定义背景为 null）。
   final String? asset;
 
-  /// 自定义图片绝对路径（内置背景为 null）。
   final String? filePath;
 
   bool get isCustom => filePath != null;
 
-  /// 供 Image() 与 FileImage() 统一使用；背景层/缩略图无需区分来源。
   ImageProvider get imageProvider {
     if (filePath != null) return FileImage(File(filePath!));
     return AssetImage(asset!);
   }
 
-  /// 兼容旧调用方：内置返回 asset 路径，自定义返回文件路径。
   String get assetPath => asset ?? filePath!;
 
   static const List<BackgroundPreset> presets = <BackgroundPreset>[
@@ -71,14 +62,9 @@ class BackgroundPreset {
     return presets.first;
   }
 
-  /// 自定义背景的固定 id，持久化用它，不占 [presets] 位次。
   static const String customId = 'custom';
 }
 
-/// 背景图状态：当前选择 + 是否启用 + 玻璃强度 + 用户自定义图，全部持久化。
-///
-/// 通过 Provider 注入到 widget 树，根层背景组件监听它，设置页可切换/
-/// 上传/删除背景。所有存储操作失败都只回退内存态，绝不让启动或设置页崩溃。
 class BackgroundStore extends ChangeNotifier {
   BackgroundStore({SharedPreferences? prefs, bool enabled = true})
     : _prefs = prefs,
@@ -89,7 +75,6 @@ class BackgroundStore extends ChangeNotifier {
   static const String _kIntensityKey = 'tga.background.intensity';
   static const String _kCustomPathKey = 'tga.background.custom.path';
 
-  /// 强度档位索引，对应 [intensityLabels]：柔和 / 标准 / 强烈。
   static const List<String> intensityLabels = <String>['柔和', '标准', '强烈'];
   static const int defaultIntensity = 1;
 
@@ -99,10 +84,8 @@ class BackgroundStore extends ChangeNotifier {
   bool _enabled;
   int _intensity = defaultIntensity;
 
-  /// 用户自定义背景（未上传时为 null）。单独持有，选中时 [_current] 指向它。
   BackgroundPreset? _custom;
 
-  /// 上一次成功错误信息，供设置页展示；null 表示无错误。
   String? _lastError;
 
   BackgroundPreset get current => _current;
@@ -115,7 +98,6 @@ class BackgroundStore extends ChangeNotifier {
   BackgroundPreset? get custom => _custom;
   String? get lastError => _lastError;
 
-  /// 三档映射：遮罩暗度 / 饱和度 / 模糊 sigma。
   double get darkness => <double>[0.62, 0.42, 0.24][_intensity];
   double get saturation => <double>[1.25, 1.6, 1.95][_intensity];
   double get blurSigma => <double>[18.0, 26.0, 36.0][_intensity];
@@ -127,7 +109,6 @@ class BackgroundStore extends ChangeNotifier {
     final bool en = p.getBool(_kEnabledKey) ?? true;
     final int intensity = p.getInt(_kIntensityKey) ?? defaultIntensity;
 
-    // 恢复自定义背景：文件必须仍存在，否则自动回退内置图，不留死链。
     final String? customPath = p.getString(_kCustomPathKey);
     if (customPath != null && customPath.isNotEmpty) {
       try {
@@ -183,7 +164,6 @@ class BackgroundStore extends ChangeNotifier {
     await _persist();
   }
 
-  /// 切换玻璃强度档位（柔和 / 标准 / 强烈），真实落盘。
   Future<void> setIntensity(int value) async {
     final int clamped = value.clamp(0, intensityLabels.length - 1);
     if (_intensity == clamped) return;
@@ -192,7 +172,6 @@ class BackgroundStore extends ChangeNotifier {
     await _persist();
   }
 
-  /// 循环切到下一张（两张内置 + 已上传的自定义图）。
   Future<BackgroundPreset> next() async {
     final List<BackgroundPreset> list = <BackgroundPreset>[
       ...BackgroundPreset.presets,
@@ -206,9 +185,6 @@ class BackgroundStore extends ChangeNotifier {
     return nextPreset;
   }
 
-  /// 从相册选图 → 压缩 → 复制到 App 私有目录 → 设为当前背景并持久化。
-  ///
-  /// 返回是否成功；失败信息写入 [lastError] 供 UI 展示，绝不抛给调用方。
   Future<bool> importFromGallery() async {
     _clearError();
     try {
@@ -216,7 +192,7 @@ class BackgroundStore extends ChangeNotifier {
         source: ImageSource.gallery,
         imageQuality: 88,
       );
-      if (picked == null) return false; // 用户取消，静默。
+      if (picked == null) return false;
       return await importFile(picked.path);
     } catch (e) {
       _setError('选择图片失败：$e');
@@ -224,7 +200,6 @@ class BackgroundStore extends ChangeNotifier {
     }
   }
 
-  /// 把一个本地图片文件压缩并持久化为自定义背景。供测试与导入共用。
   Future<bool> importFile(String sourcePath) async {
     _clearError();
     try {
@@ -239,7 +214,7 @@ class BackgroundStore extends ChangeNotifier {
         _setError('无法解码该图片');
         return false;
       }
-      // 长边限制 1920，控制内存与落盘体积；保持比例。
+
       img.Image result = decoded;
       const int maxEdge = 1920;
       final int longest = decoded.width > decoded.height
@@ -278,7 +253,6 @@ class BackgroundStore extends ChangeNotifier {
     }
   }
 
-  /// 删除自定义背景：删除文件、清持久化、回退到第一张内置图。
   Future<void> deleteCustom() async {
     final String? path = _custom?.filePath;
     _custom = null;
@@ -295,7 +269,7 @@ class BackgroundStore extends ChangeNotifier {
       final File f = File(path);
       if (f.existsSync()) await f.delete();
     } catch (_) {
-      // 删除失败不影响当前状态（已回退内置图）。
+
     }
   }
 
@@ -337,7 +311,7 @@ class BackgroundStore extends ChangeNotifier {
         await p.remove(_kCustomPathKey);
       }
     } catch (_) {
-      // 存储失败不影响当前会话显示。
+
     }
   }
 }

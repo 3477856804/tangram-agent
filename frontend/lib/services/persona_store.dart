@@ -3,15 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// 应用配置唯一落盘处：人格设定、对话参数、模型选择、全局设置、身份与工作区域。
-///
-/// 全平台统一走 flutter_secure_storage（Android / iOS / 桌面 / Web 均有实现），
-/// 读写失败时降级为内存态，不阻塞 UI。
 class PersonaStore extends ChangeNotifier {
   static final FlutterSecureStorage _storage = FlutterSecureStorage();
   static const String _key = 'tangram.persona.v1';
 
-  // 空表示尚未选择任何真实模型；不再预置编造的 'tangram-my-model'
   String selectedModelId = '';
   String systemPrompt = '';
   double temperature = 0.7;
@@ -19,13 +14,11 @@ class PersonaStore extends ChangeNotifier {
   int maxTokens = 2048;
 
   String language = '简体中文';
-  // Muse 基准：跟随系统深浅色（深色下是纯黑画布）。
+
   String themeMode = '跟随系统';
   bool permissionFiles = false;
   bool permissionNotifications = false;
 
-  /// TTS 音色（edge-tts voice shortName，如 zh-CN-XiaoyiNeural）；
-  /// 空串 = 未选择，UI 显示默认「晓伊」。
   String voiceName = '';
   String voiceShortName = '';
 
@@ -36,18 +29,14 @@ class PersonaStore extends ChangeNotifier {
   String sandboxEnvironment = '内置沙箱';
   String displayName = '个人';
 
-  // ---- 人格 / 头像 / AI 名字（2026-11-13 真实化）----
-  /// AI 名字（默认 TGA），人格页与系统提示词共用；
-  /// 始终镜像当前激活人格的名字。
   String aiName = 'TGA';
-  /// 自定义头像的应用文档目录绝对路径；null 表示使用内置 TGA 鹿标；
-  /// 始终镜像当前激活人格的独立头像。
+
   String? avatarPath;
-  /// 人格列表：每项含 name / avatarPath / identity / personality / audience。
+
   List<Persona> personas = <Persona>[Persona.defaultPersona()];
-  /// 当前激活的人格 id。
+
   String activePersonaId = Persona.defaultId;
-  /// 定时任务真实执行的防重记录：规则 id → 最近执行日（YYYY-MM-DD）。
+
   Map<String, String> taskLastRun = <String, String>{};
 
   bool _loaded = false;
@@ -81,7 +70,7 @@ class PersonaStore extends ChangeNotifier {
           store.sandboxEnvironment =
               (m['sandboxEnvironment'] ?? store.sandboxEnvironment).toString();
           store.displayName = (m['displayName'] ?? store.displayName).toString();
-          // 新增字段全部向后兼容：旧 json 缺失时用默认值，绝不抛错。
+
           store.aiName = (m['aiName'] ?? store.aiName).toString();
           store.avatarPath = m['avatarPath']?.toString();
           final dynamic rawPersonas = m['personas'];
@@ -100,7 +89,7 @@ class PersonaStore extends ChangeNotifier {
           store.activePersonaId = store.personas.any((Persona p) => p.id == activeId)
               ? activeId
               : store.personas.first.id;
-          // 老数据兼容：旧版只有全局头像，迁移给当时的激活人格，避免升级后头像丢失。
+
           if (store.avatarPath != null &&
               store.activePersona.avatarPath == null) {
             store.activePersona.avatarPath = store.avatarPath;
@@ -113,7 +102,7 @@ class PersonaStore extends ChangeNotifier {
         }
       }
     } on Object {
-      // 存储不可用时保持默认内存态。
+
     }
     store._loaded = true;
     return store;
@@ -147,7 +136,7 @@ class PersonaStore extends ChangeNotifier {
     try {
       await _storage.write(key: _key, value: jsonEncode(toJson()));
     } on Object {
-      // 落盘失败不阻断交互（例如桌面缺少密钥环）。
+
     }
   }
 
@@ -176,13 +165,10 @@ class PersonaStore extends ChangeNotifier {
   void setDisplayName(String v) => _update(() => displayName = v);
   void setWorkspaceRoot(String? v) => _update(() => workspaceRoot = v);
 
-  // ---- 人格 / 头像 / AI 名字 ----
-
   void setAiName(String v) => _update(() => aiName = v);
 
   void setAvatarPath(String? v) => _update(() => avatarPath = v);
 
-  /// 当前激活人格；id 失效（如外部导入旧数据）时兜底回第一项。
   Persona get activePersona {
     for (final Persona p in personas) {
       if (p.id == activePersonaId) return p;
@@ -194,15 +180,12 @@ class PersonaStore extends ChangeNotifier {
     return first;
   }
 
-  /// 把全局 [aiName] / [avatarPath] 镜像为当前激活人格的名字与头像：
-  /// 人格页顶部、其他页面与系统提示词始终跟随激活人格。
   void _syncGlobalsFromActive() {
     final Persona p = activePersona;
     aiName = p.name;
     avatarPath = p.avatarPath;
   }
 
-  /// 切换激活人格，并把新人格设定同步进系统提示词（真实影响对话）。
   void setActivePersonaId(String id) {
     if (!personas.any((Persona p) => p.id == id)) return;
     _update(() {
@@ -212,7 +195,6 @@ class PersonaStore extends ChangeNotifier {
     });
   }
 
-  /// 新建人格（字段留空待用户编辑），并自动切换过去。
   void addPersona(String name) {
     final String trimmed = name.trim();
     if (trimmed.isEmpty) return;
@@ -228,7 +210,6 @@ class PersonaStore extends ChangeNotifier {
     });
   }
 
-  /// 更新当前激活人格的任一设定字段，并同步系统提示词。
   void updateActivePersona({
     String? name,
     String? identity,
@@ -246,8 +227,6 @@ class PersonaStore extends ChangeNotifier {
     });
   }
 
-  /// 设置当前激活人格的独立头像（应用文档目录绝对路径；
-  /// null = 恢复内置鹿标），并同步全局镜像字段。
   void setActivePersonaAvatar(String? v) {
     _update(() {
       activePersona.avatarPath = v;
@@ -255,7 +234,6 @@ class PersonaStore extends ChangeNotifier {
     });
   }
 
-  /// 重置当前激活人格：三段文案恢复默认（保留名字）。
   void resetActivePersona() {
     _update(() {
       final Persona p = activePersona;
@@ -266,7 +244,6 @@ class PersonaStore extends ChangeNotifier {
     });
   }
 
-  /// 删除人格；删空时自动补回默认人格，激活项失效时切到剩余第一项。
   void removePersona(String id) {
     _update(() {
       personas.removeWhere((Persona p) => p.id == id);
@@ -279,14 +256,11 @@ class PersonaStore extends ChangeNotifier {
     });
   }
 
-  /// 记录某条定时任务最近执行日，防止同一天重复触发。
   void setTaskLastRun(String id, String day) {
     if (taskLastRun[id] == day) return;
     _update(() => taskLastRun[id] = day);
   }
 
-  /// 由当前激活人格组装系统提示词；三段全空时返回空串。
-  /// 人格相关操作会把它同步到 [systemPrompt]，人格即对话系统提示词的唯一真源。
   String composeSystemPrompt() {
     final Persona p = activePersona;
     final List<String> parts = <String>[];
@@ -303,7 +277,6 @@ class PersonaStore extends ChangeNotifier {
     return '你是${aiName}。\n${parts.join('\n\n')}';
   }
 
-  /// 模型名称仅允许首次设置；训练完成后由 [lockModelName] 锁定。
   void setModelName(String v) {
     if (modelNameLocked) return;
     _update(() => modelName = v);
@@ -327,10 +300,6 @@ class PersonaStore extends ChangeNotifier {
   }
 }
 
-/// 单个人格设定：名字 + 独立头像 + 身份 / 个性 / 为谁服务 三段文案。
-///
-/// 三段文案随人格持久化在 [PersonaStore]，并在保存时组装进系统提示词，
-/// 真实影响每一次对话推理（agent = model + harness）。
 class Persona {
   Persona({
     required this.id,
@@ -342,10 +311,8 @@ class Persona {
     this.createdAt = 0,
   });
 
-  /// 默认人格的固定 id：旧数据迁移与「切回默认」都指向它。
   static const String defaultId = 'persona-default';
 
-  /// 默认三段文案（内容充实：名字/角色定位/核心信条/能力边界等）。
   static const String defaultIdentity = '名字：TGA\n'
       '角色定位：工作区里的工程师人格（AI）——负责写代码、跑命令、'
       '整理模型与数据。\n'
@@ -378,7 +345,7 @@ class Persona {
   String identity;
   String personality;
   String audience;
-  /// 该人格独立头像的应用文档目录绝对路径；null = 内置默认鹿标。
+
   String? avatarPath;
   final int createdAt;
 
@@ -392,8 +359,6 @@ class Persona {
         'createdAt': createdAt,
       };
 
-  /// 向后兼容：缺字段一律用空串 / 0 / null 兜底，不抛错；
-  /// 老数据无 avatarPath 时为 null，UI 回退默认鹿标。
   static Persona fromJson(Map<String, dynamic> m) => Persona(
         id: (m['id'] ?? '').toString(),
         name: (m['name'] ?? '未命名人格').toString(),

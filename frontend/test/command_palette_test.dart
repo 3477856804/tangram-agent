@@ -4,8 +4,6 @@ import 'package:tangram/flai/flows/sidebar/command_palette.dart';
 import 'package:tangram/flai/flows/sidebar/sidebar_config.dart';
 import 'package:tangram/flai/flows/workspace/workspace_sections.dart';
 
-/// 精简导航 + 命令面板的真实行为：侧栏只留主要入口，其余仍能通过
-/// 命令面板进入；内置核心（插件内核 / Super Agent / 沙箱）两边都不出现。
 void main() {
   List<String> keysOf(List<NavItem> items) =>
       items.map((NavItem i) => i.labelKey).toList();
@@ -79,7 +77,6 @@ void main() {
     expect(find.byKey(const ValueKey<String>('command-search')), findsOneWidget);
     expect(find.text('新建会话'), findsOneWidget);
 
-    // 过滤到「知识库」，回车应选中第一条导航结果。
     await tester.enterText(
       find.byKey(const ValueKey<String>('command-search')),
       '知识',

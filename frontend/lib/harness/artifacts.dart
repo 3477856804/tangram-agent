@@ -1,8 +1,4 @@
-/// 本地产物：Agent 真实产生的文件（工作区、Pages 版本、Team Computer 文件）。
-///
-/// 列表只读取磁盘上真实存在的文件；读取文本有大小上限；删除只允许
-/// 白名单目录内的普通文件，并拒绝 `..` 与浏览器 profile。没有产物时
-/// 返回空列表，不生成示例文件。
+
 library;
 
 import 'dart:convert';
@@ -106,7 +102,7 @@ class ArtifactService {
         if (out.length >= maxList) break;
       }
     } on Object {
-      // 单个目录读取失败不影响其它来源。
+
     }
   }
 

@@ -1,7 +1,3 @@
-/// 知识库 / 工作流 / 快照 / 多模型群聊 / Super Agent 协商的真实行为测试。
-///
-/// 全部走 EmbeddedBackend.dispatch 的真实控制域与真实磁盘落盘；
-/// 不 mock 存储、不编造结果。
 
 import 'dart:convert';
 import 'dart:io';
@@ -36,7 +32,7 @@ void main() {
     try {
       if (await tmp.exists()) await tmp.delete(recursive: true);
     } on FileSystemException {
-      // 后台落盘竞态不影响断言。
+
     }
   });
 

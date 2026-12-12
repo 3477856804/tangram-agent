@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
-/// 一条官方公告（发布仓库 announcements.json 的真实内容）。
 class TgaMessage {
   TgaMessage({
     required this.id,
@@ -16,7 +15,6 @@ class TgaMessage {
   final String id;
   final String title;
 
-  /// 正文，支持换行。
   final String body;
   final String time;
 
@@ -28,9 +26,6 @@ class TgaMessage {
       );
 }
 
-/// 消息中心数据源：
-/// - 公告列表：GET 发布仓库 announcements.json（结构 {updated_at, messages:[...]}）；
-/// - 已读记录：App 文档目录 read_messages.json（id 集合，真实落盘）。
 class Announcements {
   Announcements._();
 
@@ -39,7 +34,6 @@ class Announcements {
 
   static const Duration _timeout = Duration(seconds: 15);
 
-  /// 拉取公告；网络/解析失败抛异常，由 UI 如实展示重试入口。
   static Future<List<TgaMessage>> fetch() async {
     final http.Client client = http.Client();
     try {
@@ -75,7 +69,6 @@ class Announcements {
     return File('${base.path}/read_messages.json');
   }
 
-  /// 已读 id 集合（文件缺失/损坏按全未读处理）。
   static Future<Set<String>> readIds() async {
     try {
       final File f = await _readFile();
@@ -88,7 +81,6 @@ class Announcements {
     }
   }
 
-  /// 标记一条已读并落盘。
   static Future<void> markRead(String id) async {
     if (id.isEmpty) return;
     try {
@@ -97,11 +89,10 @@ class Announcements {
       if (!ids.add(id)) return;
       await f.writeAsString(jsonEncode(ids.toList()), flush: true);
     } on Object {
-      // 落盘失败下次进入仍会显示未读，不影响功能可用性。
+
     }
   }
 
-  /// 未读条数；任何失败返回 0（个人页据此决定红点，宁缺毋假）。
   static Future<int> unreadCount() async {
     try {
       final List<TgaMessage> msgs = await fetch();

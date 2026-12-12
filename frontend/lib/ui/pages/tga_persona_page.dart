@@ -13,19 +13,6 @@ import '../../harness/store.dart';
 import '../../services/persona_store.dart';
 import '../../services/task_scheduler.dart';
 
-/// 人格设置（2026-11-13 真实化）：
-/// - 每个人格拥有独立的名字与头像（Persona.name / Persona.avatarPath）；
-///   头像点击经 image_picker 选图并复制到应用文档目录，仅写回当前激活人格；
-///   无头像时回退 TGA 3D 吉祥物头像 assets/brand/tga_mascot_avatar.webp，支持恢复默认。
-/// - 顶部大头像/名字区跟随当前激活人格的 avatar/name，铅笔改名写回该 Persona。
-/// - 人格列表：每行渲染各自头像与名字，多套人格真实持久化，
-///   点选切换、长按删除/重置（最后一条只重置）。
-/// - 人设管理：身份/个性/为谁服务 三段各自可编辑保存，保存后组装进系统提示词，
-///   真实影响后续对话。
-/// - 我的日记：数据来自后端 memory_event diary（真实对话记录按天分组），
-///   支持范围/月历筛选、详情页与按天删除。
-/// - 定时任务：数据来自后端 proactive_task，标题约定「任务名 @HH:mm」，
-///   由 [TaskScheduler] 每 30 秒轮询、到点经 chat 真实执行。
 class TgaPersonaPage extends StatelessWidget {
   const TgaPersonaPage({super.key});
 
@@ -39,7 +26,7 @@ class TgaPersonaPage extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(Tga.pagePad, 8, Tga.pagePad, 40),
         children: <Widget>[
-          // ---------- 头像 + 名字（跟随当前激活人格） ----------
+
           Center(
             child: Column(
               children: <Widget>[
@@ -53,7 +40,7 @@ class TgaPersonaPage extends StatelessWidget {
                     onTap: () => store.setActivePersonaAvatar(null),
                   ),
                 const SizedBox(height: 8),
-                // 顶部名字区显示当前激活人格的名字，铅笔改名写回该 Persona。
+
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
@@ -84,7 +71,6 @@ class TgaPersonaPage extends StatelessWidget {
             ),
           ),
 
-          // ---------- 人格列表：每行各自头像 + 各自名字 ----------
           TgaGroupTitle(
             '人格列表',
             trailing: IconButton(
@@ -119,8 +105,7 @@ class TgaPersonaPage extends StatelessWidget {
                   _PersonaTile(
                     persona: store.personas[i],
                     active: store.personas[i].id == store.activePersonaId,
-                    // 点行切换激活人格；长按：多于一条真删除，
-                    // 只剩最后一条改为重置为默认设定。
+
                     onTap: () => store.setActivePersonaId(store.personas[i].id),
                     onLongPress: () => _onPersonaLongPress(
                         context, backend, store, store.personas[i]),
@@ -130,7 +115,6 @@ class TgaPersonaPage extends StatelessWidget {
             ),
           ),
 
-          // ---------- 人设管理入口 ----------
           const TgaGroupTitle('人设管理'),
           TgaCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -164,7 +148,6 @@ class TgaPersonaPage extends StatelessWidget {
             ),
           ),
 
-          // ---------- 删除 / 重置伙伴 ----------
           const SizedBox(height: 26),
           Center(
             child: GestureDetector(
@@ -198,7 +181,6 @@ class TgaPersonaPage extends StatelessWidget {
     );
   }
 
-  /// 长按某条人格：多于一条 → 真删除；只剩最后一条 → 重置为默认人格设定。
   Future<void> _onPersonaLongPress(BuildContext context,
       BackendClient backend, PersonaStore store, Persona p) async {
     if (store.personas.length > 1) {
@@ -222,7 +204,6 @@ class TgaPersonaPage extends StatelessWidget {
     _toast(context, '已删除人格「${p.name}」，当前人格：${store.activePersona.name}');
   }
 
-  /// 重置伙伴：人格文案恢复默认 + 全部定时任务真实删除 + 日记逐日真实删除。
   Future<void> _confirmResetCompanion(
       BuildContext context, BackendClient backend, PersonaStore store) async {
     final bool ok = await _confirm(
@@ -235,7 +216,7 @@ class TgaPersonaPage extends StatelessWidget {
     if (!ok) return;
     store.resetActivePersona();
     try {
-      // 定时任务：逐条真实删除。
+
       final BridgeEnvelope list = await backend.sendControl(
           'proactive_task', <String, dynamic>{'action': 'list'});
       final dynamic payload = list.payload;
@@ -247,7 +228,7 @@ class TgaPersonaPage extends StatelessWidget {
           }
         }
       }
-      // 日记：逐日真实删除。
+
       final BridgeEnvelope diary = await backend.sendControl(
           'memory_event', <String, dynamic>{'action': 'diary'});
       final dynamic dp = diary.payload;
@@ -270,10 +251,6 @@ class TgaPersonaPage extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 头像：每个人格独立；默认内置鹿标；点击选图 → 复制到应用文档目录
-// （按人格 id 命名，互不覆盖）→ 路径写回当前激活人格 Persona.avatarPath
-// ---------------------------------------------------------------------------
 class _Avatar extends StatelessWidget {
   const _Avatar({required this.store});
   final PersonaStore store;
@@ -300,7 +277,7 @@ class _Avatar extends StatelessWidget {
       if (!dir.existsSync()) dir.createSync(recursive: true);
       final List<String> segs = picked.path.split('.');
       final String ext = segs.length > 1 ? segs.last : 'jpg';
-      // 按人格 id 命名：多个人格各存各的头像，互不覆盖。
+
       final File target = File('${dir.path}/avatar_${p.id}.$ext');
       await File(picked.path).copy(target.path);
       store.setActivePersonaAvatar(target.path);
@@ -313,7 +290,6 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-/// 人格圆形头像：自定义文件存在则显示图片，否则回退内置鹿标。
 class _PersonaAvatar extends StatelessWidget {
   const _PersonaAvatar({required this.avatarPath, this.size = 38});
   final String? avatarPath;
@@ -321,7 +297,7 @@ class _PersonaAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 仅当自定义头像文件真实存在时才使用，否则回退内置鹿标。
+
     final String? path = avatarPath;
     final File? custom =
         (path != null && File(path).existsSync()) ? File(path) : null;
@@ -343,7 +319,7 @@ class _PersonaAvatar extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
-              // 文件损坏时如实回退到内置鹿标，不空白。
+
               errorBuilder: (BuildContext _, Object _, StackTrace? _) =>
                   _defaultLogo(),
             )
@@ -351,7 +327,6 @@ class _PersonaAvatar extends StatelessWidget {
     );
   }
 
-  /// 默认头像：TGA 自有 3D 吉祥物渲染头像。
   Widget _defaultLogo() => Image.asset(
         'assets/brand/tga_mascot_avatar.webp',
         width: size,
@@ -363,7 +338,6 @@ class _PersonaAvatar extends StatelessWidget {
       );
 }
 
-/// 人格列表行：各自头像 + 各自名字 + 激活标记；点选切换，长按删除/重置。
 class _PersonaTile extends StatelessWidget {
   const _PersonaTile({
     required this.persona,
@@ -416,9 +390,6 @@ class _PersonaTile extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 子页 1：人设管理（身份 / 个性 / 为谁服务 分段，各自可编辑并真实保存）
-// ---------------------------------------------------------------------------
 class _IdentitySubPage extends StatefulWidget {
   const _IdentitySubPage();
   @override
@@ -439,7 +410,7 @@ class _IdentitySubPageState extends State<_IdentitySubPage> {
   @override
   void initState() {
     super.initState();
-    // 三个标签各自一份可编辑文案，初值来自当前激活人格的真实设定。
+
     final Persona p = context.read<PersonaStore>().activePersona;
     _controllers = <TextEditingController>[
       TextEditingController(text: p.identity),
@@ -449,7 +420,6 @@ class _IdentitySubPageState extends State<_IdentitySubPage> {
     _loadAudience();
   }
 
-  /// 读取真实落盘的讲解层级偏好；失败时保持 auto，不打扰用户。
   Future<void> _loadAudience() async {
     try {
       final HarnessStore store = await HarnessStore.instance();
@@ -457,11 +427,10 @@ class _IdentitySubPageState extends State<_IdentitySubPage> {
       if (!mounted) return;
       setState(() => _audience = level);
     } on Object {
-      // 读取失败静默回退 auto。
+
     }
   }
 
-  /// 选择即保存；保存失败如实提示并回退到上一个选项。
   Future<void> _setAudience(AudienceLevel level) async {
     if (level == _audience) return;
     final AudienceLevel previous = _audience;
@@ -598,7 +567,6 @@ class _IdentitySubPageState extends State<_IdentitySubPage> {
     );
   }
 
-  /// 保存当前标签到激活人格，并同步系统提示词（真实影响后续对话）。
   void _save() {
     final PersonaStore store = context.read<PersonaStore>();
     final String text = _controllers[_tab].text;
@@ -625,24 +593,18 @@ class _IdentitySubPageState extends State<_IdentitySubPage> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 子页 2：我的日记（真实 memory_event diary + 范围/月历筛选 + 详情/删除）
-// ---------------------------------------------------------------------------
-
-/// 一条真实对话记录（来自后端 turns）。
 class _DiaryEntry {
   const _DiaryEntry(
       {required this.role, required this.text, required this.ts});
   final String role;
   final String text;
-  final double ts; // 秒级时间戳（后端 _now()）
+  final double ts;
 }
 
-/// 按天分组后的日记。
 class _DiaryDay {
   const _DiaryDay({required this.day, required this.entries});
-  final String day; // YYYY-MM-DD
-  final List<_DiaryEntry> entries; // 已按时间升序
+  final String day;
+  final List<_DiaryEntry> entries;
 }
 
 class _DiarySubPage extends StatefulWidget {
@@ -653,10 +615,10 @@ class _DiarySubPage extends StatefulWidget {
 
 class _DiarySubPageState extends State<_DiarySubPage> {
   static const List<String> _rangeLabels = <String>['最近一周', '最近一个月', '全部'];
-  int _range = 2; // 默认全部
-  String? _pinnedDay; // 月历里点选的某天（只看那天）
+  int _range = 2;
+  String? _pinnedDay;
   bool _calendarOpen = false;
-  late DateTime _month; // 月历当前展示的月份
+  late DateTime _month;
   List<_DiaryDay> _days = const <_DiaryDay>[];
   bool _loading = true;
   String? _error;
@@ -715,7 +677,6 @@ class _DiarySubPageState extends State<_DiarySubPage> {
     }
   }
 
-  /// 按范围 / 点选某天过滤后的日记。
   List<_DiaryDay> _filtered() {
     if (_pinnedDay != null) {
       return _days.where((_DiaryDay d) => d.day == _pinnedDay).toList();
@@ -766,7 +727,7 @@ class _DiarySubPageState extends State<_DiarySubPage> {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: GestureDetector(
-                      // 点选某天后只看那天；再点一下清除日期筛选。
+
                       onTap: () => setState(() => _pinnedDay = null),
                       child: TgaTag('只看 ${_shortDay(_pinnedDay!)} ✕',
                           color: Tga.purple, filled: true),
@@ -821,7 +782,7 @@ class _DiarySubPageState extends State<_DiarySubPage> {
           builder: (BuildContext _) => _DiaryDayPage(day: day, aiName: aiName),
         ));
         if (!mounted) return;
-        _load(); // 详情页可能删除了整天，回来重新拉取真实数据
+        _load();
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -851,13 +812,12 @@ class _DiarySubPageState extends State<_DiarySubPage> {
     );
   }
 
-  /// 可展开月历：有日记的日期带圆点，点某天只看那天。
   Widget _calendar() {
     final Set<String> withEntries = _days.map((_DiaryDay d) => d.day).toSet();
     final DateTime today = DateTime.now();
     final DateTime first = DateTime(_month.year, _month.month, 1);
     final int daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    final int leading = first.weekday % 7; // 周日开头
+    final int leading = first.weekday % 7;
     final List<String> weekdays = const <String>[
       '日', '一', '二', '三', '四', '五', '六'
     ];
@@ -957,10 +917,9 @@ class _DiarySubPageState extends State<_DiarySubPage> {
       '${d.day.toString().padLeft(2, '0')}';
 
   static String _shortDay(String day) =>
-      day.length >= 10 ? day.substring(5) : day; // MM-DD
+      day.length >= 10 ? day.substring(5) : day;
 }
 
-/// 某天日记详情：按时间排列全部条目，支持删除该天。
 class _DiaryDayPage extends StatelessWidget {
   const _DiaryDayPage({required this.day, required this.aiName});
   final _DiaryDay day;
@@ -1043,15 +1002,6 @@ String _roleLabel(String role, String aiName) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 子页 3：定时任务（真实 proactive_task + 到点由 TaskScheduler 真实执行）
-//
-// 任务列表下方有「最近执行」区块：TaskScheduler 到点执行的真实结果写在
-// memory_event diary（session_id=='proactive' 的 assistant 回复），
-// 这里拉取、过滤、按时间倒序取最近 10 条展示；点击行内展开全文。
-// ---------------------------------------------------------------------------
-
-/// 一条已解析的定时任务规则。
 class _TaskRule {
   const _TaskRule({
     required this.id,
@@ -1061,18 +1011,17 @@ class _TaskRule {
     this.scheduled,
   });
   final int id;
-  final String title; // 后端原始标题（含 @HH:mm 与说明）
-  final String name; // 展示名
+  final String title;
+  final String name;
   final bool enabled;
-  final ParsedTask? scheduled; // 解析出的每日时间；null 表示不会被自动执行
+  final ParsedTask? scheduled;
 }
 
-/// 一条定时任务真实执行结果（diary 中 session_id=='proactive' 的 assistant 输出）。
 class _ExecRecord {
   const _ExecRecord({required this.day, required this.ts, required this.text});
-  final String day; // YYYY-MM-DD
-  final double ts; // 秒级时间戳
-  final String text; // 任务输出全文
+  final String day;
+  final double ts;
+  final String text;
 }
 
 class _ScheduleSubPage extends StatefulWidget {
@@ -1086,10 +1035,9 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
   bool _loading = true;
   String? _error;
 
-  // 「最近执行」区块：diary 中 session_id=='proactive' 的真实执行结果。
   List<_ExecRecord> _execs = const <_ExecRecord>[];
   String? _execError;
-  final Set<int> _expanded = <int>{}; // 行内展开的条目下标
+  final Set<int> _expanded = <int>{};
 
   @override
   void initState() {
@@ -1140,8 +1088,6 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
     }
   }
 
-  /// 拉取定时任务真实执行结果：memory_event diary，
-  /// 过滤 session_id=='proactive' 的 assistant 输出，按时间倒序取最近 10 条。
   Future<void> _loadExecs() async {
     try {
       final BackendClient backend = context.read<BackendClient>();
@@ -1183,7 +1129,6 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
     }
   }
 
-  /// 下拉刷新：任务列表与最近执行一起重拉（不整页转圈）。
   Future<void> _refresh() async {
     await _load();
     await _loadExecs();
@@ -1194,7 +1139,7 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
     Tga.syncFrom(context);
     final PersonaStore store = context.watch<PersonaStore>();
     return Scaffold(
-      // 与 TgaPage 同款视觉，额外提供右下角悬浮「+」新建任务。
+
       backgroundColor: Tga.bg,
       appBar: AppBar(
         backgroundColor: Tga.bg,
@@ -1313,8 +1258,6 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
     return '${s.timeLabel} 每天$desc · 上次执行：${last ?? '尚未执行'}';
   }
 
-  /// 「最近执行」区块：TaskScheduler 到点执行的真实结果
-  /// （diary 中 session_id=='proactive'，按时间倒序最近 10 条）。
   Widget _recentExecSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1355,7 +1298,6 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
     );
   }
 
-  /// 单条执行结果：日期时间 + 输出摘要，点击行内展开全文。
   Widget _execTile(_ExecRecord r, int index) {
     final bool open = _expanded.contains(index);
     return InkWell(
@@ -1393,7 +1335,6 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
     );
   }
 
-  /// 秒级时间戳 → 「MM-dd HH:mm」本地时间展示。
   static String _fmtExecTime(double tsSeconds) {
     if (tsSeconds <= 0) return '时间未知';
     final DateTime t =
@@ -1403,10 +1344,6 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
   }
 }
 
-/// 新建 / 编辑定时任务表单页。rule == null 表示新建。
-///
-/// 后端 proactive_task 只支持 add/toggle/delete/set_rule（无改名接口），
-/// 因此「改名/改时间/改说明」= 删除旧规则 + 按约定标题重建，并如实恢复开关。
 class _TaskEditPage extends StatefulWidget {
   const _TaskEditPage({this.rule});
   final _TaskRule? rule;
@@ -1569,14 +1506,14 @@ class _TaskEditPageState extends State<_TaskEditPage> {
       } else {
         final bool titleChanged = title != r.title;
         if (titleChanged) {
-          // 后端无改名接口：删除旧规则 + 按新标题重建（重建后默认为启用）。
+
           await backend.sendControl('proactive_task',
               <String, dynamic>{'action': 'delete', 'id': r.id});
           await backend.sendControl('proactive_task',
               <String, dynamic>{'action': 'add', 'title': title});
         }
         if (titleChanged || _enabled != r.enabled) {
-          // 如实恢复开关：set_rule 按存储的 name（= 完整标题）匹配。
+
           await backend.sendControl('proactive_task', <String, dynamic>{
             'action': 'set_rule',
             'name': titleChanged ? title : r.title,
@@ -1615,9 +1552,6 @@ class _TaskEditPageState extends State<_TaskEditPage> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 通用小工具：toast / 确认框 / 单行输入框
-// ---------------------------------------------------------------------------
 void _toast(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()

@@ -1,18 +1,7 @@
-/// AGP/1 —— Agent Gateway Protocol 信封协议（纯 Dart）。
-///
-/// 移植自 OpenClaw 微信通道插件 `wechat-openclaw-channel/websocket/types.ts`
-/// 与 QQ 通道 `openclaw-onebot`，协议语义保持一致：所有上下行消息统一使用
-/// 「信封」格式，通过 `method` 区分类型，`msg_id` 做幂等去重。
-///
-/// 下行（网关 → 本 APP）：session.prompt / session.cancel
-/// 上行（本 APP → 网关）：session.update / session.promptResponse / ping
-///
-/// 这是真实协议实现：不含任何模拟数据，所有字段都从 JSON 真实编解码。
 
 import 'dart:convert';
 import 'dart:math';
 
-/// 消息方法枚举，与 OpenClaw AGP 服务端一一对应。
 enum AgpMethod {
   sessionPrompt('session.prompt'),
   sessionCancel('session.cancel'),
@@ -32,7 +21,6 @@ enum AgpMethod {
   }
 }
 
-/// 内容块。当前协议仅支持 text。
 class ContentBlock {
   const ContentBlock({this.type = 'text', required this.text});
 
@@ -51,7 +39,6 @@ class ContentBlock {
   }
 }
 
-/// 工具调用状态，供 session.update 实时推送工具执行进度。
 enum ToolCallStatus { pending, inProgress, completed, failed }
 
 class ToolCall {
@@ -91,7 +78,6 @@ extension on ToolCallStatus {
       };
 }
 
-/// 停止原因。end_turn 正常 / cancelled 被取消 / refusal 拒绝 / error 技术错误。
 enum StopReason { endTurn, cancelled, refusal, error }
 
 extension on StopReason {
@@ -103,7 +89,6 @@ extension on StopReason {
       };
 }
 
-/// 更新类型。
 enum UpdateType { messageChunk, toolCall, toolCallUpdate }
 
 extension on UpdateType {
@@ -114,7 +99,6 @@ extension on UpdateType {
       };
 }
 
-/// AGP 统一消息信封。
 class AgpEnvelope {
   AgpEnvelope({
     required this.msgId,
@@ -170,7 +154,6 @@ class AgpEnvelope {
   }
 }
 
-/// session.prompt 载荷 —— 网关下发的用户指令。
 class PromptPayload {
   PromptPayload({
     required this.sessionId,
@@ -184,7 +167,6 @@ class PromptPayload {
   final String agentApp;
   final List<ContentBlock> content;
 
-  /// 拼接纯文本指令（OneBot / 微信消息归一化后也走这里）。
   String get text => content.map((c) => c.text).join();
 
   static PromptPayload fromMap(Map<String, dynamic> m) => PromptPayload(
@@ -200,7 +182,6 @@ class PromptPayload {
       );
 }
 
-/// session.cancel 载荷。
 class CancelPayload {
   CancelPayload({required this.sessionId, required this.promptId, required this.agentApp});
   final String sessionId;
@@ -214,7 +195,6 @@ class CancelPayload {
       );
 }
 
-/// 上行 session.update（流式增量）。
 class UpdatePayload {
   const UpdatePayload({
     required this.sessionId,
@@ -239,7 +219,6 @@ class UpdatePayload {
       };
 }
 
-/// 上行 session.promptResponse（Turn 结束回执）。
 class PromptResponsePayload {
   const PromptResponsePayload({
     required this.sessionId,
@@ -264,14 +243,12 @@ class PromptResponsePayload {
       };
 }
 
-/// msg_id 幂等去重缓存（对齐 CentrifugeGatewayClient.MAX_MSG_ID_CACHE）。
 class MsgIdCache {
   MsgIdCache({this.max = 1000});
   final int max;
   final Set<String> _seen = <String>{};
   final List<String> _order = <String>[];
 
-  /// 返回 true 表示首次见到（应处理），false 表示重复（应丢弃）。
   bool checkAndAdd(String id) {
     if (id.isEmpty) return true;
     if (_seen.contains(id)) return false;

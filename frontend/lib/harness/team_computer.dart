@@ -1,17 +1,4 @@
-/// Team Computer：真实的本机共享工作区 + 每个智能体独立的浏览器 profile。
-///
-/// 对照 Rakazo 的 Team Computer 语义，在移动端可真实落地的最小集：
-///   * 一台电脑有共享工作区 `shared/` 与每个智能体的 `bots/<id>/`；
-///   * 每个智能体拥有独立浏览器 Cookie / 历史（持久化，互不干扰）；
-///   * 文件读写全部限制在电脑 home 内，拒绝 `..` 越界；
-///   * 检查点 = 真实目录副本 + SHA256 清单；恢复前自动备份当前工作区；
-///   * 每个动作追加到 `computer/activity.jsonl`，页面可按电脑查看。
-///
-/// 真实性边界：
-///   * 不提供虚拟机 / 图形桌面 / 真实 Chromium；浏览器是 HTTP 模式，
-///     不执行 JavaScript（快照里明确标注 `js=false`）；
-///   * 不做跨设备同步，也不谎称已连接云端沙箱；
-///   * 系统包安装、Docker 生命周期等能力不在本机实现范围内。
+
 library;
 
 import 'dart:convert';
@@ -103,8 +90,6 @@ class TeamComputerService {
     }
   }
 
-  // ---- 基础存取 ----
-
   Future<List<Map<String, dynamic>>> _readList(String name, String key) async {
     final File f = File('${_base.path}/$name');
     if (!await f.exists()) return <Map<String, dynamic>>[];
@@ -117,7 +102,7 @@ class TeamComputerService {
             .toList();
       }
     } on Object {
-      // 损坏记录不冒充数据，按空态处理。
+
     }
     return <Map<String, dynamic>>[];
   }
@@ -174,7 +159,7 @@ class TeamComputerService {
   Future<Map<String, dynamic>> _defaultComputer() async {
     if (_computers!.isNotEmpty) return _computers!.first;
     final Map<String, dynamic> computer = await _createComputer(name: '团队电脑');
-    // 首台电脑带一个默认智能体，打开页面即可直接使用浏览器与工作区。
+
     await _addBotRecord(
       computer: computer,
       name: '助手',
@@ -229,8 +214,6 @@ class TeamComputerService {
     return bot;
   }
 
-  // ---- 电脑与智能体 ----
-
   Future<Map<String, dynamic>> _list() async {
     await _defaultComputer();
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
@@ -273,7 +256,7 @@ class TeamComputerService {
         if (files >= maxCheckpointEntries) break;
       }
     } on Object {
-      // 统计失败不影响列表，返回已统计部分。
+
     }
     return <String, dynamic>{'files': files, 'bytes': bytes};
   }
@@ -375,7 +358,7 @@ class TeamComputerService {
         if (count >= maxCheckpointEntries) break;
       }
     } on Object {
-      // 忽略统计异常。
+
     }
     return count;
   }
@@ -452,8 +435,6 @@ class TeamComputerService {
     );
     return <String, dynamic>{'ok': true, 'removed': bot['id']};
   }
-
-  // ---- 文件 ----
 
   Directory? _scopeDir(
     Map<String, dynamic> computer,
@@ -631,8 +612,6 @@ class TeamComputerService {
     return <String, dynamic>{'ok': true, 'deleted': rel};
   }
 
-  // ---- 检查点 ----
-
   Directory _checkpointRoot(Map<String, dynamic> computer) =>
       Directory('${_base.path}/checkpoints/${computer['id']}');
 
@@ -746,7 +725,7 @@ class TeamComputerService {
             'skipped': decoded['skipped'] ?? <dynamic>[],
           });
         } on Object {
-          // 损坏的清单不展示，避免伪造检查点。
+
         }
       }
     }
@@ -773,7 +752,7 @@ class TeamComputerService {
       return <String, dynamic>{'ok': false, 'error': '检查点不存在：$rev'};
     }
     final Directory home = _home(computer);
-    // 恢复前把当前工作区真实备份，避免不可逆丢失。
+
     if (await home.exists()) {
       final Directory backup = Directory(
         '${_checkpointRoot(computer).path}/pre-restore-${_stamp()}/workspace',
@@ -844,8 +823,6 @@ class TeamComputerService {
     }
   }
 
-  // ---- 活动日志 ----
-
   File get _activityFile => File('${_base.path}/activity.jsonl');
 
   Future<void> _log(
@@ -875,7 +852,7 @@ class TeamComputerService {
         await _trimActivity();
       }
     } on Object {
-      // 日志写入失败不影响主流程。
+
     }
   }
 
@@ -909,13 +886,11 @@ class TeamComputerService {
         out.add(Map<String, dynamic>.from(decoded));
         if (out.length >= limit) break;
       } on Object {
-        // 跳过损坏行。
+
       }
     }
     return <String, dynamic>{'ok': true, 'activity': out};
   }
-
-  // ---- 浏览器 ----
 
   Future<Map<String, dynamic>> _sessionFor(String botId) async {
     final Map<String, dynamic>? bot = _botById(botId);
@@ -1040,7 +1015,6 @@ class TeamComputerService {
     return <String, dynamic>{'ok': true, 'closed': botId};
   }
 
-  /// 进程退出时释放所有 HTTP 连接。
   void dispose() {
     for (final BrowserSession s in _sessions.values) {
       s.close();

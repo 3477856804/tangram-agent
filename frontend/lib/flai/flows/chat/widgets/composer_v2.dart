@@ -22,20 +22,14 @@ import 'attachment_menu.dart';
 import 'attachment_picker.dart';
 import 'model_selector_sheet.dart';
 
-/// 发送回调：文本 + 「深度思考 / 智能搜索」两个胶囊的真实开关状态。
-/// 标志沿 onSend → HomeController.sendMessage → ChatRequest →
-/// TangramAiProvider._payload 一路透传进后端 chat payload。
 typedef FlaiSendHandler =
     void Function(String text, bool thinking, bool search);
 
-/// 输入区：dsh 的 InputBar —— R28 的白色卡片 + 发丝描边 + 极淡投影。
-/// 编辑器在上，工具行在下：[+] · 模型 · …… · 麦克风 · 发送。
 class FlaiComposerV2 extends StatefulWidget {
   final ChatExperienceConfig config;
 
   final FlaiSendHandler onSend;
 
-  /// 当前回复正在生成：发送键变为停止键，回调直通 AiProvider.cancel。
   final bool isStreaming;
   final VoidCallback? onStop;
 
@@ -47,10 +41,8 @@ class FlaiComposerV2 extends StatefulWidget {
 
   final VoidCallback? onVoiceStop;
 
-  /// 上滑取消录音：丢弃本次转写，不写入输入框。
   final VoidCallback? onVoiceCancel;
 
-  /// 打开真实语音通话（设备识别 + TTS），由 + 菜单与顶栏电话按钮共用。
   final VoidCallback? onCall;
 
   final bool isRecording;
@@ -59,12 +51,8 @@ class FlaiComposerV2 extends StatefulWidget {
 
   final String? voiceTranscript;
 
-  /// 转写序号：每次新转写递增。UI 用它判断「有无新转写」，比文本差异可靠
-  /// （连续两次相同内容文本不变，字符串比较会漏；且序号能避免覆盖用户已输入文字）。
   final int voiceTranscriptSeq;
 
-  /// 实时麦克风声级（0.0 ~ 1.0），由 FlaiVoiceController.amplitude 提供。
-  /// 为空表示当前录音链路没有声级来源，波形区继续如实显示「振幅未接入」。
   final ValueListenable<double>? amplitude;
 
   const FlaiComposerV2({
@@ -94,35 +82,21 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   final TextEditingController _textController = TextEditingController();
   final List<PickedAttachment> _pendingAttachments = <PickedAttachment>[];
 
-  /// 输入状态用 ValueNotifier 承载：打字时只重建编辑器行与发送键，
-  /// 不再让每次按键都重建整个输入区（含模型下拉、附件预览、Provider 订阅）。
   final ValueNotifier<bool> _hasText = ValueNotifier<bool>(false);
 
-  /// 编辑器聚焦状态，用于给整张输入卡一个柔和的点亮反馈。
   final FocusNode _focusNode = FocusNode();
   bool _focused = false;
 
-  /// 按住输入框说话：上滑超过阈值即标记取消，松手时丢弃转写。
   bool _voiceCancelArmed = false;
 
-  /// 本次录音是否由「按住输入框」发起。
-  /// 为 true 时保持输入框挂载，避免录音状态切换导致长按手势被销毁、
-  /// 收不到 onLongPressEnd（录音停不下来）。
   bool _holdVoiceActive = false;
 
-  // 已应用到输入框的转写序号：避免同一段转写在多次重建中被重复追加。
   int _appliedTranscriptSeq = 0;
 
-  // 录音文件转文字：真实上传网关 ASR，状态与结果如实呈现。
   final AudioTranscribeService _asr = AudioTranscribeService();
   bool _audioTranscribing = false;
   String? _audioNotice;
 
-  // 设计稿 2026-11-12 主页底部功能开关：深度思考 / 智能搜索。
-  // 模型切换的唯一入口是底部「TGA 引擎」下拉（_openModelSelector），
-  // 旧输入行里的模型 chip 是重复入口，已删除。
-  // 开关状态经 SharedPreferences 真实落盘（问题 #4a）：initState 恢复、
-  // 切换即保存；发送 / 新会话 / 重启都不会重置。
   bool _deepThink = false;
   bool _smartSearch = false;
 
@@ -138,7 +112,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
         _smartSearch = prefs.getBool(_kPrefSmartSearch) ?? _smartSearch;
       });
     } on Object {
-      // 持久化不可用（如无平台实现）时降级为内存态，不阻塞输入区。
+
     }
   }
 
@@ -148,7 +122,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       await prefs.setBool(_kPrefDeepThink, _deepThink);
       await prefs.setBool(_kPrefSmartSearch, _smartSearch);
     } on Object {
-      // 保存失败静默：开关仍在本会话内生效，绝不弹假错误。
+
     }
   }
 
@@ -179,13 +153,11 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   @override
   void didUpdateWidget(FlaiComposerV2 oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // seq 变小说明换了新会话 / 新语音控制器：重置计数，避免新会话首条
-    // 转写被旧的更大序号挡住导致「语音输入又不能用了」。
+
     if (widget.voiceTranscriptSeq < _appliedTranscriptSeq) {
       _appliedTranscriptSeq = 0;
     }
-    // 用序号而非文本差异判断新转写：连续两次相同内容也能正确填入，
-    // 且只在真正有新转写时追加一次，绝不覆盖用户已输入的文字。
+
     if (widget.voiceTranscriptSeq > _appliedTranscriptSeq &&
         widget.voiceTranscript != null &&
         widget.voiceTranscript!.isNotEmpty) {
@@ -216,22 +188,16 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   void _handleSend() {
     final String text = _textController.text.trim();
     if (text.isEmpty && _pendingAttachments.isEmpty) return;
-    // 附件是真实功能：把文件元信息与可解码的文本内容一并交给内嵌后端，
-    // 后端会真实解析并回应；不再弹「未接入」提示，也不发送假占位。
+
     final String payload = _composePayload(text);
     _textController.clear();
     if (_pendingAttachments.isNotEmpty) {
       setState(() => _pendingAttachments.clear());
     }
-    // 「深度思考 / 智能搜索」的真实开关状态随本次发送一并透传给后端。
+
     widget.onSend(payload, _deepThink, _smartSearch);
   }
 
-  /// 把已选附件真实拼进消息。文本类附件读取真实文件内容（限制 8KB），
-  /// 二进制/不可解码附件只登记元信息并如实说明，绝不伪造文本内容。
-  /// 注意：'[附件]' 等标记是内嵌后端的路由协议（embedded_backend
-  /// ._routeIntent / _summarizeAttachments 按 '[附件]' 切块解析），
-  /// 属消息数据而非界面文案，故不做本地化。
   String _composePayload(String text) {
     if (_pendingAttachments.isEmpty) return text;
     final buf = StringBuffer();
@@ -240,8 +206,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       final String size = a.sizeBytes == null
           ? '大小未知'
           : _humanSize(a.sizeBytes!);
-      // 图片走真实本地路径：内嵌后端会把它交给带 mmproj 的视觉模型；
-      // 不再当成二进制附件只登记元信息。
+
       if (a.mimeType?.startsWith('image/') == true && a.file.existsSync()) {
         buf.writeln('[图片] ${a.file.path}');
         continue;
@@ -320,8 +285,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     );
   }
 
-  /// 录音文件 → 真实 ASR 转写 → 文字填入输入框展示。
-  /// 全程不伪造：转写中显示进度，失败如实展示可读原因。
   Future<void> _handleAudioForTranscription(PickedAttachment audio) async {
     setState(() {
       _audioTranscribing = true;
@@ -330,7 +293,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     try {
       final TranscriptionResult result = await _asr.transcribeFile(audio.path);
       if (!mounted) return;
-      // 转写文字填入输入框：用户可见、可编辑、可继续发送给模型。
+
       final String existing = _textController.text.trim();
       _textController.text = existing.isEmpty
           ? result.text
@@ -357,8 +320,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     }
   }
 
-  /// 把真实注册表转换成选择器选项：带（本地）/（云端）标记、分组、来源副标题。
-  /// 分组标题走 i18n 词典，随语言即时切换。
   List<ModelOption> _optionsOf(BuildContext context, ModelRegistry r) => r
       .entries
       .map((ModelEntry e) {
@@ -385,7 +346,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   Future<void> _openModelSelector() async {
     final ModelRegistry registry = context.read<ModelRegistry>();
     final PersonaStore persona = context.read<PersonaStore>();
-    // 每次打开都重读真实磁盘/配置：新下载的权重、刚保存的 API 立即出现。
+
     await registry.refresh();
     if (!mounted) return;
     final ModelOption? model = await showModelSelector(
@@ -394,10 +355,10 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       currentModelId: registry.selectedId,
     );
     if (model == null || !mounted) return;
-    // 真实落盘选中项（重启可恢复），并同步旧的 PersonaStore 字段。
+
     await registry.setSelected(model.id);
     if (!mounted) return;
-    // 底部模型按钮文案立即联动新选中项（问题 #2a）。
+
     setState(() {});
     persona.setSelectedModelId(model.id);
     widget.onModelChanged?.call(model);
@@ -411,9 +372,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     }
   }
 
-  /// 按住说话：按下开始录音、松开停止。
-  /// 参考主流输入法与 WorkBuddy/Qoder 的交互，同时保留单击切换作为兜底，
-  /// 让「点一下开始 / 再点一下停止」与「按住说话」都能用。
   void _handleMicLongPressStart(LongPressStartDetails _) {
     if (!widget.isRecording) widget.onVoiceStart?.call();
   }
@@ -422,7 +380,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     if (widget.isRecording) widget.onVoiceStop?.call();
   }
 
-  /// 按住空输入框说话：按下开始、松手结束、上滑取消。
   void _holdStart(LongPressStartDetails _) {
     _focusNode.unfocus();
     setState(() {
@@ -455,18 +412,11 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   Widget build(BuildContext context) {
     final DshPalette c = DshPalette.of(context);
 
-    // 保留语言 / 人格配置订阅（切换语言时输入区文案即时刷新），
-    // 但把高频的模型注册表订阅下沉到「TGA 引擎」入口的 Builder 子树：
-    // 模型下载 / 切换只重建那一小块，不再把整个输入区（含正在编辑的
-    // TextField）一起重建。
     context.watch<PersonaStore>();
     final background = context.watch<BackgroundStore?>();
     final glass =
         (background?.enabled ?? true) && !MediaQuery.highContrastOf(context);
-    // 设计稿 2026-11-13：编辑器行在上（浅灰输入框 + 发送键），功能行在下
-    // （加号 / 深度思考 / 智能搜索 / TGA 引擎）。模型切换只保留底部
-    // 「TGA 引擎」这一个下拉入口，不再在输入行重复渲染模型 chip。
-    // 无障碍 / 自动化友好：Ctrl/⌘ + M 仍可直接打开模型选择器。
+
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.keyM, control: true):
@@ -476,9 +426,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       },
       child: Transform.translate(
         offset: const Offset(0, DshComposerSpec.translateY),
-        // Muse 式输入胶囊：半透明玻璃 + 大圆角 + 聚焦发丝描边。
-        // BackdropFilter 只作用于背景光晕（已由 RepaintBoundary 缓存），
-        // 单个实例，不逐帧动画，避免掉帧。
+
         child: ClipRRect(
           borderRadius: BorderRadius.circular(DshComposerSpec.radius),
           child: BackdropFilter(
@@ -503,8 +451,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                     : (c.isDark ? c.bgLayer1 : c.bgBase),
                 borderRadius: BorderRadius.circular(DshComposerSpec.radius),
                 border: Border.all(
-                  // 全局统一描边语言：未聚焦用可见发丝灰（白色描边在近白
-                  // 画布上隐形=发扁），聚焦用品牌蓝，与顶栏/卡片/底栏同款。
+
                   color: _focused
                       ? c.brandPrimary
                       : (c.isDark
@@ -512,7 +459,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                             : c.borderL2),
                   width: _focused ? 1.2 : 1,
                 ),
-                // 内高光 + 接触阴影，模拟厚玻璃倒角。
+
                 boxShadow: <BoxShadow>[
                   BoxShadow(
                     color: Colors.white.withValues(
@@ -559,8 +506,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     );
   }
 
-  /// 录音转文字状态条：转写中显示进度，成功/失败如实呈现，
-  /// 颜色全部取自语义调色板，深浅主题均清晰可读。
   Widget _buildAudioNotice(DshPalette c) {
     final bool isError = _audioNotice!.startsWith('转写失败');
     final Color fg = isError ? c.link : c.labelSecondary;
@@ -606,9 +551,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     );
   }
 
-  /// 编辑器行：浅灰圆角输入框 + 发送键。
-  ///
-  /// 只有这一行订阅输入状态：打字时不再触发整张输入卡的重建。
   Widget _buildEditorRow(DshPalette c) {
     return ValueListenableBuilder<bool>(
       valueListenable: _hasText,
@@ -617,7 +559,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: <Widget>[
-            // Muse 的「+」在输入胶囊最左侧；附件 / 工具都从这里进入。
+
             Semantics(
               button: true,
               label: context.t('home.attach', zh: '添加附件'),
@@ -674,8 +616,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                         textInputAction: TextInputAction.send,
                         cursorColor: c.business,
                         cursorWidth: 1.5,
-                        // 需求：深色模式输入文字纯白、浅色模式纯黑。
-                        // 使用专用对话前景令牌，不随次要文字色阶变化。
+
                         style: DshType.body15.copyWith(color: c.chatText),
                         decoration: InputDecoration(
                           isDense: true,
@@ -700,8 +641,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                         ),
                       ),
                     ),
-                    // 空输入框覆盖层：点一下进入文字输入，按住直接说话。
-                    // 只在未聚焦且无文字时出现，不抢正常编辑/选中手势。
+
                     if (widget.config.enableVoice &&
                         widget.onVoiceStart != null &&
                         !hasText &&
@@ -761,7 +701,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                     ? context.t('home.stopRecording', zh: '停止录音')
                     : context.t('home.voiceInput', zh: '按住说话'),
                 child: GestureDetector(
-                  // 长按 = 按住说话（按下开始、松开停止）；单击 = 切换，二者兼容。
+
                   onLongPressStart: _handleMicLongPressStart,
                   onLongPressEnd: _handleMicLongPressEnd,
                   behavior: HitTestBehavior.opaque,
@@ -786,7 +726,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     );
   }
 
-  /// 发送键统一语义：禁用态也明确告知“暂无可发送内容”。
   Widget _sendButton(
     BuildContext context, {
     required bool enabled,
@@ -812,7 +751,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     );
   }
 
-  /// 设计稿底部功能行：加号 / 深度思考 / 智能搜索 / TGA 引擎（唯一模型入口）。
   Widget _buildFeatureRow(DshPalette c) {
     Widget pill({
       required String label,
@@ -888,10 +826,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     );
   }
 
-  /// 底部模型按钮的标签（问题 #2a）：不再硬编码「TGA 引擎」，
-  /// 联动 ModelRegistry 当前 selected 的真实名称；超过 8 个字符截断加省略号。
-  /// 仅选中内置兜底引擎（builtin 且本地）时才显示「TGA 引擎」；
-  /// 内置免费云端模型（如文心 ERNIE 5.5 Flash）显示其真实名称。
   String _modelEntryLabel(ModelEntry selected) {
     if (selected.builtin && selected.kind == ModelKind.local) {
       return context.t('home.engine', zh: 'TGA 引擎');
@@ -900,10 +834,8 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     return name.length > 8 ? '${name.substring(0, 8)}…' : name;
   }
 
-  /// 模型切换的唯一入口：「TGA 引擎」下拉，点击打开真实模型选择器。
-  /// 旧输入行里的模型 chip 已删除，避免两处入口互相打架。
   Widget _buildModelEntry(DshPalette c) {
-    // 用 Builder 拿到子 context，把模型注册表的订阅限制在这棵小子树里。
+
     return Builder(
       builder: (BuildContext context) {
         final ModelEntry selected = context.watch<ModelRegistry>().selected;
@@ -1020,10 +952,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   }
 }
 
-/// 录音时的波形：最近 24 个真实麦克风声级样本画成的竖条 + 计时
-/// （沿用 dsh 的克制风格）。声级样本来自录音链路的 VoiceAmplitude 事件，
-/// 经 FlaiVoiceController.amplitude 回流；没有声级来源时只画固定基线并
-/// 如实标注「振幅未接入」，绝不用随机波形冒充。
 class _InlineWaveform extends StatefulWidget {
   const _InlineWaveform({
     required this.color,
@@ -1045,16 +973,13 @@ class _InlineWaveformState extends State<_InlineWaveform> {
   late final Timer _timerTick;
   int _elapsedSeconds = 0;
 
-  /// 收到的真实声级样本（0.0 ~ 1.0），新样本追加在末尾，只留最近 24 个。
-  /// 为空表示本次录音尚未收到任何声级样本（无声级来源，或全程静音）。
   List<double> _samples = const <double>[];
 
   @override
   void initState() {
     super.initState();
     widget.amplitude?.addListener(_onAmplitude);
-    // 秒表每秒刷新一次（此前 AnimationController.repeat() 每帧驱动
-    // AnimatedBuilder 纯空转的问题已在固定基线时期修掉）。
+
     _timerTick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() => _elapsedSeconds++);
@@ -1099,8 +1024,7 @@ class _InlineWaveformState extends State<_InlineWaveform> {
 
   @override
   Widget build(BuildContext context) {
-    // 只有收到真实声级样本后才去掉「振幅未接入」标注：标注的消失本身
-    // 就是「振幅已接通」的证据；无样本时继续如实显示。
+
     final bool live = _samples.isNotEmpty;
     return Row(
       children: <Widget>[
@@ -1132,7 +1056,6 @@ class _WaveformPainter extends CustomPainter {
 
   final Color color;
 
-  /// 真实声级样本（0.0 ~ 1.0），按时间从左到右；为空时只画固定基线。
   final List<double> samples;
 
   @override
@@ -1142,8 +1065,7 @@ class _WaveformPainter extends CustomPainter {
       ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round;
     if (samples.isEmpty) {
-      // 真实麦克风声级尚未接入：只画一条固定的基线，界面上同时标注
-      // 「振幅未接入」，绝不用 Random + sin 生成随机波形冒充录音数据。
+
       canvas.drawLine(
         Offset(0, size.height / 2),
         Offset(size.width, size.height / 2),
@@ -1151,8 +1073,7 @@ class _WaveformPainter extends CustomPainter {
       );
       return;
     }
-    // 每根竖条的高度就是该时刻的真实声级；条数不足 24 时靠右对齐，
-    // 使最新样本始终贴着计时文本。
+
     const double gap = 3.0;
     final double barWidth = 2.0;
     final double step = barWidth + gap;
@@ -1177,7 +1098,6 @@ class _WaveformPainter extends CustomPainter {
       oldDelegate.color != color || oldDelegate.samples != samples;
 }
 
-/// 附件预览：60dp 缩略图 / 文件块，右上角减号。
 class _AttachmentPreviewRow extends StatelessWidget {
   const _AttachmentPreviewRow({
     required this.attachments,
@@ -1263,7 +1183,7 @@ class _AttachmentPreviewRow extends StatelessWidget {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => onRemove(index),
                       child: Container(
-                        // 放大到 22dp，兼顾可见性与手指命中。
+
                         width: 22,
                         height: 22,
                         decoration: const BoxDecoration(

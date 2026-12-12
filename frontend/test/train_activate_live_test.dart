@@ -5,9 +5,6 @@ import 'package:tangram/harness/embedded_backend.dart';
 import 'package:tangram/harness/local_inference.dart';
 import 'package:tangram/harness/store.dart';
 
-/// 验证 train_sft → model_route.activate → last_run 回写。
-/// 复用已安装训练器：TGA_LIVE=1 TGA_LIVE_STORE=/path/to/harness
-/// TGA_LIVE_TRAIN_MODEL=/workspace/models/base.gguf
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

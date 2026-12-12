@@ -45,15 +45,9 @@ class HomeController extends ChangeNotifier {
   bool get isStreaming => _isStreaming;
   bool _stopRequested = false;
 
-  // StringBuffer 累积流式文本：Dart 字符串不可变，逐 token 用 += 拼接在
-  // 长回复上是 O(n²) 复制；写入改为均摊 O(1)，读取时才一次性 toString。
   final StringBuffer _streamingText = StringBuffer();
   final StringBuffer _streamingThinking = StringBuffer();
 
-  // 流式重绘节流：后端每产出一段文本都会回调，若逐段 notifyListeners，
-  // 整条消息列表（含 Markdown 重新解析、代码块布局、滚动跟随）会按
-  // token 频率被重建。按「时间间隔 + 累计字符数」合并刷新，最终由
-  // _finalizeMessage 用完整 buffer 收尾，不丢任何内容、也不用 Timer。
   static const Duration _kStreamRepaintInterval = Duration(milliseconds: 48);
   static const int _kStreamRepaintChars = 24;
   DateTime _lastStreamRepaint = DateTime.fromMillisecondsSinceEpoch(0);
@@ -61,8 +55,6 @@ class HomeController extends ChangeNotifier {
   final Map<String, ToolCall> _pendingToolCalls = {};
   List<Citation> _pendingCitations = [];
 
-  /// 后端 chat_status 真实过程事件（联网检索 / 深度推理），仅在本次流式
-  /// 回复期间展示于流式气泡上方；发送新消息或新会话时清空。
   final List<SearchStatus> _streamingStatus = [];
   List<SearchStatus> get streamingStatus =>
       List<SearchStatus>.unmodifiable(_streamingStatus);
@@ -175,7 +167,7 @@ class HomeController extends ChangeNotifier {
     } catch (e) {
       onError?.call('Failed to delete conversation');
       debugPrint('Failed to delete conversation: $e');
-      await loadConversations(); // reload to restore UI state
+      await loadConversations();
     }
   }
 
@@ -197,8 +189,6 @@ class HomeController extends ChangeNotifier {
     }
   }
 
-  /// [thinking] / [search] 来自输入区「深度思考 / 智能搜索」胶囊的真实开关，
-  /// 随 ChatRequest 透传到 TangramAiProvider，最终进后端 chat payload。
   Future<void> sendMessage(
     String text, {
     bool thinking = false,
@@ -314,7 +304,7 @@ class HomeController extends ChangeNotifier {
             _pendingCitations.addAll(citations);
             _updateStreamingMessage(assistantId);
           case SearchStatus(:final phase):
-            // 同一阶段只保留最新一条（searching → search_done 自然覆盖）。
+
             _streamingStatus.removeWhere((SearchStatus s) => s.phase == phase);
             _streamingStatus.add(event);
             notifyListeners();
@@ -331,8 +321,6 @@ class HomeController extends ChangeNotifier {
     }
     _isStreaming = false;
 
-    // 本地会话 ID 是唯一真源（PersistentStorageProvider 真实落盘）。
-    // 不再从 ai provider 读取不存在的 lastChatId 字段来伪造服务端会话。
     _serverChatId = _activeConversationId;
 
     if (isNewConversation && _activeConversationId != null) {
@@ -341,13 +329,9 @@ class HomeController extends ChangeNotifier {
 
     await loadConversations();
 
-    // 不再用固定 2 秒延时伪造「等待后端同步会话」：会话由
-    // PersistentStorageProvider 从磁盘真实恢复，不需要定时器假装在等。
     notifyListeners();
   }
 
-  /// 用户停止生成：立即关闭事件订阅并通知原生引擎。已有文本作为部分
-  /// 回复保留；一个字都没有时移除空白助手占位，不显示成错误回答。
   Future<void> stopGeneration() async {
     if (!_isStreaming || _stopRequested) return;
     _stopRequested = true;
@@ -368,9 +352,6 @@ class HomeController extends ChangeNotifier {
     _finalizeMessage(assistantId);
   }
 
-  /// 合并高频流式刷新：距上次刷新不足 48ms 且新增不足 24 字符时跳过，
-  /// 避免每个 token 都重建整条消息列表。结束时的 finalize 使用完整 buffer，
-  /// 因此跳过中间帧不会造成内容缺失，也不需要任何 Timer / 异步回调。
   void _maybeRepaintStreaming(String id) {
     final DateTime now = DateTime.now();
     final int length = _streamingText.length + _streamingThinking.length;

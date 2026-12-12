@@ -1,4 +1,3 @@
-// mosaic · 注册表：登记、查找、按能力过滤、热替换（不重建整个 App）。
 
 import 'panel.dart';
 
@@ -25,7 +24,6 @@ class MosaicRegistry {
     });
   }
 
-  /// 热替换：移除不满足条件的面板（插件卸载用），不重建 App。
   void replaceWhere(bool Function(MosaicPanel) keep) {
     final List<String> removed =
         _byId.keys.where((String id) => !keep(_byId[id]!)).toList();
@@ -37,7 +35,6 @@ class MosaicRegistry {
 
   MosaicPanel? find(String id) => _byId[id];
 
-  /// 按设备实际拥有的能力过滤；core 面板不受限（安全模式仍可进）。
   List<MosaicPanel> visible(Set<MosaicCapability> available,
       {bool safeMode = false}) {
     final List<MosaicPanel> out = <MosaicPanel>[];

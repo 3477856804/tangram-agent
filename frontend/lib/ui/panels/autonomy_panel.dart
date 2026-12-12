@@ -1,5 +1,3 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
-
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -21,8 +19,6 @@ class TimerItem {
   final String label;
 }
 
-/// 「主动」子分区：已并入人格设置页，复用 proactive_task 后端。
-/// 不再作为侧边栏独立菜单，也不再单独渲染离线状态块（由父页面统一一份）。
 class ProactiveSection extends StatefulWidget {
   const ProactiveSection({super.key});
 
@@ -149,8 +145,7 @@ class _ProactiveSectionState extends State<ProactiveSection>
           subtitle: '好奇心与主动性',
           icon: Icons.psychology,
         ),
-        // 内在动机状态来自 proactive_task 的真实规则 / 定时数据，
-        // 不再是「还在规划中」的静态占位文案。
+
         InfoTile(
           icon: Icons.psychology,
           title: '内在动机引擎',

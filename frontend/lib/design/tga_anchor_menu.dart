@@ -4,7 +4,6 @@ import 'dsh_motion.dart';
 import 'dsh_tokens.dart';
 import 'tga_glass.dart';
 
-/// 锚点菜单行：图标 + 文本 + 可选右侧部件（开关/勾选）。
 class TgaAnchorMenuItem {
   const TgaAnchorMenuItem({
     required this.icon,
@@ -21,10 +20,6 @@ class TgaAnchorMenuItem {
   final bool destructive;
 }
 
-/// 从触发按钮处展开、原路收回的锚点菜单（iOS 上下文菜单观感）。
-///
-/// 视觉统一用 [TgaGlass.panel]；动画用反向 curve，打开=从锚点铺展，
-/// 关闭=收回锚点，做到"从哪来回哪去"。[anchorKey] 传触发按钮的 GlobalKey。
 Future<void> showTgaAnchorMenu<T>({
   required BuildContext context,
   required GlobalKey anchorKey,
@@ -91,7 +86,6 @@ class _AnchorMenuLayer extends StatelessWidget {
     final double top = anchor.dy + anchorSize.height + 8;
     final double maxH = screen.height - top - edge;
 
-    // 从锚点（按钮）位置铺展：原点落在按钮顶部对应的菜单边缘。
     final Offset pivot = Offset(
       (left + menuWidth - (anchor.dx + anchorSize.width / 2)) / menuWidth + 0.5,
       0,

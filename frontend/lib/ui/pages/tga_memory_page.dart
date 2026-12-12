@@ -4,11 +4,6 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// 记忆：三层记忆的可见管理面。
-///
-/// * 会话要点（短期）：开关是否从对话学习；可按会话查看 / 清空。
-/// * 事实库（长期）：只有显式保存才写入；支持搜索 / 删除 / 共享标记。
-/// * 所有写入都真实落盘；凭据类内容会被后端拒绝。
 class TgaMemoryPage extends StatefulWidget {
   const TgaMemoryPage({super.key});
 

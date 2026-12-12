@@ -1,7 +1,3 @@
-/// 经验类比迁移 / AI 账号运营（人工确认）/ AI 视频剪辑工作室的真实行为测试。
-///
-/// 全部使用临时 HarnessStore，不访问网络、不 mock 磁盘；注入的 send / shell
-/// 只用于替代外部通道与沙箱进程，服务内部的校验、状态机与落盘都是真实逻辑。
 
 import 'dart:convert';
 import 'dart:io';
@@ -26,7 +22,7 @@ void main() {
     try {
       if (await tmp.exists()) await tmp.delete(recursive: true);
     } on FileSystemException {
-      // 后台落盘竞态不影响断言。
+
     }
   });
 

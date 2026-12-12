@@ -8,18 +8,11 @@ import '../../design/tga_design.dart';
 import '../../harness/experience_transfer.dart';
 import '../../harness/store.dart';
 
-/// 经验库：真实成功经验沉淀、本地检索、类比迁移与结果回写。
-///
-/// 只调用 [ExperienceLibrary]：支持手工录入、从成功工单 / 成功工作流运行
-/// 导入、BM25 检索、迁移（可注入真实 chat；缺模型时如实标注 heuristic）、
-/// 记录真实使用结果。页面不生成任何示例数据。
 class TgaExperiencePage extends StatefulWidget {
   const TgaExperiencePage({super.key, this.library, this.chat});
 
-  /// 构造时可注入服务；测试/预览可传自定义实例。
   final ExperienceLibrary? library;
 
-  /// 可选真实推理回调；为空时迁移走确定性 heuristic。
   final ExperienceChat? chat;
 
   @override

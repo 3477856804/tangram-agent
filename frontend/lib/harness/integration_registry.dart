@@ -1,18 +1,4 @@
-/// Integrations：MCP / OpenAPI / GraphQL 三类真实外部工具接入。
-///
-/// 与 Rakazo 的 Integrations 对齐的最小真实集：
-///   * 一个集成一条记录，凭据单独存放（生产用 FlutterSecureStorage，
-///     测试用内存 Vault），绝不写进 `integrations.json`，也绝不进入模型上下文；
-///   * MCP 走真实 initialize + tools/list + tools/call（HTTP/SSE）；
-///   * OpenAPI 拉取真实 spec，解析出操作与参数，调用时发真实 HTTP 请求；
-///   * GraphQL 做真实 introspection，支持自定义 query / variables；
-///   * 每次添加、测试、调用都写追加日志（不含凭据）。
-///
-/// 边界：移动端不支持 stdio MCP（需 spawn 进程），stdio 默认关闭、仅管理
-/// 员可按白名单配置且只保存不启动；OAuth 登录流程未实现，凭据类型支持
-/// none / Bearer / API Key Header / Query / OAuth（OAuth 只支持已持有
-/// refresh_token 的令牌刷新入口，快过期自动刷新、失败标记需重绑定）。
-/// 未实现的能力一律如实返回错误，不伪造成功。
+
 library;
 
 import 'dart:async';
@@ -24,7 +10,6 @@ import 'package:http/http.dart' as http;
 import 'mcp_client.dart';
 import 'mcp_hardening.dart';
 
-/// 凭据仓库：生产实现走系统安全存储，测试实现只在内存。
 abstract class SecretVault {
   Future<String?> read(String key);
   Future<void> write(String key, String value);
@@ -48,8 +33,6 @@ class MemorySecretVault implements SecretVault {
   }
 }
 
-/// OAuth 令牌刷新回调：入参 refresh_token，返回新令牌束；返回 null 表示
-/// 刷新失败（调用方标记需重绑定）。未配置时令牌无法刷新。
 typedef OAuthTokenRefresher = Future<OAuthTokenBundle?> Function(
   String refreshToken,
 );
@@ -73,11 +56,9 @@ class IntegrationRegistry {
 
   final Map<String, McpClient> _mcp = <String, McpClient>{};
 
-  /// 远程 MCP 失败退避：集成 id →（连续失败次数，下次可重试时刻）。
   final Map<String, ({int failures, DateTime nextRetryAt})> _backoff =
       <String, ({int failures, DateTime nextRetryAt})>{};
 
-  /// 该集成是否处于退避窗口内（窗口内不再发真实请求）。
   bool _inBackoff(String id) {
     final ({int failures, DateTime nextRetryAt})? state = _backoff[id];
     if (state == null) return false;
@@ -130,7 +111,7 @@ class IntegrationRegistry {
             .toList();
       }
     } on Object {
-      // 损坏的配置按空处理，不伪造已接入的集成。
+
     }
   }
 
@@ -187,8 +168,6 @@ class IntegrationRegistry {
     }
   }
 
-  // ---- 读取 ----
-
   Future<Map<String, dynamic>> _list() async {
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
     for (final Map<String, dynamic> r in _records!) {
@@ -222,9 +201,6 @@ class IntegrationRegistry {
     return <String, dynamic>{'ok': true, 'integration': await _sanitize(r)};
   }
 
-  /// 返回给调用方的集成记录：只含元数据（名、状态、工具数等），凭据只以
-  /// has_secret 布尔值出现；最后再过一遍 redaction 自查，任何残留的
-  /// 凭据键一律替换为 `[redacted]`，绝不返回明文。
   Future<Map<String, dynamic>> _sanitize(Map<String, dynamic> r) async {
     final Map<String, dynamic> copy = Map<String, dynamic>.from(r);
     final String? token = await _vault.read(_secretKey('${r['id']}'));
@@ -232,15 +208,13 @@ class IntegrationRegistry {
     copy['from_env_or_file'] = false;
     final Map<String, dynamic> scrubbed = McpHardening.scrubSecrets(copy);
     if (McpHardening.containsSecretValue(scrubbed)) {
-      // 理论上到不了：防御性兜底，若仍有残留则只保留安全字段。
+
       scrubbed.removeWhere(
         (String k, dynamic v) => McpHardening.isSecretKey(k),
       );
     }
     return scrubbed;
   }
-
-  // ---- 增删改 ----
 
   Future<Map<String, dynamic>> _add(
     Map<String, dynamic> p, {
@@ -272,8 +246,6 @@ class IntegrationRegistry {
       return <String, dynamic>{'ok': false, 'error': '不支持的认证方式'};
     }
 
-    // stdio MCP：默认关闭。开启需显式配置 + 命令白名单 + 管理员确认，
-    // 校验在写任何凭据之前做，拒绝的添加不落盘、不记凭据。
     final String transport =
         (p['transport'] ?? 'http').toString().toLowerCase();
     String stdioCommand = '';
@@ -296,8 +268,6 @@ class IntegrationRegistry {
       }
     }
 
-    // OAuth 需带 refresh_token 才能走「快过期自动刷新」入口，否则直接拒绝，
-    // 不留一个刷不了的 OAuth 集成。
     int? oauthExpiresAtMs;
     if (auth['type'] == 'oauth') {
       if ((p['refresh_token'] ?? '').toString().isEmpty) {
@@ -324,7 +294,7 @@ class IntegrationRegistry {
     }
     final String token = (p['token'] ?? '').toString();
     if (auth['type'] == 'oauth' && token.isNotEmpty) {
-      // OAuth 令牌束整体进安全存储（Vault），集成记录里只留过期时刻元数据。
+
       final OAuthTokenBundle bundle = OAuthTokenBundle(
         accessToken: token,
         refreshToken: (p['refresh_token'] ?? '').toString(),
@@ -342,7 +312,6 @@ class IntegrationRegistry {
       await _vault.delete(_secretKey(id));
     }
 
-    // 更新时若地址变了，旧地址的失败退避不再适用，清掉再测新地址。
     if (update &&
         existing != null &&
         '${existing['url'] ?? ''}' != url) {
@@ -369,7 +338,7 @@ class IntegrationRegistry {
       'base_url': existing?['base_url'] ?? '',
       'spec_url': (p['spec_url'] ?? existing?['spec_url'] ?? '').toString(),
       'query': (p['query'] ?? existing?['query'] ?? '').toString(),
-      // MCP 加固元数据（均非凭据，可返回）：
+
       'transport': kind == 'mcp' ? transport : '',
       'stdio_command': kind == 'mcp' ? stdioCommand : '',
       'stdio_args': kind == 'mcp' ? stdioArgs : <String>[],
@@ -381,8 +350,7 @@ class IntegrationRegistry {
     };
 
     if (kind == 'mcp' && transport == 'stdio') {
-      // 通过白名单校验的 stdio 配置只保存、不启动：移动端不 spawn 进程，
-      // 且 stdio 默认关闭；enabled 强制 false，test/call 会如实报未启动。
+
       record['enabled'] = false;
     }
 
@@ -497,8 +465,6 @@ class IntegrationRegistry {
     };
   }
 
-  // ---- 调用 ----
-
   Future<Map<String, dynamic>> _call(Map<String, dynamic> p) async {
     final Map<String, dynamic>? record = _byId((p['id'] ?? '').toString());
     if (record == null) {
@@ -594,7 +560,7 @@ class IntegrationRegistry {
       if (raw is! Map) continue;
       final String name = '${raw['name']}';
       final String where = '${raw['in']}';
-      // body 参数保留在 leftovers 里，由下面的请求体逻辑统一处理。
+
       if (where == 'body') continue;
       if (!leftovers.containsKey(name)) {
         if (raw['required'] == true && where == 'path') {
@@ -705,13 +671,11 @@ class IntegrationRegistry {
     }
   }
 
-  // ---- 连接 / 刷新工具 ----
-
   Future<Map<String, dynamic>> _refresh(Map<String, dynamic> record) async {
     final String id = '${record['id']}';
     final bool isRemoteMcp = '${record['kind']}' == 'mcp' &&
         '${record['transport'] ?? ''}' != 'stdio';
-    // 远程 MCP 处于失败退避窗口内：不再发真实请求，直接报退避。
+
     if (isRemoteMcp && _inBackoff(id)) {
       return <String, dynamic>{
         'ok': false,
@@ -745,8 +709,7 @@ class IntegrationRegistry {
     } on Object catch (e) {
       result = <String, dynamic>{'ok': false, 'error': '$e'};
     }
-    // 远程 MCP 的成败计入退避：成功清零，失败按 30 秒起翻倍、5 分钟封顶。
-    // stdio「未启动」不是远端失败，不计入退避。
+
     if (isRemoteMcp) {
       if (result['ok'] == true) {
         _recordServerSuccess(id);
@@ -758,7 +721,7 @@ class IntegrationRegistry {
   }
 
   Future<Map<String, dynamic>> _refreshMcp(Map<String, dynamic> record) async {
-    // stdio MCP 默认关闭：配置只保存，服务本身不启动，调用如实报错。
+
     if ('${record['transport'] ?? ''}' == 'stdio') {
       return <String, dynamic>{
         'ok': false,
@@ -901,8 +864,6 @@ query IntrospectionQuery {
     _mcp.remove(id)?.dispose();
   }
 
-  // ---- HTTP / 认证 ----
-
   Future<Map<String, String>> _authHeaders(Map<String, dynamic> record) async {
     final Map<String, String> headers = <String, String>{
       'accept': 'application/json, text/plain, */*',
@@ -930,8 +891,6 @@ query IntrospectionQuery {
     return headers;
   }
 
-  /// 读取 OAuth 令牌束：快过期（过期前 60 秒内）时走刷新回调；刷新失败或
-  /// 无刷新入口时标记 needs_rebind 并抛错，绝不静默用过期令牌。
   Future<OAuthTokenBundle> _oauthBundle(Map<String, dynamic> record) async {
     final String id = '${record['id']}';
     final String? raw = await _vault.read(_secretKey(id));
@@ -982,7 +941,7 @@ query IntrospectionQuery {
     try {
       await _save();
     } on Object {
-      // 标记失败不影响报错本身。
+
     }
   }
 
@@ -1067,8 +1026,6 @@ query IntrospectionQuery {
     return base.toString();
   }
 
-  /// OpenAPI 的 server URL 通常自带 basePath，而 paths 以 `/` 开头；
-  /// 直接 `resolve` 会丢掉 basePath，这里显式拼接。
   Uri _joinBase(Uri base, String path) {
     final String basePath = base.path.endsWith('/')
         ? base.path.substring(0, base.path.length - 1)
@@ -1142,8 +1099,6 @@ query IntrospectionQuery {
     return out;
   }
 
-  // ---- 日志 / 预置 ----
-
   Future<void> _log(String id, String action, bool ok, String detail) async {
     try {
       final String safe = detail.length > 300 ? '${detail.substring(0, 300)}…' : detail;
@@ -1166,7 +1121,7 @@ query IntrospectionQuery {
         );
       }
     } on Object {
-      // 日志失败不影响调用。
+
     }
   }
 
@@ -1189,13 +1144,12 @@ query IntrospectionQuery {
         out.add(Map<String, dynamic>.from(d));
         if (out.length >= limit) break;
       } on Object {
-        // 跳过损坏行。
+
       }
     }
     return <String, dynamic>{'ok': true, 'logs': out};
   }
 
-  /// 内置模板只提供真实可用的地址格式与认证字段，不宣称已连通。
   Map<String, dynamic> _presets() => <String, dynamic>{
         'ok': true,
         'presets': <Map<String, dynamic>>[

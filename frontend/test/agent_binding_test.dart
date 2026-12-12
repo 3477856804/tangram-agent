@@ -1,4 +1,3 @@
-/// 多角色子 Agent 绑定：executionEnabled 门禁、独立记忆注入与写入。
 
 import 'dart:io';
 
@@ -54,7 +53,6 @@ void main() {
     expect(denied['ok'], false);
     expect(denied['error'].toString(), contains('未开启独立执行'));
 
-    // 预置一条角色记忆，确认会进入 Worker prompt。
     await AgentMemory(store, 'agent-a').append('user', '历史：401 多由 token 过期导致');
 
     final Map<String, dynamic> ok = await sa.handle('subagent', <String, dynamic>{

@@ -4,19 +4,6 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-/// 微软 Edge TTS（readaloud）免费在线语音合成，即开源项目 edge-tts 的协议。
-///
-/// - 音色列表：REST GET voices/list（trusted client token 为公开固定值）。
-/// - 合成：WebSocket wss://…/readaloud/edge/v1，携带 Sec-MS-GEC 校验令牌。
-///   注意：微软已于 2025 年切换 DRM v2 —— 旧版「大写 hex(SHA256(FILETIME 整秒
-///   + token)) + Sec-MS-GEC-Version=1-131.x」握手实测返回 403（官方 PyPI
-///   edge-tts 7.2.7 同样 403）；现行 edge-tts master 实现为
-///   「CS64-自定义SHA256 双段大写 hex + 2-143.0.3650.75」，本文件按 master
-///   逐字段移植（见 [_EdgeDrm]），实测沙箱内可真实出音。
-/// - 消息：speech.config + ssml 两条文本帧；收二进制帧（2 字节大端头长 +
-///   头文本 + mp3 分片），拼成完整 mp3（audio-24khz-48kbitrate-mono-mp3）。
-///
-/// 纯 Dart（dart:io），不依赖 Flutter，可脱离 UI 用 `dart run` 直接验证。
 class EdgeTts {
   EdgeTts._();
 
@@ -30,7 +17,6 @@ class EdgeTts {
   static const String _wssUrl =
       'wss://$_base/edge/v1?TrustedClientToken=$trustedClientToken';
 
-  // 与 edge-tts master constants.py 一致的 Chromium 版本对。
   static const String _chromiumFullVersion = '143.0.3650.75';
   static const String _chromiumMajorVersion = '143';
   static const String _drmVersion = '2-$_chromiumFullVersion';
@@ -41,8 +27,6 @@ class EdgeTts {
   static const String _origin =
       'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold';
 
-  /// 拉取音色列表，只保留中文（zh-CN）与英文（en-US）两组。
-  /// 结果进程内缓存，重复打开音色表不再走网络。
   static Future<List<EdgeTtsVoice>> fetchVoices() async {
     final List<EdgeTtsVoice>? cached = _voicesCache;
     if (cached != null) return cached;
@@ -81,15 +65,10 @@ class EdgeTts {
 
   static List<EdgeTtsVoice>? _voicesCache;
 
-  /// 生成 Sec-MS-GEC（DRM v2）令牌：当前 FILETIME 整 300 秒 ticks 拼接
-  /// trusted token 后做「CS64 + 自定义 SHA-256」双摘要，格式
-  /// `<16 hex CS64>-<64 hex SHA256>`，全部大写 hex。
   static String secMsGecToken() => _EdgeDrm.token(
       DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
       trustedClientToken);
 
-  /// 合成一段文本，返回完整 mp3 字节（audio-24khz-48kbitrate-mono-mp3）。
-  /// [voice] 为 ShortName（如 zh-CN-XiaoyiNeural），[text] 为待读文本。
   static Future<Uint8List> synthesizeMp3(
     String text, {
     required String voice,
@@ -102,8 +81,7 @@ class EdgeTts {
         '&Sec-MS-GEC-Version=$_drmVersion';
 
     final HttpClient client = _newHttpClient()
-      // WebSocket.connect 对 headers 是 add 语义：必须清掉 dart:io 默认
-      // UA（"Dart/3.x (dart:io)"），否则与 Edge UA 拼成双值，微软 WAF 403。
+
       ..userAgent = null;
     WebSocket ws;
     try {
@@ -113,7 +91,7 @@ class EdgeTts {
         HttpHeaders.pragmaHeader: 'no-cache',
         HttpHeaders.cacheControlHeader: 'no-cache',
         'Origin': _origin,
-        // edge-tts master: 每次连接随机 muid Cookie。
+
         HttpHeaders.cookieHeader: 'muid=${_randomHex(16).toUpperCase()};',
       }, customClient: client).timeout(timeout);
     } on TimeoutException {
@@ -129,7 +107,6 @@ class EdgeTts {
 
     final String timestamp = _edgeDateString(DateTime.now().toUtc());
 
-    // 1) speech.config：固定文本头 + JSON 体（输出 mp3 24kHz）。
     ws.add('X-Timestamp:$timestamp\r\n'
         'Content-Type:application/json; charset=utf-8\r\n'
         'Path:speech.config\r\n\r\n'
@@ -137,7 +114,6 @@ class EdgeTts {
         '{"sentenceBoundaryEnabled":"true","wordBoundaryEnabled":"false"},'
         '"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n');
 
-    // 2) ssml 消息：文本头 + SSML 体（edge-tts mkssml 同款模板）。
     final String ssml = "<speak version='1.0' "
         "xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>"
         "<voice name='$voice'>"
@@ -146,7 +122,7 @@ class EdgeTts {
         '</prosody></voice></speak>';
     ws.add('X-RequestId:${_randomHex(16)}\r\n'
         'Content-Type:application/ssml+xml\r\n'
-        'X-Timestamp:${timestamp}Z\r\n' // 尾部多一个 Z：微软 Edge 的历史 bug，照抄
+        'X-Timestamp:${timestamp}Z\r\n'
         'Path:ssml\r\n\r\n'
         '$ssml');
 
@@ -169,7 +145,7 @@ class EdgeTts {
         if (frame.length < 2 + headerLen) return;
         final String header =
             String.fromCharCodes(frame.sublist(2, 2 + headerLen));
-        // 只收 Path:audio 分片；跳过 Path:audio.metadata（句边界 JSON）。
+
         if (header.contains('Path:audio') &&
             !header.contains('Path:audio.metadata')) {
           audio.add(frame.sublist(2 + headerLen));
@@ -196,7 +172,6 @@ class EdgeTts {
     }
   }
 
-  /// 沙箱/桌面环境下尊重 HTTP(S)_PROXY，移动端无环境变量即直连。
   static HttpClient _newHttpClient() => HttpClient()
     ..findProxy = HttpClient.findProxyFromEnvironment
     ..connectionTimeout = const Duration(seconds: 10);
@@ -207,7 +182,6 @@ class EdgeTts {
       .replaceAll('>', '&gt;')
       .replaceAll("'", '&apos;');
 
-  /// edge-tts date_to_string：JS 风格 UTC 时间戳。
   static String _edgeDateString(DateTime utc) {
     const List<String> days =
         ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -232,7 +206,6 @@ class EdgeTts {
   }
 }
 
-/// 合成 / 列表请求失败。message 面向用户如实展示。
 class EdgeTtsException implements Exception {
   EdgeTtsException(this.message);
   final String message;
@@ -240,7 +213,6 @@ class EdgeTtsException implements Exception {
   String toString() => message;
 }
 
-/// 单个可选音色。
 class EdgeTtsVoice {
   const EdgeTtsVoice({
     required this.shortName,
@@ -249,23 +221,17 @@ class EdgeTtsVoice {
     required this.locale,
   });
 
-  /// 服务端 ShortName，如 zh-CN-XiaoyiNeural（合成与持久化用它）。
   final String shortName;
 
-  /// 本地化展示名：中文音色用通译名（晓伊），英文音色用英文名（Ava）。
   final String displayName;
 
-  /// Female / Male。
   final String gender;
 
-  /// zh-CN / en-US。
   final String locale;
 
   bool get isFemale => gender == 'Female';
   bool get isChinese => locale == 'zh-CN';
 
-  /// 服务端列表无 LocalName 字段，展示名由 ShortName 派生：
-  /// zh-CN 命中内置通译名字典，其余从 FriendlyName 提取核心名。
   static EdgeTtsVoice? fromJson(Map<String, dynamic> m) {
     final String? shortName = m['ShortName'] as String?;
     final String? locale = m['Locale'] as String?;
@@ -305,7 +271,7 @@ class EdgeTtsVoice {
   static String _displayNameOf(String shortName, String friendlyName) {
     final String? zh = _zhNames[shortName];
     if (zh != null) return zh;
-    // FriendlyName 形如 "Microsoft Ava Online (Natural) - English (United States)"。
+
     final RegExpMatch? match =
         RegExp(r'Microsoft (.+?) Online').firstMatch(friendlyName);
     if (match != null) {
@@ -318,17 +284,11 @@ class EdgeTtsVoice {
   }
 }
 
-/// Sec-MS-GEC DRM v2 令牌生成，逐行移植 edge-tts master `src/edge_tts/drm.py`。
-///
-/// 微软把摘要做成了「魔改版 SHA-256 + CS64」：初始状态由输入前 7 字节推导、
-/// 第 14 轮常量替换、长度字段偏移，均非标准 SHA-256，因此不能用 crypto 包。
-/// Dart 侧全部运算限定在 32 位无符号域内（与 Python `& 0xFFFFFFFF` 一致），
-/// 32x32 乘法在 Dart int64 中可能溢出为负，但仅取低 32 位，结果不变。
 class _EdgeDrm {
   _EdgeDrm._();
 
   static const int _mask = 0xFFFFFFFF;
-  static const int _winEpoch = 11644473600; // 1601→1970 秒差
+  static const int _winEpoch = 11644473600;
   static const int _adjustment = 0xC9DC06A7;
   static const int _sigma0Adjustment = 0x059C0B80;
   static const int _sigma1Adjustment = 0x000B92C0;
@@ -368,7 +328,7 @@ class _EdgeDrm {
     0xF0C31573, 0x7058CE4E, 0x7188E606, 0x00E5AB33,
     0xD258B060, 0x72766564,
   ];
-  // (coefficient, offset) 对，与 _CS64_COEFFICIENTS 一致。
+
   static const List<List<int>> _cs64Coefficients = <List<int>>[
     [0xE82E91B1, 0xB32700D0], [0x44DE24C6, 0x88DFF51D],
     [0x3BEB65BC, 0x29514038], [0xC89C5933, 0xB328CBDF],
@@ -387,11 +347,10 @@ class _EdgeDrm {
 
   static int _sigma1(int x) => _rotr32(x, 17) ^ _rotr32(x, 19) ^ (x >> 10);
 
-  /// 生成 unixSeconds 对应的 v2 令牌（整 300 秒截断，与 edge-tts 一致）。
   static String token(int unixSeconds, String trustedClientToken) {
     int ticks = unixSeconds + _winEpoch;
-    ticks -= ticks % 300; // 向下取整到 5 分钟边界
-    final int filetime = ticks * 10000000; // 100ns 单位，int64 内安全
+    ticks -= ticks % 300;
+    final int filetime = ticks * 10000000;
     final List<int> data = ascii.encode('$filetime$trustedClientToken');
     final Uint8List digest = _sha256Digest(data);
     final List<int> cs64 = _cs64Digest(data, digest);
@@ -407,7 +366,7 @@ class _EdgeDrm {
 
   static String _hexLe32(int x) {
     String h = x.toRadixString(16).padLeft(8, '0');
-    // 小端字节序：两两一组倒序。
+
     final StringBuffer sb = StringBuffer();
     for (int i = 6; i >= 0; i -= 2) {
       sb.write(h.substring(i, i + 2));
@@ -423,7 +382,6 @@ class _EdgeDrm {
     return sb.toString().toUpperCase();
   }
 
-  /// 64 个调度字（含扩展），first 起为扩展位。
   static void _expandSchedule(List<int> w, int first) {
     for (int i = first; i < 64; i++) {
       w[i] = (_sigma1(w[i - 2]) + w[i - 7] + _sigma0(w[i - 15]) + w[i - 16]) &
@@ -431,8 +389,6 @@ class _EdgeDrm {
     }
   }
 
-  /// SHA-256 压缩函数；firstRound==14 时第 14 轮常量替换为 _adjustment
-  /// （edge-tts _SHA256_BLOCK_CONSTANTS 的等价写法）。
   static List<int> _rounds(List<int> state, List<int> w, int firstRound) {
     int a = state[0], b = state[1], c = state[2], d = state[3];
     int e = state[4], f = state[5], g = state[6], h = state[7];
@@ -460,10 +416,9 @@ class _EdgeDrm {
     return <int>[a, b, c, d, e, f, g, h];
   }
 
-  /// 由输入前 7 字节推导初始状态（对应 _sha256_init）。
   static List<int> _sha256Init(List<int> data) {
     final List<int> w = List<int>.filled(64, 0);
-    w[14] = _be32(data, 0) >> 8; // int.from_bytes(data[:3], "big")
+    w[14] = _be32(data, 0) >> 8;
     w[15] = _be32(data, 3);
     for (int i = 16; i < 30; i++) {
       int value = _schedule[i - 16];
@@ -529,7 +484,6 @@ class _EdgeDrm {
     return out;
   }
 
-  /// CS64 摘要，返回 (w1, w2) 两个 32 位字（小端拼接后即 cs64 hex）。
   static List<int> _cs64Digest(List<int> data, Uint8List digest) {
     final int keyA = _le32(digest, 0) | 1;
     final int keyB = _le32(digest, 4) | 1;
@@ -542,7 +496,7 @@ class _EdgeDrm {
           _mask);
       offsets.add(_cs64Coefficients[i][1]);
     }
-    // _words_le4_even(b"\x00" + data)
+
     final List<int> input = <int>[0, ...data];
     final int paddedLen = ((input.length + 3) ~/ 4) * 4;
     final List<int> words = <int>[];

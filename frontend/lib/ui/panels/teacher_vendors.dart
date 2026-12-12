@@ -1,11 +1,4 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
 
-
-/// API 教师厂商预设。
-///
-/// 与 harness/teachers.py 的 ApiTeacher 契约一致：base_url / api_key / model
-/// 三个参数决定一次真实调用。这里只提供国内常用大模型的预设值，
-/// 新增厂商只需往 [kTeacherVendors] 追加一项，不需要改面板代码。
 class TeacherVendor {
   const TeacherVendor({
     required this.id,

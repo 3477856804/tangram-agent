@@ -10,11 +10,6 @@ import '../../harness/sun_run.dart';
 import '../../harness/sun_run_native.dart';
 import '../widgets/baidu_map_view.dart';
 
-/// 「爱阳光跑」——插件 `capability.sunrun` 的独立界面。
-///
-/// 页面只负责展示与操作：真正的轨迹/速度/GNSS 噪声由 [SunRunRuntime] 的
-/// 引擎在后台按真实 1 秒推进。关闭页面只会取消 UI 刷新（运行继续），
-/// App 重启后运行时会如实回到待机，不伪造「仍在运行」。
 class TgaSunRunPage extends StatefulWidget {
   const TgaSunRunPage({super.key});
 
@@ -27,7 +22,6 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
   final TextEditingController _paceController = TextEditingController();
   final MapController _mapController = MapController();
 
-  // 默认坐标沿用原「阳光跑」的山东科技大学点位；点击地图可改起点。
   double _startLat = 36.667662;
   double _startLng = 117.027707;
 
@@ -47,7 +41,7 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
     unawaited(_runtime.ensureStore());
     unawaited(_refreshAll());
     unawaited(_loadNative());
-    // 只刷新界面；运行中的 Timer 由运行时自己持有。
+
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(_refreshStatus());
     });
@@ -55,7 +49,7 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
 
   @override
   void dispose() {
-    // 页面关闭不停止模拟：仅取消 UI 刷新。
+
     _timer?.cancel();
     _paceController.dispose();
     super.dispose();
@@ -525,13 +519,11 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
         ),
       );
 
-  /// 真实地图底图（OpenStreetMap）+ 轨迹/起点/终点/当前位置。
-  /// 点击地图可把起点移到点击位置；轨迹运行时自动出现。
   Widget _buildMap(
     List<Map<String, dynamic>> route,
     Map<String, dynamic> current,
   ) {
-    // Android/iOS 用原工程百度 AK 的真实百度底图；其它平台回退 OSM。
+
     if (BaiduMapView.supported) {
       return BaiduMapView(
         startLat: _startLat,
@@ -744,8 +736,6 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
   }
 }
 
-/// 悬浮摇杆：拖动改变速度/方向，松手归零。
-/// 速度映射 0..6 m/s，方向 0=北、顺时针；叠加在路线当前位置上。
 class _JoystickPad extends StatefulWidget {
   const _JoystickPad({required this.onMove});
 

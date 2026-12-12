@@ -1,15 +1,3 @@
-/// Tangram 全栈 UI 自定义 —— 可持久化的主题 / 布局配置层。
-///
-/// 只提供**配置数据 + 纯函数映射**，不直接改 MaterialApp：调用方读取 [apply]
-/// 的返回值 / [applyUiCustomizationTheme] 的结果自行消费；本模块绝不覆盖现有
-/// Tga 设计系统，也不注入全局主题单例。
-///
-/// 持久化：`ui_customization.json`（经 [HarnessStore] 原子写盘），结构为
-/// `{version, active_scope, global, project}`。project 未保存时 [apply]
-/// 回退到 global，绝不返回半个配置。
-///
-/// 校验原则：类型错误、未知枚举、空可见导航项一律拒绝（import 返回
-/// `ok=false` 且不改状态）；数值越界（fontScale / radius）真实 clamp。
 
 import 'dart:convert';
 import 'dart:io' show File;
@@ -17,7 +5,6 @@ import 'dart:io' show File;
 import 'package:flutter/material.dart';
 import 'package:tangram/harness/store.dart';
 
-/// 主色预设（蓝 / 青 / 紫 / 金 / 绿）。
 enum UiAccentPreset {
   blue('蓝'),
   cyan('青'),
@@ -36,7 +23,6 @@ enum UiAccentPreset {
   }
 }
 
-/// 表面预设：云雾白 / 极夜黑 / 自动（跟随系统亮度）。
 enum UiSurfacePreset {
   mist('云雾白'),
   midnight('极夜黑'),
@@ -53,7 +39,6 @@ enum UiSurfacePreset {
   }
 }
 
-/// 信息密度：紧凑 / 舒适 / 宽松。
 enum UiDensity {
   compact('紧凑'),
   comfortable('舒适'),
@@ -70,7 +55,6 @@ enum UiDensity {
   }
 }
 
-/// 配置作用域：全局 / 当前项目。
 enum UiScope {
   global('全局'),
   project('项目');
@@ -86,7 +70,6 @@ enum UiScope {
   }
 }
 
-/// 一份完整的界面配置。字段全部为纯数据，可直接 JSON 往返。
 class UiCustomizationConfig {
   const UiCustomizationConfig({
     required this.accentPreset,
@@ -107,9 +90,6 @@ class UiCustomizationConfig {
   static const double maxRadius = 24;
   static const int defaultThemePackVersion = 1;
 
-  /// 与侧栏真实导航基线（workspace_sections.dart）一一对应的 key。
-  /// 本模块只做配置，不新增/删除导航；未知 key 在导入时被过滤。
-  /// 顺序与 [buildWorkspaceNavItems] 的声明顺序保持一致。
   static const List<String> knownNavKeys = <String>[
     'sidebar.training',
     'sidebar.persona',
@@ -148,12 +128,6 @@ class UiCustomizationConfig {
     'sidebar.performance',
   ];
 
-  /// 默认隐藏的入口（点名：认知 / 界面创客 / 界面插件 / 自定义，
-  /// 以及算力调度、性能诊断等开发向元功能）。
-  ///
-  /// 完整 [knownNavKeys] 仍是「系统支持的全部入口」（导入校验 / 用户主动
-  /// 开启都用得到，绝不删），但这些元功能默认不进侧栏，避免把界面塞满。
-  /// 页面与能力代码全部保留，仅在 buildTangramConfig 处默认过滤。
   static const Set<String> defaultHiddenNavKeys = <String>{
     'sidebar.cognition',
     'sidebar.creator',
@@ -219,7 +193,7 @@ class UiCustomizationConfig {
         fontScale: 1,
         density: UiDensity.comfortable,
         radius: 16,
-        // 默认沿用「按业务分组」的既有侧栏形态；用户可显式切到平铺。
+
         sidebarGrouping: true,
         visibleNavKeys: knownNavKeys,
         composerFloating: false,
@@ -276,8 +250,6 @@ class UiCustomizationConfig {
     'themePackVersion': themePackVersion,
   };
 
-  /// 严格解析：类型错误 / 未知枚举 / 空导航抛 [FormatException]。
-  /// 数值型 fontScale / radius 越界按 clamp 处理，不视为非法。
   static UiCustomizationConfig fromJson(Map<String, dynamic> json) {
     UiAccentPreset accent = UiAccentPreset.blue;
     final Object? accentRaw = json['accentPreset'];
@@ -402,15 +374,9 @@ class UiCustomizationConfig {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 主题应用（纯函数：无 IO、无全局副作用，便于单测）
-// ---------------------------------------------------------------------------
-
-/// 展示层字号缩放的硬边界（配置允许到 1.4，应用时收敛到 1.35 更稳）。
 const double minAppliedFontScale = 0.85;
 const double maxAppliedFontScale = 1.35;
 
-/// 主色预设 → 真实色值（与产品约定的主色一致）。
 Color uiAccentColor(UiAccentPreset preset) => switch (preset) {
   UiAccentPreset.blue => const Color(0xFF4A90D9),
   UiAccentPreset.cyan => const Color(0xFF2FB3AE),
@@ -419,7 +385,6 @@ Color uiAccentColor(UiAccentPreset preset) => switch (preset) {
   UiAccentPreset.green => const Color(0xFF059669),
 };
 
-/// 配置字体缩放 → 实际应用值（0.85–1.35）。
 double uiAppliedFontScale(num value) {
   if (value.isNaN) return 1;
   return value
@@ -428,7 +393,6 @@ double uiAppliedFontScale(num value) {
       .toDouble();
 }
 
-/// 系统缩放 × 配置缩放，再做整体 clamp，避免超大字号把布局撑破。
 double uiEffectiveTextScale(num systemScale, num fontScale) {
   final double system = (systemScale.isFinite && systemScale > 0)
       ? systemScale.toDouble()
@@ -438,7 +402,6 @@ double uiEffectiveTextScale(num systemScale, num fontScale) {
       .toDouble();
 }
 
-/// 配置圆角 → 实际应用值（4–24）。
 double uiAppliedRadius(num value) {
   if (value.isNaN) return 16;
   return value
@@ -447,24 +410,18 @@ double uiAppliedRadius(num value) {
       .toDouble();
 }
 
-/// 信息密度 → VisualDensity 数值：compact 2 / comfortable 0 / spacious -1。
 double uiVisualDensityValue(UiDensity density) => switch (density) {
   UiDensity.compact => 2.0,
   UiDensity.comfortable => 0.0,
   UiDensity.spacious => -1.0,
 };
 
-/// 表面预设 → 强制亮度；null 表示跟随系统（由 PersonaStore / 系统决定）。
 Brightness? uiForcedBrightness(UiSurfacePreset preset) => switch (preset) {
   UiSurfacePreset.mist => Brightness.light,
   UiSurfacePreset.midnight => Brightness.dark,
   UiSurfacePreset.auto => null,
 };
 
-/// 把 UI 自定义真实落到一份 [ThemeData] 上：强调色 / 信息密度 / 卡片与按钮圆角。
-///
-/// 只覆盖强调色与几何尺寸，不改底色与文字色板——深浅仍由 PersonaStore
-/// 决定（冲突规则见 app.dart 顶部注释），因此不会破坏既有主题。
 ThemeData applyUiCustomizationTheme(
   ThemeData base,
   UiCustomizationConfig config,
@@ -487,7 +444,7 @@ ThemeData applyUiCustomizationTheme(
       tertiary: accent,
     ),
     visualDensity: VisualDensity(horizontal: density, vertical: density),
-    // 用 copyWith 保留既有卡片/按钮主题的其它属性，只替换圆角。
+
     cardTheme: base.cardTheme.copyWith(shape: shape),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(shape: shape),
@@ -503,7 +460,6 @@ class _ParsedDocument {
   final UiCustomizationConfig draft;
 }
 
-/// UI 自定义配置仓库：加载 / 编辑 / 保存 / 导入导出 / 作用域生效。
 class UiCustomizationStore extends ChangeNotifier {
   UiCustomizationStore._(
     this.store,
@@ -524,11 +480,8 @@ class UiCustomizationStore extends ChangeNotifier {
   UiCustomizationConfig? _projectConfig;
   UiCustomizationConfig _draft;
 
-  /// 最近一次被拒绝的操作原因（空 = 无错误），供页面如实展示。
   String lastError = '';
 
-  /// 不读盘的默认内存态：加载失败 / 超时时立即返回可用配置，绝不阻塞启动。
-  /// [loadError] 会在界面自定义页顶部如实展示，不谎称「加载成功」。
   factory UiCustomizationStore.defaults(
     HarnessStore store, {
     String loadError = '',
@@ -544,7 +497,6 @@ class UiCustomizationStore extends ChangeNotifier {
     );
   }
 
-  /// 真实加载；文件不存在用默认值，损坏则回退默认值并在 [loadError] 说明。
   static Future<UiCustomizationStore> load(HarnessStore store) async {
     final UiCustomizationConfig fallback = UiCustomizationConfig.defaults();
     final File file = store.file(fileName);
@@ -573,7 +525,7 @@ class UiCustomizationStore extends ChangeNotifier {
         _parseDocument(map),
         version,
       );
-      // version<3 的旧文档补齐新入口；新文档尊重用户显式隐藏。
+
       final _ParsedDocument parsed = version >= 3
           ? migrated
           : _appendNewNavKeys(migrated);
@@ -623,16 +575,13 @@ class UiCustomizationStore extends ChangeNotifier {
           : global;
       return _ParsedDocument(scope, global, project, draft);
     }
-    // 单配置文档：视为全局配置。
+
     final UiCustomizationConfig single = UiCustomizationConfig.fromJson(
       raw,
     ).copyWith(scope: UiScope.global);
     return _ParsedDocument(UiScope.global, single, null, single);
   }
 
-  /// 旧文档（version<2）的一次性导航迁移：只追加新增入口，保留原有顺序与
-  /// 去重，不删除任何项。仅在 [load] 读盘时执行；导入 JSON 是用户显式行为，
-  /// 不做隐式补键，避免覆盖导入内容。
   static _ParsedDocument _migrateDocument(_ParsedDocument parsed, int version) {
     if (version >= 2) return parsed;
     final UiCustomizationConfig global = _migrateNavKeys(parsed.global);
@@ -645,8 +594,6 @@ class UiCustomizationStore extends ChangeNotifier {
     return _ParsedDocument(parsed.scope, global, project, draft);
   }
 
-  /// 读盘时补齐新增入口：老用户升级后仍能看到「爱阳光跑」。
-  /// 只在 [load] 生效；显式导入 JSON 不会被隐式补键（导入是用户明确行为）。
   static _ParsedDocument _appendNewNavKeys(_ParsedDocument parsed) {
     final UiCustomizationConfig global = _appendNavKey(
       parsed.global,
@@ -673,7 +620,6 @@ class UiCustomizationStore extends ChangeNotifier {
     );
   }
 
-  /// 旧版文档迁移：只追加新增入口，保留用户原有顺序与去重，不删除任何项。
   static UiCustomizationConfig _migrateNavKeys(UiCustomizationConfig config) {
     final List<String> keys = List<String>.of(config.visibleNavKeys);
     for (final String key in const <String>[
@@ -691,7 +637,6 @@ class UiCustomizationStore extends ChangeNotifier {
   UiCustomizationConfig? get projectConfig => _projectConfig;
   UiScope get scope => _currentScope;
 
-  /// 生效配置：project 已保存则返回 project，否则真实回退 global。
   UiCustomizationConfig apply(UiScope scope) => scope == UiScope.project
       ? (_projectConfig ?? _globalConfig)
       : _globalConfig;
@@ -758,7 +703,6 @@ class UiCustomizationStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 批量设置可见导航项。空集合 / 全未知 key 被拒绝且不改状态。
   bool setVisibleNavKeys(List<String> keys) {
     final List<String> filtered = <String>[];
     for (final String key in keys) {
@@ -778,7 +722,6 @@ class UiCustomizationStore extends ChangeNotifier {
     return true;
   }
 
-  /// 拖拽调整可见导航顺序；只重排，不增加/删除项。
   bool reorderVisibleNav(int oldIndex, int newIndex) {
     final List<String> next = List<String>.of(_draft.visibleNavKeys);
     if (oldIndex < 0 || oldIndex >= next.length) return false;
@@ -795,7 +738,6 @@ class UiCustomizationStore extends ChangeNotifier {
     return true;
   }
 
-  /// 切换单个导航项；最后一个可见项不允许关闭（实测反馈不能把侧栏清空）。
   bool toggleNavKey(String key) {
     if (!UiCustomizationConfig.knownNavKeys.contains(key)) {
       lastError = '未知导航 key：$key';
@@ -819,7 +761,6 @@ class UiCustomizationStore extends ChangeNotifier {
     return true;
   }
 
-  /// 保存当前作用域的草稿到磁盘。写盘失败会被真实抛出（由调用方提示）。
   Future<bool> save() async {
     final UiCustomizationConfig normalized = _draft.copyWith(
       scope: _currentScope,
@@ -856,11 +797,9 @@ class UiCustomizationStore extends ChangeNotifier {
     };
   }
 
-  /// 导出当前文档（含当前作用域草稿），格式化 JSON。
   String exportJson() =>
       const JsonEncoder.withIndent('  ').convert(_document());
 
-  /// 导入 JSON（支持完整文档或单份配置）。校验失败不改任何状态。
   Future<Map<String, dynamic>> importJson(String json) async {
     Object? decoded;
     try {

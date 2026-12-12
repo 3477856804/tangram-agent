@@ -1,5 +1,3 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
-
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -10,8 +8,6 @@ import 'package:tangram/services/model_registry.dart';
 import 'package:tangram/flai/widgets/tangram_surfaces.dart';
 import 'package:tangram/ui/panels/async_panel_mixin.dart';
 
-/// 模型商店：数据源为魔塔 ModelScope，下载命令由内置沙箱执行。
-/// 硬件感知做推荐与 token/s 估算；离线时统一诚实空态，不编造条目。
 class DependencyPanel extends StatefulWidget {
   const DependencyPanel({super.key});
 
@@ -77,7 +73,6 @@ class _DependencyPanelState extends State<DependencyPanel>
         }
       });
 
-  /// 硬件感知推荐：内存越大越能容纳大参数模型。
   bool _recommended(Map<String, dynamic> m) {
     final double memoryGb = _asDouble(_hardware['memory_gb'], 0);
     if (memoryGb <= 0) return false;
@@ -86,7 +81,6 @@ class _DependencyPanelState extends State<DependencyPanel>
     return params * 2 <= memoryGb;
   }
 
-  /// 估算 token/s：按参数量与可用内存的粗略线性模型，明确标注为估算。
   String _estimate(Map<String, dynamic> m) {
     final double params = _paramBillion(m);
     final double memoryGb = _asDouble(_hardware['memory_gb'], 0);
@@ -137,7 +131,6 @@ class _DependencyPanelState extends State<DependencyPanel>
         }
       });
 
-  /// 查询后端真实下载进度（字节数 / 状态 / 已落盘文件），不编造进度。
   Future<void> _refreshDownloadStatus() => runGuarded(() async {
         if (_downloadJobId.isEmpty) return;
         final backend = context.read<BackendClient>();
@@ -156,8 +149,7 @@ class _DependencyPanelState extends State<DependencyPanel>
               : <dynamic>[];
           final String err = (job['error'] ?? '').toString();
           final String status = (job['status'] ?? '').toString();
-          // 下载完成 → 刷新真实模型注册表，权重立即以「（本地）」出现在
-          // 右下角模型选择器里（注册表扫描 downloads/ 里已合并完成的权重文件）。
+
           bool registered = false;
           if (status == 'done') {
             await registry.refresh();
@@ -177,8 +169,6 @@ class _DependencyPanelState extends State<DependencyPanel>
         }
       });
 
-  /// 已下载完成的本地权重（真实磁盘文件）。下载完成会自动登记，
-  /// 并出现在聊天右下角模型选择器里，名称带「（本地）」。
   Widget _buildLocalModels() {
     final ModelRegistry registry = context.watch<ModelRegistry>();
     final List<ModelEntry> locals = registry.localEntries;

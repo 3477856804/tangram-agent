@@ -1,7 +1,3 @@
-/// 定时任务失败重试策略的纯逻辑测试。
-///
-/// 不构造真实 BackendClient / PersonaStore，也不触发任何网络或落盘，
-/// 只验证 TaskRetryPolicy 的退避表与运行历史裁剪语义。
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangram/services/task_scheduler.dart';

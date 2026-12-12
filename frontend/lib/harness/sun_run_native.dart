@@ -3,11 +3,6 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 
-/// 爱阳光跑原生桥：Flutter ↔ Kotlin 系统位置注入。
-///
-/// 只有 Android 有实现；其它平台返回 `supported:false`，不伪造已注入。
-/// 原生侧需要用户在开发者选项里把本应用设为「模拟位置信息应用」，
-/// 并授予位置权限；未授权时如实返回 `mock_allowed:false`。
 class SunRunNative {
   SunRunNative._();
 

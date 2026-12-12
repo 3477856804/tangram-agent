@@ -3,9 +3,6 @@ import 'package:flutter/material.dart';
 import '../../design/tga_design.dart';
 import '../../services/announcements.dart';
 
-/// 消息中心（#15 真实化）：公告来自发布仓库 announcements.json（真实 HTTP），
-/// 已读 id 集合持久化在文档目录 read_messages.json。
-/// 列表显示未读蓝点 + 标题 + 时间，点进详情显示正文（支持换行）。
 class TgaMessagesPage extends StatefulWidget {
   const TgaMessagesPage({super.key});
 

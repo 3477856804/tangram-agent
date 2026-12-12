@@ -5,8 +5,6 @@ import 'package:tangram/harness/embedded_backend.dart';
 import 'package:tangram/harness/local_inference.dart';
 import 'package:tangram/harness/store.dart';
 
-/// 真实聊天链路 opt-in：
-/// TGA_LIVE=1 TGA_LIVE_MODEL=/path/model.gguf flutter test test/local_chat_stream_live_test.dart
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

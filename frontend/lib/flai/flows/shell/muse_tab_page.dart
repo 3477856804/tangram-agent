@@ -8,17 +8,6 @@ import '../../../design/tga_glass.dart';
 import '../../../ui/i18n/tga_strings.dart';
 import '../sidebar/sidebar_config.dart';
 
-/// Muse 风格「Tab 内容页」—— 底部 7 Tab 里除聊天外的 6 个页面。
-///
-/// 反编译证据（design-tokens.md §10 / docs/ui-compare §7）：
-/// - Muse 每个固定 Tab 是同级内容页，不是 push 出来的孤立工具页；
-/// - 页面骨架按 Tab 分化：**只有 Library 是 2 列 LazyVerticalGrid**，
-///   Feed / Ideas / Goals / Connections / Connectors 是单列内容流/卡片列表；
-/// - 导航强调色是唯一的 `#0064D4`（§10.6），图标砖用克制单色而非六色彩虹；
-/// - 空列表文案来自 strings.xml 实测（`c0f` 暂无连接器 / `2de` 暂无点子）。
-///
-/// 设计原则：**结构对齐 Muse，TGA 功能一个不丢**。每组真实入口由
-/// [museGroupOf] 单一数据源归类后渲染；点击仍走原 `_openNavItem` 进真实页。
 class MuseTabPage extends StatelessWidget {
   const MuseTabPage({
     super.key,
@@ -30,13 +19,10 @@ class MuseTabPage extends StatelessWidget {
 
   final MuseTab tab;
 
-  /// 全部 TGA 真实入口；本页只显示归属 [tab.group] 的那些。
   final List<NavItem> navItems;
 
-  /// 点击功能卡片的回调（由外层走 _openNavItem 进真实页）。
   final ValueChanged<NavItem> onOpen;
 
-  /// 打开侧栏抽屉（会话列表 / 设置 / 搜索仍可从任意 Tab 访问）。
   final VoidCallback onMenu;
 
   @override
@@ -45,7 +31,6 @@ class MuseTabPage extends StatelessWidget {
         .where((NavItem item) => museGroupOf(item.labelKey) == tab.group)
         .toList(growable: false);
 
-    // Muse 实测：Library = 2 列网格；其余 5 个 Tab = 单列内容流。
     final bool grid = tab.group == MuseTabGroup.library;
     const double horizontalPadding = DshSpace.x16 * 2;
     const double gridSpacing = DshSpace.x12;
@@ -68,8 +53,7 @@ class MuseTabPage extends StatelessWidget {
             textScaler: textScaler,
             maxLines: 2,
           )..layout(maxWidth: math.max(0, cardWidth - 48));
-          // 上下内边距 28 + 图标 44 + 间距 12 + 实际标题高度。
-          // 保留原卡片的最小高度，普通字体下视觉基本不变。
+
           gridHeight = math.max(gridHeight, 84 + painter.height + 2);
           painter.dispose();
         }
@@ -143,8 +127,6 @@ class MuseTabPage extends StatelessWidget {
   }
 }
 
-/// 页头：Muse 大标题 + 常驻侧栏入口。
-/// 不写自创描述、不显示「N 项功能」计数 —— Muse 内容页没有这类开发者视角噪声。
 class _PageHeader extends StatelessWidget {
   const _PageHeader({required this.tab, required this.onMenu});
 
@@ -164,7 +146,7 @@ class _PageHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          // 侧栏入口常驻：会话列表 / 设置 / 搜索从任意 Tab 都能访问。
+
           Material(
             color: Colors.transparent,
             child: Semantics(
@@ -199,8 +181,6 @@ class _PageHeader extends StatelessWidget {
   }
 }
 
-/// Muse 图标砖：强调蓝单色（§10.6 唯一 accent）+ 淡底，圆角 14。
-/// 每个入口共用同一克制配色，取代此前 `hashCode % 6` 的六色彩虹。
 Widget _iconTile(BuildContext context, IconData icon) {
   final DshPalette c = DshPalette.of(context);
   return Container(
@@ -215,7 +195,6 @@ Widget _iconTile(BuildContext context, IconData icon) {
   );
 }
 
-/// Library 网格卡片：玻璃底 + 图标砖 + 标题 + chevron（圆角 22 = auraCard）。
 class _FeatureCard extends StatelessWidget {
   const _FeatureCard({super.key, required this.item, required this.onTap});
 
@@ -269,7 +248,6 @@ class _FeatureCard extends StatelessWidget {
   }
 }
 
-/// 其余 5 个 Tab 的单列内容行：玻璃卡片 + 图标砖 + 标题 + chevron。
 class _FeatureRow extends StatelessWidget {
   const _FeatureRow({super.key, required this.item, required this.onTap});
 
@@ -319,7 +297,6 @@ class _FeatureRow extends StatelessWidget {
   }
 }
 
-/// 空态：对齐 Muse strings.xml `c0f`/`2de` 的实测文案，按 Tab 分组取词。
 class _EmptyHint extends StatelessWidget {
   const _EmptyHint({required this.tab});
 

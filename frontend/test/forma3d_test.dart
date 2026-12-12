@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tangram/harness/embedded_backend.dart';
 import 'package:tangram/harness/store.dart';
 
-/// Forma3D 最小闭环：一句描述 → 网格 → OBJ/STL → 四视角 PNG → 自检。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -47,7 +46,7 @@ void main() {
   test('真实服务：描述生成网格、导出文件、四视角渲染与自查', () async {
     final Map<String, dynamic> st = await control('status');
     if (st['available'] != true) {
-      // 没有 Node/脚本时明确跳过，而不是伪造通过。
+
       markTestSkipped('Forma3D 不可用：${st['reason']}');
       return;
     }
@@ -76,7 +75,6 @@ void main() {
       expect(head.take(4).toList(), <int>[0x89, 0x50, 0x4e, 0x47]);
     }
 
-    // 修改链路：对刚生成的 OBJ 做缩放/旋转，重新导出并自检。
     final Map<String, dynamic> t = await control('transform', <String, dynamic>{
       'source': files['obj'],
       'scale': 1.5,

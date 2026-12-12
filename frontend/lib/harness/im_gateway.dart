@@ -1,12 +1,3 @@
-/// 真实 IM 网关客户端（纯 Dart / WebSocket）。
-///
-/// 移植自 OpenClaw 通道实现：
-///  - `openclaw-onebot/src/gateway.ts`：指数退避重连、每会话消息批处理、
-///    abort 时清理缓冲区；
-///  - `wechat-openclaw-channel/websocket/*`：AGP 信封收发、msg_id 幂等、
-///    连接状态机、心跳、上行 session.update / session.promptResponse。
-///
-/// 全部为真实网络行为：连不上就是连不上，绝不伪造「已连接」。
 
 import 'dart:async';
 import 'dart:convert';
@@ -15,15 +6,12 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'agp_protocol.dart';
 
-/// 连接状态机，与 AGP WebSocketClientConfig.ConnectionState 对齐。
 enum ImConnectionState { disconnected, connecting, connected, reconnecting }
 
-/// 重连退避序列（毫秒），抄自 openclaw-onebot gateway.ts。
 const List<int> kReconnectDelaysMs = <int>[
   1000, 2000, 5000, 10000, 30000, 60000,
 ];
 
-/// 消息批处理参数（抄自 openclaw-onebot）。
 const int kBatchGapMs = 1500;
 const int kBatchMaxMessages = 12;
 const int kBatchMaxChars = 50000;
@@ -44,7 +32,7 @@ class ImGatewayConfig {
   final String userId;
   final String token;
   final Duration heartbeat;
-  /// 0 = 无限重连。
+
   final int maxReconnectAttempts;
   final String connector;
 
@@ -70,7 +58,6 @@ class ImGatewayConfig {
   static int _asInt(dynamic v, int f) => v is num ? v.toInt() : int.tryParse('$v') ?? f;
 }
 
-/// 网关收到的用户指令。
 class InboundPrompt {
   const InboundPrompt({
     required this.msgId,
@@ -86,14 +73,6 @@ class InboundPrompt {
   final DateTime receivedAt;
 }
 
-/// AGP WebSocket 网关客户端。
-///
-/// 使用方式：
-/// ```dart
-/// final gw = ImGateway(cfg, onPrompt: (p) async => '回复内容');
-/// await gw.connect();
-/// ```
-/// 回复通过 [sendChunk] / [sendPromptResponse] 真实发回网关。
 class ImGateway {
   ImGateway(this.config, {this.onPromptText, this.onLog});
 
@@ -136,7 +115,6 @@ class ImGateway {
     if (!_stateController.isClosed) _stateController.add(s);
   }
 
-  /// 建立真实 WebSocket 连接。URL 为空则如实抛错，不假装成功。
   Future<void> connect() async {
     if (_state == ImConnectionState.connected ||
         _state == ImConnectionState.connecting) {
@@ -155,7 +133,6 @@ class ImGateway {
     _setState(ImConnectionState.connecting);
     _log('[agp] 连接 ${config.url}');
 
-    // 查询参数与 openclaw 微信通道客户端一致：guid / user_id / token。
     final endpoint = uri.replace(queryParameters: <String, String>{
       ...uri.queryParameters,
       if (config.guid.isNotEmpty) 'guid': config.guid,
@@ -259,7 +236,7 @@ class ImGateway {
         break;
       case AgpMethod.sessionUpdate:
       case AgpMethod.sessionPromptResponse:
-        // 上行消息由网关消费，客户端忽略回环。
+
         break;
     }
   }
@@ -285,7 +262,6 @@ class ImGateway {
     _bufferForReply(env, p);
   }
 
-  /// 每会话消息批处理：AGG 窗口内合并短消息，对齐 onebot gateway.ts。
   void _bufferForReply(AgpEnvelope env, PromptPayload p) {
     final key = '${p.sessionId}/${p.promptId}';
     final existing = _batches[key];
@@ -375,7 +351,6 @@ class ImGateway {
     }
   }
 
-  /// 上行流式增量（真实发送）。
   Future<void> sendChunk({
     required String sessionId,
     required String promptId,
@@ -399,7 +374,6 @@ class ImGateway {
     ).toJson());
   }
 
-  /// 上行工具调用状态。
   Future<void> sendToolCall({
     required String sessionId,
     required String promptId,
@@ -422,7 +396,6 @@ class ImGateway {
     ).toJson());
   }
 
-  /// 上行 Turn 结束回执（真实发送）。
   Future<void> sendPromptResponse({
     required String sessionId,
     required String promptId,
@@ -469,12 +442,11 @@ class ImGateway {
     try {
       await _channel?.sink.close();
     } on Object {
-      // 关闭已断开的 socket 时的异常无需上报。
+
     }
     _channel = null;
   }
 
-  /// 主动断开（清理所有批处理缓冲，对齐 openclaw abort 语义）。
   Future<void> disconnect() async {
     _manualStop = true;
     _reconnectTimer?.cancel();

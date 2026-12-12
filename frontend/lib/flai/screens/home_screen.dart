@@ -48,7 +48,6 @@ class FlaiHomeScreen extends StatefulWidget {
 
   final Widget? chatContent;
 
-  /// 发送回调：文本 + 深度思考 / 智能搜索开关（见 composer_v2 的 FlaiSendHandler）。
   final FlaiSendHandler? onSendMessage;
 
   final bool isStreaming;
@@ -60,11 +59,8 @@ class FlaiHomeScreen extends StatefulWidget {
 
   final VoidCallback? onOpenSettings;
 
-  /// 打开「在场状态」底部弹窗的回调，由主流程注入。
-  /// 为空时不渲染模式按钮，页面本身不直接依赖 Provider。
   final VoidCallback? onPresenceTap;
 
-  /// 当前场景模式，仅用于切换顶栏按钮图标；由主流程随 PresenceStore 更新。
   final PresenceMode? presenceMode;
 
   const FlaiHomeScreen({
@@ -93,14 +89,12 @@ class FlaiHomeScreen extends StatefulWidget {
 
 class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  // 顶栏「更多」锚点：菜单从该按钮处展开并原路收回（#2 全局动画统一）。
+
   final GlobalKey _moreKey = GlobalKey();
-  // 静音开关状态：从顶栏右侧按钮收进「更多」菜单（#2）。
+
   bool _muted = false;
   FlaiVoiceController? _voiceController;
 
-  /// Muse 固定 Tab 选中态：'chat' 或 sidebar.* key。
-  /// 对齐 Muse 7 Tab 同级切换 —— 底部导航常驻，body 内容随 Tab 切换。
   String _selectedTabKey = 'chat';
 
   @override
@@ -134,7 +128,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   @override
   void initState() {
     super.initState();
-    // rakazo 式全局快捷键：⌘/Ctrl+K 随时唤起命令面板。
+
     HardwareKeyboard.instance.addHandler(_onGlobalKey);
   }
 
@@ -156,7 +150,6 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     }
   }
 
-  /// 顶栏中央的智能体名字：跟随 PersonaStore；测试/独立预览时回退 TGA。
   String _agentName() {
     try {
       final PersonaStore p = Provider.of<PersonaStore>(context, listen: false);
@@ -167,7 +160,6 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     }
   }
 
-  /// 自定义头像文件路径；为空时回退内置鹿标。
   String? _avatarPath() {
     try {
       final PersonaStore p = Provider.of<PersonaStore>(context, listen: false);
@@ -179,8 +171,6 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     }
   }
 
-  /// Muse 式顶栏右侧「更多」：从「···」按钮处锚点展开、原路收回（#2），
-  /// 顶栏只保留一个圆形按钮（静音已收进本菜单），位置与参考客户端一致。
   Future<void> _openTopMenu() async {
     if (!mounted) return;
     final PresenceMode? mode = widget.presenceMode;
@@ -243,10 +233,9 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     );
   }
 
-  /// 命令面板：除内置核心外的全部真实页面 + 常用操作。
   Future<void> _openCommandPalette() async {
     if (!mounted) return;
-    // 从抽屉里点搜索时先收起抽屉，避免页面 push 后抽屉还留在背后。
+
     _scaffoldKey.currentState?.closeDrawer();
     final PetStore? pet = _petOf(context);
     await showTgaCommandPalette(
@@ -303,9 +292,8 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     );
   }
 
-  /// 命令面板与侧栏共用的页面打开逻辑（整页 push，避免双标题栏）。
   void _openNavItem(NavItem item) {
-    // 通话与其它工具页不同：对齐 Muse，点开即进入通话态，不经过列表页。
+
     if (item.labelKey == 'sidebar.calls') {
       _openCallPage();
       return;
@@ -391,27 +379,20 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     );
   }
 
-  /// 底部导航：Muse 7 Tab 同级切换 —— 底部导航常驻，body 内容随 Tab 变化。
-  /// 不再 push 杂乱的独立工具页；真实功能从内容页卡片进入（功能不丢）。
   void _onBottomNav(String key) {
     if (!mounted || key == _selectedTabKey) return;
     setState(() => _selectedTabKey = key);
   }
 
-  /// 当前 Tab 对应的 Muse 风格内容页。功能卡片点击仍走 _openNavItem
-  /// 进入真实 TGA 页面（通话走直连特判），因此功能一个不丢。
   Widget _buildMuseTabPage(SidebarConfig config) {
     final MuseTab? tab = museTabByKey(_selectedTabKey);
     if (tab == null) {
-      // 未登记的 key 兜底回聊天，避免空屏导致「程序用不了」。
+
       return const SizedBox.shrink();
     }
     return MuseTabPage(
       tab: tab,
-      // 2026-12-10 round42 D-3：高频入口 navItems 是命令入口
-      // commandItems 的子集，直接拼接会在 Tab 页里重复渲染同一入口
-      //（默认配置下 store/workflow/pages/knowledge 各出现两次）。
-      // 按 labelKey 去重后传入，顺序不变（高频在前，其余按原序）。
+
       navItems: <NavItem>[
         ...config.navItems,
         ...config.commandItems.where(
@@ -425,8 +406,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   }
 
   void _openCallPage() {
-    // 对齐 Muse HatchAssistVoiceCall：点通话直接进入通话态，
-    // 不再先经过「通话记录页 + 选号对话框」两步中间界面。
+
     unawaited(startDirectCall(context));
   }
 
@@ -438,10 +418,10 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-      // 透明让全局液态玻璃背景图透出；消息气泡 / 输入区自带表面保证可读。
+
       backgroundColor: Colors.transparent,
       drawerScrimColor: c.scrim,
-      // Muse 7 Tab 底部导航常驻：选中态跟随 body 内容页。
+
       bottomNavigationBar: TgaDoubaoNav(
         selectedKey: _selectedTabKey,
         onSelect: _onBottomNav,
@@ -456,13 +436,13 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
       body: SafeArea(
         bottom: false,
         child: Container(
-          // 透明背景：全局背景图 + 暗化遮罩在下方，毛玻璃卡片浮于其上。
+
           color: Colors.transparent,
-          // Muse 7 Tab 同级切换：聊天显示对话，其余显示 Muse 风格内容页。
+
           child: _selectedTabKey == 'chat'
               ? Column(
                   children: <Widget>[
-                    // Muse 式顶栏：左侧菜单 · 居中头像/名字 · 右侧「更多」。
+
                     _MuseHeader(
                       name: _agentName(),
                       avatarPath: _avatarPath(),
@@ -481,14 +461,13 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
                       Expanded(child: widget.chatContent!),
                     ] else
                       Expanded(
-                        // 设计稿 2026-11-13：logo + 问候语在剩余空间居中，
-                        // 输入区固定在屏幕底部。
+
                         child: Column(
                           children: <Widget>[
                             Expanded(
                               child: FlaiEmptyChatState(
                                 config: widget.chatExperienceConfig,
-                                // 空态快捷指令无开关语义，固定 false/false。
+
                                 onSuggestion: widget.onSendMessage == null
                                     ? null
                                     : (String text) => widget.onSendMessage!(
@@ -519,7 +498,6 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   }
 }
 
-/// Muse 式顶栏：左菜单、居中头像 + 名字胶囊、右「更多」。
 class _MuseHeader extends StatelessWidget {
   const _MuseHeader({
     required this.name,
@@ -604,7 +582,6 @@ class _MuseHeader extends StatelessWidget {
   }
 }
 
-/// 圆形头像：有自定义头像用文件，否则用品牌鹿标（奶油底 + 墨色鹿）。
 class _AgentAvatar extends StatelessWidget {
   const _AgentAvatar({required this.size, this.avatarPath});
 
@@ -650,7 +627,6 @@ class _AgentAvatar extends StatelessWidget {
   }
 }
 
-/// 顶栏 40dp 圆形按钮：深色用 #1C1C1E，浅色白底 + 发丝描边。
 class _HeaderCircle extends StatelessWidget {
   const _HeaderCircle({
     super.key,
@@ -677,8 +653,7 @@ class _HeaderCircle extends StatelessWidget {
           child: Container(
             width: 40,
             height: 40,
-            // 全局统一玻璃配方（TgaGlass.panel）：半透明 + 内高光 +
-            // 发丝描边 + 双层投影，纯 paint 无 BackdropFilter，避免多实例掉帧。
+
             decoration: TgaGlass.panel(context, radius: 20),
             alignment: Alignment.center,
             child: Icon(icon, size: 20, color: c.labelPrimary),

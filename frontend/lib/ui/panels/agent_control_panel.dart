@@ -1,5 +1,3 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
-
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -11,8 +9,6 @@ import 'package:tangram/services/persona_store.dart';
 import 'package:tangram/ui/panels/async_panel_mixin.dart';
 import 'package:tangram/ui/panels/autonomy_panel.dart';
 
-/// 人格设置页：人格设定 / 对话参数 / 它的日记 / 主动 四个子分区。
-/// 离线状态只在此页渲染一份统一组件，子分区不重复渲染状态块。
 class AgentControlPanel extends StatefulWidget {
   const AgentControlPanel({super.key});
 
@@ -84,7 +80,6 @@ class _AgentControlPanelState extends State<AgentControlPanel>
   }
 }
 
-/// 人格设定：自定义系统提示词编辑区。
 class _PersonaPromptSection extends StatefulWidget {
   const _PersonaPromptSection();
 
@@ -137,7 +132,6 @@ class _PersonaPromptSectionState extends State<_PersonaPromptSection> {
   }
 }
 
-/// 对话参数：temperature / top_p / max_tokens，滑块 + 数字输入。
 class _ChatParamsSection extends StatelessWidget {
   const _ChatParamsSection();
 
@@ -293,7 +287,6 @@ class _ParamSliderState extends State<_ParamSlider> {
   }
 }
 
-/// 它的日记：复用 Memory 记忆引擎，按天归档，仅查看 / 删除，不可编辑。
 class _DiarySection extends StatelessWidget {
   const _DiarySection({required this.days, required this.onDelete});
 

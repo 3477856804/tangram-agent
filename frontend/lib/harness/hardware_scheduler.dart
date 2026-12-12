@@ -1,18 +1,8 @@
-/// 硬件自适应调度：真实探针 → 量化/后端/路由/并发推荐 → 轻/重任务队列。
-///
-/// 设计红线：
-///  * [HardwareProbe] 的字段全部来自真实探测或调用方注入，探测失败一律置空 /
-///    置 -1，绝不用编造的「高端 GPU」冒充硬件。
-///  * [HardwareScheduler.recommend] 只做参数决策，不加载模型、不执行推理；
-///    显存不足、过热、低电等降级都写进 reasons，调用方可核对。
-///  * [HardwareScheduler.schedule] 只把任务放进轻 / 重队列并返回排队位置，
-///    不假装已经开始执行。
 
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-/// 一次硬件探测结果。未知字段用 0 / 空串 / -1 表示，不做猜测。
 class HardwareProbe {
   const HardwareProbe({
     this.cores = 0,
@@ -32,10 +22,8 @@ class HardwareProbe {
   final String gpuName;
   final int vramMb;
 
-  /// nominal / fair / serious / critical / unknown（大小写不敏感）。
   final String thermal;
 
-  /// 电量百分比 0-100；-1 表示不可读取。
   final int battery;
 
   bool get isMobile =>
@@ -65,7 +53,6 @@ class HardwareProbe {
         'battery': battery,
       };
 
-  /// 真实默认探针：任何一步失败都只置空对应字段，绝不抛异常。
   static Future<HardwareProbe> detectDefault() async {
     int totalMemMb = 0;
     int freeMemMb = 0;
@@ -83,7 +70,7 @@ class HardwareProbe {
         }
       }
     } on Object {
-      // 非 Linux / 无权限：保持 0，如实表示未知。
+
     }
 
     final _GpuInfo gpu = await _probeGpu();
@@ -123,7 +110,7 @@ class HardwareProbe {
         }
       }
     } on Object {
-      // 无 nvidia-smi / 无 GPU：继续尝试 ROCm。
+
     }
 
     String name = '';
@@ -152,7 +139,7 @@ class HardwareProbe {
         }
       }
     } on Object {
-      // 同上。
+
     }
     try {
       final File vramFile =
@@ -163,7 +150,7 @@ class HardwareProbe {
         if (bytes != null && bytes > 0) vramMb = bytes ~/ (1024 * 1024);
       }
     } on Object {
-      // 读不到显存即 0。
+
     }
     return _GpuInfo(name, vramMb);
   }
@@ -184,7 +171,7 @@ class HardwareProbe {
         if (celsius >= 60) return 'fair';
         return 'nominal';
       } on Object {
-        // 尝试下一个真实温度节点。
+
       }
     }
     return 'unknown';
@@ -202,7 +189,7 @@ class HardwareProbe {
         final int? value = int.tryParse((await file.readAsString()).trim());
         if (value != null && value >= 0 && value <= 100) return value;
       } on Object {
-        // 尝试下一个真实电池节点。
+
       }
     }
     return -1;
@@ -215,7 +202,6 @@ class _GpuInfo {
   final int vramMb;
 }
 
-/// 一组可核对的调度建议。
 class HardwareRecommendation {
   const HardwareRecommendation({
     required this.quantization,
@@ -243,7 +229,6 @@ class HardwareRecommendation {
       };
 }
 
-/// 待调度任务：weight 只区分 light / heavy，不执行模型。
 class HardwareTask {
   const HardwareTask({
     required this.id,
@@ -306,7 +291,6 @@ class HardwareScheduler {
   int get pendingLight => _lightQueue.length;
   int get pendingHeavy => _heavyQueue.length;
 
-  /// 注入探针时直接返回注入值；否则运行真实默认探针并缓存。
   Future<HardwareProbe> detect() async {
     final HardwareProbe? injected = _probe;
     if (injected != null) return injected;
@@ -375,7 +359,6 @@ class HardwareScheduler {
       backend = 'cpu';
     }
 
-    // 显存不足：真实回退 CPU，而不是假装 GPU 可用。
     if (backend != 'cpu' && backend != 'metal' && p.vramMb < 2048) {
       reasons.add('显存不足（${p.vramMb}MB < 2048MB）：$backend 回退 CPU');
       backend = 'cpu';
@@ -395,7 +378,7 @@ class HardwareScheduler {
         quant = 'Q4_K_M';
       }
     } else if (backend == 'metal') {
-      // Apple Metal 使用统一内存，按物理内存分档。
+
       if (p.totalMemMb >= 24576) {
         quant = 'Q8_0';
       } else if (p.totalMemMb >= 12288) {

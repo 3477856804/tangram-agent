@@ -4,9 +4,6 @@ import 'package:test/test.dart';
 import 'package:tangram/harness/store.dart';
 import 'package:tangram/harness/super_agent.dart';
 
-/// 轻量独立测试：只依赖 SuperAgent + HarnessStore，不加载 embedded_backend，
-/// 因此不受他人正在处理的 embedded_backend.dart 编译错误影响。
-/// 验证 create_direct / retry / batch_stop / tickets 过滤的真实行为。
 void main() {
   group('SuperAgent 新增 action（独立可运行）', () {
     late Directory tmp;
@@ -29,7 +26,6 @@ void main() {
       }
     });
 
-    /// 每步回复递增，避免恒定输出被 Watchdog 如实判为 repeated/failed。
     SuperAgent agentWithStepReplies() {
       int step = 0;
       return SuperAgent(

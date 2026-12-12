@@ -77,7 +77,6 @@ class SocialAuthButton extends StatelessWidget {
   }
 }
 
-
 class _AppleLogo extends StatelessWidget {
   const _AppleLogo({required this.color});
 
@@ -133,7 +132,6 @@ class _AppleLogoPainter extends CustomPainter {
   bool shouldRepaint(_AppleLogoPainter oldDelegate) =>
       color != oldDelegate.color;
 }
-
 
 class _GoogleLogo extends StatelessWidget {
   const _GoogleLogo();
@@ -211,7 +209,6 @@ class _GoogleLogoPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-
 
 class _MicrosoftLogo extends StatelessWidget {
   const _MicrosoftLogo();

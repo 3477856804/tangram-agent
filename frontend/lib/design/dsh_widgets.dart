@@ -5,24 +5,12 @@ import 'package:flutter/material.dart';
 import 'dsh_motion.dart';
 import 'dsh_tokens.dart';
 
-/// TGA (tangram-agent) —— dsh 风格的基础组件。
-///
-/// 尺寸/圆角/描边全部来自 [DshSpace] / [DshR] / [DshPalette]，
-/// 业务代码只负责组合，不重新发明样式。
-
-/// 品牌标记：七巧板**鹿**，来自用户提供的唯一真源 logo/tangram.svg。
-///
-/// 对应 dsh 空会话页的鲸鱼标：那个位置放的是各自的产品 logo，不是通用方块。
-/// 资产由 scripts/gen_brand_assets.py 从真源裁出纯鹿并渲染为透明 PNG，
-/// 这里用 colorBlendMode.srcIn 按当前主题色染色，浅色/深色都能显示。
-/// 旧的「四个方片 CustomPaint」是占位图形、不是品牌 logo，已删除。
 class TangramGlyph extends StatelessWidget {
   const TangramGlyph({super.key, this.size = 24, this.color});
 
   final double size;
   final Color? color;
 
-  /// 鹿 PNG 在 assets/logo/ 下，pubspec 已声明该目录。
   static const String assetPath = 'assets/logo/tangram_deer.png';
 
   @override
@@ -35,13 +23,12 @@ class TangramGlyph extends StatelessWidget {
       color: c,
       colorBlendMode: BlendMode.srcIn,
       filterQuality: FilterQuality.high,
-      // 资产恒定存在；若打包遗漏也要显式留白，而不是画出假方块。
+
       errorBuilder: (_, __, ___) => SizedBox(width: size, height: size),
     );
   }
 }
 
-/// 品牌字标：鹿标 + 应用名 + 拉丁代号（对应 dsh 的鲸鱼 + deepseek + HARNESS）。
 class DshWordmark extends StatelessWidget {
   const DshWordmark({
     super.key,
@@ -95,7 +82,6 @@ class DshWordmark extends StatelessWidget {
   }
 }
 
-/// 紧凑图标按钮（dsh R8 图标按钮，视觉 40dp）。
 class DshIconButton extends StatelessWidget {
   const DshIconButton({
     super.key,
@@ -148,7 +134,6 @@ class DshIconButton extends StatelessWidget {
 
 enum DshButtonVariant { primary, outline, ghost, danger }
 
-/// dsh 按钮：sm 28 / md 36 / lg 44，圆角分别 8 / 12 / 16。
 class DshButton extends StatelessWidget {
   const DshButton({
     super.key,
@@ -240,7 +225,6 @@ class DshButton extends StatelessWidget {
   }
 }
 
-/// 输入区的胶囊小控件：高 28，圆角 8，13/20 medium 次级色，尾部带 chevron。
 class DshChip extends StatelessWidget {
   const DshChip({
     super.key,
@@ -307,7 +291,6 @@ class DshChip extends StatelessWidget {
 
 enum DshTone { neutral, info, success, warn, error }
 
-/// 只读胶囊（dsh Tag）。
 class DshTag extends StatelessWidget {
   const DshTag({
     super.key,
@@ -352,7 +335,6 @@ class DshTag extends StatelessWidget {
   }
 }
 
-/// 圆点状态（dsh StateDot）：6dp。
 class DshDot extends StatelessWidget {
   const DshDot({super.key, required this.color, this.size = 6});
 
@@ -369,7 +351,6 @@ class DshDot extends StatelessWidget {
   }
 }
 
-/// 旋转弧线（dsh 的进行中指示）。
 class DshSpinner extends StatefulWidget {
   const DshSpinner({super.key, this.size = 14, this.color, this.stroke = 1.5});
 
@@ -451,7 +432,6 @@ class _SpinnerPainter extends CustomPainter {
       oldDelegate.color != color || oldDelegate.stroke != stroke;
 }
 
-/// 发送键：34dp 蓝色圆，空稿时降透明度；运行时是停止。
 class DshSendButton extends StatelessWidget {
   const DshSendButton({
     super.key,
@@ -478,7 +458,7 @@ class DshSendButton extends StatelessWidget {
       duration: DshMotion.fast,
       curve: DshMotion.standard,
       child: DshPressable(
-        // 禁用态不注册点击：不再出现「点了没反应却有水波纹」的误导反馈。
+
         onTap: on
             ? () {
                 if (stop) {
@@ -495,7 +475,7 @@ class DshSendButton extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            // 品牌渐变直接取自 Muse APK 启动图标，避免发送键与主色脱节。
+
             gradient: DshBrand.gradient,
             shape: BoxShape.circle,
             boxShadow: on
@@ -554,7 +534,6 @@ class _SendGlyphPainter extends CustomPainter {
   bool shouldRepaint(_SendGlyphPainter oldDelegate) => oldDelegate.stop != stop;
 }
 
-/// 0.5dp 发丝分隔线。
 class DshDivider extends StatelessWidget {
   const DshDivider({super.key, this.indent = 0, this.color});
 
@@ -572,7 +551,6 @@ class DshDivider extends StatelessWidget {
   }
 }
 
-/// 次级页统一顶栏：返回 / 标题 / 右侧动作，高 52。
 class DshTopBar extends StatelessWidget implements PreferredSizeWidget {
   const DshTopBar({
     super.key,
@@ -630,7 +608,6 @@ class DshTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// 设置卡片：R20，0.5dp 描边，内部行用发丝线分隔。
 class DshSettingsCard extends StatelessWidget {
   const DshSettingsCard({
     super.key,
@@ -659,7 +636,6 @@ class DshSettingsCard extends StatelessWidget {
   }
 }
 
-/// 设置行：标题 / 说明 / 尾随控件。
 class DshSettingsRow extends StatelessWidget {
   const DshSettingsRow({
     super.key,
@@ -734,7 +710,6 @@ class DshSettingsRow extends StatelessWidget {
   }
 }
 
-/// 分组标题（设置页用）。
 class DshGroupLabel extends StatelessWidget {
   const DshGroupLabel({super.key, required this.label});
 
@@ -750,7 +725,6 @@ class DshGroupLabel extends StatelessWidget {
   }
 }
 
-/// 底部动作面板：dsh 菜单材质（近不透明填充 + R16 + 发丝描边）。
 Future<T?> showDshSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,

@@ -4,13 +4,6 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// Team Computer：共享工作区 + 每个智能体独立浏览器 profile。
-///
-/// 页面上的每个动作都走 `computer` 控制域并真实落盘：
-///   * 浏览器为真实 HTTP 请求（Cookie / 历史持久化），不执行 JavaScript；
-///   * 文件读写限制在电脑 home 内，支持共享目录与智能体目录；
-///   * 检查点是真实目录副本 + SHA256 清单，恢复前自动备份；
-///   * 活动日志按电脑展示，不伪造成功状态。
 class TgaComputerPage extends StatefulWidget {
   const TgaComputerPage({super.key});
 

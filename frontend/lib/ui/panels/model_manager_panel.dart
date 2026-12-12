@@ -1,5 +1,3 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
-
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -17,9 +15,6 @@ class ModelVersion {
   bool active;
 }
 
-/// 模型文件列表（训练页与模型管理页共用）。
-///
-/// 每条记录右侧提供 ⋮ 菜单：分享 / 删除 / 编辑。
 class ModelFileList extends StatelessWidget {
   const ModelFileList({
     super.key,

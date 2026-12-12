@@ -15,16 +15,6 @@ import 'tga_models_page.dart';
 import 'tga_sphere_graph_page.dart';
 import 'tga_training_page.dart';
 
-/// 设置（0.0.3 改版）：
-/// - 通知开关走全局 SwitchTheme（白球始终可见，问题 #5）；
-/// - 语言真实切换三语（flutter_localizations + 内置词典，问题 #11）；
-/// - 颜色模式即时全页深浅切换（Tga 组件已注册主题依赖，问题 #6）；
-/// - 音色设置 → 真实 edge-tts 多音色选择（问题 #12）；
-/// - 检查更新：当前版本读真实安装包（问题 #7）；「自动检查更新」开关
-///   移除，改为启动时静默检查一次（问题 #8，见 main.dart OtaLaunchCheck）；
-/// - 清理缓存真实执行并显示释放量（问题 #9）；
-/// - 关于区收敛为「版本 + 赞助」两项：版本弹品牌卡片，赞助出真码
-///   并可跳转微信识别 wxp 链接（问题 #10）。
 class TgaSettingsPage extends StatefulWidget {
   const TgaSettingsPage({super.key});
 
@@ -33,10 +23,9 @@ class TgaSettingsPage extends StatefulWidget {
 }
 
 class _TgaSettingsPageState extends State<TgaSettingsPage> {
-  /// 真实安装包版本（问题 #7：读 PackageInfo，OTA 后即时反映）。
+
   String _version = UpdateService.currentVersion;
 
-  /// 独立预览 / 旧路由未注入 PetStore 时的兜底，避免设置页直接抛 ProviderNotFound。
   final PetStore _petFallback = PetStore();
 
   PetStore _petOf(BuildContext context) {
@@ -61,7 +50,6 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
     super.dispose();
   }
 
-  /// 检查更新：真实调用 GitHub Releases API（当前版本=真实安装包版本）。
   Future<void> _checkUpdate() async {
     _toast(context, context.t('settings.checkUpdate') + '…');
     final UpdateInfo info = await UpdateService().checkLatest();
@@ -81,7 +69,6 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
     );
   }
 
-  /// 清理缓存：真实删除可再生临时数据，如实显示释放量（问题 #9）。
   Future<void> _clearCache() async {
     _toast(context, '正在清理…');
     final CacheCleanResult r = await CacheCleaner.clean();
@@ -104,7 +91,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
         children: <Widget>[
-          // ---------- 通用设置 ----------
+
           TgaGroupTitle(context.t('settings.general')),
           TgaCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -143,7 +130,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
               ],
             ),
           ),
-          // 颜色模式三胶囊：真实落 store.themeMode，全局主题即时生效。
+
           const SizedBox(height: 12),
           TgaCard(
             child: Column(
@@ -183,7 +170,6 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             ),
           ),
 
-          // ---------- 液态玻璃背景 ----------
           const SizedBox(height: 12),
           TgaCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -242,7 +228,6 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             ),
           ),
 
-          // ---------- 鹿灵桌宠 ----------
           const SizedBox(height: 12),
           TgaCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -277,7 +262,6 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             ),
           ),
 
-          // ---------- 模型与服务 ----------
           TgaGroupTitle(context.t('settings.modelService')),
           TgaCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -323,7 +307,6 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             ),
           ),
 
-          // ---------- 数据设置 ----------
           TgaGroupTitle(context.t('settings.data')),
           TgaCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -361,7 +344,6 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             ),
           ),
 
-          // ---------- 关于：版本 + 赞助 两项（问题 #10）----------
           TgaGroupTitle(context.t('settings.about')),
           TgaCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -396,7 +378,6 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
     );
   }
 
-  /// 品牌版本卡片：TGA 鹿标 + 产品/内核/版本/能力 详细数据（问题 #10）。
   void _showAboutCard() {
     showDialog<void>(
       context: context,
@@ -405,7 +386,6 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
     );
   }
 
-  /// 赞助：真实二维码（wxp 收款码内容）+ 尝试跳转微信识别。
   void _showSponsorSheet() {
     showModalBottomSheet<void>(
       context: context,
@@ -416,7 +396,6 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
   }
 }
 
-/// 官方赞助收款码内容（用户 2026-11-14 提供，微信识别即达收款页）。
 const String kSponsorWxLink =
     'wxp://f2f0XhTuzRTVM8i1MTxPMMzXkFYr08Zp5CHTPbjV1LNvQyY';
 
@@ -432,7 +411,6 @@ void _toast(BuildContext context, String message) {
     );
 }
 
-/// 语言：三选对话框，真实落 PersonaStore.language（持久化 + 全局 locale）。
 Future<void> _pickLanguage(BuildContext context, PersonaStore store) async {
   final String? picked = await showDialog<String>(
     context: context,
@@ -455,9 +433,6 @@ Future<void> _pickLanguage(BuildContext context, PersonaStore store) async {
   }
 }
 
-/// 品牌版本卡片（问题 #7 重做）：主题色卡片 + 头部品牌渐变条
-/// （鹿标加主色描边圆底）+ 四项信息小卡（左图标 / 灰色键 / 主题色值右对齐）
-/// + filled 关闭按钮。深浅两套主题全部取 Tga 令牌，无硬编码色。
 class _AboutBrandCard extends StatelessWidget {
   const _AboutBrandCard();
 
@@ -478,7 +453,7 @@ class _AboutBrandCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            // ---------- 头部品牌渐变条 ----------
+
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
@@ -500,7 +475,7 @@ class _AboutBrandCard extends StatelessWidget {
                     width: 88,
                     height: 88,
                     decoration: BoxDecoration(
-                      // 3D 吉祥物头像在深主题下也需浅底衬托（与赞助码白底同理）。
+
                       color: Colors.white,
                       shape: BoxShape.circle,
                       border: Border.all(color: Tga.primary, width: 2),
@@ -511,7 +486,7 @@ class _AboutBrandCard extends StatelessWidget {
                       child: Image.asset(
                         'assets/brand/tga_mascot_avatar.webp',
                         fit: BoxFit.contain,
-                        // 资源缺失时回退到矢量鹿角图标，绝不显示红叉。
+
                         errorBuilder: (_, __, ___) => Icon(
                           Icons.pets_rounded,
                           size: 62,
@@ -527,7 +502,7 @@ class _AboutBrandCard extends StatelessWidget {
                 ],
               ),
             ),
-            // ---------- 四项信息小卡 + 关闭按钮 ----------
+
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
               child: Column(
@@ -598,7 +573,6 @@ class _AboutBrandCard extends StatelessWidget {
     );
   }
 
-  /// 单行信息小卡：左语义色图标 + 浅分隔竖线 + 灰色键小字 + 主题色值右对齐。
   Widget _infoRow({
     required IconData icon,
     required Color iconBg,
@@ -660,7 +634,6 @@ class _AboutBrandCard extends StatelessWidget {
   }
 }
 
-/// 赞助弹层：真码 + 「打开微信识别」+ 保存图片指引。
 class _SponsorSheet extends StatelessWidget {
   const _SponsorSheet();
 
@@ -752,9 +725,6 @@ class _SponsorSheet extends StatelessWidget {
   }
 }
 
-/// OTA 更新对话框：当前→最新 版本 + 真实大小 / Release 说明 + 「立即下载」。
-/// 下载中显示真实字节进度与实时速度；分片并行+镜像回退见 UpdateService。
-/// 失败显示真实错误并可重试；未授予「安装未知应用」权限时如实引导去授权。
 class TgaSettingsUpdateDialog extends StatefulWidget {
   const TgaSettingsUpdateDialog({super.key, required this.info});
 
@@ -811,7 +781,7 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
       _error = outcome.ok ? null : (outcome.error ?? '未知错误');
     });
     if (outcome.ok) {
-      // 安装器已调起，稍候自动关闭对话框。
+
       Future<void>.delayed(const Duration(milliseconds: 900), () {
         if (mounted) Navigator.of(context).pop();
       });
@@ -837,7 +807,7 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
           style: Tga.caption,
         ),
       ];
-      actions = const <Widget>[]; // 下载中不提供假取消
+      actions = const <Widget>[];
     } else if (_installerStarted) {
       content = <Widget>[Text('下载完成，已调起系统安装器：请在弹窗中确认覆盖安装（不卸载、数据保留）。')];
       actions = <Widget>[
@@ -875,8 +845,7 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
           'v${info.current} → v${info.latest} · '
           '安装包 ${UpdateService.formatSize(info.size)}',
         ),
-        // 更新公告恒定只显示这一句，不渲染远端 Release 正文：
-        // 旧版本 Release 若仍带构建细节，也不会在 App 内泄露。
+
         const SizedBox(height: 12),
         Text('更新说明', style: Tga.body),
         const SizedBox(height: 4),

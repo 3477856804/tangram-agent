@@ -1,12 +1,3 @@
-/// 子 Agent 独立记忆：每个 agent 一个真实 JSON 文件，本地 BM25 检索，
-/// 支持快照/恢复；`shared` 作用域额外提供只读全局视图。
-///
-/// 设计红线：
-///  * isolated 只读写 `agent_memory/<agentId>.json`，绝不触碰其它 agent 文件。
-///  * shared 的 [AgentMemory.sharedView] 只读 harness 的 `turns.json`，
-///    不提供任何写全局记忆的入口。
-///  * 条目数有真实上限，超出按时间裁剪；空查询/无命中返回空列表，绝不编造。
-///  * 写入失败/参数非法时抛真实异常，不吞掉错误冒充成功。
 
 import 'dart:convert';
 
@@ -33,7 +24,6 @@ class AgentMemory {
   final String agentId;
   final String memoryScope;
 
-  /// 单 agent 最多保留的条目数；超出后从最旧开始裁剪。
   static const int maxEntries = 200;
   static const int _maxTextChars = 20000;
   static const double _bm25K1 = 1.5;
@@ -113,7 +103,6 @@ class AgentMemory {
     };
   }
 
-  /// 追加一条记忆（role + text + 可选 meta），返回真实落盘后的条目。
   Future<Map<String, dynamic>> append(
     String role,
     String text, [
@@ -149,7 +138,6 @@ class AgentMemory {
     return _cloneEntry(entry);
   }
 
-  /// 最近 [limit] 条，按时间从旧到新返回；limit<=0 返回空。
   Future<List<Map<String, dynamic>>> recent(int limit) async {
     if (limit <= 0) return <Map<String, dynamic>>[];
     final List<Map<String, dynamic>> entries = _entriesOf(await _load());
@@ -160,7 +148,6 @@ class AgentMemory {
         .toList(growable: false);
   }
 
-  /// BM25 风格本地检索：中文单字 + 二元组 + 英文/数字词；无命中返回空列表。
   Future<List<Map<String, dynamic>>> search(String query, int topK) async {
     final String q = query.trim();
     if (q.isEmpty || topK <= 0) return <Map<String, dynamic>>[];
@@ -222,8 +209,6 @@ class AgentMemory {
     return scored.take(topK).toList(growable: false);
   }
 
-  /// 真正清空本 agent 的条目并落盘，返回被清除的条数。
-  /// 只操作自己的文件，绝不清空全局 turns.json。
   Future<int> clear() async {
     final Map<String, dynamic> data = await _load();
     final int removed = _entriesOf(data).length;
@@ -232,7 +217,6 @@ class AgentMemory {
     return removed;
   }
 
-  /// 当前记忆的完整快照（深拷贝，可 JSON 编码）。
   Future<Map<String, dynamic>> snapshot() async {
     final Map<String, dynamic> data = await _load();
     final dynamic cloned = jsonDecode(jsonEncode(data));
@@ -240,7 +224,6 @@ class AgentMemory {
         (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v));
   }
 
-  /// 从快照恢复；快照必须属于当前 agent，否则拒绝。
   Future<int> restore(Map<String, dynamic> snapshot) async {
     final String owner = (snapshot['agent_id'] ?? '').toString();
     if (owner.isNotEmpty && owner != agentId) {
@@ -293,10 +276,6 @@ class AgentMemory {
     return entries.length;
   }
 
-  /// 只读全局视图：仅 `memoryScope == shared` 可用。
-  ///
-  /// 读取 HarnessStore 的 `turns.json` 最近 [limit] 条，返回副本；
-  /// 本类没有任何写全局记忆的入口，因此这里绝不修改 turns.json。
   Future<List<Map<String, dynamic>>> sharedView({int limit = 20}) async {
     if (memoryScope != 'shared') {
       throw StateError('isolated 记忆不提供全局视图，请使用 memoryScope=shared');
@@ -311,9 +290,6 @@ class AgentMemory {
         .toList(growable: false);
   }
 
-  // ---- 检索辅助 ----
-
-  /// 中文按单字 + 二元组，英文/数字按词切分；与知识库保持同一套 BM25 词项。
   Map<String, int> _tokenize(String text) {
     final String lower = text.toLowerCase();
     final Map<String, int> tf = <String, int>{};

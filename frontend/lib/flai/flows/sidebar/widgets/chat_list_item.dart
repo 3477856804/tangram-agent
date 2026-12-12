@@ -6,8 +6,6 @@ import '../../../../design/dsh_widgets.dart';
 import '../../../../ui/i18n/tga_strings.dart';
 import '../sidebar_config.dart';
 
-/// 会话行：标题 + 相对时间 + 更多（长按或点“…”出菜单）。
-/// 选中态用 dsh 的 sidebar-active 底色，圆角 12。
 class ChatListItem extends StatelessWidget {
   final ConversationItem item;
 

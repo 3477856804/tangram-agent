@@ -7,7 +7,6 @@ import '../../bridge/backend_client.dart';
 import '../../bridge/bridge_protocol.dart';
 import '../../design/tga_design.dart';
 
-/// 记录时间戳（秒，double），缺失记 0。
 double _ts(Map<String, dynamic> r) {
   final dynamic v = r['ts'];
   if (v is num) return v.toDouble();
@@ -15,7 +14,6 @@ double _ts(Map<String, dynamic> r) {
   return 0;
 }
 
-/// 秒级时间戳 → 「MM-dd HH:mm」本地时间展示。
 String _fmtTime(double tsSeconds) {
   if (tsSeconds <= 0) return '时间未知';
   final DateTime t = DateTime.fromMillisecondsSinceEpoch((tsSeconds * 1000).round());
@@ -23,15 +21,6 @@ String _fmtTime(double tsSeconds) {
   return '${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
 }
 
-/// 工作轨迹页：真实读取 distill {action:'traces'} 控制域。
-///
-/// 每条记录来自 harness 的 work_traces 落盘集合：
-///   * kind='chat' → {text, reply, engine, ts}（聊天一次真实往返即记一条）
-///   * kind='work' → {task, source, ts}（手动采集的工作记录）
-/// 全部如实展示，不虚构轨迹；后端未就绪时如实报错并可重试。
-///
-/// 分页：首屏 limit=100/offset=0，搜索结果重置分页；「加载更多」按
-/// offset 递增追加并按记录 id 去重，失败只提示错误、不清空已有列表。
 class TgaTracesPage extends StatefulWidget {
   const TgaTracesPage({super.key});
 
@@ -81,13 +70,11 @@ class _TgaTracesPageState extends State<TgaTracesPage> {
           m.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)))
       .toList();
 
-  /// 记录唯一键：优先 id；无 id 时用（绝对下标 + ts）组合。
   String _keyOf(Map<String, dynamic> r, int index) {
     final dynamic id = r['id'];
     return id != null ? 'id:$id' : 'i$index:${_ts(r)}';
   }
 
-  /// 拉取真实轨迹列表（首屏 / 搜索 / 刷新，offset 归零）。
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -135,7 +122,6 @@ class _TgaTracesPageState extends State<TgaTracesPage> {
     if (mounted) setState(() => _loading = false);
   }
 
-  /// 追加下一页；失败只在底部提示，不清空已有列表。
   Future<void> _loadMore() async {
     if (_loadingMore || _loading) return;
     setState(() {
@@ -246,7 +232,6 @@ class _TgaTracesPageState extends State<TgaTracesPage> {
     );
   }
 
-  /// 列表底部：已加载进度 + 加载更多（加载失败只报错）。
   Widget _footer() {
     final bool hasMore = _rows.length < _total;
     return Padding(
@@ -303,7 +288,6 @@ class _TgaTracesPageState extends State<TgaTracesPage> {
   }
 }
 
-/// 单条轨迹卡片：时间 / 类型 / 任务 / 引擎 / 回复摘要。
 class _TraceCard extends StatelessWidget {
   const _TraceCard({required this.record});
   final Map<String, dynamic> record;
@@ -312,7 +296,7 @@ class _TraceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final String kind = (record['kind'] ?? 'work').toString();
     final bool isChat = kind == 'chat';
-    // chat 记录的问题在 text，work 记录的任务在 task。
+
     final String task = isChat
         ? (record['text'] ?? '').toString()
         : (record['task'] ?? record['text'] ?? '').toString();

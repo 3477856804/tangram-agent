@@ -1,14 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// Forma-3D 思路的轻量外部服务适配层。
-///
-/// 主程序不引入任何 3D 依赖：服务是仓库内独立的纯 Node 脚本，
-/// 通过一次性 JSON 请求（或 `--mcp`）调用，产物落在 App 私有目录。
 class Forma3DService {
   static const String _relative = 'services/forma3d/forma3d.mjs';
 
-  /// 服务脚本路径；支持用 TANGRAM_FORMA3D 指向打包后的位置。
   static String? resolveScript() {
     final String? override = Platform.environment['TANGRAM_FORMA3D'];
     if (override != null && override.trim().isNotEmpty) {
@@ -72,7 +67,6 @@ class Forma3DService {
     }
   }
 
-  /// 真实调用服务。`outDir` 必须已由后端创建在 App 私有目录内。
   static Future<Map<String, dynamic>> call(Map<String, dynamic> request) async {
     final Map<String, dynamic> st = await status();
     if (st['available'] != true) return st;
@@ -104,7 +98,6 @@ class Forma3DService {
       );
       if (result['ok'] != true) return result;
 
-      // 不信任服务自报：文件必须真实存在、预览必须能解码为 PNG。
       final Map<String, dynamic> files =
           (result['files'] as Map?)?.cast<String, dynamic>() ??
           <String, dynamic>{};

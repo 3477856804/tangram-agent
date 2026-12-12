@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangram/harness/proot_sandbox.dart';
 
-/// 内置 Linux 环境的包源选择是纯函数：默认国内镜像加速，宿主可覆盖/关闭。
-/// 这里直接跑真实函数，验证 apk/apt/pip/npm 安装时不会误用不可达源。
 void main() {
   test('默认使用国内 PyPI 与 npm 镜像', () {
     final m = ProotSandbox.packageMirrors(<String, String>{});
@@ -147,7 +145,7 @@ void main() {
     expect(l.length, 2);
     expect(l[0], contains('mirrors.tuna.tsinghua.edu.cn/alpine/v3.20/main'));
     expect(l[1], contains('/community'));
-    // 未读到版本时回退到 3.20，仍必须是可用镜像而非官方 dl-cdn。
+
     final fallback = ProotSandbox.alpineRepoLines(' ');
     expect(
       fallback.singleWhere((s) => s.contains('/main')),

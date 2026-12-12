@@ -9,10 +9,6 @@ import '../../design/tga_design.dart';
 import '../../services/device_file_platform.dart';
 import '../../services/device_files.dart';
 
-/// 工作区域目录映射：授权宿主目录 → 沙箱文件同步映射。
-///
-/// 移动端不是内核 bind mount，而是真实文件同步；敏感目录默认拒绝。
-/// 只读映射禁止回写宿主，所有操作结果如实展示。
 class TgaMappingPage extends StatefulWidget {
   const TgaMappingPage({super.key});
 

@@ -1,7 +1,4 @@
-/// 3D 建模核心测试：真实解析/统计/变换/导出往返。
-///
-/// 断言都基于几何事实（顶点数、面数、体积、闭合性、字节长度），
-/// 不使用任何写死的「示例输出」。
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -24,7 +21,7 @@ f 1 2 3 4
       final MeshStats s = m.stats();
       expect(s.width, 1);
       expect(s.height, 1);
-      expect(s.watertight, isFalse); // 单个平面不是闭合体
+      expect(s.watertight, isFalse);
     });
 
     test('负索引指向末尾顶点', () {
@@ -48,7 +45,7 @@ f -3 -2 -1
     test('二进制 STL 往返一致', () {
       final Mesh3D box = Mesh3D.box();
       final Uint8List bytes = box.toStlBinary(name: 'box');
-      // 80 字节头 + 4 字节面数 + 12 面 × 50 字节
+
       expect(bytes.length, 84 + 12 * 50);
       final MeshLoadResult r = Mesh3D.fromStl(bytes);
       expect(r.format, 'stl-binary');
@@ -132,7 +129,7 @@ end_header
       final Mesh3D deer = Mesh3D.deer();
       final MeshStats s = deer.stats();
       expect(s.triangleCount, greaterThan(50));
-      expect(s.height, greaterThan(1.5)); // 含鹿角
+      expect(s.height, greaterThan(1.5));
       final Mesh3D half = deer.transformed(scale: 0.5);
       expect(half.stats().height, closeTo(s.height / 2, 1e-6));
     });

@@ -1,9 +1,4 @@
-/// 内置沙箱中的真实本地神经网络训练。
-///
-/// 只调用已安装的 llama.cpp `llama-finetune`，不生成伪权重，也不把
-/// JSON 知识蒸馏包或适配核描述文件说成 GGUF 模型。当前 llama.cpp
-/// 版本执行全参数 SFT 并保存完整 GGUF；旧版独立 LoRA 写出接口已移除，
-/// 因此这里如实使用 `sft` 这一训练类型。
+
 library;
 
 import 'dart:io';
@@ -23,24 +18,18 @@ class LocalTrainer {
   static const String libraryPath = '/workspace/tools/lib';
   static const String dataMount = '/mnt/tga-data';
 
-  /// 与性能基线实测相同的 llama.cpp 提交；升级必须重新跑训练/推理回归。
   static const String llamaCppCommit =
       '2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737';
 
-  /// 编译参数/运行时布局修订。即使上游 commit 未变，只要产物不再兼容
-  /// 当前沙箱（例如 GGML_NATIVE 产生 SIGILL），也必须使旧安装失效。
   static const String toolchainRevision = 'cpu-dispatch-r1';
 
   static String _q(String value) => "'${value.replaceAll("'", "'\\''")}'";
 
-  /// 首次使用时在沙箱内真实编译 llama.cpp。所有路径均为固定常量，
-  /// 下载地址只来自固定 commit；失败保留包管理器/编译器原始输出。
   static String buildInstallCommand({int jobs = 1}) {
     const String archive =
         'https://github.com/ggml-org/llama.cpp/archive/$llamaCppCommit.tar.gz';
     final List<String> urls = <String>[
-      // 2026-12 实测 codeload 约 5.8 MiB/s；ghproxy 首字节/持续传输均不稳定。
-      // 快源优先，代理只作网络受限时的兜底，避免初始化无谓等待。
+
       'https://codeload.github.com/ggml-org/llama.cpp/tar.gz/$llamaCppCommit',
       archive,
       'https://ghproxy.net/$archive',
@@ -130,7 +119,6 @@ echo TGA_TRAINER_READY
 ''';
   }
 
-  /// 可测试的命令构造。路径由调用方校验并 quote，禁止 shell 注入。
   static String buildCommand({
     required String model,
     required String corpus,
@@ -170,8 +158,6 @@ echo TGA_TRAINER_READY
     ].join(' ');
   }
 
-  /// llama.cpp 先把 n_ctx 对齐到 256，再以 n_ctx/2 为步长切分。
-  /// ndata=(tokens-n_ctx-1)/(n_ctx/2)，至少为 1 才不会因负数断言崩溃。
   static int minimumTokenCount(int contextSize) {
     final int aligned = ((contextSize.clamp(1, 2048) + 255) ~/ 256) * 256;
     return aligned + aligned ~/ 2 + 1;
@@ -245,9 +231,6 @@ echo TGA_TRAINER_READY
     final String? probeError = await validateMainGguf(model);
     if (probeError != null) return _failure(probeError);
 
-    // 训练这一次命令额外挂载整个 harness 数据根到 /mnt/tga-data；
-    // 普通 shell 仍只看到 sandbox/，不扩大日常执行的可见范围。
-    // 路径校验先于工具链安装，非法外部路径不会触发下载或编译。
     late final String dataRoot;
     late final String guestModel;
     late final String guestCorpus;
@@ -370,8 +353,7 @@ echo TGA_TRAINER_READY
         .toString();
     final int exitCode =
         (result['exit_code'] ?? result['exitCode'] ?? -1) as int;
-    // run() 为兼容旧调用把 stderr 合并进 stdout；单独再拼 stderr 会让
-    // 同一行 loss 被记录两次。优先使用独立 stderr，为空时才用合并输出。
+
     final String logText = stderr.isNotEmpty ? stderr : stdout;
     final Map<String, dynamic> parsed = parseLog(logText);
     final Map<String, dynamic>? resources = result['resources'] is Map
@@ -391,7 +373,7 @@ echo TGA_TRAINER_READY
         try {
           await output.delete();
         } on Object {
-          // 保留损坏文件也不会激活；清理失败不掩盖原始训练错误。
+
         }
       }
       return <String, dynamic>{
@@ -408,7 +390,6 @@ echo TGA_TRAINER_READY
       };
     }
 
-    // 上游日志的 maxrss（若存在）优先；否则明确标记 /proc 进程树采样值。
     final int? exactRss = parsed['peak_rss_kib'] as int?;
     final Map<String, dynamic> report = <String, dynamic>{
       'ok': true,
@@ -439,13 +420,12 @@ echo TGA_TRAINER_READY
       'stderr': _tail(stderr),
     });
     if (activate) {
-      // 激活由 EmbeddedBackend.model_route 统一完成，避免两处写选择状态。
+
       report['activate_requested'] = true;
     }
     return report;
   }
 
-  /// 激活成功后只回写路径完全一致的最近训练报告，避免误标其他权重。
   Future<bool> markActivated({required String modelPath, required String selectedId}) async {
     if (!await store.file('training/last_run.json').exists()) return false;
     final Map<String, dynamic> report = await store.readJson('training/last_run.json');
@@ -472,8 +452,6 @@ echo TGA_TRAINER_READY
   };
 }
 
-/// 将对话样本写成 llama.cpp 可训练的纯文本。样本只来自用户提供的真实
-/// 语料；每条之间加空行，不注入虚构的 assistant 回复。
 Future<File> writeTrainingCorpus(
   HarnessStore store,
   List<Map<String, dynamic>> samples,

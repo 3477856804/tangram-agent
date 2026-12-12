@@ -14,24 +14,6 @@ import '../../services/persona_store.dart';
 import 'tga_models_page.dart';
 import 'tga_traces_page.dart';
 
-/// 训练设置（真实化改造）：
-/// - 环境行：真实下拉（内置沙箱 / 远端沙箱(SSH) / 工作区沙箱），选择后
-///   rpc sandbox_policy_set{environment} 落盘 + PersonaStore 同步；
-///   显示值来自 rpc sandbox_policy 的 environment。
-/// - 隔离策略：进入页面拉真实 quota（CPU/内存/超时/超限动作），可编辑并
-///   通过 rpc sandbox_policy_set 真实落盘，成功/失败 toast 如实显示。
-/// - 工作轨迹：真实条数（distill traces），点击进入 TgaTracesPage。
-/// - 知识蒸馏：distill run 对真实对话语料做统计蒸馏，产出知识蒸馏包
-///   （显示文件名与问答对/话题簇统计），可跳转蒸馏模型管理页查看。
-/// - 模型厂商：扩充预设列表，选择厂商自动填默认 Base URL 与示例教师模型；
-///   「自定义」允许手填。
-/// - 测试 API 连通：用当前表单值向 {api_base}/chat/completions 发真实小请求；
-///   保存为云端模型：ModelRegistry.addCloud（同名/同模型即更新）。
-/// - 我添加的云端模型：registry.cloudEntries 真实列表 + 修改/删除菜单。
-/// - 本地基底模型：registry.localEntries 真实 GGUF 列表，可删除权重、
-///   选为当前（选中态高亮）；切到本地标签时云端区块整体不渲染。
-///
-/// API Key 仅本地输入、由注册表落盘，不写进日志。
 class TgaTrainingPage extends StatefulWidget {
   const TgaTrainingPage({super.key});
 
@@ -39,7 +21,6 @@ class TgaTrainingPage extends StatefulWidget {
   State<TgaTrainingPage> createState() => _TgaTrainingPageState();
 }
 
-/// 教师厂商预设：名称 / 默认 Base URL / 示例教师模型名。
 class _VendorPreset {
   const _VendorPreset({
     required this.name,
@@ -96,13 +77,10 @@ const List<_VendorPreset> _kVendors = <_VendorPreset>[
       name: '自定义（OpenAI 兼容）', baseUrl: '', model: ''),
 ];
 
-/// 环境下拉的选项（与 harness sandbox_policy.environment 的取值一致）。
-/// 安卓端只有一套 Linux 环境，因此下拉恒为单元素，不提供第二个环境入口。
 List<String> get _kEnvironments => Platform.isAndroid
     ? const <String>['内置沙箱']
     : const <String>['内置沙箱', '远端沙箱(SSH)', '工作区沙箱'];
 
-/// 按名称查厂商预设（找不到返回 null，即视为自定义）。
 _VendorPreset? _vendorByName(String name) {
   for (final _VendorPreset p in _kVendors) {
     if (p.name == name) return p;
@@ -110,7 +88,6 @@ _VendorPreset? _vendorByName(String name) {
   return null;
 }
 
-/// 按 Base URL 反查厂商名（修改云端模型时回填下拉用）。
 String? _vendorByBaseUrl(String base) {
   final String norm = base.replaceAll(RegExp(r'/+$'), '');
   for (final _VendorPreset p in _kVendors) {
@@ -131,26 +108,23 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
   final TextEditingController _teacher =
       TextEditingController(text: _kVendors.first.model);
 
-  // ---- 隔离策略（真实值，进入页面时从 rpc sandbox_policy 拉取）----
   String _environment = '内置沙箱';
   final TextEditingController _cpu = TextEditingController(text: '50');
   final TextEditingController _mem = TextEditingController(text: '128');
   final TextEditingController _timeout = TextEditingController(text: '5');
   String _policy = 'refuse';
   bool _savingPolicy = false;
-  String _policySource = '默认值'; // 真实策略加载成功后改为「已加载」
+  String _policySource = '默认值';
 
-  // ---- 工作轨迹真实条数 ----
   int _traceCount = 0;
   bool _testing = false;
 
-  // ---- 知识蒸馏（真实对话语料 → 知识蒸馏包）----
-  int _dialogTurns = 0; // distill describe 的 harness.dialog_turns（消息条数）
-  int _distillPairs = 0; // 真实可蒸馏的 user→assistant 问答对数
-  int _distillMinPairs = 3; // 后端门槛，UI 与执行条件保持一致
+  int _dialogTurns = 0;
+  int _distillPairs = 0;
+  int _distillMinPairs = 3;
   bool _distillRunning = false;
-  Map<String, dynamic>? _distillResult; // run 成功后的 data（name/pairs/topics）
-  String? _distillError; // run 失败时的真实错误，如实展示
+  Map<String, dynamic>? _distillResult;
+  String? _distillError;
 
   bool _sftRunning = false;
   bool _sftActivate = true;
@@ -188,11 +162,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     ));
   }
 
-  // ------------------------------------------------------------------
-  // 真实数据加载
-  // ------------------------------------------------------------------
-
-  /// 拉当前沙箱策略（environment + quota），失败时保留默认值并如实标注。
   Future<void> _loadPolicy() async {
     try {
       final BackendClient backend = context.read<BackendClient>();
@@ -212,7 +181,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
             _cpu.text = '${quota['cpu_percent'] ?? 50}';
             _mem.text = '${quota['memory_mb'] ?? 128}';
             _timeout.text = '${quota['timeout_seconds'] ?? 5}';
-            // 下拉只有 refuse/kill 两项，异常值一律回退 refuse，避免崩溃。
+
             final String exceed =
                 (quota['action_on_exceed'] ?? 'refuse').toString();
             _policy = exceed == 'kill' ? 'kill' : 'refuse';
@@ -227,7 +196,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     }
   }
 
-  /// 拉真实工作轨迹条数（distill traces）。
   Future<void> _loadTraces() async {
     try {
       final BackendClient backend = context.read<BackendClient>();
@@ -245,8 +213,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     }
   }
 
-  /// 拉真实语料状态（distill describe → harness）：消息条数、可蒸馏问答
-  /// 对数与门槛。UI 用问答对数判断按钮可用性，与后端执行条件是同一口径。
   Future<void> _loadCorpus() async {
     try {
       final BackendClient backend = context.read<BackendClient>();
@@ -280,10 +246,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       }
     }
   }
-
-  // ------------------------------------------------------------------
-  // 知识蒸馏：distill run 对真实对话语料做统计蒸馏，产出知识蒸馏包
-  // ------------------------------------------------------------------
 
   Future<void> _runDistill() async {
     setState(() {
@@ -389,10 +351,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     ));
   }
 
-  // ------------------------------------------------------------------
-  // 环境切换：rpc sandbox_policy_set{environment} + PersonaStore 同步
-  // ------------------------------------------------------------------
-
   Future<void> _applyEnvironment(String picked) async {
     if (picked == _environment) return;
     try {
@@ -404,7 +362,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       final dynamic payload = env.payload;
       if (!mounted) return;
       if (payload is Map && payload['ok'] == true) {
-        // 后端如实回显落盘后的 environment，以其为准。
+
         final String saved = (payload['environment'] ?? picked).toString();
         setState(() => _environment = saved);
         context.read<PersonaStore>().setSandboxEnvironment(saved);
@@ -417,10 +375,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       _toast('切换环境失败：$e', error: true);
     }
   }
-
-  // ------------------------------------------------------------------
-  // 保存隔离策略：rpc sandbox_policy_set 真实落盘 + 范围校验
-  // ------------------------------------------------------------------
 
   Future<void> _savePolicy() async {
     final int cpu = int.tryParse(_cpu.text.trim()) ?? -1;
@@ -463,10 +417,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     }
     if (mounted) setState(() => _savingPolicy = false);
   }
-
-  // ------------------------------------------------------------------
-  // 测试 API 连通：真实 HTTP 小请求，显示耗时/成功/失败原因
-  // ------------------------------------------------------------------
 
   Future<void> _testApi() async {
     final String base = _baseUrl.text.trim().replaceAll(RegExp(r'/+$'), '');
@@ -520,15 +470,10 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     if (mounted) setState(() => _testing = false);
   }
 
-  /// 失败响应体只截前 120 个字符，避免 toast 过长。
   static String _brief(String body) {
     final String one = body.replaceAll('\n', ' ').trim();
     return one.length <= 120 ? one : '${one.substring(0, 120)}…';
   }
-
-  // ------------------------------------------------------------------
-  // 保存为云端模型：ModelRegistry.addCloud（name=教师模型名）
-  // ------------------------------------------------------------------
 
   Future<void> _saveCloud() async {
     final ModelRegistry registry = context.read<ModelRegistry>();
@@ -543,15 +488,10 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       _toast(err, error: true);
       return;
     }
-    // addCloud 成功后 registry 已 notifyListeners，列表即时刷新。
+
     _toast('已保存为云端模型（同 base+模型 重复保存即更新）');
   }
 
-  // ------------------------------------------------------------------
-  // 云端模型条目操作
-  // ------------------------------------------------------------------
-
-  /// 修改：把已保存配置回填表单；保存即更新（addCloud 同 id 覆盖）。
   void _editCloud(ModelEntry e) {
     setState(() {
       _teacherTab = '调用 API';
@@ -583,15 +523,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     if (mounted) _toast('已删除云端模型「${e.name}」');
   }
 
-  // ------------------------------------------------------------------
-  // 本地基底模型操作
-  // ------------------------------------------------------------------
-
-  /// 删除真实权重文件后 registry.refresh()。
-  ///
-  /// 说明：device_file 控制域只覆盖 sandbox/ 目录，权重位于 models/ 或
-  /// downloads/，因此 models/ 下走 distill delete_model（后端真实删除），
-  /// 其余路径用 dart:io 直删——两者都是真实磁盘操作，不伪造状态。
   Future<void> _deleteLocalWeight(ModelEntry e) async {
     final bool? yes = await showDialog<bool>(
       context: context,
@@ -654,21 +585,13 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     if (mounted) _toast('已选为当前模型：${e.name}');
   }
 
-  // ------------------------------------------------------------------
-  // 工作轨迹入口
-  // ------------------------------------------------------------------
-
   Future<void> _openTraces() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (BuildContext _) => const TgaTracesPage(),
     ));
-    // 返回后刷新条数（期间可能聊了新消息产生新轨迹）。
+
     _loadTraces();
   }
-
-  // ------------------------------------------------------------------
-  // UI
-  // ------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -690,7 +613,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(Tga.pagePad, 6, Tga.pagePad, 40),
         children: <Widget>[
-          // ---------- 沙箱状态 + 沙箱环境（合并一行卡：左状态右环境胶囊）----------
+
           TgaCard(
             padding: const EdgeInsets.all(12),
             child: Row(
@@ -743,7 +666,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
             ),
           ),
           const SizedBox(height: 10),
-          // ---------- 隔离策略（真实 quota，紧凑行式选项）----------
+
           TgaCard(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -792,7 +715,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
             ),
           ),
           const SizedBox(height: 10),
-          // ---------- 工作轨迹（独立入口行）----------
+
           TgaCard(
             padding: EdgeInsets.zero,
             child: InkWell(
@@ -825,12 +748,11 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
             ),
           ),
           const SizedBox(height: 10),
-          // ---------- 知识蒸馏（真实对话语料 → 知识蒸馏包）----------
+
           _distillCard(),
           const SizedBox(height: 10),
           _neuralSftCard(selectedLocal),
 
-          // ---------- 模型配置 ----------
           const _GroupTitle('模型配置'),
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 8),
@@ -844,7 +766,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
           const SizedBox(height: 10),
           if (apiTab) _apiCard() else ..._localForm(local, registry),
 
-          // ---------- 我添加的云端模型（仅 API 标签渲染）----------
           if (apiTab) ...<Widget>[
             _GroupTitle(
               '我添加的云端模型',
@@ -871,7 +792,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     );
   }
 
-  /// 知识蒸馏卡：真实语料计数 → distill run → 产出知识蒸馏包（可跳转管理页）。
   Widget _distillCard() {
     final Map<String, dynamic>? result = _distillResult;
     return TgaCard(
@@ -973,7 +893,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     );
   }
 
-  /// 真实神经网络 SFT；与 JSON 知识包明确区分，不新增内核/沙箱操作页。
   Widget _neuralSftCard(ModelEntry? selectedLocal) {
     final Map<String, dynamic>? result = _sftResult;
     return TgaCard(
@@ -1082,8 +1001,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     );
   }
 
-  /// 模型配置合并卡：厂商下拉 / Base URL / API Key / 教师模型
-  /// 同卡内「小标签 + 输入框」分行（行距 10），测速 + 保存按钮同行各占一半。
   Widget _apiCard() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1116,8 +1033,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                     final _VendorPreset? preset = _vendorByName(v);
                     setState(() {
                       _vendor = v;
-                      // 非自定义：自动填默认 Base URL 与示例教师模型名；
-                      // 自定义：保留当前输入允许手填。
+
                       if (preset != null && preset.baseUrl.isNotEmpty) {
                         _baseUrl.text = preset.baseUrl;
                         _teacher.text = preset.model;
@@ -1190,7 +1106,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                 ),
               ),
               const SizedBox(height: 12),
-              // 同一 Row：左「测试 API 连通」右「保存为云端模型」各占一半
+
               Row(
                 children: <Widget>[
                   Expanded(
@@ -1261,7 +1177,6 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       ];
 }
 
-/// 数字输入紧凑行（隔离策略用）：左小标签右输入框。
 class _NumRow extends StatelessWidget {
   const _NumRow(
       {required this.label, required this.controller, required this.hint});
@@ -1301,7 +1216,6 @@ class _NumRow extends StatelessWidget {
   }
 }
 
-/// 表单底部大按钮（测试 / 保存）。
 class _FormButton extends StatelessWidget {
   const _FormButton({
     required this.label,
@@ -1357,7 +1271,6 @@ class _FormButton extends StatelessWidget {
   }
 }
 
-/// 云端模型条目：名称 + base + model + ⋮ 菜单（修改/删除）。
 class _CloudRow extends StatelessWidget {
   const _CloudRow({
     required this.entry,
@@ -1429,7 +1342,6 @@ class _CloudRow extends StatelessWidget {
   }
 }
 
-/// 本地基底模型条目：名称 + 大小 + ⋮ 菜单（选为当前/删除），选中态高亮。
 class _LocalRow extends StatelessWidget {
   const _LocalRow({
     required this.entry,
@@ -1497,7 +1409,6 @@ class _LocalRow extends StatelessWidget {
   }
 }
 
-/// 分组标题（同 TgaGroupTitle 视觉，纵向留白收紧为上 12 / 下 8）。
 class _GroupTitle extends StatelessWidget {
   const _GroupTitle(this.text, {this.trailing});
   final String text;
@@ -1522,7 +1433,6 @@ class _GroupTitle extends StatelessWidget {
   }
 }
 
-/// 合并卡内的「小标签 + 输入框」行。
 class _LabeledRow extends StatelessWidget {
   const _LabeledRow({required this.label, required this.child});
   final String label;
@@ -1539,7 +1449,6 @@ class _LabeledRow extends StatelessWidget {
   }
 }
 
-/// 行内输入框外观（浅底 + 描边圆角）。
 class _InputBox extends StatelessWidget {
   const _InputBox({required this.child});
   final Widget child;

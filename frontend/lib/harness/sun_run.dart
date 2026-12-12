@@ -1,17 +1,4 @@
-/// 「爱阳光跑」——GPS 轨迹与运动数据模拟引擎。
-///
-/// 纯 Dart 实现（除 [HarnessStore] 外零依赖）：不引入任何第三方包，
-/// 所有随机数都由 `seed` 驱动，同一 seed + 同一 dt 序列可复现。
-///
-/// 真实感来自组合模型，而不是「固定速度 + 随机抖动」：
-/// - 加速度受限的平滑速度（走/跑 0.8 m/s²、骑行 1.2 m/s²）；
-/// - 疲劳线性衰减、10–20s 配速因子波动、红绿灯减速停车再起步；
-/// - 东北向 OU 过程模拟 GPS 噪声，叠加多径突发与慢漂移高度；
-/// - 卫星数/可用数/载噪比偶发跳变；bearing 由路线切线 + 噪声得到。
-///
-/// [SunRunRuntime] 是供插件与 UI 共用的单例：真实 1s Timer 推进引擎，
-/// stop 时把会话摘要写入 `sun_run/history.json`（保留最近 50 条）。
-/// 页面关闭不会停止运行；App 重启后单例回到 idle，不伪造「仍在运行」。
+
 library;
 
 import 'dart:async';
@@ -20,11 +7,6 @@ import 'dart:math' as math;
 import 'package:tangram/harness/store.dart';
 import 'package:tangram/harness/sun_run_native.dart';
 
-// ---------------------------------------------------------------------------
-// 1. 模型
-// ---------------------------------------------------------------------------
-
-/// 运动模式：中文标签 / 基础速度 / MET。
 enum SunRunMode {
   walk('步行', 1.35, 3.5),
   run('跑步', 2.9, 8.3),
@@ -63,7 +45,6 @@ int _asInt(Object? raw, int fallback) {
   return fallback;
 }
 
-/// 一次模拟的完整配置。全部字段可直接 JSON 往返。
 class SunRunConfig {
   const SunRunConfig({
     this.mode = SunRunMode.run,
@@ -80,14 +61,12 @@ class SunRunConfig {
   final SunRunMode mode;
   final double targetKm;
 
-  /// 目标配速（秒/公里）；0 表示按 [mode] 的默认速度。
   final int paceSecPerKm;
   final double startLat;
   final double startLng;
   final int seed;
   final bool loop;
 
-  /// 真实感强度 0..1：影响 GPS 噪声幅度与疲劳程度。
   final double realism;
   final double weightKg;
 
@@ -118,7 +97,6 @@ class SunRunConfig {
       };
 }
 
-/// 每一个采样点的完整 GNSS 轨迹固定数据。
 class SunRunFix {
   const SunRunFix({
     required this.ts,
@@ -167,7 +145,6 @@ class SunRunFix {
       };
 }
 
-/// 聚合统计（运行时状态 / 会话摘要共用）。
 class SunRunStats {
   const SunRunStats({
     required this.distanceM,
@@ -204,10 +181,6 @@ class SunRunStats {
       };
 }
 
-// ---------------------------------------------------------------------------
-// 2. 确定性随机数（跨平台可复现，不依赖 dart:math Random 的实现细节）
-// ---------------------------------------------------------------------------
-
 class _Rng {
   _Rng(int seed) : _state = (seed.abs() % 0xFFFFFFFF) + 1;
 
@@ -231,7 +204,6 @@ class _Rng {
     return a + (_next32() % (b - a + 1));
   }
 
-  /// Box-Muller 标准正态；每次消耗 2 个均匀数。
   double gauss() {
     double u1 = nextDouble();
     if (u1 < 1e-12) u1 = 1e-12;
@@ -240,13 +212,8 @@ class _Rng {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 3. 地理工具 + 路线
-// ---------------------------------------------------------------------------
-
 const double _earthRadiusM = 6371000.0;
 
-/// 两点球面距离（米）。供热力图与测试复用。
 double sunRunHaversine(double lat1, double lng1, double lat2, double lng2) {
   final double dLat = (lat2 - lat1) * math.pi / 180.0;
   final double dLng = (lng2 - lng1) * math.pi / 180.0;
@@ -303,10 +270,6 @@ class _RoutePoint {
       );
 }
 
-/// 由 seed 生成、按约 5m 重采样的路线。
-///
-/// loop=true：极坐标 Fourier 半径扰动形成闭合星形曲线，径向函数恒正，
-/// 因此曲线不会自交；loop=false：x 单调递增的蜿蜒折线（点到点）。
 class SunRunRoute {
   SunRunRoute._(this._points, this.lengthM, this.isLoop);
 
@@ -330,7 +293,7 @@ class SunRunRoute {
     final List<_XY> dense = <_XY>[];
 
     if (config.loop) {
-      // 星形径向函数：r(θ)=R(1+Σ ak·cos(kθ+φk))，Σak < 0.35 保证不自交。
+
       final double baseR = rng.range(260, 420);
       final double a2 = rng.range(0.05, 0.11);
       final double a3 = rng.range(0.03, 0.07);
@@ -351,10 +314,10 @@ class SunRunRoute {
                 a5 * math.cos(5 * t + p5));
         dense.add(_XY(radius * math.cos(t), radius * math.sin(t)));
       }
-      // 闭合：末点与首点重合。
+
       dense.add(_XY(dense.first.x, dense.first.y));
     } else {
-      // 点到点：x 严格递增，天然不会回折自交。
+
       const double baseLen = 2600;
       final double p1 = rng.range(0, 2 * math.pi);
       final double p2 = rng.range(0, 2 * math.pi);
@@ -418,7 +381,7 @@ class SunRunRoute {
     }
     final _RoutePoint tail = sampleAt(total);
     if (config.loop) {
-      // 首尾严格重合，闭合误差为 0。
+
       points.add(_RoutePoint(
         lat: points.first.lat,
         lng: points.first.lng,
@@ -443,7 +406,6 @@ class SunRunRoute {
     return SunRunRoute._(points, total, config.loop);
   }
 
-  /// 沿路线按距离取点（loop 自动取模回绕），返回经纬度与切线方位角。
   Map<String, double> pointAt(double distanceM) {
     double d = distanceM;
     if (isLoop && lengthM > 0) {
@@ -474,7 +436,6 @@ class SunRunRoute {
     };
   }
 
-  /// 抽稀后的路线点（UI 绘制用）。
   List<Map<String, double>> sample(int maxPoints) {
     if (maxPoints <= 1 || _points.length <= maxPoints) {
       return <Map<String, double>>[
@@ -493,11 +454,6 @@ class SunRunRoute {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 4. 运动模型引擎
-// ---------------------------------------------------------------------------
-
-/// 单次模拟引擎：构造后从 0 开始，[tick] 推进运动并产出 [SunRunFix]。
 class SunRunEngine {
   SunRunEngine(this.config, {DateTime? startTs})
       : _startTs = startTs ?? DateTime.utc(2026, 1, 1),
@@ -545,7 +501,7 @@ class SunRunEngine {
   double _speed = 0;
   double _distanceM = 0;
   double _elapsedSec = 0;
-  // 悬浮摇杆：手动速度/方向与相对路线的位移。
+
   bool _manualActive = false;
   double _manualSpeed = 0;
   double _manualBearing = 0;
@@ -555,11 +511,9 @@ class SunRunEngine {
   double _targetPaceFactor = 1;
   double _nextPaceChange = 0;
 
-  /// 红绿灯：下一次触发时刻 / 当前剩余停顿秒数。
   double _nextStopAt = 0;
   double _stopRemaining = 0;
 
-  // GPS 东北向 OU 噪声 + 多径突发。
   double _noiseE = 0;
   double _noiseN = 0;
   double _nextBurstAt = 0;
@@ -583,7 +537,6 @@ class SunRunEngine {
   String get state => _state;
   SunRunFix? get currentFix => _lastFix;
 
-  /// 与 [stats] 等价的只读状态视图（插件/工具语义）。
   SunRunStats get status => stats;
 
   SunRunStats get stats => SunRunStats(
@@ -607,15 +560,12 @@ class SunRunEngine {
     if (_state == 'paused') _state = 'running';
   }
 
-  /// 悬浮摇杆：速度 m/s + 方位角（0=北，顺时针）。speed=0 即松手停止。
-  /// 手动位移叠加在路线当前位置上，不会改写路线本身。
   void manual(double speed, double bearing) {
     _manualActive = speed > 0.05;
     _manualSpeed = speed.clamp(0.0, 12.0).toDouble();
     _manualBearing = ((bearing % 360) + 360) % 360;
   }
 
-  /// 推进 [dtSec] 秒。暂停时只让速度衰减，距离/时长不增长。
   SunRunFix tick(double dtSec) {
     final double dt = dtSec.isFinite ? dtSec.clamp(0.0, 10.0).toDouble() : 0.0;
     if (_state == 'finished' || dt <= 0) {
@@ -630,13 +580,11 @@ class SunRunEngine {
 
     _elapsedSec += dt;
 
-    // 疲劳：按 elapsed 线性衰减（以 15 分钟为参考尺度，下限 0.7）。
     final double fatigue =
         (1.0 - _fatigueRate * (_elapsedSec / 900.0))
             .clamp(0.70, 1.0)
             .toDouble();
 
-    // 配速波动：每 10–20s 生成新目标因子，再低通平滑过去。
     if (_elapsedSec >= _nextPaceChange) {
       _targetPaceFactor = _rngPace.range(0.92, 1.08);
       _nextPaceChange = _elapsedSec + _rngPace.range(10, 20);
@@ -644,7 +592,6 @@ class SunRunEngine {
     _paceFactor +=
         (_targetPaceFactor - _paceFactor) * (1 - math.exp(-dt / 4.0));
 
-    // 红绿灯：闭合环线才触发；减速到 0，停 3–12s 后重新起步。
     bool stopping = false;
     if (config.loop) {
       if (_stopRemaining <= 0 && _elapsedSec >= _nextStopAt) {
@@ -687,7 +634,6 @@ class SunRunEngine {
     return _lastFix = _buildFix();
   }
 
-  /// 低通 + 加速度上限：既平滑又不出现瞬时跳变。
   void _approachSpeed(double target, double dt) {
     final double lowpass =
         target + (_speed - target) * math.exp(-dt / 2.0);
@@ -705,7 +651,6 @@ class SunRunEngine {
     _noiseE += -_noiseE / tau * dtc + _noiseSigma * k * _rngGps.gauss();
     _noiseN += -_noiseN / tau * dtc + _noiseSigma * k * _rngGps.gauss();
 
-    // 多径突发：40–90s 一次，持续 2–5s，额外 2–8m 偏移。
     if (_elapsedSec >= _nextBurstAt) {
       final double angle = _rngGps.range(0, 2 * math.pi);
       final double magnitude = _rngGps.range(2, 8);
@@ -722,7 +667,6 @@ class SunRunEngine {
       }
     }
 
-    // 卫星偶发跳变。
     if (_elapsedSec >= _nextSatChange) {
       _satTotal = _rngSat.intRange(12, 24);
       _satUsed = math.min(_satTotal, _rngSat.intRange(9, 20));
@@ -780,15 +724,6 @@ class SunRunEngine {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 5. 运行时单例（插件 / UI 共用）
-// ---------------------------------------------------------------------------
-
-/// 进程级运行时：真实 1 秒 Timer 推进引擎，stop 时真实写历史文件。
-///
-/// - 页面关闭不 stop（后台继续），只有显式 stop 才结束；
-/// - App 重启后单例是全新的 idle，不会恢复旧 timer；
-/// - 所有 IO 异常都转成结构化 `{ok:false,error:...}`，绝不伪造成功。
 class SunRunRuntime {
   SunRunRuntime._();
 
@@ -811,12 +746,10 @@ class SunRunRuntime {
 
   bool get isRunning => _timer != null;
 
-  /// 惰性挂载真实存储（同步生效，返回 Future 便于调用方按需 await）。
   Future<void> attach(HarnessStore store) async {
     _store = store;
   }
 
-  /// 供 UI 在进入页面时预热存储；失败只记录结构化错误。
   Future<void> ensureStore() async {
     await _ensureStore();
   }
@@ -843,7 +776,6 @@ class SunRunRuntime {
     return SunRunConfig.fromJson(args);
   }
 
-  /// 统一入口：seam provider / 工具 / 控制动作都走这里。
   Future<Map<String, dynamic>> handle(
       Object? method, Map<String, dynamic> args) async {
     final String action = (method ?? '').toString();
@@ -870,7 +802,6 @@ class SunRunRuntime {
     }
   }
 
-  // ---- 面向 UI / 测试的具名 API（与 handle 等价）----
   Future<Map<String, dynamic>> start(SunRunConfig config) =>
       _start(<String, dynamic>{'config': config.toJson()});
 
@@ -880,7 +811,6 @@ class SunRunRuntime {
 
   Future<Map<String, dynamic>> stop() => _stop();
 
-  /// 悬浮摇杆输入：speed m/s、bearing 度；松手传 speed=0。
   Map<String, dynamic> manual(double speed, double bearing) {
     final SunRunEngine? engine = _engine;
     if (engine == null) {
@@ -1143,7 +1073,6 @@ class SunRunRuntime {
     }
   }
 
-  /// 仅测试使用：清空内存态并取消 timer，不碰磁盘历史。
   void resetForTest() {
     _timer?.cancel();
     _timer = null;

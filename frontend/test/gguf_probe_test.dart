@@ -44,7 +44,7 @@ void main() {
   test('真实 Qwen4 MTP 文件头被识别，改名也不能绕过', () async {
     const String source = String.fromEnvironment('TGA_TEST_MTP_HEAD');
     if (source.isEmpty || !File(source).existsSync()) {
-      // 该 32 MiB 真实样本仅用于本机验证，不进入仓库。
+
       return;
     }
     final File file = File('${tmp.path}/renamed-main.gguf');
@@ -110,8 +110,7 @@ void main() {
 
     await File('${tmp.path}/Model-00002-of-00003.gguf').writeAsBytes(<int>[1]);
     await File('${tmp.path}/Model-00003-of-00003.gguf').writeAsBytes(<int>[1]);
-    // 合成文件没有张量信息，但三个分片的存在性检查已通过；随后会因
-    // 张量区为空而产生元数据/结构错误，不能误报“缺少分片”。
+
     final String? later = await validateMainGguf(first);
     expect(later, isNot(contains('缺少或为空')));
   });
@@ -133,7 +132,6 @@ void main() {
   });
 }
 
-/// 仅写元数据和张量名；不需要真实权重数据即可测试预检。
 List<int> _gguf(Map<String, Object> metadata, List<String> tensors) {
   final BytesBuilder out = BytesBuilder();
   void u32(int v) {
@@ -169,10 +167,10 @@ List<int> _gguf(Map<String, Object> metadata, List<String> tensors) {
   }
   for (final String name in tensors) {
     text(name);
-    u32(1); // n_dims
-    u64(1); // dim[0]
-    u32(0); // F32
-    u64(0); // offset
+    u32(1);
+    u64(1);
+    u32(0);
+    u64(0);
   }
   return out.takeBytes();
 }

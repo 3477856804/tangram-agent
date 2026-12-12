@@ -6,10 +6,6 @@ import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 import '../../services/persona_store.dart';
 
-/// Agent 应用市场：行业工作站模板。
-///
-/// 安装会真实创建工作流与知识库；人格预设可选写入 PersonaStore。
-/// 权限建议只展示、不自动放宽；没有支付系统，付费标记不产生扣款。
 class TgaAppMarketPage extends StatefulWidget {
   const TgaAppMarketPage({super.key});
 

@@ -1,7 +1,4 @@
-/// 本机画图：MiniMax-H3-Image / Stable Diffusion 系列 GGUF 扩散推理。
-///
-/// 引擎是 stable-diffusion.cpp 的跨平台 C API（见 harness/diffusion_engine.dart
-/// 与 native/sdcpp）。页面不伪造图片：库未编译或组件缺失时如实提示。
+
 library;
 
 import 'dart:io';
@@ -52,7 +49,7 @@ class _TgaImageStudioPageState extends State<TgaImageStudioPage> {
         _llmPath = p.getString(_kLlm) ?? '';
       });
     } on Object {
-      // 无平台实现时保持空路径，由用户手动选择。
+
     }
   }
 
@@ -79,7 +76,7 @@ class _TgaImageStudioPageState extends State<TgaImageStudioPage> {
         path,
       );
     } on Object {
-      // 选择结果本会话有效；持久化失败不阻断生成。
+
     }
   }
 

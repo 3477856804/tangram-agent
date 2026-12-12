@@ -1,17 +1,3 @@
-/// Tangram Harness Core —— 从参考项目移植的真实机制集合。
-///
-/// 移植来源（均为 Apache/MIT/BSD 许可的开源实现，见 THIRD_PARTY_NOTICES.md）：
-///   * `IstiN/flutter_agent_harness`（pure-Dart core, MIT）
-///     - `lib/src/cancel_token.dart`：协作取消 CancelToken / CancelTokenSource
-///     - `lib/src/agent/agent_tool.dart` + `tool_registry.dart`：
-///       AgentTool / ToolRegistry「lookup → validate → execute」三段式与失败契约
-///     - `lib/src/trajectory/`：TrajectorySnapshot 不可变轨迹投影
-///   * `appsup-dart/expressions`（BSD-3-Clause）：只解析表达式、无语句/控制流
-///     的安全求值器（本项目重写为无依赖的递归下降实现，语义一致）
-///
-/// 设计原则与参考 harness 一致：**能力缺失即拒绝，异常不逃逸循环，
-/// 工具结果永远是数据而不是异常**，绝不静默降级、绝不编造输出。
-
 
 import 'dart:async';
 import 'dart:convert';
@@ -19,11 +5,6 @@ import 'dart:math' as math;
 
 import 'package:tangram/harness/security_policy.dart';
 
-// ---------------------------------------------------------------------------
-// 1. 协作取消（移植自 flutter_agent_harness/lib/src/cancel_token.dart）
-// ---------------------------------------------------------------------------
-
-/// 因取消而提前终止。
 class CancelledException implements Exception {
   CancelledException(this.reason);
   final Object? reason;
@@ -31,8 +12,6 @@ class CancelledException implements Exception {
   String toString() => 'CancelledException${reason == null ? '' : ': $reason'}';
 }
 
-/// 只读侧：交给可取消的工作单元。取消通过 [onCancel] 异步投递，监听器
-/// 不会在 [CancelTokenSource.cancel] 内部重入执行。
 class CancelToken {
   CancelToken._();
 
@@ -69,14 +48,12 @@ class CancelToken {
   }
 }
 
-/// 可写侧：由操作持有者私有，只把 [token] 交给被调用方。
 class CancelTokenSource {
   CancelTokenSource() : token = CancelToken._();
   final CancelToken token;
   void cancel([Object? reason]) => token._cancel(reason);
 }
 
-/// 竞速取消：底层工作不被强行 abort，但调用方立刻停止等待。
 Future<T> cancellable<T>(CancelToken? token, Future<T> Function() work) {
   if (token == null) return work();
   return Future.any<T>(<Future<T>>[
@@ -85,14 +62,8 @@ Future<T> cancellable<T>(CancelToken? token, Future<T> Function() work) {
   ]);
 }
 
-// ---------------------------------------------------------------------------
-// 2. 工具定义 + 注册表（移植自 agent_tool.dart / tool_registry.dart）
-// ---------------------------------------------------------------------------
-
-/// 能力分级（参考 harness 的 ApprovalTier：read / write / exec）。
 enum ApprovalTier { read, write, exec }
 
-/// 工具执行结果：**总是数据**。异常由注册表转换为 error 结果，不逃逸循环。
 class ToolResult {
   const ToolResult.ok(this.content, {this.data})
       : ok = true,
@@ -120,7 +91,6 @@ typedef ToolExecute = Future<ToolResult> Function(
   CancelToken? cancelToken,
 );
 
-/// 一个可被 agent 调用的工具：名字、描述、JSON Schema 参数、执行体、能力级别。
 class AgentTool {
   const AgentTool({
     required this.name,
@@ -160,9 +130,6 @@ class ToolValidationException implements Exception {
   String toString() => 'ToolValidationException: $message';
 }
 
-/// 按 JSON Schema 的受支持子集校验参数：type / required / enum / minimum /
-/// maximum。校验通过后才执行工具；失败抛 [ToolValidationException]，由注册表
-/// 转成 error 结果（参考 harness 的 pi 语义）。
 Map<String, dynamic> validateToolArguments({
   required Map<String, dynamic> arguments,
   required Map<String, dynamic> schema,
@@ -222,15 +189,6 @@ Map<String, dynamic> validateToolArguments({
   return Map<String, dynamic>.unmodifiable(arguments);
 }
 
-/// round15：ToolRegistry 策略决策审计事件（不可变小类）。
-/// round17：decision 取值扩展为 deny / ask_approved / ask_denied /
-/// allow（抽样）/ error。
-///
-/// 发出时机：deny / ask 获批 / ask 被拒时各发一条；allow 只按
-/// [ToolRegistry.allowSampleEvery] 抽样发（默认每 100 条 allow 记 1 条）；
-/// 工具执行抛错时发一条 error。read 级、自带守卫工具、未接线时不发事件
-///（避免日志洪水）。decision 取值：
-/// 'deny' / 'ask_approved' / 'ask_denied' / 'allow' / 'error'。
 class ToolPolicyAuditEvent {
   const ToolPolicyAuditEvent({
     required this.tool,
@@ -243,17 +201,11 @@ class ToolPolicyAuditEvent {
   final String decision;
   final String rule;
 
-  /// canonical 形：`tool=<name> rule=<id> args=<argsText 前 160 字符>`。
   final String detail;
 }
 
-/// ToolRegistry 策略决策审计回调：收到 [ToolPolicyAuditEvent] 后记审计。
-/// 回调抛错由调用方吞掉，绝不改变 run() 的行为。
 typedef ToolPolicyAuditCallback = void Function(ToolPolicyAuditEvent event);
 
-/// 具名工具集合：注册 / 查重 / 查找 / 参数校验 / 执行。失败契约与参考项目
-/// 一致：未知工具抛 [ToolNotFoundException]，参数非法抛
-/// [ToolValidationException]，两者都被 [run] 转成 error [ToolResult]。
 class ToolRegistry {
   ToolRegistry([Iterable<AgentTool> tools = const <AgentTool>[]]) {
     registerAll(tools);
@@ -262,35 +214,17 @@ class ToolRegistry {
   final Map<String, AgentTool> _tools = <String, AgentTool>{};
   final List<String> duplicateNotes = <String>[];
 
-  /// 审批/策略检查（round13，可选接线）：由 EmbeddedBackend 注入真实策略
-  /// 引擎与审批单入口。未接线（测试/纯 Dart 用）时不拦截，保持旧行为。
-  /// 只对 exec/write 级工具过策略；read 级工具不受影响。
   Future<PermissionPolicy?> Function()? policyProvider;
 
-  /// 策略判为 ask 时调用：返回 true＝已获批（一次性凭据已消费），
-  /// false＝已建审批单待人工确认；null＝无审批入口，ask 按拒绝处理。
   Future<bool> Function(String tool, Map<String, dynamic> args)?
       onApprovalRequired;
 
-  /// 策略决策审计回调（round15，可选；round17 扩展）：deny / ask 获批 /
-  /// ask 被拒时各发一条 [ToolPolicyAuditEvent]；allow 按
-  /// [allowSampleEvery] 抽样发；工具执行抛错时发一条 error 事件。
-  /// read 级、自带守卫工具、未接线时不发事件。回调抛错被吞掉，
-  /// 绝不改变 run() 行为。
   ToolPolicyAuditCallback? onPolicyDecision;
 
-  /// round17：allow 抽样间隔——每 [allowSampleEvery] 条策略求值过的
-  /// allow 记 1 条审计事件。<=0 表示关闭抽样；1 表示每条 allow 都记；
-  /// 默认 100。只对策略求值过的 exec/write 级工具抽样（read 级、
-  /// 自带守卫、未接线不经过这里，原样不动）。
   int allowSampleEvery = 100;
 
-  /// round17：策略求值过的 allow 累计计数（抽样分母）。
   int _allowSampleCount = 0;
 
-  /// run() 层跳过策略检查的工具：它们在 execute 内自己过策略并消费
-  /// 一次性批准凭据（shell → _shellExec，workspace.* → _workspaceGuard），
-  /// run() 层再查一次会在重试时把凭据重复消费、凭空多建审批单。
   static const Set<String> _selfGuardedTools = <String>{'shell'};
 
   int get length => _tools.length;
@@ -317,11 +251,6 @@ class ToolRegistry {
   AgentTool? lookup(String name) => _tools[name];
   bool contains(String name) => _tools.containsKey(name);
 
-  /// 三段式执行：lookup → validate → execute。异常一律转成 error 结果。
-  /// round13：exec/write 级工具在 execute 前先过一次权限策略
-  ///（PermissionPolicy.evaluate；shell 与 workspace.* 除外，见上）。
-  /// deny 直接拒绝；ask 无审批入口或未获批时拒绝并提示已建审批单——
-  /// 绝不静默放行。ptc_batch 走的也是这里（逐 call 调 run），一并覆盖。
   Future<ToolResult> run(
     String name,
     Map<String, dynamic> arguments, {
@@ -339,9 +268,7 @@ class ToolRegistry {
       final Map<String, dynamic>? denied =
           await _policyCheck(name, tool, validated);
       if (denied != null) return ToolResult.error(denied['error'] as String);
-      // round17：只把 tool.execute 包一层 try/catch——执行抛错先发一条
-      // error 审计事件，再 rethrow（外层 catch 仍转 ToolResult.error，
-      // 行为不变）。lookup / 校验 / 策略阶段的异常不发 error 事件。
+
       try {
         return await tool.execute(validated, cancelToken);
       } on Object catch (e) {
@@ -353,8 +280,6 @@ class ToolRegistry {
     }
   }
 
-  /// exec/write 级工具的策略检查：未接线返回 null（不拦截）；read 级、
-  /// 自带守卫的工具返回 null。返回非 null 即拒绝原因。
   Future<Map<String, dynamic>?> _policyCheck(
       String name, AgentTool tool, Map<String, dynamic> validated) async {
     if (tool.tier == ApprovalTier.read) return null;
@@ -398,8 +323,7 @@ class ToolRegistry {
       final Future<bool> Function(String, Map<String, dynamic>)? hook =
           onApprovalRequired;
       if (hook == null) {
-        // 无审批入口：ask 按拒绝处理，同时记一条 ask_denied 审计
-        //（此前是完全无声的拒绝）。
+
         _emitPolicyDecision(
           'ask_denied',
           policy.matchedRuleId(tool: name, path: path, args: argsText),
@@ -433,9 +357,7 @@ class ToolRegistry {
         };
       }
     }
-    // round17：allow 抽样审计——只有策略求值结果确为 allow 才计数
-    //（ask 获批不计入；deny / ask 被拒已在上面返回）。
-    // 每 allowSampleEvery 条记 1 条（<=0 关闭抽样）。
+
     if (decision == PolicyDecision.allow && allowSampleEvery > 0) {
       _allowSampleCount++;
       if (_allowSampleCount % allowSampleEvery == 0) {
@@ -451,9 +373,6 @@ class ToolRegistry {
     return null;
   }
 
-  /// round17：执行异常审计事件发送。detail 为
-  /// `tool=<name> error=<异常 runtimeType>: <异常文本前 120 字符>`。
-  /// 回调抛错被吞掉，绝不改变 run() 的行为；回调为 null 时不发事件。
   void _emitPolicyError(String tool, Object e) {
     final ToolPolicyAuditCallback? cb = onPolicyDecision;
     if (cb == null) return;
@@ -468,15 +387,10 @@ class ToolRegistry {
         detail: 'tool=$tool error=${e.runtimeType}: $clipped',
       ));
     } on Object {
-      // 审计回调抛错绝不阻断工具执行。
+
     }
   }
 
-  /// round15：策略决策审计事件发送。deny / ask 获批 / ask 被拒时调用；
-  /// round17：allow 每 allowSampleEvery 条抽样调用一次。
-  /// read 级、自带守卫工具、未接线时不调用本方法。
-  /// detail 用 canonical 形 `tool=<name> rule=<id> args=<argsText 前 160 字符>`。
-  /// 回调抛错被吞掉，绝不改变 run() 的行为；回调为 null 时行为与旧版逐字一致。
   void _emitPolicyDecision(
     String decision,
     String ruleId,
@@ -498,7 +412,7 @@ class ToolRegistry {
         detail: detail,
       ));
     } on Object {
-      // 审计回调抛错绝不阻断工具执行。
+
     }
   }
 
@@ -509,10 +423,6 @@ class ToolRegistry {
 extension _ToolCancel on AgentTool {
   void throwIfCancelled(CancelToken? token) => token?.throwIfCancelled();
 }
-
-// ---------------------------------------------------------------------------
-// 3. 轨迹快照（移植自 flutter_agent_harness 的 TrajectorySnapshot 概念）
-// ---------------------------------------------------------------------------
 
 enum TrajectoryCellKind { system, user, context, message, tool, result, compacted }
 
@@ -529,7 +439,6 @@ class TrajectoryCell {
       };
 }
 
-/// 不可变轨迹投影：append 返回新快照，事件只追加不改写。
 class TrajectorySnapshot {
   TrajectorySnapshot(this.goal, [List<TrajectoryCell>? cells])
       : _cells = List<TrajectoryCell>.unmodifiable(cells ?? <TrajectoryCell>[]);
@@ -560,14 +469,6 @@ class TrajectorySnapshot {
     return buf.toString();
   }
 }
-
-// ---------------------------------------------------------------------------
-// 4. 安全表达式求值（语义对齐 appsup-dart/expressions）
-//
-// 只解析「表达式」，不含语句 / 赋值 / 属性访问 / 任意函数调用 / import。
-// 支持：数字、字符串、true/false/null、括号、一元 +/-/!、算术 + - * / %、
-// 比较 == != < <= > >=、逻辑 && ||、三元 ?:、变量、白名单纯函数。
-// ---------------------------------------------------------------------------
 
 class ExpressionException implements Exception {
   ExpressionException(this.message);
@@ -616,7 +517,6 @@ class SafeExpression {
   final Map<String, Object?> _vars;
   int _pos = 0;
 
-  /// 求值入口。任何不合法的语法都抛 [ExpressionException]，不执行任何副作用。
   static Object? eval(String source, {Map<String, Object?> vars = const {}}) {
     if (source.trim().isEmpty) {
       throw ExpressionException('表达式为空');
@@ -824,7 +724,7 @@ class SafeExpression {
           return _call(t.text, args);
         }
         if (_vars.containsKey(t.text)) return _vars[t.text];
-        // 未绑定变量解析为 0（纯数据，无副作用），保持表达式可求值。
+
         return 0;
       case _T.lparen:
         final v = _ternary();

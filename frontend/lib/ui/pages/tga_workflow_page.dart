@@ -7,13 +7,6 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// 自动化工作流：可视化步骤编排 + 真实执行 + 批量输入 + 每日定时触发。
-///
-/// 步骤类型：
-///  * 对话：走当前模型推理；
-///  * 命令：走当前沙箱真实 shell（退出码非 0 判失败）；
-///  * 知识库：检索私有知识库并注入上下文。
-/// 步骤输出用 `{{变量名}}` 在后续步骤引用，`save_as` 保存输出。
 class TgaWorkflowPage extends StatefulWidget {
   const TgaWorkflowPage({super.key});
 

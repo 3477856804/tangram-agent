@@ -89,8 +89,6 @@ class _FlaiVerificationCodeState extends State<FlaiVerificationCode> {
                     textAlign: TextAlign.center,
                   ),
 
-                  // 真实呈现本机投递的验证码：来自 TangramLocalAuthProvider 的
-                  // 一次性码生成器 + App 私有目录离线投递文件，绝无假数据。
                   ValueListenableBuilder<String?>(
                     valueListenable: TangramLocalAuthProvider.localDelivery,
                     builder: (BuildContext context, String? delivery, _) {

@@ -6,7 +6,6 @@ import '../../../ui/i18n/tga_strings.dart';
 import 'command_palette_model.dart';
 import 'sidebar_config.dart';
 
-/// 命令面板里的一条快捷操作（新建会话、设置、桌宠等）。
 class TgaCommandAction {
   const TgaCommandAction({
     required this.label,
@@ -19,8 +18,6 @@ class TgaCommandAction {
   final VoidCallback onTap;
 }
 
-/// 打开命令面板（⌘/Ctrl+K）。以 rakazo 的 CommandMenu 为底：
-/// 顶部搜索、分组结果、键盘 Enter 打开选中条（默认第一条）、↑↓ 移动选中、Esc 关闭。
 Future<void> showTgaCommandPalette(
   BuildContext context, {
   required List<NavItem> items,
@@ -38,7 +35,6 @@ Future<void> showTgaCommandPalette(
   );
 }
 
-/// 可独立测试的命令面板本体。
 class TgaCommandPalette extends StatefulWidget {
   const TgaCommandPalette({
     super.key,
@@ -58,8 +54,6 @@ class TgaCommandPalette extends StatefulWidget {
 class _TgaCommandPaletteState extends State<TgaCommandPalette> {
   final TextEditingController _controller = TextEditingController();
 
-  /// 选中/过滤模型：每次 build 用当前解析值同步条目，模型只保留
-  /// query 与选中索引（语言切换时 label 会变，条目须在 build 内重建）。
   final CommandPaletteModel _model = CommandPaletteModel(
     actions: const <CommandPaletteEntry>[],
     items: const <CommandPaletteEntry>[],
@@ -122,7 +116,7 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
   @override
   Widget build(BuildContext context) {
     final DshPalette c = DshPalette.of(context);
-    // 用当前解析值同步模型条目（label 来自 context.t，语言切换即变）。
+
     _model.sync(
       actions: widget.actions
           .map((TgaCommandAction a) => CommandPaletteEntry(

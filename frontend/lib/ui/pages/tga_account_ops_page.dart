@@ -9,14 +9,9 @@ import '../../harness/account_ops.dart';
 import '../../harness/embedded_backend.dart';
 import '../../harness/store.dart';
 
-/// AI 账号运营（人工确认）：账号 / 草稿 / 审批 / 发布状态 / 审计。
-///
-/// 页面只调用 [AccountOps]：账号只显示凭据引用，草稿必须人工提交、审批
-/// 通过后才允许发布；发布结果（含失败错误）原样展示，不伪造成功。
 class TgaAccountOpsPage extends StatefulWidget {
   const TgaAccountOpsPage({super.key, this.ops, this.sender});
 
-  /// 构造时可注入服务或发布回调；预览时默认回调如实返回未接入。
   final AccountOps? ops;
   final AccountSender? sender;
 
@@ -685,7 +680,6 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     return name.isEmpty ? '账号' : name;
   }
 
-  /// 所有带排期时间的草稿（含尚未审批），按时间升序展示。
   List<Map<String, dynamic>> get _scheduledDrafts {
     final List<Map<String, dynamic>> list = _drafts
         .where((Map<String, dynamic> d) =>

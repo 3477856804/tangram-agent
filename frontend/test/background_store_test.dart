@@ -87,7 +87,7 @@ void main() {
       store.setEnabled(false);
       expect(store.enabled, isFalse);
       expect(notifications, 1);
-      // 重复设置同值不触发通知。
+
       store.setEnabled(false);
       expect(notifications, 1);
       store.dispose();

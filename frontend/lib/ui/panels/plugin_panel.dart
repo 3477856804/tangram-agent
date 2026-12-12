@@ -1,5 +1,3 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
-
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -17,8 +15,6 @@ class PluginItem {
   bool installed;
 }
 
-/// 插件生命周期子分区：已合并进「插件社区」页，不再是侧边栏独立菜单。
-/// 离线状态由父页面统一渲染一份，这里不重复。
 class PluginLifecycleSection extends StatefulWidget {
   const PluginLifecycleSection({super.key});
 

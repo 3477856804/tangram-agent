@@ -1,21 +1,10 @@
-/// 3D 建模核心：OBJ / STL / PLY 的真实解析、网格统计、变换与导出。
-///
-/// 不依赖任何 3D 引擎或图形库：纯 Dart 处理顶点/三角形，端侧与桌面端行为
-/// 一致，可直接在单元测试里跑。UI 只负责投影绘制（见 `tga_3d_page.dart`）。
-///
-/// 支持范围（如实声明，不假装支持未实现的格式）：
-///  * OBJ：`v` 顶点、`f` 面（支持 `v` / `v/vt` / `v/vt/vn` 与多边形扇形三角化）。
-///  * STL：ASCII 与二进制两种（50 字节/面，float32 小端）。
-///  * PLY：ASCII 与二进制（little/big endian）的 vertex/face 元素
-///    （常见标量属性；x/y/z 之外的颜色、法向等属性按类型跳过）。
-///  * 导出：OBJ 文本、二进制 STL、ASCII PLY、二进制 PLY。
+
 library;
 
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// 三维向量（不可变值对象）。
 class Vec3 {
   const Vec3(this.x, this.y, this.z);
 
@@ -55,7 +44,6 @@ class Vec3 {
       '${x.toStringAsFixed(3)},${y.toStringAsFixed(3)},${z.toStringAsFixed(3)}';
 }
 
-/// 三角形（三个顶点索引，逆时针为正面）。
 class Tri3 {
   const Tri3(this.a, this.b, this.c);
   final int a;
@@ -65,7 +53,6 @@ class Tri3 {
   List<int> get indices => <int>[a, b, c];
 }
 
-/// 一次 3D 解析的结果：网格 + 如实记录的格式信息。
 class MeshLoadResult {
   const MeshLoadResult({required this.mesh, required this.format, this.note = ''});
   final Mesh3D mesh;
@@ -73,7 +60,6 @@ class MeshLoadResult {
   final String note;
 }
 
-/// 解析失败时的可读错误（不静默产出空网格）。
 class MeshFormatException implements Exception {
   const MeshFormatException(this.message);
   final String message;
@@ -82,7 +68,6 @@ class MeshFormatException implements Exception {
   String toString() => message;
 }
 
-/// 网格统计快照（全部由真实顶点/面计算）。
 class MeshStats {
   const MeshStats({
     required this.vertexCount,
@@ -100,10 +85,8 @@ class MeshStats {
   final Vec3 max;
   final double surfaceArea;
 
-  /// 有符号体积（闭合网格才有物理意义；非闭合网格如实返回近似值）。
   final double volume;
 
-  /// 每条边都恰好被两个三角形共享 → 闭合（可打印）。
   final bool watertight;
 
   double get width => max.x - min.x;
@@ -128,7 +111,6 @@ class MeshStats {
       };
 }
 
-/// 三角网格。顶点与面分离存储，便于高效变换与导出。
 class Mesh3D {
   Mesh3D({required List<Vec3> vertices, required List<Tri3> triangles})
       : vertices = List<Vec3>.unmodifiable(vertices),
@@ -145,11 +127,6 @@ class Mesh3D {
   int get triangleCount => triangles.length;
   bool get isEmpty => vertices.isEmpty || triangles.isEmpty;
 
-  // ---------------------------------------------------------------------------
-  // 构造
-  // ---------------------------------------------------------------------------
-
-  /// 轴对齐立方体（单位尺寸按参数缩放，中心在原点）。
   static Mesh3D box({double width = 1, double height = 1, double depth = 1}) {
     final double hx = width / 2;
     final double hy = height / 2;
@@ -159,12 +136,12 @@ class Mesh3D {
       Vec3(-hx, -hy, hz), Vec3(hx, -hy, hz), Vec3(hx, hy, hz), Vec3(-hx, hy, hz),
     ];
     const List<List<int>> f = <List<int>>[
-      <int>[0, 1, 2], <int>[0, 2, 3], // -Z
-      <int>[4, 6, 5], <int>[4, 7, 6], // +Z
-      <int>[0, 4, 5], <int>[0, 5, 1], // -Y
-      <int>[3, 2, 6], <int>[3, 6, 7], // +Y
-      <int>[0, 3, 7], <int>[0, 7, 4], // -X
-      <int>[1, 5, 6], <int>[1, 6, 2], // +X
+      <int>[0, 1, 2], <int>[0, 2, 3],
+      <int>[4, 6, 5], <int>[4, 7, 6],
+      <int>[0, 4, 5], <int>[0, 5, 1],
+      <int>[3, 2, 6], <int>[3, 6, 7],
+      <int>[0, 3, 7], <int>[0, 7, 4],
+      <int>[1, 5, 6], <int>[1, 6, 2],
     ];
     return Mesh3D(
       vertices: v,
@@ -172,10 +149,6 @@ class Mesh3D {
     );
   }
 
-  /// 程序化低模鹿：项目鹿 logo 的 3D 化（身体/脖子/头/四肢/鹿角）。
-  ///
-  /// 全部由立方体拼装并做刚体变换，顶点/面数可控，
-  /// 作为 3D 页面的默认示例模型（真实网格，不是贴图占位）。
   static Mesh3D deer({double scale = 1}) {
     Mesh3D part(double w, double h, double d, Vec3 offset,
         {double rotX = 0, double rotZ = 0}) {
@@ -188,27 +161,26 @@ class Mesh3D {
     }
 
     final List<Mesh3D> parts = <Mesh3D>[
-      part(1.0, 0.62, 0.52, Vec3(0, 0.15, 0)), // 身体
-      part(0.34, 0.62, 0.34, Vec3(0.58, 0.55, 0), rotZ: -28), // 脖子
-      part(0.46, 0.34, 0.32, Vec3(0.86, 0.86, 0), rotZ: -12), // 头
-      part(0.18, 0.16, 0.2, Vec3(1.06, 0.78, 0)), // 吻部
-      // 四条腿（前后 × 左右）
+      part(1.0, 0.62, 0.52, Vec3(0, 0.15, 0)),
+      part(0.34, 0.62, 0.34, Vec3(0.58, 0.55, 0), rotZ: -28),
+      part(0.46, 0.34, 0.32, Vec3(0.86, 0.86, 0), rotZ: -12),
+      part(0.18, 0.16, 0.2, Vec3(1.06, 0.78, 0)),
+
       part(0.16, 0.78, 0.16, Vec3(0.34, -0.5, 0.17)),
       part(0.16, 0.78, 0.16, Vec3(0.34, -0.5, -0.17)),
       part(0.16, 0.78, 0.16, Vec3(-0.36, -0.5, 0.17)),
       part(0.16, 0.78, 0.16, Vec3(-0.36, -0.5, -0.17)),
-      // 鹿角（左右各两支，细长立方体）
+
       part(0.08, 0.46, 0.08, Vec3(0.94, 1.2, 0.11), rotZ: 18),
       part(0.08, 0.3, 0.08, Vec3(1.02, 1.42, 0.2), rotZ: 36),
       part(0.08, 0.46, 0.08, Vec3(0.94, 1.2, -0.11), rotZ: 18),
       part(0.08, 0.3, 0.08, Vec3(1.02, 1.42, -0.2), rotZ: 36),
-      // 尾巴
+
       part(0.12, 0.22, 0.12, Vec3(-0.55, 0.34, 0), rotZ: 32),
     ];
     return Mesh3D.merge(parts).transformed(scale: scale);
   }
 
-  /// 合并多个网格（索引整体平移，不做布尔运算）。
   static Mesh3D merge(List<Mesh3D> meshes) {
     final List<Vec3> vs = <Vec3>[];
     final List<Tri3> ts = <Tri3>[];
@@ -222,11 +194,6 @@ class Mesh3D {
     return Mesh3D(vertices: vs, triangles: ts);
   }
 
-  // ---------------------------------------------------------------------------
-  // 解析
-  // ---------------------------------------------------------------------------
-
-  /// 按扩展名分派。未知扩展名抛 [MeshFormatException]，不猜格式。
   static MeshLoadResult parseBytes(String fileName, Uint8List bytes) {
     final String lower = fileName.toLowerCase();
     if (lower.endsWith('.obj')) {
@@ -244,8 +211,6 @@ class Mesh3D {
     throw MeshFormatException('不支持的模型格式：$fileName（仅支持 .obj/.stl/.ply）');
   }
 
-  /// 按坐标焊接顶点（1e-6 量化）：STL 每个三角自带 3 个顶点，不焊接就
-  /// 无法按共享边判定封闭性；OBJ 导出也借此去掉重复顶点、保留共享拓扑。
   static int _weld(Vec3 v, Map<String, int> index, List<Vec3> out) {
     final String key = '${(v.x * 1e6).round()},'
         '${(v.y * 1e6).round()},${(v.z * 1e6).round()}';
@@ -257,7 +222,6 @@ class Mesh3D {
     return i;
   }
 
-  /// OBJ 解析：只取 `v` 与 `f`，`f` 支持三种引用写法和多边形扇形三角化。
   static Mesh3D fromObj(String text) {
     final List<Vec3> vs = <Vec3>[];
     final List<Tri3> ts = <Tri3>[];
@@ -277,7 +241,7 @@ class Mesh3D {
           final String head = token.split('/').first;
           final int? parsed = int.tryParse(head);
           if (parsed == null) continue;
-          // OBJ 支持负索引（相对末尾）；统一转成 0 基。
+
           final int v = parsed < 0 ? vs.length + parsed : parsed - 1;
           if (v >= 0 && v < vs.length) idx.add(v);
         }
@@ -292,7 +256,6 @@ class Mesh3D {
     return Mesh3D(vertices: vs, triangles: ts);
   }
 
-  /// STL 解析：先按二进制长度校验，失败再按 ASCII 解析，两种都失败则报错。
   static MeshLoadResult fromStl(Uint8List bytes) {
     final ByteData data = ByteData.sublistView(bytes);
     if (bytes.length >= 84) {
@@ -303,7 +266,7 @@ class Mesh3D {
         final Map<String, int> weld = <String, int>{};
         int offset = 84;
         for (int i = 0; i < count; i++) {
-          // 前 12 字节是法向，跳过；随后 9 个 float32 是三个顶点。
+
           offset += 12;
           final List<int> tri = <int>[];
           for (int v = 0; v < 3; v++) {
@@ -318,7 +281,7 @@ class Mesh3D {
             ));
           }
           ts.add(Tri3(tri[0], tri[1], tri[2]));
-          offset += 36 + 2; // 3 顶点 + 属性字节数
+          offset += 36 + 2;
         }
         return MeshLoadResult(
           mesh: Mesh3D(vertices: vs, triangles: ts),
@@ -361,8 +324,6 @@ class Mesh3D {
     throw const MeshFormatException('STL 解析失败：既不是合法二进制 STL，也没有 vertex 记录');
   }
 
-  /// PLY 解析（仅 ASCII）：读取 vertex 的 x/y/z 与 face 的顶点索引列表。
-  /// 二进制 PLY 请走 [fromPlyBytes]，本方法遇到 binary 头会明确报错。
   static Mesh3D fromPly(String text) {
     final List<String> lines = const LineSplitter().convert(text);
     int vertexCount = 0;
@@ -435,12 +396,6 @@ class Mesh3D {
     return Mesh3D(vertices: vs, triangles: ts);
   }
 
-  /// 按字节解析 PLY：ASCII 与二进制（little/big endian）都支持。
-  ///
-  /// 头部是 ASCII 文本，以 `end_header` 行结束；二进制体紧跟其后。
-  /// vertex 只取 x/y/z（按属性名定位，颜色、法向等其他属性按类型跳过），
-  /// face 只取顶点索引列表（`property list <count> <item> ...`）。
-  /// 顶点元素含 list 属性、未知标量类型、体截断时明确报错，不猜格式。
   static MeshLoadResult fromPlyBytes(Uint8List bytes) {
     final int headerEnd = _plyHeaderEnd(bytes);
     if (headerEnd < 0) {
@@ -477,7 +432,7 @@ class Mesh3D {
       }
     }
     if (format == 'ascii') {
-      // ASCII 体仍是文本：复用 fromPly 的行解析。
+
       return MeshLoadResult(
         mesh: fromPly(ascii.decode(bytes, allowInvalid: true)),
         format: 'ply-ascii',
@@ -539,8 +494,7 @@ class Mesh3D {
     final List<Tri3> ts = <Tri3>[];
     if (faceEl != null) {
       for (int i = 0; i < faceEl.count; i++) {
-        // 先跳过 face 的前置标量属性，再读 list 属性；list 之后的属性
-        // （极少见）同样按类型跳过。
+
         List<int>? idx;
         for (final _PlyProperty prop in faceEl.properties) {
           if (!prop.isList) {
@@ -571,11 +525,10 @@ class Mesh3D {
         mesh: Mesh3D(vertices: vs, triangles: ts), format: 'ply-binary');
   }
 
-  /// 在字节流里找 `end_header` 行尾（含换行）的偏移；找不到返回 -1。
   static int _plyHeaderEnd(Uint8List bytes) {
     const List<int> marker = <int>[
       101, 110, 100, 95, 104, 101, 97, 100, 101, 114
-    ]; // end_header
+    ];
     for (int i = 0; i + marker.length <= bytes.length; i++) {
       bool match = true;
       for (int k = 0; k < marker.length; k++) {
@@ -585,7 +538,7 @@ class Mesh3D {
         }
       }
       if (!match) continue;
-      // 行尾：下一个 '\n'（含）即体开始；允许 '\r\n' 与行尾空格。
+
       for (int j = i + marker.length; j < bytes.length; j++) {
         if (bytes[j] == 10) return j + 1;
         if (bytes[j] != 13 && bytes[j] != 32 && bytes[j] != 9) break;
@@ -595,7 +548,6 @@ class Mesh3D {
     return -1;
   }
 
-  /// PLY 标量类型字节数；未知类型返回 -1。
   static int _plyScalarSize(String type) {
     switch (type) {
       case 'char':
@@ -622,7 +574,6 @@ class Mesh3D {
     return -1;
   }
 
-  /// 按 PLY 标量类型从 ByteData 读一个值，统一转 double。
   static double _plyReadScalar(
       ByteData data, int offset, String type, Endian endian) {
     switch (type) {
@@ -654,11 +605,6 @@ class Mesh3D {
     throw MeshFormatException('PLY 标量类型不支持：$type');
   }
 
-  // ---------------------------------------------------------------------------
-  // 变换
-  // ---------------------------------------------------------------------------
-
-  /// 绕 X/Y/Z 轴旋转（角度制）+ 缩放 + 平移，顺序：缩放 → 旋转 → 平移。
   Mesh3D transformed({
     double scale = 1,
     Vec3 translate = Vec3.zero,
@@ -675,13 +621,13 @@ class Mesh3D {
 
     Vec3 apply(Vec3 p) {
       double x = p.x * scale, y = p.y * scale, z = p.z * scale;
-      // X
+
       double y1 = y * cx - z * sx;
       double z1 = y * sx + z * cx;
-      // Y
+
       double x2 = x * cy + z1 * sy;
       double z2 = -x * sy + z1 * cy;
-      // Z
+
       double x3 = x2 * cz - y1 * sz;
       double y3 = x2 * sz + y1 * cz;
       return Vec3(x3 + translate.x, y3 + translate.y, z2 + translate.z);
@@ -693,13 +639,6 @@ class Mesh3D {
     );
   }
 
-  /// 归一化到单位盒：包围盒中心移到原点，最长边等比缩放到 [size]。
-  ///
-  /// 导入的模型常带任意原点与单位（例如毫米坐标 x∈[1000, 1100]）：
-  /// 渲染层按原点半径定缩放时，这类模型会缩成一点或偏出画面。
-  /// 归一化只用于返回给渲染的顶点；统计仍按原始网格计算。
-  /// 空网格原样返回；退化为单点的网格只做居中，不缩放；
-  /// [size] 必须大于 0，否则抛 [MeshFormatException]。
   Mesh3D normalized({double size = 2}) {
     if (isEmpty) return this;
     if (size <= 0 || size.isNaN || size.isInfinite) {
@@ -719,10 +658,6 @@ class Mesh3D {
       triangles: triangles,
     );
   }
-
-  // ---------------------------------------------------------------------------
-  // 统计
-  // ---------------------------------------------------------------------------
 
   MeshStats stats() {
     if (isEmpty) {
@@ -779,14 +714,8 @@ class Mesh3D {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // 导出
-  // ---------------------------------------------------------------------------
-
-  /// OBJ 文本：`# TGA 3D Studio` 头 + 顶点 + 面（1 基索引）。
   String toObj({String name = 'tangram-model'}) {
-    // 按坐标焊接后写盘：立方体这类共享拓扑模型导出的是 8 个唯一顶点而非
-    // 每面重复的 24 个，重新导入后 stats/封闭性判定与原始网格一致。
+
     final Map<String, int> weld = <String, int>{};
     final List<Vec3> unique = <Vec3>[];
     final List<Tri3> faces = <Tri3>[];
@@ -811,7 +740,6 @@ class Mesh3D {
     return sb.toString();
   }
 
-  /// 二进制 STL：80 字节头 + uint32 面数 + 每面 50 字节（法向 + 3 顶点 + 属性）。
   Uint8List toStlBinary({String name = 'tangram-model'}) {
     final ByteData header = ByteData(80);
     final Uint8List nameBytes =
@@ -821,7 +749,7 @@ class Mesh3D {
     out.buffer.asUint8List().setRange(0, 80, header.buffer.asUint8List());
     out.setUint32(80, triangles.length, Endian.little);
     for (int i = 0; i < triangles.length; i++) {
-      // 每条记录严格 50 字节：法向 12 + 3 顶点 36 + 属性 2。
+
       final int base = 84 + i * 50;
       final Tri3 t = triangles[i];
       final Vec3 a = vertices[t.a];
@@ -837,16 +765,11 @@ class Mesh3D {
         out.setFloat32(base + 16 + v * 12, vs[v].y, Endian.little);
         out.setFloat32(base + 20 + v * 12, vs[v].z, Endian.little);
       }
-      out.setUint16(base + 48, 0, Endian.little); // 属性字节数
+      out.setUint16(base + 48, 0, Endian.little);
     }
     return out.buffer.asUint8List();
   }
 
-  /// ASCII STL 导出：`solid <name>` + 每面 `facet normal` / `outer loop` /
-  /// 3 行 `vertex` / `endloop` / `endfacet` + `endsolid <name>`。
-  /// 与二进制 STL 用同一套面法向计算，6 位小数写出；导出的文本用
-  /// [fromStl] 重新解析后统计与原网格一致（STL 本身不存共享顶点，
-  /// 往返后顶点数按焊接后的唯一顶点计，与二进制 STL 往返一致）。
   String toStlAscii({String name = 'tangram-model'}) {
     final StringBuffer sb = StringBuffer()..writeln('solid $name');
     for (final Tri3 t in triangles) {
@@ -870,9 +793,6 @@ class Mesh3D {
     return sb.toString();
   }
 
-  /// ASCII PLY 导出：`ply` 魔数 + `format ascii 1.0` 头 + 顶点 x/y/z
-  /// + 面顶点索引列表。顶点同样先按坐标焊接，与 OBJ 导出一致，
-  /// 因此导出的 PLY 用 [fromPlyBytes] 重新解析后统计与原网格一致。
   String toPly({String name = 'tangram-model'}) {
     final Map<String, int> weld = <String, int>{};
     final List<Vec3> unique = <Vec3>[];
@@ -905,12 +825,6 @@ class Mesh3D {
     return sb.toString();
   }
 
-  /// 二进制 PLY 导出：与 [toPly] 同头结构，`format binary_little_endian 1.0`，
-  /// 顶点 float32 LE、面 `uchar` 计数 3 + `int` LE 索引。只出小端（与
-  /// [toStlBinary] 一致）；空网格抛错，不出空文件（与 [fromPlyBytes]
-  /// 对无面网格抛错对齐：导出空文件则往返必抛，不如导出侧直接抛）。
-  /// 顶点同样先按坐标焊接（复用 [_weld]），故导出的二进制 PLY 用
-  /// [fromPlyBytes] 重新解析后统计与原网格一致。
   Uint8List toPlyBinary({String name = 'tangram-model'}) {
     if (isEmpty) {
       throw const MeshFormatException('PLY 二进制导出需要非空网格（顶点与面均不能为空）');
@@ -955,7 +869,6 @@ class Mesh3D {
     return out.buffer.asUint8List();
   }
 
-  /// UI 渲染用的轻量 JSON（顶点扁平数组 + 面索引扁平数组）。
   Map<String, dynamic> toJson({int maxTriangles = 20000}) {
     final List<double> v = <double>[];
     for (final Vec3 p in vertices) {
@@ -982,7 +895,6 @@ class Mesh3D {
   }
 }
 
-/// PLY 头部里的一个 element（vertex / face / 其他）。
 class _PlyElement {
   _PlyElement(this.name, this.count);
   final String name;
@@ -990,7 +902,6 @@ class _PlyElement {
   final List<_PlyProperty> properties = <_PlyProperty>[];
 }
 
-/// PLY 头部里的一条 property：标量，或 list（count 类型 + item 类型）。
 class _PlyProperty {
   _PlyProperty.scalar(this.type, this.name)
       : isList = false,

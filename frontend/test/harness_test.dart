@@ -1,7 +1,3 @@
-/// Tangram Harness 真实行为测试。
-///
-/// 遵守参考 harness 的验证规范：test/ 镜像实现、真实落盘、逐域断言，
-/// 不使用任何 mock 数据冒充响应。
 
 import 'dart:io';
 
@@ -127,16 +123,16 @@ void main() {
         (await registry.run('double', <String, dynamic>{'n': 21})).content,
         '42',
       );
-      // 缺参数：转成 error 结果，而不是抛异常逃逸。
+
       final missing = await registry.run('double', <String, dynamic>{});
       expect(missing.ok, isFalse);
       expect(missing.error, contains('必填参数'));
-      // 类型错误：同样转成 error。
+
       final wrongType = await registry.run('double', <String, dynamic>{
         'n': 'x',
       });
       expect(wrongType.ok, isFalse);
-      // 未知工具：转成 error，循环不崩溃。
+
       expect((await registry.run('nope', <String, dynamic>{})).ok, isFalse);
     });
 
@@ -345,7 +341,7 @@ void main() {
     test('model_route: 激活真实 GGUF 同步聊天选择，拒绝非权重卡片', () async {
       final Directory models = store.sub('models');
       final File weight = File('${models.path}/round36-test.gguf');
-      // 超过最小尺寸且带合法 GGUF 头；本测试只验证激活门禁，不加载权重。
+
       final RandomAccessFile raf = await weight.open(mode: FileMode.write);
       await raf.writeFrom(<int>[0x47, 0x47, 0x55, 0x46]);
       await raf.truncate(1024 * 1024 + 16);
@@ -377,7 +373,7 @@ void main() {
         'tag': 'fake.gguf',
       });
       expect(rejected['ok'], isFalse);
-      // 被拒绝的激活不得改掉上一个有效选择。
+
       final after = await store.readJson('model_registry.json');
       expect(after['selected_id'], 'local:round36-test.gguf');
     });
@@ -634,8 +630,7 @@ void main() {
     });
 
     test('chat 携带云端凭据 → 真实进入 HTTP 推理分支（失败也如实回报）', () async {
-      // 127.0.0.1:1 会立即拒绝连接，验证确实发起了真实网络调用，
-      // 而不是悄悄回退到内置引擎；同时不产生 30s 等待。
+
       final r = await call('chat', <String, dynamic>{
         'text': 'hi',
         'api_base': 'http://127.0.0.1:1/v1',

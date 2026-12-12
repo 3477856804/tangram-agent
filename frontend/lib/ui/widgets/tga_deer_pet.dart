@@ -9,14 +9,6 @@ import '../../design/dsh_motion.dart';
 import '../../design/tga_glass.dart';
 import '../../services/pet_store.dart';
 
-/// 鹿灵桌宠：按项目鹿 logo 做的全局可拖动小助手。
-///
-/// 真实行为（不是装饰动画）：
-///  * 拖动后把相对坐标落盘，下次启动仍在原位置；
-///  * 单击醒来并吹一条对应真实能力的提示气泡；
-///  * 双击在「睡 / 醒」间切换，睡眠状态持久化；
-///  * 长按打开菜单：唤回默认位置 / 隐藏桌宠 / 睡醒切换；
-///  * 全部动效遵循系统「减少动态效果」，不做无限抖动。
 class TgaDeerPet extends StatefulWidget {
   const TgaDeerPet({super.key, this.size = 82, this.navigatorKey});
 
@@ -31,7 +23,7 @@ class _TgaDeerPetState extends State<TgaDeerPet>
     with TickerProviderStateMixin {
   bool _menuOpen = false;
   late final AnimationController _bounce;
-  // 待机呼吸：循环正弦微动，参考开源桌宠的 idle breathing（常驻、非逐帧重绘）。
+
   late final AnimationController _idle;
   String _tip = '';
   bool _bubbleVisible = false;
@@ -73,7 +65,7 @@ class _TgaDeerPetState extends State<TgaDeerPet>
       _tip = tip;
       _bubbleVisible = true;
     });
-    // 气泡 6 秒后自动收起；再次点击会重新计时。
+
     _bubbleTimer?.cancel();
     _bubbleTimer = Timer(const Duration(seconds: 6), () {
       if (mounted && _bubbleSeq == seq) {
@@ -166,7 +158,7 @@ class _TgaDeerPetState extends State<TgaDeerPet>
     try {
       store = context.watch<PetStore>();
     } on ProviderNotFoundException {
-      // 独立预览 / 旧路由没有注入桌宠状态：不渲染，也不抛错打断页面。
+
       return const SizedBox.shrink();
     }
     if (!store.enabled || _menuOpen) return const SizedBox.shrink();
@@ -181,7 +173,6 @@ class _TgaDeerPetState extends State<TgaDeerPet>
     final double width = media.size.width;
     final double height = media.size.height;
 
-    // 拖动中用局部偏移（不写盘），松手后换算成 0–1 相对坐标。
     final double baseX = store.x;
     final double baseY = store.y;
     final double left = ((_dragging ? _dragX : baseX) * (width - size))
@@ -199,7 +190,7 @@ class _TgaDeerPetState extends State<TgaDeerPet>
       animation: Listenable.merge(<Listenable>[_bounce, _idle]),
       builder: (BuildContext context, Widget? child) {
         final double hop = reduce ? 0 : math.sin(math.pi * _bounce.value);
-        // 待机呼吸：±2.5% 缩放 + 2px 上下浮动，睡眠时幅度收敛但不完全静止。
+
         final double breath = reduce ? 0 : math.sin(_idle.value * math.pi * 2);
         final double amp = store.sleeping ? 0.4 : 1.0;
         return Transform.translate(
@@ -222,7 +213,7 @@ class _TgaDeerPetState extends State<TgaDeerPet>
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: <Widget>[
-            // 鹿标随点击轻跃，静态光晕与图像复用同一子树。
+
             Positioned.fill(
               child: Transform.scale(
                 scale: 1.12,
@@ -247,7 +238,7 @@ class _TgaDeerPetState extends State<TgaDeerPet>
               height: size,
               fit: BoxFit.contain,
               filterQuality: FilterQuality.medium,
-              // 资源缺失时回退到矢量鹿角图标，绝不显示红叉。
+
               errorBuilder: (_, __, ___) => Icon(
                 Icons.pets_rounded,
                 size: size * 0.7,

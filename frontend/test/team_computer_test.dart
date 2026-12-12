@@ -1,11 +1,3 @@
-/// Team Computer + HTTP 浏览器测试。
-///
-/// 覆盖三层：
-///   * `html_snapshot`：标题/正文/链接 ref/表单字段/实体解码/相对地址解析；
-///   * `browser_session`：真实请求、Cookie 持久化、click / fill / submit / 历史；
-///   * `TeamComputerService`：工作区文件、越界拒绝、检查点与恢复、活动日志。
-///
-/// 网络层用 `package:http/testing.dart` 的 MockClient，不访问真实站点。
 
 import 'dart:convert';
 import 'dart:io';
@@ -215,7 +207,6 @@ void main() {
       expect(session.snapshot?.title, '第二页');
       session.close();
 
-      // 新实例能从磁盘恢复历史游标。
       final BrowserSession restored = BrowserSession(
         profileDir: tmp,
         client: client(),

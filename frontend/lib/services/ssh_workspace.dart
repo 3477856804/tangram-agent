@@ -6,8 +6,6 @@ import 'dart:typed_data';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// SSH 远程工作区配置：主机 / 端口 / 用户名 / 认证方式 + 凭据文本。
-/// 凭据（密码或私钥 PEM 文本）只写入 FlutterSecureStorage，不落明文磁盘。
 class SshWorkspaceConfig {
   const SshWorkspaceConfig({
     required this.host,
@@ -24,20 +22,14 @@ class SshWorkspaceConfig {
   final int port;
   final String user;
 
-  /// '密码' 或 '私钥'。
   final String auth;
 
-  /// auth=密码 时为密码文本；auth=私钥 时为 OpenSSH 私钥 PEM 全文。
   final String secret;
 
-  /// 私钥口令（可选，仅 auth=私钥 时生效）。
   final String passphrase;
 
-  /// 最近一次真实握手 + 认证 + exec 验证成功的时间（ISO 字符串），
-  /// 空串表示尚未通过真实验证。
   final String verifiedAt;
 
-  /// 最近一次验证成功时远端 `uname -a` 的输出（展示用）。
   final String remoteInfo;
 
   bool get isPasswordAuth => auth != '私钥';
@@ -81,7 +73,6 @@ class SshWorkspaceConfig {
       );
 }
 
-/// 真实连接测试（握手 + 认证 + exec 验证）的结果。
 class SshConnectResult {
   const SshConnectResult({
     required this.ok,
@@ -93,14 +84,11 @@ class SshConnectResult {
   final bool ok;
   final String error;
 
-  /// 服务端Identification 字符串，如 "SSH-2.0-OpenSSH_8.9p1"。
   final String remoteVersion;
 
-  /// 远端 `uname -a` 输出（已裁剪到前 80 字符）。
   final String uname;
 }
 
-/// sftp 列目录得到的单个条目。
 class SshDirEntry {
   const SshDirEntry({
     required this.name,
@@ -115,7 +103,6 @@ class SshDirEntry {
   final DateTime? mtime;
 }
 
-/// sftp 列目录结果（含实际解析后的目录路径）。
 class SshListing {
   const SshListing({required this.path, required this.entries});
 
@@ -123,9 +110,6 @@ class SshListing {
   final List<SshDirEntry> entries;
 }
 
-/// SSH 远程工作区服务：dartssh2 真实握手（密码 / 私钥两种认证）、
-/// 连接测试（真实 exec `echo ok` 验证 + `uname -a`）、sftp 目录列表、
-/// 可执行命令；配置持久化到 FlutterSecureStorage。
 class SshWorkspace {
   SshWorkspace();
 
@@ -137,10 +121,6 @@ class SshWorkspace {
   static const Duration _authTimeout = Duration(seconds: 15);
   static const Duration _execTimeout = Duration(seconds: 15);
   static const Duration _sftpTimeout = Duration(seconds: 20);
-
-  // ---------------------------------------------------------------------------
-  // 配置持久化（FlutterSecureStorage，加密存储，不落明文磁盘）
-  // ---------------------------------------------------------------------------
 
   Future<SshWorkspaceConfig?> load() async {
     try {
@@ -163,18 +143,12 @@ class SshWorkspace {
     try {
       await _storage.delete(key: _storageKey);
     } on Object {
-      // 存储不可用时无配置可删，保持静默。
+
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 真实连接：握手 + 认证（密码 / 私钥）
-  // ---------------------------------------------------------------------------
-
-  /// 建立 TCP 连接并构造 SSHClient；认证在后台自动进行，
-  /// 调用方 `await client.authenticated` 等待真实认证结果。
   Future<SSHClient> _open(SshWorkspaceConfig cfg) async {
-    // 先解析凭据（私钥文本非法时直接抛错），避免失败后泄漏已建立的 socket。
+
     List<SSHKeyPair>? identities;
     SSHPasswordRequestHandler? onPassword;
     if (cfg.isPasswordAuth) {
@@ -201,8 +175,6 @@ class SshWorkspace {
     );
   }
 
-  /// 连接测试：真实握手 + 认证，成功后 exec `echo ok` 验证可执行通道，
-  /// 再取回 `uname -a` 前 80 字符。失败返回真实错误信息。
   Future<SshConnectResult> testConnection(SshWorkspaceConfig cfg) async {
     SSHClient? client;
     try {
@@ -232,7 +204,6 @@ class SshWorkspace {
     }
   }
 
-  /// 在远端执行任意命令，返回合并的 stdout/stderr 文本。
   Future<String> runCommand(SshWorkspaceConfig cfg, String command) async {
     final SSHClient client = await _open(cfg);
     try {
@@ -244,7 +215,6 @@ class SshWorkspace {
     }
   }
 
-  /// sftp 真实列目录；[path] 为空串时先解析远端登录用户的 home 目录。
   Future<SshListing> listDir(SshWorkspaceConfig cfg, String path) async {
     final SSHClient client = await _open(cfg);
     try {
@@ -282,11 +252,6 @@ class SshWorkspace {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 错误文案
-  // ---------------------------------------------------------------------------
-
-  /// 把 dartssh2 / dart:io 的真实异常翻译成如实描述（不掩盖失败原因）。
   static String describeError(Object e) {
     if (e is SSHAuthFailError) {
       return '认证失败：用户名/密码或私钥未被服务器接受';

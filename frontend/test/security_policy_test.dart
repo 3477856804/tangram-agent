@@ -1,8 +1,3 @@
-/// 安全策略与审计日志的真实行为测试。
-///
-/// 覆盖：规则匹配 / 兜底决策 / 非法正则 / 默认策略 / 序列化容错 / 策略合并，
-/// 以及审计日志的追加落盘、查询、统计、导出、导入与脱敏。
-/// 所有落盘都写到临时目录，测试结束即删除，不使用内存伪造。
 
 import 'dart:convert';
 import 'dart:io';
@@ -185,7 +180,7 @@ void main() {
         policy.evaluate(tool: 'file_read', path: '/workspace/readme.md'),
         PolicyDecision.allow,
       );
-      // 未命中任何规则且未显式放行的工具，默认仍然要问。
+
       expect(policy.evaluate(tool: 'unknown_tool'), PolicyDecision.ask);
     });
 
@@ -576,7 +571,7 @@ void main() {
 
     test('旧格式无 hash 行跳过校验并计入 legacy', () async {
       await log.append(category: 'policy', action: 'evaluate', decision: 'deny');
-      // 直接追加一行历史格式（无 prevHash/hash）的事件。
+
       auditFile().writeAsStringSync(
         '{"id":"legacy-1","category":"tool","action":"shell",'
         '"decision":"info","actor":"system","detail":"old","ts":1.5}\n',

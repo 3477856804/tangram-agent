@@ -23,8 +23,6 @@ http.StreamedResponse _sse(String body, {int status = 200}) =>
       headers: <String, String>{'content-type': 'text/event-stream'},
     );
 
-/// 极简 Harness 的真实回归：SSE 异常行不再中断回复、shell 单工具回环、
-/// 模型主动维护上下文摘要（不再由宿主按固定阈值裁剪）。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -114,7 +112,6 @@ void main() {
     expect(first['reply'].toString(), contains('完成：freehand-ok'));
     expect(first['reply'].toString(), isNot(contains('tga-context')));
 
-    // 第一次请求：约 200 词运行时提示，只说明 shell，不再列 20+ 预设工具。
     final String system1 = (bodies[0]['messages'] as List).first['content']
         .toString();
     expect(system1, contains('exactly one tool'));
@@ -123,12 +120,10 @@ void main() {
     expect(system1, isNot(contains('memory_search')));
     expect(system1.split(RegExp(r'\s+')).length, lessThan(400));
 
-    // 第二次请求：真实执行结果被回灌，而不是模型编造。
     final String secondReq = jsonEncode(bodies[1]);
     expect(secondReq, contains('freehand-ok'));
     expect(secondReq, contains('沙箱执行结果'));
 
-    // 模型摘要已落盘，且下一轮 system 自动带上它。
     final File ctx = File('${tmp.path}/sandbox/.tga/context/s1.md');
     expect(await ctx.exists(), isTrue);
     expect(await ctx.readAsString(), contains('Goals: test freehand'));
@@ -136,7 +131,7 @@ void main() {
     final Map<String, dynamic> second = await chat(<String, dynamic>{
       'text': '继续',
       'session_id': 's1',
-      // 超过旧实现的 12000 字符固定预算；新实现不得再自动裁剪。
+
       'messages': <Map<String, dynamic>>[
         <String, dynamic>{'role': 'user', 'content': 'a' * 8000},
         <String, dynamic>{'role': 'assistant', 'content': 'b' * 8000},
@@ -147,7 +142,6 @@ void main() {
         .toString();
     expect(system3, contains('Goals: test freehand'));
 
-    // 全部历史原样带上，宿主不再按 12000 字符固定阈值裁剪。
     expect((bodies[2]['messages'] as List).length, greaterThanOrEqualTo(4));
   });
 }

@@ -1,4 +1,3 @@
-/// 移动端搜索与产物测试：真实读写临时目录，不访问网络。
 
 import 'dart:convert';
 import 'dart:io';
@@ -314,7 +313,7 @@ void main() {
       expect(caps['artifact'], isNotNull);
       final List<dynamic> tools = caps['tools'] as List;
       expect(tools, contains('shell'));
-      // search_all 已接入真实 LocalSearchService，能力声明必须与实际工具一致。
+
       expect(tools, contains('search_all'));
 
       final toolResult = await backend.tools.run(

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../design/dsh_tokens.dart';
 import '../../services/presence_store.dart';
 
-/// 在场状态入口：顶栏模式按钮的图标随模式变化。
 IconData presenceModeIcon(PresenceMode mode) {
   switch (mode) {
     case PresenceMode.focus:
@@ -15,10 +14,6 @@ IconData presenceModeIcon(PresenceMode mode) {
   }
 }
 
-/// 打开「在场」底部弹窗：模式、情绪 / 能量、打断任务恢复、最近交互与遗忘。
-///
-/// 弹窗直接持有 [PresenceStore]，所有操作真实写回并落盘；
-/// 通过 ListenableBuilder 订阅 store 刷新，不依赖 Provider 是否已注入。
 Future<void> showPresenceSheet(BuildContext context, PresenceStore store) {
   return showModalBottomSheet<void>(
     context: context,
@@ -351,7 +346,6 @@ class _PresenceSheetBody extends StatelessWidget {
   }
 }
 
-/// 能量滑杆：拖动时只更新本地值，松手才真实写回 store，避免每帧落盘。
 class _EnergyControl extends StatefulWidget {
   const _EnergyControl({required this.store, required this.palette});
 

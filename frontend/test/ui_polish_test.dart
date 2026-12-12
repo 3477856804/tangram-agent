@@ -1,7 +1,3 @@
-/// 主界面 UI 精修回归（不生成截图、不访问网络）：
-///   * 侧边栏按业务分组展示真实 NavItem 列表，搜索空态可清除，小屏可滚动；
-///   * 空会话快捷指令可点击并带语义；
-///   * 聊天气泡（思考 / 代码块 / 错误重试）在深色与浅色主题下渲染无 overflow。
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,7 +19,6 @@ void _useViewport(WidgetTester tester, Size size) {
   addTearDown(tester.view.reset);
 }
 
-/// 收集并清空本帧异常，只把布局类问题视为失败。
 void _expectNoOverflow(WidgetTester tester, String scene) {
   final List<String> layout = <String>[];
   Object? error;
@@ -158,8 +153,6 @@ void main() {
       final commandItems = buildCommandNavItems();
       await _pumpSidebar(tester, navItems: commandItems);
 
-      // 当前侧栏按 Muse IA 分为动态/点子/目标/网络/连接器/资源库；
-      // 不再使用旧的「报告与真实 / 创作 / 协作 / 系统」业务分组。
       for (final String group in <String>[
         '动态',
         '点子',
@@ -171,7 +164,6 @@ void main() {
         expect(find.text(group), findsWidgets, reason: '缺少分组「$group」');
       }
 
-      // 所有非核心页面仍在命令面板可达；核心能力常驻运行，但不提供操作页。
       expect(commandItems.length, greaterThanOrEqualTo(12));
       final keys = commandItems.map((NavItem item) => item.labelKey).toSet();
       for (final String key in <String>[
@@ -196,7 +188,7 @@ void main() {
         expect(keys, isNot(contains(key)), reason: '核心能力不应有操作页：$key');
       }
       expect(find.text('沙箱'), findsNothing);
-      // 不再截断成「更多…」。
+
       expect(find.text('更多…'), findsNothing);
       _expectNoOverflow(tester, '侧边栏分组');
     });
@@ -266,11 +258,9 @@ void main() {
       ) async {
         await _pumpBubbles(tester, dark: dark);
 
-        // 思考块与折叠提示。
         expect(find.text('思考过程'), findsOneWidget);
         expect(find.text('收起'), findsOneWidget);
 
-        // 长消息常驻操作：代码块复制 + 气泡复制 + 错误重试。
         expect(find.text('复制'), findsAtLeastNWidgets(2));
         expect(find.text('重试'), findsOneWidget);
         expect(find.text('消息发送失败'), findsOneWidget);

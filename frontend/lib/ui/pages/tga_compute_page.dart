@@ -4,9 +4,6 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// 硬件自适应调度：真实探针 + 量化/后端/路由建议 + 轻/重任务队列。
-///
-/// 只做调度建议与排队，不执行模型；探针不可读的字段如实显示未知。
 class TgaComputePage extends StatefulWidget {
   const TgaComputePage({super.key});
 

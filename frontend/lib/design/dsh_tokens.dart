@@ -1,12 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// TGA (tangram-agent) —— 设计令牌层。
-///
-/// 视觉规范对齐 DeepSeek Harness（dsh）的设计系统：
-/// 品牌主色是**单色**（浅色近黑、深色近白），蓝色（#4176E6）只作为强调色
-/// 用于链接、焦点环、发送键与选中态；层级靠 0.5dp 的发丝线而不是阴影。
-///
-/// 组件只读这里的令牌，不在业务代码里写死颜色。
 class DshPalette {
   const DshPalette({
     required this.isDark,
@@ -56,7 +49,6 @@ class DshPalette {
 
   final bool isDark;
 
-  // 文本
   final Color labelPrimary;
   final Color labelSecondary;
   final Color labelTertiary;
@@ -64,7 +56,6 @@ class DshPalette {
   final Color labelDimmed;
   final Color labelOnPrimary;
 
-  // 表面
   final Color bgBase;
   final Color bgLayer1;
   final Color bgLayer2;
@@ -78,13 +69,11 @@ class DshPalette {
   final Color codeBlock;
   final Color menuFill;
 
-  // 描边
   final Color borderL1;
   final Color borderL2;
   final Color borderL3;
   final Color borderL4;
 
-  // 品牌 / 交互
   final Color brandPrimary;
   final Color brandDimmed;
   final Color business;
@@ -95,7 +84,6 @@ class DshPalette {
   final Color hoverSolid;
   final Color hoverDanger;
 
-  // 状态
   final Color success;
   final Color successTertiary;
   final Color warn;
@@ -105,38 +93,16 @@ class DshPalette {
   final Color idle;
   final Color scrim;
 
-  // 轨迹（上下文 / 工具 / 对话）
   final Color kindSystem;
   final Color kindTools;
   final Color kindMessages;
 
-  /// 对话正文专用前景色：深色模式纯白、浅色模式纯黑。
-  /// 输入框与输出区直接使用该令牌，避免半透明/灰阶在特定背景上发灰。
   Color get chatText =>
       isDark ? const Color(0xFFFFFFFF) : const Color(0xFF111111);
 
-  /// 开关（Switch）关闭态的轨道色。
-  ///
-  /// 不能用 [labelDimmed]——那是文字色，深色模式下为纯白，配白色滑块会
-  /// 变成「白轨白球」，滑块圆圈完全看不见（用户实测反馈）。这里用中性灰
-  /// 阶梯：亮色偏冷灰、深色偏岩灰，与白色滑块始终有足够对比度。
   Color get switchTrackOff =>
       isDark ? const Color(0xFF414A5E) : const Color(0xFF8A93A6);
 
-  // ---- 满分配色方案（2026-11-13，见 .trae/skills/unslop/SKILL.md 附表）----
-  // 浅色：bg-base 云雾白 #F7F9F7（67%）/ bg-surface 纯白 #FFFFFF（25%，极浅阴影）
-  //       / brand-primary 深星蓝 #4A90D9（8%，只上主按钮与选中态）
-  //       / text #111111 · #64748B / border 海盐蓝 #B9DDD7
-  // 深色：bg-base 极夜黑 #141618 / bg-surface 深海盐蓝 #212B36
-  //       / brand-primary 柔光星蓝 #7BB5E3 / text #E2E8F0 · #94A3B8
-  //       / border 岩层灰 #38444D
-  // 语义：成功 #059669/#10B981 · 错误 #DC2626/#EF4444
-  //       警告 #D97706/#F59E0B · 信息 #2563EB/#3B82F6
-
-  // Muse 视觉基准（2026-12）：纯白/纯黑画布 + 系统灰阶 + 品牌蓝渐变。
-  // 语义色取 DE 实测 AuraColorsPaletteKt（§10.6）；品牌渐变仍取启动图标 res/g0.xml。
-  // 浅色：画布 #FFFCFCFC、次级 #FFF1F4F7、强调 #FF0064D4、错误 #FFFF3040。
-  // 深色：画布 #FF050505、表面 #FF1C2B33、强调 #FF007FFD、错误 #FFE7354A。
   static const DshPalette light = DshPalette(
     isDark: false,
     labelPrimary: Color(0xFF111112),
@@ -152,7 +118,7 @@ class DshPalette {
     bgModule: Color(0xFFF2F2F7),
     sidebar: Color(0xFFFFFFFF),
     sidebarActive: Color(0xFFE5E5EA),
-    // Muse 实测 bubble = #EEEFF0（浅）/ #2D2E30（深），§10.6。
+
     bubble: Color(0xFFEEEFF0),
     inputMajor: Color(0xFFFFFFFF),
     selector: Color(0xFFF5F5F5),
@@ -230,16 +196,12 @@ class DshPalette {
     kindMessages: Color(0xFF6E9BFF),
   );
 
-  /// 跟随 Theme 的亮暗：默认走浅色（dsh 的默认外观）。
   static DshPalette of(BuildContext context) {
     final Brightness b = Theme.of(context).brightness;
     return b == Brightness.dark ? dark : light;
   }
 }
 
-/// 品牌蓝渐变：色值/停靠点直接取自 Muse APK 的启动图标渐变
-/// （res/g0.xml: #0082FB 25.48% → #0064E0 69.71% → #0040DC 100%）。
-/// 只用于品牌标识与发送键等少量强调位，不铺大面积背景。
 class DshBrand {
   const DshBrand._();
 
@@ -255,18 +217,9 @@ class DshBrand {
   );
 }
 
-/// dsh 的字号阶梯。
-///
-/// 数值全部来自 Muse APK 的 DEX 反编译实测
-/// （`AuraOptimisticAi2TypographyImpl.<clinit>`，见 design-tokens.md §10.1），
-/// 取代上一版「常量池 + 命名」的推断值（display34=34/title28=28 等）。
-/// height = 行高 / 字号；letterSpacing = 实测 em 倍率 × 字号。
 class DshType {
   const DshType._();
 
-  // ===== Muse 实测排版阶梯（AuraOptimisticAi2，DEX §10.1）=====
-
-  /// largeTitle1：首页大问候（实测 48sp / 52 行高 / 0.015em）。
   static const TextStyle largeTitle1 = TextStyle(
     fontSize: 48,
     height: 52 / 48,
@@ -274,7 +227,6 @@ class DshType {
     letterSpacing: 0.72,
   );
 
-  /// largeTitle2：一级页面标题（40sp / 46 / 0.015em）。
   static const TextStyle largeTitle2 = TextStyle(
     fontSize: 40,
     height: 46 / 40,
@@ -282,7 +234,6 @@ class DshType {
     letterSpacing: 0.60,
   );
 
-  /// largeTitle3：弹层/分组大标题（34sp / 40 / 0.015em）。
   static const TextStyle largeTitle3 = TextStyle(
     fontSize: 34,
     height: 40 / 34,
@@ -308,7 +259,6 @@ class DshType {
     fontWeight: FontWeight.w500,
   );
 
-  /// body：17sp / 22 / 0.015em。
   static const TextStyle body17 = TextStyle(
     fontSize: 17,
     height: 22 / 17,
@@ -316,7 +266,6 @@ class DshType {
     letterSpacing: 0.26,
   );
 
-  /// subheadline：15sp / 21 / 0.01em。
   static const TextStyle subheadline15 = TextStyle(
     fontSize: 15,
     height: 21 / 15,
@@ -324,7 +273,6 @@ class DshType {
     letterSpacing: 0.15,
   );
 
-  /// footnote：13sp / 18 / 0.01em。
   static const TextStyle footnote13 = TextStyle(
     fontSize: 13,
     height: 18 / 13,
@@ -332,7 +280,6 @@ class DshType {
     letterSpacing: 0.13,
   );
 
-  /// caption1：12sp / 16 / 0.01em。
   static const TextStyle caption12 = TextStyle(
     fontSize: 12,
     height: 16 / 12,
@@ -340,7 +287,6 @@ class DshType {
     letterSpacing: 0.12,
   );
 
-  /// caption2：11sp / 13 / 0.01em。
   static const TextStyle caption2 = TextStyle(
     fontSize: 11,
     height: 13 / 11,
@@ -367,9 +313,6 @@ class DshType {
     letterSpacing: 0.12,
   );
 
-  // ===== 兼容别名：数值对齐到实测阶梯，存量调用点自动复刻 =====
-
-  /// 首页问候：Muse largeTitle1 = 48/52（旧推断值 34/40 作废）。
   static const TextStyle display34 = largeTitle1;
   static const TextStyle title28 = largeTitle3;
   static const TextStyle body15 = subheadline15;
@@ -409,13 +352,10 @@ class DshType {
     letterSpacing: 0.11,
   );
 
-  /// 正文（markdown）：对齐 body 17/22。
   static const TextStyle body = body17;
 
-  /// 过程行（DisclosureRow）：对齐 footnote 13/18。
   static const TextStyle row13 = footnote13;
 
-  /// 等宽（Roboto Mono 实测 22 / 16）。
   static const TextStyle mono22 = TextStyle(
     fontSize: 22,
     fontFamily: 'monospace',
@@ -437,10 +377,6 @@ class DshType {
   );
 }
 
-/// dsh 的圆角阶梯。
-///
-/// [aura*] 一组为 Muse APK 的 AuraShapes 实测值（DEX §10.3），供需要与原版
-/// 逐像素对齐的组件使用；通用 [xs]~[full] 保持不变，避免影响存量调用点。
 class DshR {
   const DshR._();
 
@@ -452,7 +388,6 @@ class DshR {
   static const double xl = 20;
   static const double panel = 28;
 
-  // ===== Muse AuraShapes 实测圆角（DEX §10.3）=====
   static const double auraSmall = 10;
   static const double auraLarge = 20;
   static const double auraElevated = 28;
@@ -486,7 +421,6 @@ class DshR {
   );
 }
 
-/// 间距走 2/4dp 网格。
 class DshSpace {
   const DshSpace._();
 
@@ -503,36 +437,24 @@ class DshSpace {
   static const double x32 = 32;
 }
 
-/// dsh 的发丝线：0.5dp。
 const double dshHairline = 0.5;
 
-/// 输入栏（composer）统一几何规格。
-///
-/// 首屏与对话视图共用同一 `FlaiComposerV2` 组件，这里集中所有尺寸 / 圆角 /
-/// 描边 / 阴影 / 偏移，杜绝两处布局数值漂移（审核项 #6）。组件只读本规格，
-/// 不在业务代码里写死数字。
 class DshComposerSpec {
   const DshComposerSpec._();
 
-  /// 容器圆角（对齐 Muse/竞品：大圆角输入胶囊，精细不压画面）。
   static const double radius = 26;
 
-  /// 描边宽度（= dshHairline）。
   static const double borderWidth = dshHairline;
 
-  /// 整体下移，制造悬浮底栏的轻微抬升感。
   static const double translateY = 0;
 
-  /// 编辑器最小高度（压缩：更精细的输入条）。
   static const double editorMinHeight = 38;
 
-  /// 极淡投影参数（蓝灰底上白卡需要更明显的抬升）。
   static const double shadowBlur = 18;
   static const double shadowLift = 4;
   static const double shadowAlpha = 0.06;
 }
 
-/// 平铺表面：底色 + 0.5dp 描边，无阴影。
 BoxDecoration dshFlat(
   DshPalette c, {
   double radius = DshR.xl,
@@ -546,10 +468,6 @@ BoxDecoration dshFlat(
   );
 }
 
-/// 抬升表面：极淡投影（菜单 / 对话框 / 输入区 / 悬浮键）。
-///
-/// 保持原有签名与默认参数不变（历史调用点全部兼容）；新增可选 [tint]，
-/// 让浅色模式可以用带蓝灰倾向的阴影而不是死黑，层次更自然。
 List<BoxShadow> dshSoftShadow({
   double blur = 8,
   double lift = 3,
@@ -565,11 +483,6 @@ List<BoxShadow> dshSoftShadow({
   ];
 }
 
-/// 主题自适应的双层柔和投影。
-///
-/// 单层硬阴影在深色底上要么看不见、要么脏成一片黑；这里用「一层大范围
-/// 环境光 + 一层贴边接触阴影」模拟真实光照，深浅主题分别调色与调透明度。
-/// 只用于卡片 / 输入区 / 悬浮按钮这类需要明显抬升感的表面。
 List<BoxShadow> dshLayeredShadow(
   DshPalette c, {
   double blur = 18,
@@ -594,14 +507,9 @@ List<BoxShadow> dshLayeredShadow(
   ];
 }
 
-/// Muse APK 的 AuraDimensions 实测尺寸（DEX §10.4 / §10.5）。
-///
-/// 与 [DshR] / [DshType] 一样，是把「只能推断」升级为「逐像素复刻」的地基。
-/// 组件按需引用这些常量替换散落的硬编码数字。
 class DshMuse {
   const DshMuse._();
 
-  // 按钮三档：minSize / spacing / iconSize / iconAndTextSize（实测）
   static const double btnSmallMin = 36;
   static const double btnSmallIcon = 16;
   static const double btnMediumMin = 40;
@@ -609,13 +517,11 @@ class DshMuse {
   static const double btnLargeMin = 48;
   static const double btnLargeIcon = 24;
 
-  // Switch：64×28，thumb 24，track 39（实测）
   static const double switchWidth = 64;
   static const double switchHeight = 28;
   static const double switchThumb = 24;
   static const double switchTrack = 39;
 
-  // 底部导航：glyph 24、槽宽 64、轨宽 56、槽高 52、角标 10、未选中 alpha 0.7
   static const double navGlyph = 24;
   static const double navSlotWidth = 64;
   static const double navRailWidth = 56;
@@ -623,7 +529,6 @@ class DshMuse {
   static const double navBadge = 10;
   static const double navUnselectedAlpha = 0.7;
 
-  // 图标 13 档（实测）
   static const double iconXxTiny = 8;
   static const double iconXTiny = 12;
   static const double iconTiny = 16;
@@ -638,7 +543,6 @@ class DshMuse {
   static const double iconEpic = 72;
   static const double iconHuge = 796;
 
-  // 卡片 / Toast（实测）
   static const double cardPaddingMedium = 16;
   static const double cardPaddingLarge = 20;
   static const double toastMinHeight = 56;

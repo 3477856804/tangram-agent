@@ -30,8 +30,7 @@ import 'ui/system_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // 问题 #10：edgeToEdge 让页面铺到系统栏底下，消除上下黑带；
-  // 系统栏背景全透明，图标亮度随主题（后续在主题监听处同步切换）。
+
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   applyTgaSystemUi(Brightness.light);
   runApp(const TangramServices());
@@ -54,30 +53,27 @@ class _TangramServicesState extends State<TangramServices> {
   late final ImageController _image;
   late final ModelState _modelState;
   late final SandboxView _sandbox;
-  // 这些在 _init() 中异步初始化，APP 可能在完成前就被销毁；用可空 +
-  // 判空避免 LateInitializationError（快速退出时真实存在）。
+
   PersonaStore? _persona;
   SandboxRuntime? _sandboxRuntime;
-  // 定时任务真实调度器：每 30 秒检查启用任务，到点经 chat 真实执行。
+
   TaskScheduler? _scheduler;
-  // 模型注册表：模型选择器与聊天推理的唯一真实数据源（真实落盘、动态刷新）。
+
   ModelRegistry? _registry;
-  // UI 自定义配置：真实落盘、启动时加载；加载失败回退默认值（不阻塞启动）。
+
   UiCustomizationStore? _uiCustomization;
-  // 场景模式 / 情绪连贯 / 打断恢复：与人格独立，真实落盘。
+
   PresenceStore? _presence;
-  // 液态玻璃背景图：2 张内置实拍图 + 用户自定义上传，可切换、真实落盘。
+
   final BackgroundStore _background = BackgroundStore();
-  // 鹿灵桌宠：显隐 / 位置 / 睡醒真实落盘；根层浮层监听它。
+
   final PetStore _pet = PetStore();
   bool _ready = false;
 
   @override
   void initState() {
     super.initState();
-    // 全平台统一使用纯 Dart 内嵌后端：所有控制域随 APK 内置、真实执行，
-    // 不依赖 Python / Chaquopy / 外部进程 / 网络，开箱即用。
-    // 需要连接外部 Python 桥时可在设置里切换 BridgeMode.stdio / tcp。
+
     _port = BridgeBackendPort(mode: BridgeMode.inProcess);
     _backend = _port.rawClient;
     _ai = TangramAiProvider(client: _backend);
@@ -91,30 +87,27 @@ class _TangramServicesState extends State<TangramServices> {
   }
 
   Future<void> _init() async {
-    // UI 自定义与人格并行加载：本地 JSON 读取，失败即回退默认值。
+
     final Future<UiCustomizationStore> uiFuture = _loadUiCustomization();
     final Future<PresenceStore> presenceFuture = _loadPresence();
-    // 背景图偏好异步恢复，失败保持默认第一张，不阻塞启动。
+
     unawaited(_background.load());
-    // 桌宠偏好同样异步恢复：读不到就用默认位置，不阻塞首帧。
+
     unawaited(_pet.load());
     final PersonaStore persona = await PersonaStore.load();
     final SandboxRuntime runtime = SandboxRuntime(
       backend: _backend,
       persona: persona,
     );
-    // 先赋值再 await，确保即便启动中途被销毁，dispose 也能拿到实例。
+
     _persona = persona;
     _sandboxRuntime = runtime;
     _ai.persona = persona;
-    // 模型注册表先加载：它是选择器与聊天推理的唯一真源（云端 API 配置 +
-    // 真实本地权重文件 + 内置兜底），全部来自真实落盘/磁盘扫描。
+
     final ModelRegistry registry = await ModelRegistry.load();
     _registry = registry;
     _ai.registry = registry;
-    // UI 自定义必须在 _ready 之前就绪，buildTangramConfig 才能按 visibleNavKeys
-    // 过滤 navItems；这里 await 的是本地文件读取（最多 3s 超时后回退默认值），
-    // 不会让启动无限等待。
+
     final UiCustomizationStore ui = await uiFuture;
     if (mounted) {
       _uiCustomization = ui;
@@ -134,7 +127,7 @@ class _TangramServicesState extends State<TangramServices> {
       _chat.init();
     }
     unawaited(runtime.probe());
-    // 启动定时任务真实调度器（人格页「定时任务」到点自动执行的来源）。
+
     final TaskScheduler scheduler = TaskScheduler(
       backend: _backend,
       persona: persona,
@@ -144,13 +137,12 @@ class _TangramServicesState extends State<TangramServices> {
     if (mounted) setState(() => _ready = true);
   }
 
-  /// 加载 UI 自定义配置。任何异常都回退到默认配置，绝不阻塞或崩溃启动。
   Future<UiCustomizationStore> _loadUiCustomization() async {
     HarnessStore harness;
     try {
       harness = await HarnessStore.instance();
     } on Object {
-      // 文档目录不可用：常驻实例退到系统临时目录（仍是真实可写磁盘）。
+
       HarnessStore.overrideForTest(Directory.systemTemp);
       harness = await HarnessStore.instance();
     }
@@ -166,11 +158,10 @@ class _TangramServicesState extends State<TangramServices> {
     }
   }
 
-  /// 加载场景模式。失败回退内存默认值，不影响对话启动。
   Future<PresenceStore> _loadPresence() async {
     final HarnessStore harness = await HarnessStore.instance();
     try {
-      // load 内部已对损坏文件回退到默认内存态，并会在后续写入时重建。
+
       return await PresenceStore.load(
         harness,
       ).timeout(const Duration(seconds: 3));
@@ -242,9 +233,7 @@ class _TangramServicesState extends State<TangramServices> {
         config: buildTangramConfig(
           aiProvider: _ai,
           storageProvider: _storage,
-          // 模型列表不再由静态 config 承载，改由 ModelRegistry Provider
-          // 动态提供（新增/下载后立即刷新，带本地/云端标记）。
-          // 侧栏真实按界面自定义「已保存」的可见 key 过滤；空/未知回退全部入口。
+
           visibleNavKeys: _uiCustomization!
               .apply(_uiCustomization!.scope)
               .visibleNavKeys,

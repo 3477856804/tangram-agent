@@ -1,29 +1,16 @@
-/// Routine 时间表：纯 Dart 的 cron 解析、时区换算、下次运行计算与展示文案。
-///
-/// 对照 Rakazo `packages/core/src/routines/schedule.ts` 的语义重写：
-///   * 5 段 cron（分/时/日/月/周），支持 `*`、`*/n`、`a-b`、`a-b/n`、`a/n` 与逗号列表；
-///   * `@once` 一次性任务（必须由调用方提供 next_run_at）；
-///   * 预设（每小时/每天/工作日/每周/每月/间隔/高级）与 cron 双向转换；
-///   * 多时间表取最近一次；间隔步长按锚点递推，避免 `*/7` 在整点边界跳变；
-///   * 时区：设备本地（真实 DST）、UTC、固定偏移与常见无 DST 的 IANA 名称。
-///
-/// 这里不碰任何 Flutter / 网络 / 磁盘 API，便于单元测试；RoutineStore 负责落盘。
+
 library;
 
-/// `@once` 一次性时间表标记。
 const String onceCron = '@once';
 
-/// 一次性时间表只允许单独存在。
 bool isOneShotCron(String cron) => cron.trim() == onceCron;
 
 bool isOneShotCrons(List<String> crons) =>
     crons.length == 1 && isOneShotCron(crons.first);
 
-/// 一次性与其它时间表混用永远无效（一次性没有「下一次」可以计算）。
 bool hasMixedOneShotSchedule(List<String> crons) =>
     crons.length > 1 && crons.any(isOneShotCron);
 
-/// 时区：offsetMinutes 为相对 UTC 的分钟数；local 时使用设备真实时区（含 DST）。
 class RoutineZone {
   const RoutineZone._(this.label, this.offsetMinutes, {this.local = false});
 
@@ -35,8 +22,6 @@ class RoutineZone {
       RoutineZone._('设备本地', 0, local: true);
   static const RoutineZone utc = RoutineZone._('UTC', 0);
 
-  /// 常见且当前不使用夏令时的 IANA 时区。含 DST 的时区不在这里，
-  /// 避免固定偏移在换季时算错；需要时应选择「设备本地」。
   static const Map<String, int> _ianaFixed = <String, int>{
     'asia/shanghai': 480,
     'asia/chongqing': 480,
@@ -104,7 +89,6 @@ class RoutineZone {
     'z': 0,
   };
 
-  /// 可在界面上直接选择的时区（本地 + 固定偏移 + 常用 IANA）。
   static const List<String> selectable = <String>[
     'local',
     'UTC',
@@ -120,7 +104,6 @@ class RoutineZone {
     'America/Sao_Paulo',
   ];
 
-  /// 是否受支持（供 UI 做校验，不抛异常）。
   static bool isSupported(String raw) {
     try {
       parse(raw);
@@ -130,10 +113,6 @@ class RoutineZone {
     }
   }
 
-  /// 解析时区名称。无法确定偏移时抛 [FormatException]，绝不静默按 UTC 计算。
-  ///
-  /// 支持：`local` / `UTC` / `GMT` / `Asia/Shanghai`（无 DST 表内）/ `UTC+8` /
-  /// `UTC+08:00` / `GMT-5` / `+08:00`。
   static RoutineZone parse(String raw) {
     final String text = raw.trim();
     if (text.isEmpty || text.toLowerCase() == 'local') {
@@ -163,15 +142,11 @@ class RoutineZone {
     throw FormatException('暂不支持该时区：$text');
   }
 
-  /// 把某一瞬间换算成该时区的「墙上时间」（只取年月日时分秒，不携带偏移）。
   DateTime wallOf(DateTime instant) {
     if (local) return instant.toLocal();
     return instant.toUtc().add(Duration(minutes: offsetMinutes));
   }
 
-  /// 把墙上时间换算成真实瞬间（UTC）。设备本地时区由 Dart 处理 DST；
-  /// 固定偏移没有 DST。夏令时缺口里的时间会返回规范化后的偏移结果，
-  /// 调用方可用 [wallOf] 回读校验并跳过不存在的时刻。
   DateTime instantOf(DateTime wall) {
     if (local) {
       return DateTime(
@@ -197,14 +172,12 @@ class RoutineZone {
     ).subtract(Duration(minutes: offsetMinutes));
   }
 
-  /// 展示用：`每天 09:00（Asia/Shanghai）`。
   String labelFor(String cronLabel) => '$cronLabel（$label）';
 
   @override
   String toString() => label;
 }
 
-/// 单个 cron 字段解析结果（内部结构，但作为 [CronExpression] 的公开字段类型）。
 class CronField {
   CronField(this.values, this.restricted);
 
@@ -214,7 +187,6 @@ class CronField {
   bool matches(int value) => values.contains(value);
 }
 
-/// 5 段 cron 表达式。
 class CronExpression {
   CronExpression._({
     required this.minutes,
@@ -230,10 +202,8 @@ class CronExpression {
   final CronField months;
   final CronField daysOfWeek;
 
-  /// 单个 cron 最多向后搜索 10 年（覆盖 2 月 29 日这类稀疏表达式）。
   static const int _maxDays = 366 * 10;
 
-  /// 解析 5 段 cron；非法时抛 [FormatException]。
   static CronExpression parse(String raw) {
     final String text = raw.trim();
     if (isOneShotCron(text)) {
@@ -252,7 +222,6 @@ class CronExpression {
     );
   }
 
-  /// 语法是否合法。
   static bool isValid(String raw) {
     try {
       parse(raw);
@@ -303,8 +272,7 @@ class CronExpression {
         final int? value = int.tryParse(base);
         if (value == null) throw FormatException('$name包含非数字：$p');
         start = value;
-        // F-15（round40）：单值带步长（如 `5/15`）按标准 cron 语义：从该值起、
-        // 按步长到字段上限（`5/15` = 5,20,35,50）；此前误写成只有 {5}，属静默误解。
+
         end = slash >= 0 ? max : value;
       }
       if (start < min || end > max || start > end) {
@@ -314,14 +282,13 @@ class CronExpression {
         out.add(dayOfWeek && v == 7 ? 0 : v);
       }
     }
-    // 覆盖整个字段（如 `0-7`、`1-31`）等价于 `*`，不应触发「日/周同时受限」的或语义。
+
     final bool full = dayOfWeek
         ? out.containsAll(<int>{0, 1, 2, 3, 4, 5, 6})
         : out.length == max - min + 1;
     return CronField(out, !full);
   }
 
-  /// 日期是否匹配（日与周同时受限时按 cron 传统取「或」）。
   bool matchesDate(DateTime day) {
     if (!months.matches(day.month)) return false;
     final bool dom = daysOfMonth.matches(day.day);
@@ -332,7 +299,6 @@ class CronExpression {
     return true;
   }
 
-  /// 返回严格晚于 [from] 的下一次触发瞬间（UTC）；没有则返回 null。
   DateTime? nextAfter(DateTime from, RoutineZone zone) {
     final DateTime wall = zone.wallOf(from);
     final List<int> hourValues = hours.values.toList()..sort();
@@ -352,7 +318,7 @@ class CronExpression {
               DateTime(day.year, day.month, day.day, h, m);
           final DateTime instant = zone.instantOf(candidateWall);
           final DateTime back = zone.wallOf(instant);
-          // 夏令时缺口里的墙上时间不存在，回读会落到别的时刻，跳过。
+
           if (back.day != day.day ||
               back.hour != h ||
               back.minute != m ||
@@ -367,10 +333,8 @@ class CronExpression {
   }
 }
 
-/// 预设频率。
 enum CronFreq { hourly, daily, weekdays, weekly, monthly, interval, advanced, once }
 
-/// 间隔单位。
 enum CronUnit { minutes, hours, days }
 
 const Map<CronUnit, int> cronIntervalMax = <CronUnit, int>{
@@ -381,7 +345,6 @@ const Map<CronUnit, int> cronIntervalMax = <CronUnit, int>{
 
 const List<int> _intervalAmounts = <int>[1, 2, 3, 5, 10, 15, 30, 45];
 
-/// 某个单位下可选的间隔数量（cron 步长不能超过字段范围）。
 List<int> cronIntervalAmounts(CronUnit unit, [int? current]) {
   final int max = cronIntervalMax[unit]!;
   final List<int> amounts =
@@ -392,7 +355,6 @@ List<int> cronIntervalAmounts(CronUnit unit, [int? current]) {
   return <int>[...amounts, current]..sort();
 }
 
-/// 把间隔夹到该单位的合法上限。
 int clampIntervalAmount(int n, CronUnit unit) {
   final int max = cronIntervalMax[unit]!;
   if (n <= max) return n;
@@ -400,7 +362,6 @@ int clampIntervalAmount(int n, CronUnit unit) {
   return amounts.isEmpty ? 1 : amounts.last;
 }
 
-/// 界面预设值。`time` 为 24 小时制 `HH:mm`。
 class CronPreset {
   const CronPreset({
     required this.freq,
@@ -474,7 +435,6 @@ class CronPreset {
   }
 }
 
-/// 预设 → cron。
 String cronFromPreset(CronPreset preset) {
   final String advanced = preset.cron.trim();
   switch (preset.freq) {
@@ -521,7 +481,6 @@ bool _isClock(String minute, String hour) =>
     _isInt(hour) &&
     int.parse(hour) <= 23;
 
-/// cron → 最接近的预设；无法归类的进入「高级」。
 CronPreset presetFromCron(String cron) {
   final CronPreset base = CronPreset.defaultPreset();
   final String trimmed = cron.trim();
@@ -602,7 +561,6 @@ const List<String> _weekdayNames = <String>[
   '周六',
 ];
 
-/// 把 cron 转成中文说明；无法识别的形状保留 `Cron <expr>`。
 String formatCron(String cron) {
   final String trimmed = cron.trim();
   if (isOneShotCron(trimmed)) return '一次性';
@@ -636,7 +594,6 @@ String formatCron(String cron) {
   }
 }
 
-/// 多时间表展示：`每天 09:00、周五 18:00`。
 String formatCrons(List<String> crons) {
   if (crons.isEmpty) return '未设置时间表';
   return crons.map(formatCron).join('、');
@@ -703,7 +660,7 @@ String _describeWeekdays(Set<int> days) {
   if (days.length == 2 && days.contains(0) && days.contains(6)) {
     return '周末';
   }
-  // 周一优先，让周五到周日读起来是连续的。
+
   const List<int> order = <int>[1, 2, 3, 4, 5, 6, 0];
   final List<int> ordered =
       order.where((int d) => days.contains(d)).toList(growable: false);
@@ -717,7 +674,6 @@ String _describeWeekdays(Set<int> days) {
   return '每${ordered.map((int d) => _weekdayNames[d]).join('、')}';
 }
 
-/// 严格晚于 [from] 的下一次 cron 触发；`@once` 或非法表达式返回 null。
 DateTime? nextCronDate(String cron, DateTime from, RoutineZone zone) {
   if (isOneShotCron(cron)) return null;
   try {
@@ -727,7 +683,6 @@ DateTime? nextCronDate(String cron, DateTime from, RoutineZone zone) {
   }
 }
 
-/// 多时间表里最近的一次；忽略 `@once` 与非法表达式。
 DateTime? nextCronDateAcross(
   List<String> crons,
   DateTime from,
@@ -742,7 +697,6 @@ DateTime? nextCronDateAcross(
   return earliest;
 }
 
-/// 严格校验：任一重复时间表非法就抛出，避免落库后永远不触发。
 DateTime? nextCronDateAcrossStrict(
   List<String> crons,
   DateTime from,
@@ -760,8 +714,6 @@ DateTime? nextCronDateAcrossStrict(
   return earliest;
 }
 
-/// 非整除步长（如 `*/7` 分钟、`*/5` 小时）按锚点递推，而不是在每个字段
-/// 边界重新开始。返回 null 表示这是普通 cron，应按墙上时间匹配。
 CronPreset? unevenInterval(String cron) {
   final List<String> parts = cron.trim().split(RegExp(r'\s+'));
   if (parts.length != 5) return null;
@@ -779,7 +731,6 @@ CronPreset? unevenInterval(String cron) {
   }
 }
 
-/// 单个时间表从 [anchor] 起按相位推算的下一次运行。
 DateTime? nextRoutineRunDate(
   String cron,
   DateTime anchor,
@@ -801,7 +752,7 @@ DateTime? nextRoutineRunDate(
       isUtc: true,
     );
   }
-  // 天间隔：保持锚点的时刻（通常是 00:00），按自然日递增。
+
   final DateTime anchorWall = zone.wallOf(anchor);
   for (int steps = 1; steps <= 10000; steps++) {
     final DateTime day = DateTime(
@@ -822,7 +773,6 @@ DateTime? nextRoutineRunDate(
   return null;
 }
 
-/// 多时间表的下一次运行；单一重复时间表保留间隔相位。
 DateTime? nextRoutineRunDateAcross(
   List<String> crons,
   DateTime anchor,
@@ -844,7 +794,6 @@ DateTime? nextRoutineRunDateAcross(
   return earliest;
 }
 
-/// 超过 5 分钟宽限仍未运行 → 视为调度延迟（不是失败诊断）。
 bool routineScheduleDelayed(
   bool active,
   DateTime? nextRunAt,
@@ -854,7 +803,6 @@ bool routineScheduleDelayed(
   return now.difference(nextRunAt).inMilliseconds > 5 * 60 * 1000;
 }
 
-/// 紧凑耗时：`850ms` / `4.2s` / `1m 05s`；无有效耗时时返回 null。
 String? compactDuration(num? durationMs) {
   if (durationMs == null || durationMs.isNaN || durationMs < 0) return null;
   final double ms = durationMs.toDouble();
@@ -872,7 +820,6 @@ String? compactDuration(num? durationMs) {
   return '${minutes}m ${_two(seconds)}s';
 }
 
-/// 运行迟到时长；准时返回 null。
 ({String unit, int count})? routineRunLateness(
   DateTime? lateSince,
   DateTime? startedAt,
@@ -886,7 +833,6 @@ String? compactDuration(num? durationMs) {
   return (unit: '天', count: hours ~/ 24);
 }
 
-/// 运行时间展示：`10-25 09:00`，跨年补年份。
 String formatRunAt(DateTime at, {DateTime? now}) {
   final DateTime local = at.toLocal();
   final DateTime current = (now ?? DateTime.now()).toLocal();

@@ -1,22 +1,3 @@
-/// Tangram 内嵌后端（In-Process Backend）—— 纯 Dart，随 APK 内置。
-///
-/// 背景：Android 端原本走 `BridgeMode.embedded` + MethodChannel 调 CPython，
-/// 移除 Chaquopy 后原生侧已无通道处理器，`connect()` 抛 MissingPluginException，
-/// 导致所有 `sendControl` 抛 BackendNotConnected —— 聊天与 9 个面板全部不可用。
-///
-/// 本类把参考 harness 的「能力契约 + 真实数据源 + 拒绝语义」搬到 Dart 侧：
-///   * 所有控制域（capability_negotiation / rpc / chat / agent_command /
-///     model_route / model_store / distill / device_file / memory_event /
-///     proactive_task / security_approval / plugin_lifecycle /
-///     plugin_community / im_event / responsibility_trace / code_task /
-///     update_status / dependency_event / perception_event / reload / status）
-///     都在进程内真实执行，数据落到 App 私有目录（HarnessStore），重启可恢复。
-///   * 聊天走内置 AgentLoop（工具注册表 + 真实计算/检索/记忆），不编造回答；
-///     显式配置了 OpenAI 兼容 API 凭据时才走真实 HTTP 推理。
-///   * 代码执行复用 SandboxedShell（受限 Isolate + cube 能力契约 + REFUSE）。
-///   * 模型下载走 DownloadManager（Range 分片 + 断点续传），进度是真实字节数。
-///
-/// 绝不填充示例数据、绝不静默降级、绝不谎称已连接外部服务。
 
 import 'dart:async';
 import 'dart:convert';
@@ -98,7 +79,6 @@ import 'package:tangram/services/secret_vault.dart';
 import 'package:tangram/services/ssh_sandbox.dart';
 import 'package:tangram/services/update_service.dart';
 
-/// 后端一次 dispatch 的结果：结构化 payload + 可选的 hot-path 事件。
 class BackendReply {
   const BackendReply(
     this.payload, {
@@ -108,33 +88,23 @@ class BackendReply {
   final List<Map<String, dynamic>> events;
 }
 
-/// cube ask 预检（round15 第二阶段，与 sandboxed_shell.dart 的约定契约）：
-/// 策略判为 ask 时返回命中规则 id，否则返回 null（allow/deny 不走 ask 链路）。
 typedef SandboxAskCheck =
     Future<String?> Function(String cube, String expression);
 
-/// cube ask 审批入口：ask 命中时调用，返回 true＝已获批（一次性凭据已消费），
-/// false＝已建审批单待人工确认。
 typedef SandboxAskApproval =
     Future<bool> Function(String cube, String expression);
 
 class EmbeddedBackend implements QqShellRunner {
-  /// 仅供测试注入真实/可控 HTTP 客户端；生产默认 package:http。
+
   static http.Client Function() httpClientFactory = http.Client.new;
 
   EmbeddedBackend._(this.store, this.downloads, {Future<void> Function()? modelReleaser})
       : _modelReleaser = modelReleaser ?? LocalInference.instance.dispose {
     _registerTools();
-    // round13：ToolRegistry 的 exec/write 级工具过策略——策略引擎与
-    // 审批单入口由此接线（未接线时 run() 不拦截，见 core.dart）。
+
     tools.policyProvider = _ensurePolicy;
     tools.onApprovalRequired = _requestToolApproval;
-    // round15 第二阶段：ToolRegistry 的策略决策审计（deny / ask 获批 /
-    // ask 被拒）落盘到 security 类审计；round17 扩展映射：
-    // 'error' → action tool_dispatch_error、decision failed；
-    // 'allow'（抽样）→ action tool_dispatch_allow、decision allowed；
-    // 'ask_approved' → allowed；其余（deny / ask_denied）→ denied，
-    // action 保持 tool_dispatch_<decision> 原形。
+
     tools.onPolicyDecision = (ToolPolicyAuditEvent event) {
       unawaited(
         _auditLog().append(
@@ -155,12 +125,7 @@ class EmbeddedBackend implements QqShellRunner {
         ),
       );
     };
-    // round14 第一阶段：cube 执行的 deny 预检 + 审计回调挂在
-    // SandboxedShell 单例本身（静态单例，hotSwap 只换插件节点、不重建
-    // 内核也不重跑 _bootKernel，故回调不会被热替换丢掉；后端本身也是
-    // 进程级单例，构造时接线一次即覆盖全部 cube 调用点）。
-    // round15 第二阶段：deny 预检之外补上 ask 接线——ask 命中时查规则 id
-    // 建审批单并消费一次性凭据（与 ToolRegistry 的 ask 链路同款语义）。
+
     cube_shell.SandboxedShell.instance.denyCheck =
         (String cube, String expression) async {
           final PermissionPolicy policy = await _ensurePolicy();
@@ -174,8 +139,7 @@ class EmbeddedBackend implements QqShellRunner {
         (cube_shell.SandboxAuditEvent event) {
           unawaited(_auditCubeEvent(event));
         };
-    // round15 第二阶段：cube ask 接线（askCheck 只查 ask，不碰 deny/allow；
-    // onAskApproval 建单并消费一次性凭据；成员由 sandboxed_shell.dart 定义）。
+
     cube_shell
         .SandboxedShell
         .instance
@@ -188,14 +152,7 @@ class EmbeddedBackend implements QqShellRunner {
     cube_shell.SandboxedShell.instance.onAskApproval =
         (String cube, String expression) async =>
             _requestCubeApproval(cube, expression);
-    // round19：生产接线缺口修复（设计见
-    // ~/workspace/tangram-agent-work/round19_wiring_design.md；缺口见
-    // docs/CODE-AUDIT-0.0.41.md §13.4 第 1 条）——构造时建注册表并注入
-    // 写策略回调与审计过滤回调。defaultKind 按平台显式传入（安卓 proot、
-    // 桌面 local），不用注册表默认的 proot 一刀切；安卓只注册 proot——
-    // 宿主 Android toybox shell 永不参与命令执行（见 _shellExec）。
-    // 工厂懒构造：注册表只在首次取 current / switchTo 时调工厂，构造时
-    // 不启动后端、不触发下载。
+
     sandboxTakeover = SandboxTakeover(
       onAudit: (String action, Map<String, dynamic> detail) {
         _auditTakeoverEvent(action, detail);
@@ -222,11 +179,9 @@ class EmbeddedBackend implements QqShellRunner {
         () => ProotSandboxProvider(proot),
       );
     }
-    // 写策略钩子：写路径无外部门禁，provider 是唯一门禁——三处全部接线。
-    // 求值用 tool 'workspace.write' + guest 路径（见设计 §3.2）。
+
     registry.onAudit = _auditProviderEvent;
-    // （_auditProviderEvent 内按 tool 分流：'shell' 事件丢弃——exec 审计
-    // 归 _shellExec；只放行 'workspace.write' 事件。）
+
     registry.writeDenyCheck = (String guestPath) async {
       final PermissionPolicy policy = await _ensurePolicy();
       if (policy.evaluate(tool: 'workspace.write', path: guestPath) !=
@@ -244,21 +199,12 @@ class EmbeddedBackend implements QqShellRunner {
       return policy.matchedRuleId(tool: 'workspace.write', path: guestPath);
     };
     registry.onWriteAskApproval = _requestWriteApproval;
-    // 注意：exec 的三处钩子（deny 预检、ask 预检、ask 审批入口）本轮保持
-    // 未接线（null）。原因见设计 §2.1 方案 A：_shellExec 顶部已有唯一门禁
-    // （deny/ask 求值 + 一次性凭据消费 + 建审批单 + 审计），再接一道会
-    // 双重门禁——已批准的命令在第二道门被拒、审批单重复创建、审计重复记。
-    // 写路径不受影响（见上）。未来若新增绕过 _shellExec 的 registry.exec
-    // 直接调用方，该调用方要么走 _shellExec，要么自行接线三钩子。
-    // 真实 IM 网关：微信/QQ/飞书消息进来后走 _chat 的真实模型推理，
-    // 回复经 AGP WebSocket 原样发回，绝不编造。QQ 沙箱直连扫码需要真实
-    // shell 执行能力，把本后端作为 QqShellRunner 注入。
+
     im = ImService(store, _imInfer, qqShell: this);
   }
 
   static EmbeddedBackend? _instance;
 
-  /// 知识图谱可扩展上限：>200 节点场景由前端性能改造承载。
   static const int _kGraphMaxNodes = 800;
   static const int _kGraphMaxEdges = 2400;
 
@@ -266,14 +212,12 @@ class EmbeddedBackend implements QqShellRunner {
   final DownloadManager downloads;
   final Future<void> Function() _modelReleaser;
 
-  /// 工作区来源：内置沙箱 / 本机电脑。平台差异由 WorkspacePlatform 收敛。
   late final WorkspaceModeStore _workspaceModeStore = WorkspaceModeStore(store);
   WorkspaceMode _workspaceMode = Platform.isAndroid
       ? WorkspaceMode.sandbox
       : WorkspaceMode.localComputer;
   bool _workspaceModeLoaded = false;
 
-  /// 本机电脑模式下的宿主主目录（相对路径的落点）。
   static String get hostHome {
     final String home =
         Platform.environment['HOME'] ??
@@ -282,13 +226,10 @@ class EmbeddedBackend implements QqShellRunner {
     return home.isEmpty ? Directory.current.path : home;
   }
 
-  /// 真实 IM 网关服务（配置落盘、连接状态可查、可热更新）。
   late final ImService im;
 
-  /// 私有知识库：多库隔离、本地 BM25 检索、引用溯源、版本快照。
   late final KnowledgeBase knowledge = KnowledgeBase(store);
 
-  /// 可视化工作流 / 批量自动化：步骤真实调用对话、shell 与知识库。
   late final WorkflowEngine workflows = WorkflowEngine(
     store,
     chat: _chat,
@@ -297,44 +238,33 @@ class EmbeddedBackend implements QqShellRunner {
     knowledge: (String query) => knowledge.contextBlock(query),
   );
 
-  /// 本地快照 / 备份 / 恢复（真实文件副本 + SHA256 校验）。
   late final SnapshotService snapshots = SnapshotService(store);
 
-  /// Agent 生成的版本化 Pages（看板 / 文档）。
   late final PagesService pages = PagesService(store);
 
-  /// Pages 本地分享服务（127.0.0.1 临时端口，懒创建，用完可停）。
   PagesHttpServer? _pagesServer;
 
-  /// 多时间表 Routine（cron + 时区 + 运行历史）。
   late final RoutineService routines = RoutineService(store);
 
-  /// Agent 应用市场：行业工作站模板安装 / 导入 / 导出。
   late final AppPackageService appPackages = AppPackageService(
     store,
     workflows,
     knowledge,
   );
 
-  /// 团队协作沙箱：本机协作空间 + 角色权限 + 审计日志。
   late final TeamSpaceService team = TeamSpaceService(store);
 
-  /// Team Computer：共享工作区 + 每智能体独立浏览器 profile + 检查点。
   late final TeamComputerService computer = TeamComputerService(store.root);
 
-  /// Integrations：MCP / OpenAPI / GraphQL，凭据走系统安全存储。
   late final IntegrationRegistry integrations = IntegrationRegistry(
     store.root,
     vault: const FlutterSecretVault(),
   );
 
-  /// 语音通话记录：真实转写落盘。
   late final CallService calls = CallService(store);
 
-  /// 本机全局搜索：只读真实落盘的对话 / 页面 / 知识库 / 通话等。
   late final LocalSearchService search = LocalSearchService(store.root);
 
-  /// 三层记忆：会话要点 + 显式事实库 + 跨 bot 共享事实。
   late final MemoryStore memory = MemoryStore(
     store.root,
     botId: 'tangram',
@@ -351,17 +281,13 @@ class EmbeddedBackend implements QqShellRunner {
     },
   );
 
-  /// 本地产物：工作区、Pages 版本与 Team Computer 文件。
   late final ArtifactService artifacts = ArtifactService(store.root);
 
-  /// 硬件自适应调度：真实探针 + 量化/后端/路由建议 + 队列。
   late final HardwareScheduler hardware = HardwareScheduler();
 
-  /// 工作区域目录映射：宿主目录 ↔ 沙箱文件同步（文件动作前过权限策略）。
   late final WorkspaceMappingService workspaceMappings =
       WorkspaceMappingService(store, guard: _workspaceGuard);
 
-  /// 经验库 / 账号运营：由页面按需构造，回调统一走本后端的真实能力。
   ExperienceLibrary experienceLibrary() => ExperienceLibrary(store);
   AccountOps accountOps() => AccountOps(store, send: accountOpsSend);
   VideoStudio videoStudio() => VideoStudio(
@@ -370,7 +296,6 @@ class EmbeddedBackend implements QqShellRunner {
         _shellExec(<String, dynamic>{'command': command, 'cwd': cwd}),
   );
 
-  /// Creator 运行时：带上真实内核、对话与 shell，激活后立即可用。
   Future<CreatorRuntime> createCreatorRuntime() async {
     await _ensureKernel();
     return CreatorRuntime(
@@ -394,8 +319,6 @@ class EmbeddedBackend implements QqShellRunner {
     );
   }
 
-  /// 账号运营发布：按草稿里的渠道推送到已接入的真实 IM 通道；
-  /// 未登录/未配置的渠道由 IM 网关如实返回错误，不伪造成功。
   Future<Map<String, dynamic>> accountOpsSend(
     String channel,
     Map<String, dynamic> payload,
@@ -405,7 +328,7 @@ class EmbeddedBackend implements QqShellRunner {
       tool: 'account.publish',
       args: channel,
     );
-    // ask 命中的一次性放行凭据：批准后重试同一渠道即直接放行，不再重复建单。
+
     if (decision == PolicyDecision.ask && await _consumeGrant(grantKey)) {
       decision = PolicyDecision.allow;
     }
@@ -443,7 +366,6 @@ class EmbeddedBackend implements QqShellRunner {
     });
   }
 
-  // ---- 万物皆插件内核 + Super Agent（懒装配，绑定真实能力）----
   PluginKernel? _kernel;
   SuperAgent? _superAgent;
   AgentManager? _agentManager;
@@ -452,31 +374,20 @@ class EmbeddedBackend implements QqShellRunner {
 
   final ToolRegistry tools = ToolRegistry();
 
-  /// 真实联网搜索：DuckDuckGo HTML 优先，失败时回退中文维基百科。
   final WebSearchService webSearch = WebSearchService();
 
-  /// Android「Debian 用户态（proot）」扩展包：真实下载/解包/proot 执行。
   late final ProotSandbox proot = ProotSandbox(store, downloads);
 
-  /// round19：沙箱 provider 注册表（生产接线缺口修复，见构造处注释与
-  /// docs/CODE-AUDIT-0.0.41.md §13.4 第 1 条）。注册表此前在生产上零
-  /// 调用者——本文件只 import 了 `sandbox_provider.dart`、从未实例化
-  /// 注册表或任一后端。构造时接线一次（与 cube 接线同款理由：后端是
-  /// 进程级单例，hotSwap 不重建后端，回调不会被热替换丢掉）。
   late final SandboxProviderRegistry registry;
 
-  /// round19：人工接管管理器（注册表持有唯一实例；接管只拦 exec、不拦写）。
   late final SandboxTakeover sandboxTakeover;
 
-  /// MCP 真实接入：HTTP/SSE 传输的服务端工具会被注册进 [tools]，
-  /// 由内置 AgentLoop 直接调用；stdio 传输移动端无法 spawn 进程，如实跳过。
   final Map<String, McpClient> _mcpClients = <String, McpClient>{};
   final List<String> _mcpToolNames = <String>[];
   final List<Map<String, dynamic>> _hotEvents = <Map<String, dynamic>>[];
   final StreamController<Map<String, dynamic>> _hotController =
       StreamController<Map<String, dynamic>>.broadcast();
 
-  /// hot-path 事件流（供流式 token / 轨迹事件消费）。
   Stream<Map<String, dynamic>> get onHotPath => _hotController.stream;
 
   static Future<EmbeddedBackend> instance() async {
@@ -492,7 +403,6 @@ class EmbeddedBackend implements QqShellRunner {
     return backend;
   }
 
-  /// 供测试注入。
   static EmbeddedBackend forTest(
     HarnessStore store, {
     Future<void> Function()? modelReleaser,
@@ -502,7 +412,6 @@ class EmbeddedBackend implements QqShellRunner {
     modelReleaser: modelReleaser,
   );
 
-  /// 版本真源：全平台共用 app_version.dart 的 kAppVersion。
   static const String version = kAppVersion;
 
   static const List<String> controlDomains = <String>[
@@ -564,11 +473,11 @@ class EmbeddedBackend implements QqShellRunner {
   Future<void> _initDefaults() async {
     StartupTimeline.global.mark('defaults.start');
     await _ensureWorkspaceMode();
-    // MCP：启动时后台重连已配置的服务（网络失败不阻塞启动，状态可查）。
+
     unawaited(_mcpSync());
-    // 插件内核 + Super Agent：后台预热装配（不阻塞启动，失败可重试、如实可查）。
+
     unawaited(_ensureKernel());
-    // 只在首次启动时建立真实默认记录；不编造模型/插件。
+
     final rules = await store.readRecords('proactive_rules');
     if (rules.isEmpty) {
       await store.insert('proactive_rules', <String, dynamic>{
@@ -582,21 +491,11 @@ class EmbeddedBackend implements QqShellRunner {
 
   double _now() => DateTime.now().millisecondsSinceEpoch / 1000.0;
 
-  // ===========================================================================
-  // 万物皆插件内核 + Super Agent：懒装配 + 真实能力绑定
-  //
-  // 这两层与原 24 个控制域并行：不接管 dispatch 的既有 case、不改 _emit 的
-  // 流式 hot-path、不合并 cube 契约链与真 shell 链。内建插件的 provider 通过
-  // _kernelHost() 绑定的闭包调用本类**已存在的真实私有方法**，绝不复制实现。
-  // ===========================================================================
-
-  /// 幂等懒装配。首次被 plugin_kernel/super_agent 控制域调用时装配；
-  /// _initDefaults 也会后台预热一次（失败如实记录，不阻塞启动）。
   Future<void> _ensureKernel() {
     final Future<void>? ongoing = _kernelBoot;
     if (ongoing != null) return ongoing;
     final Future<void> f = _bootKernel().catchError((Object e) {
-      // 装配失败不缓存失败 future，下次调用可重试；如实打印便于排查。
+
       debugPrint('TGA_KERNEL_BOOT_FAIL: $e');
       _kernelBoot = null;
     });
@@ -604,7 +503,6 @@ class EmbeddedBackend implements QqShellRunner {
     return f;
   }
 
-  /// 把内核所需能力绑定到本后端的真实实现。
   KernelHost _kernelHost() => KernelHost(
     tools: tools,
     chat: (Map<String, dynamic> p) => _chat(p),
@@ -628,12 +526,10 @@ class EmbeddedBackend implements QqShellRunner {
     writeJson: (String file, Object? value) => store.writeJson(file, value),
     writable: () => store.writable,
     dataDir: () => store.root.path,
-    // round27：录制 skill 库经 provider 写（sandboxWrite）+ 工作区宿主
-    // 目录（sandboxDir）；接线只加这两行，registry 已在 :179 构造。
+
     sandboxWrite: (String g, String c) => registry.writeFile(g, c),
     sandboxDir: () => store.sub('sandbox').path,
-    // 页面清单：插件内核与 Super Agent 是内置核心，不暴露操作页，
-    // 因此这里不再列出 plugins / kernel / super_agent。
+
     uiPages: () => const <String>[
       'training',
       'persona',
@@ -655,8 +551,7 @@ class EmbeddedBackend implements QqShellRunner {
     final PluginKernel kernel = PluginKernel(
       persistence: FileKernelPersistence(kernelDir),
       toolRegistry: tools,
-      // 内核事件只进自己的 append-only 日志，绝不改流式 token 的 hot-path。
-      // G5：装插件前自动打内核态快照；快照失败不阻断挂载，但如实发事件。
+
       onBeforeMount: (String pluginId, Map<String, dynamic> info) async {
         final PluginKernel? k = holder;
         if (k == null) return;
@@ -673,10 +568,7 @@ class EmbeddedBackend implements QqShellRunner {
       },
     );
     holder = kernel;
-    // G2：安装真实的调用守卫（此前生产侧从未安装，否决点是死代码）。
-    // 纵深防御：未表明身份的调用方（省略 caller）一律拒绝，哪怕某条
-    // 路径漏走了能力令牌检查；非 root 调用只记审计元数据（不记 args
-    // 内容，避免把密钥/消息内容写进审计日志），审计写失败绝不阻断调用。
+
     kernel.invokeGuard =
         (
           String seam,
@@ -694,13 +586,11 @@ class EmbeddedBackend implements QqShellRunner {
                 detail: '未表明身份的调用方：$seam.$method',
               );
             } on Object {
-              // 审计写失败不阻断仲裁。
+
             }
             return false;
           }
-          // round13：未知 caller 名直接拒绝——只认已登记的插件 id 与 root，
-          // 不再放行任何拼出来的名字（纵深防御：invoke 登记身份查漏过的
-          // 无令牌接缝，在这里兜底）。
+
           if (caller != kRootCaller && kernel.pluginOf(caller) == null) {
             try {
               await _audit.append(
@@ -711,7 +601,7 @@ class EmbeddedBackend implements QqShellRunner {
                 detail: '未知调用方：$seam.$method',
               );
             } on Object {
-              // 审计写失败不阻断仲裁。
+
             }
             return false;
           }
@@ -725,7 +615,7 @@ class EmbeddedBackend implements QqShellRunner {
                 detail: '$seam.$method',
               );
             } on Object {
-              // 审计写失败不阻断调用。
+
             }
           }
           return true;
@@ -763,8 +653,7 @@ class EmbeddedBackend implements QqShellRunner {
       scheduler: _RoutineSchedulerAdapter(routines),
       superAgentId: 'super',
     );
-    // round29：启动时恢复上次落盘的 agent 注册表（#9 补完第一步；此前
-    // 注册表纯内存，重启即失，listAgents 永远只剩 super 自身）。
+
     await _restoreAgentRegistry();
     StartupTimeline.global.mark('kernel.ready', background: true);
   }
@@ -775,9 +664,7 @@ class EmbeddedBackend implements QqShellRunner {
     if (k == null) {
       return _err('插件内核装配失败，请稍后重试');
     }
-    // round13：dispatch 是进程内 UI 直连的唯一入口（TCP/stdio 桥接走
-    // 外部 Python 后端，不进这里）。可信边界在本方法落地：复制 payload 并
-    // 由内核适配层固定 caller=ui，绝不把外部传入的 caller 当作鉴权身份。
+
     final Map<String, dynamic> trustedPayload = Map<String, dynamic>.from(p)
       ..['caller'] = kRootCaller;
     return await k.handle(
@@ -796,16 +683,8 @@ class EmbeddedBackend implements QqShellRunner {
     return await sa.handle(_action(p, 'describe'), p);
   }
 
-  /// round29：agent 注册表落盘文件（与 memory_layers.json 同一 Store 根
-  /// 目录；单文件原子写，见 HarnessStore.writeJson 的 tmp+rename）。
   static const String _agentRegistryFile = 'agents_registry.json';
 
-  /// round29：启动时从落盘文件恢复 agent 注册表。文件缺失/损坏按空处理
-  /// （HarnessStore.readJson 的 fallback 语义）；恢复后若 super 自身
-  /// 不在表内（旧文件或手改文件），重新登记一次，避免管理权无主。
-  /// 注意：恢复是逐字还原落盘记录，不再过密钥扫描——与 AgentsStore 的
-  /// agents.json 同信任模型（写入侧已由 registerAgent/updateInstruction
-  /// 的 SecretScanner 把关）。
   Future<void> _restoreAgentRegistry() async {
     final AgentManager? m = _agentManager;
     if (m == null) return;
@@ -836,9 +715,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// round29：管理写操作成功后把注册表全量写回落盘文件。写盘失败只记
-  /// 日志、不抛异常、不阻断已经成功的管理调用（与 ApprovalGate._writeJson
-  /// 同规则；注册表是小 N 单文件，全量写回足够）。
   Future<void> _persistAgentRegistry() async {
     final AgentManager? m = _agentManager;
     if (m == null) return;
@@ -851,7 +727,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// Agent 管理控制域：管理工具只对 super agent 开放（caller 固定为 'super'）。
   Future<Map<String, dynamic>> _onAgentManager(Map<String, dynamic> p) async {
     await _ensureKernel();
     final AgentManager? m = _agentManager;
@@ -864,8 +739,7 @@ class EmbeddedBackend implements QqShellRunner {
         return m.listAgents(caller);
       case 'groups':
         return m.groupAgents(caller);
-      // round29：注册/注销此前在路由上不可达（#9 补完第一步）；成功后
-      // 落盘注册表，重启不丢。
+
       case 'register':
         final Map<String, dynamic> registered = await m.registerAgent(
           callerId: caller,
@@ -892,8 +766,7 @@ class EmbeddedBackend implements QqShellRunner {
               ? (p['expected_version'] as num).toInt()
               : -1,
         );
-        // round29：改指令成功改写了注册表记录（指令正文 + 版本 +1），
-        // 同样落盘；needs_approval / 冲突 / 拒绝均未改表，不写盘。
+
         if (updated['ok'] == true) await _persistAgentRegistry();
         return updated;
       case 'update_model':
@@ -902,7 +775,7 @@ class EmbeddedBackend implements QqShellRunner {
           targetId: (p['target'] ?? '').toString(),
           model: (p['model'] ?? '').toString(),
         );
-        // round29：改模型成功改写了注册表记录，同样落盘。
+
         if (modelUpdated['ok'] == true) await _persistAgentRegistry();
         return modelUpdated;
       case 'schedule_routine':
@@ -937,7 +810,6 @@ class EmbeddedBackend implements QqShellRunner {
     return out;
   }
 
-  /// 目录映射分发：统一补上平台链接能力与每个 mapping 的 mode/link_target。
   Future<Map<String, dynamic>> _workspaceMapping(Map<String, dynamic> p) async {
     final Map<String, dynamic> result = await workspaceMappings.handle(
       _action(p, 'list'),
@@ -957,8 +829,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
     return <String, dynamic>{...result, 'bind_supported': bindSupported};
   }
-
-  // ---- memory：三层记忆（会话要点 / 事实库 / 共享事实）----
 
   Future<Map<String, dynamic>> _memoryControl(Map<String, dynamic> p) async {
     final String action = _action(p, 'status');
@@ -1042,8 +912,6 @@ class EmbeddedBackend implements QqShellRunner {
     _ => reason,
   };
 
-  /// 把本会话要点与相关长期事实注入 system。只注入真实存在的内容；
-  /// 没有就返回空串，不生成任何「记忆」。
   Future<String> _layeredMemoryBlock(String query, String session) async {
     try {
       final bool learn = memory.learn;
@@ -1080,8 +948,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// Pages 控制域：列表 / 创建 / 读取 / 保存 / 元数据 / 删除 / 导出 /
-  /// 审批钉选 / 版本 diff / 回滚 / 分享服务。
   Future<Map<String, dynamic>> _pages(Map<String, dynamic> p) async {
     final String action = _action(p, 'list');
     switch (action) {
@@ -1131,7 +997,7 @@ class EmbeddedBackend implements QqShellRunner {
           version: p['version'] is int ? p['version'] as int : null,
         );
       case 'approve':
-        // 审批钉选：只有用户明确批准的版本才钉选为分享与默认读取的版本。
+
         return pages.approve(
           (p['id'] ?? '').toString(),
           p['version'] is int ? p['version'] as int : -1,
@@ -1143,14 +1009,13 @@ class EmbeddedBackend implements QqShellRunner {
           p['to'] is int ? p['to'] as int : -1,
         );
       case 'rollback':
-        // 回滚以旧版本内容追加新版本，历史不改写，钉选不动。
+
         return pages.rollback(
           (p['id'] ?? '').toString(),
           p['version'] is int ? p['version'] as int : -1,
         );
       case 'serve':
-        // 启动本机分享服务并返回该页面的真实可打开地址；
-        // 仅链接可见页面可分享，私有页面如实拒绝。
+
         _pagesServer ??= PagesHttpServer(pages);
         final Map<String, dynamic> started = await _pagesServer!.start();
         if (started['ok'] != true) return started;
@@ -1167,23 +1032,9 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  // ---- routine：多时间表 + 时区 + 真实运行历史 ----
-
   bool _legacySchedulesMigrated = false;
   final Set<String> _routineRunning = <String>{};
 
-  /// Routine 控制域：
-  /// list/get/create/update/delete/toggle/duplicate/validate/history/due/run/
-  /// reconcile/retry_due/retry/webhook_deliver/check_changes。
-  ///
-  /// 真实语义：`next_run_at` 由 RoutineStore 按 cron + 时区计算；`run` 真正
-  /// 调用内置 chat 并把结果写回运行历史；`due` 只返回已到点的启用项；
-  /// 失败的运行由 `retry_due`/`retry` 按退避重跑（最多 3 次），
-  /// `reconcile` 把进程被杀残留的 running 记录改为失败并安排重试。
-  /// `webhook_deliver` 只接受已开启 webhook 且未暂停的 Routine 的投递，
-  /// 同一 delivery_id 重复投递只执行一次；`check_changes` 由调用方喂
-  /// 文本快照，仓储比对 sha256，变化时执行一次、首次只建基线。
-  /// 两种新触发都不做真实网络轮询、不主动拉取外部内容。
   Future<Map<String, dynamic>> _routine(Map<String, dynamic> p) async {
     final String action = _action(p, 'list');
     final String id = (p['id'] ?? '').toString().trim();
@@ -1303,7 +1154,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// 真实执行一条 Routine：先推进计划时间并写 running 记录，再调用 chat。
   Future<Map<String, dynamic>> _runRoutine(
     String id, {
     required bool scheduled,
@@ -1318,7 +1168,7 @@ class EmbeddedBackend implements QqShellRunner {
       };
     }
     if (scheduled) {
-      // 双重检查：内置调度器与页面可能同时 tick，只有真正到期才执行。
+
       final Map<String, dynamic> due = await routines.due(now: now);
       final List<dynamic> items = (due['due'] as List?) ?? const <dynamic>[];
       final bool isDue = items.whereType<Map>().any(
@@ -1342,8 +1192,7 @@ class EmbeddedBackend implements QqShellRunner {
       if (started['ok'] != true) return started;
       final Map<dynamic, dynamic> run = started['run'] as Map;
       final Map<dynamic, dynamic> routine = started['routine'] as Map;
-      // 必须 await：不 await 就直接返回 Future，finally 会立刻把 id 从
-      // _routineRunning 里摘掉，chat 还在跑时就可能被并发重跑。
+
       return await _executeRoutineRun(
         id: id,
         runId: '${run['id'] ?? ''}',
@@ -1356,9 +1205,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// 重跑一条失败的运行：恢复记录为 running 后再次调用 chat，
-  /// 成功则结束，失败则继续记 attempts 与下次重试时刻。
-  /// Routine 已停用时跳过重跑并把记录标记为 skipped，不再重试。
   Future<Map<String, dynamic>> _retryRoutine(
     String runId, {
     DateTime? now,
@@ -1394,7 +1240,7 @@ class EmbeddedBackend implements QqShellRunner {
         now: now,
       );
       if (resumed['ok'] != true) return resumed;
-      // 必须 await：理由同 _runRoutine，finally 必须等 chat 跑完才摘 guard。
+
       return await _executeRoutineRun(
         id: routineId,
         runId: runId,
@@ -1407,9 +1253,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// webhook 投递：仓储先校验（存在 / 已开启 / 未暂停）并做重放防护，
-  /// 通过后开始一次运行，再复用 _executeRoutineRun 真正调用 chat。
-  /// 重复 delivery_id 直接返回首次运行记录，不再执行。
   Future<Map<String, dynamic>> _deliverWebhookRoutine(
     String id, {
     String? deliveryId,
@@ -1436,7 +1279,7 @@ class EmbeddedBackend implements QqShellRunner {
       if (delivered['duplicate'] == true) return delivered;
       final Map<dynamic, dynamic> run = delivered['run'] as Map;
       final Map<dynamic, dynamic> routine = delivered['routine'] as Map;
-      // 必须 await：理由同 _runRoutine，finally 必须等 chat 跑完才摘 guard。
+
       return await _executeRoutineRun(
         id: id,
         runId: '${run['id'] ?? ''}',
@@ -1452,10 +1295,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// 变化检测：调用方喂来被 watch 内容的当前文本快照，仓储比对 sha256；
-  /// 未变化或首次建基线时直接返回，不执行；变化时开始一次运行，
-  /// 再复用 _executeRoutineRun 真正调用 chat。
-  /// 本方法不做真实网络轮询、不主动拉取外部内容。
   Future<Map<String, dynamic>> _checkRoutineChange(
     String id,
     String snapshot, {
@@ -1480,7 +1319,7 @@ class EmbeddedBackend implements QqShellRunner {
       if (checked['triggered'] != true) return checked;
       final Map<dynamic, dynamic> run = checked['run'] as Map;
       final Map<dynamic, dynamic> routine = checked['routine'] as Map;
-      // 必须 await：理由同 _runRoutine，finally 必须等 chat 跑完才摘 guard。
+
       return await _executeRoutineRun(
         id: id,
         runId: '${run['id'] ?? ''}',
@@ -1494,9 +1333,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// 一次 Routine 执行的 chat 部分（首跑与重跑共用）：
-  /// 调用 chat，把结果写入运行记录；失败时 finishRun 会记 attempts 与
-  /// 下次重试时刻，成功则清掉重试安排。
   Future<Map<String, dynamic>> _executeRoutineRun({
     required String id,
     required String runId,
@@ -1549,8 +1385,6 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
-  /// 旧版 `schedules.json`（每日 HH:mm / every:N）一次性迁移为 Routine。
-  /// 迁移成功后把旧文件改名为 `.migrated`，不删除用户数据。
   Future<void> _migrateLegacySchedules() async {
     if (_legacySchedulesMigrated) return;
     _legacySchedulesMigrated = true;
@@ -1585,7 +1419,7 @@ class EmbeddedBackend implements QqShellRunner {
         }
       }
     } on Object {
-      // 迁移失败不影响新 Routine；旧文件保留，下次启动仍可重试。
+
     }
   }
 
@@ -1654,7 +1488,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// 统一分发入口。任何异常都转成结构化 error，绝不让 UI 拿到未捕获异常。
   Future<BackendReply> dispatch(
     String topic,
     Map<String, dynamic> payload,
@@ -1740,8 +1573,6 @@ class EmbeddedBackend implements QqShellRunner {
   String _action(Map<String, dynamic> p, [String fallback = '']) =>
       (p['action'] ?? fallback).toString();
 
-  // ---- web_search：真实联网搜索（DuckDuckGo → 中文维基百科） ----
-
   Future<Map<String, dynamic>> _webSearchControl(Map<String, dynamic> p) async {
     final String action = _action(p, 'search');
     if (action != 'search') {
@@ -1755,8 +1586,6 @@ class EmbeddedBackend implements QqShellRunner {
         : (int.tryParse(rawLimit?.toString() ?? '') ?? 8);
     return webSearch.search(query, limit: limit);
   }
-
-  // ---- capability_negotiation：真实能力清单 ----
 
   Map<String, dynamic> _capabilities() => <String, dynamic>{
     'ok': true,
@@ -1775,7 +1604,7 @@ class EmbeddedBackend implements QqShellRunner {
     'streaming': true,
     'local_inference': true,
     'data_dir': store.root.path,
-    // 万物皆插件内核 + Super Agent：如实报告装配状态（未就绪不谎称）。
+
     'plugin_kernel': <String, dynamic>{
       'architecture': 'everything-is-a-plugin (Cordis-style)',
       'booted': _kernel?.booted ?? false,
@@ -1939,8 +1768,6 @@ class EmbeddedBackend implements QqShellRunner {
     },
   };
 
-  // ---- rpc：真实策略 / 图 / 自检 / 激活指针 / 硬件 ----
-
   Future<Map<String, dynamic>> _rpc(Map<String, dynamic> p) async {
     final action = _action(p);
     switch (action) {
@@ -1980,13 +1807,10 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  // ---- rpc perf：真实启动耗时 + 存储/知识库/审计规模（不采样、不编造）----
-
   static const int _kPerfFileLimit = 5000;
 
   Future<Map<String, dynamic>> _perf() async => _ok(await _perfSections());
 
-  /// perf 与 diagnostics 共用的真实采集，避免两处逻辑漂移。
   Future<Map<String, dynamic>> _perfSections() async {
     final Map<String, dynamic> storage = await _perfStorage();
     Map<String, dynamic> knowledgeStats;
@@ -2020,10 +1844,6 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
-  // ---- rpc diagnostics：脱敏的一键诊断包（只放计数/状态）----
-
-  /// 一键诊断包：版本/平台 + perf 四块 + 安全摘要 + 控制域 + 能力摘要。
-  /// 绝不包含 API key、token、消息正文、文件内容或审计事件明细。
   Future<Map<String, dynamic>> _diagnostics() async {
     final Map<String, dynamic> sections = await _perfSections();
 
@@ -2038,7 +1858,6 @@ class EmbeddedBackend implements QqShellRunner {
       policySummary = <String, dynamic>{'error': '$e'};
     }
 
-    // 只保留校验结论的计数/状态；reason 里可能带 hash，不放进诊断包。
     Map<String, dynamic> chainSummary;
     try {
       final Map<String, dynamic> verified = await _auditLog().verifyChain();
@@ -2076,8 +1895,6 @@ class EmbeddedBackend implements QqShellRunner {
     });
   }
 
-  /// 能力摘要：直接取 [_capabilities] / [_selfTest] 的真实值，
-  /// 只留名称、版本、计数与状态，不复制路径或工具清单明细。
   Map<String, dynamic> _capabilitySummary() {
     final Map<String, dynamic> caps = _capabilities();
     final dynamic rawKernel = caps['plugin_kernel'];
@@ -2106,9 +1923,6 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
-  /// 异步递归统计 root 下每个一级子目录的真实文件数与字节数。
-  /// 全量上限 [_kPerfFileLimit] 个文件，超限即停止扫描并标记 truncated，
-  /// 绝不用 listSync 做同步全量扫盘。
   Future<Map<String, dynamic>> _perfStorage() async {
     final List<Map<String, dynamic>> dirs = <Map<String, dynamic>>[];
     int totalFiles = 0;
@@ -2179,9 +1993,6 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
-  /// 沙箱策略：默认值 + 用户在「训练设置」里保存的真实覆盖，
-  /// 落盘在 sandbox_policy.json；沙箱执行（code_task / sandbox_eval）
-  /// 会真实读取 timeout_seconds 并用它终止超时的执行 isolate。
   static const Map<String, dynamic> _defaultQuota = <String, dynamic>{
     'cpu_percent': 50,
     'memory_mb': 128,
@@ -2200,7 +2011,7 @@ class EmbeddedBackend implements QqShellRunner {
         }
       }
     } on Object {
-      // 文件不存在/损坏时用默认值，不谎报。
+
     }
     return q;
   }
@@ -2211,7 +2022,7 @@ class EmbeddedBackend implements QqShellRunner {
       final String env = (raw['environment'] ?? '').toString();
       if (env.contains('SSH')) return env;
     } on Object {
-      // 文件不存在/损坏时按工作区模式如实返回。
+
     }
     await _ensureWorkspaceMode();
     return _workspaceMode == WorkspaceMode.localComputer ? '本机电脑' : '内置沙箱';
@@ -2226,10 +2037,7 @@ class EmbeddedBackend implements QqShellRunner {
       'environment': await _sandboxEnvironment(),
       'workspace_mode': _workspaceMode.wire,
       'workspace_label': _workspaceMode.label,
-      // round19：provider 注册表状态透出（不新增操作页面）。只读同步快照
-      // （currentKind / availableKinds / takeover.isActive 均不构造后端、
-      // 不跑自检、不发审计），不调 registry.status()（后者会构造当前后端
-      // 并跑自检，不宜放在每次查策略时跑）。
+
       'sandbox_provider': <String, dynamic>{
         'current_kind': registry.currentKind.name,
         'available_kinds': registry.availableKinds,
@@ -2262,7 +2070,7 @@ class EmbeddedBackend implements QqShellRunner {
     if (_workspaceModeLoaded) return;
     _workspaceModeLoaded = true;
     _workspaceMode = await _workspaceModeStore.load();
-    // 恢复上次选择；失败不抛错，状态接口会如实显示当前后端。
+
     await _applyWorkspaceMode(_workspaceMode, persist: false);
   }
 
@@ -2277,7 +2085,7 @@ class EmbeddedBackend implements QqShellRunner {
         '请使用内置沙箱 + 目录映射。',
       );
     }
-    // 本机模式以用户主目录为相对路径落点；沙箱模式仍从 sandbox/ 起步。
+
     final Directory localRoot = mode == WorkspaceMode.localComputer
         ? Directory(hostHome)
         : store.sub('sandbox');
@@ -2296,8 +2104,7 @@ class EmbeddedBackend implements QqShellRunner {
     } else if (mode == WorkspaceMode.localComputer) {
       switched = await registry.switchTo(SandboxProviderKind.local);
     } else {
-      // 桌面「内置 Linux 沙箱」只走 proot；不可用时明确报错并保持原后端，
-      // 绝不在用户选择沙箱时悄悄回落到宿主 shell。
+
       switched = await registry.switchTo(SandboxProviderKind.proot);
     }
     if (switched['ok'] != true) {
@@ -2323,14 +2130,11 @@ class EmbeddedBackend implements QqShellRunner {
     });
   }
 
-  /// 工作区来源与桌面操控的只读/切换入口。
-  ///
-  /// 不是新的核心管理页：只暴露选择、能力与降级原因，页面仍在「工作区」。
   Future<Map<String, dynamic>> _workspaceControl(Map<String, dynamic> p) async {
     await _ensureWorkspaceMode();
     final String action = (p['action'] ?? 'status').toString();
     if (action == 'set') {
-      // F-11：未知模式必须明确拒绝，不能静默切到沙箱并持久化。
+
       late final WorkspaceMode mode;
       try {
         mode = WorkspaceMode.parse((p['mode'] ?? '').toString());
@@ -2365,7 +2169,7 @@ class EmbeddedBackend implements QqShellRunner {
     try {
       mappings = await workspaceMappings.handle('list', <String, dynamic>{});
     } on Object {
-      // 映射服务异常不应阻断工作区状态；下方如实显示 0/未知。
+
     }
     final List<dynamic> items =
         (mappings['mappings'] as List?) ?? const <dynamic>[];
@@ -2381,7 +2185,6 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
-  /// AI 建模/画图外部服务：只做进程调用与产物校验，主程序不引入 3D 依赖。
   Future<Map<String, dynamic>> _forma3dControl(Map<String, dynamic> p) async {
     final String action = _action(p, 'status');
     if (action == 'status') return _ok(await Forma3DService.status());
@@ -2413,10 +2216,7 @@ class EmbeddedBackend implements QqShellRunner {
       final String source = (p['source'] ?? '').toString();
       final File src = File(source).absolute;
       if (!await src.exists()) return _err('源 OBJ 不存在：$source');
-      // F-05（round36）：先 exists 再规范化（折叠 `..`、解符号链接），再用
-      // 「分隔符前缀」比对。裸 startsWith 可被 /tmp/f3d-evil 这类越界前缀
-      // 绕过，File.absolute 又不归一化 `..`；仓库内同款先例见本文件
-      // _realShellExec 的 resolve()（`joined.startsWith('$root/')`）。
+
       final String canonical = src.resolveSymbolicLinksSync();
       final String rootPath = Directory(root.absolute.path).existsSync()
           ? Directory(root.absolute.path).resolveSymbolicLinksSync()
@@ -2465,7 +2265,7 @@ class EmbeddedBackend implements QqShellRunner {
     }
     final String requestedMode = (p['workspace_mode'] ?? '').toString();
     if (requestedMode.isNotEmpty) {
-      // F-11：未知模式明确拒绝，不切换、不写 sandbox_policy.json。
+
       late final WorkspaceMode quotaMode;
       try {
         quotaMode = WorkspaceMode.parse(requestedMode);
@@ -2519,8 +2319,7 @@ class EmbeddedBackend implements QqShellRunner {
             .map((e) => <String, dynamic>{'name': e.key, 'degree': e.value})
             .toList()
           ..sort((a, b) => (b['degree'] as int).compareTo(a['degree'] as int));
-    // 可扩展上限：默认 800 节点 / 2400 边，支持 >200 节点场景。
-    // 前端图谱页已做视口裁剪、背面剔除、标签网格避让与分层，能承载该规模。
+
     return _ok(<String, dynamic>{
       'nodes': nodes.take(_kGraphMaxNodes).toList(),
       'edges': edges.take(_kGraphMaxEdges).toList(),
@@ -2528,16 +2327,13 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   Future<Map<String, dynamic>> _selfTestAsync() async {
-    // 先确保沙箱能力契约真实加载，再跑同步自检——否则 cubeNames 为空
-    // 会把「还没加载」误报成「沙箱坏了」。
+
     await cube_shell.SandboxedShell.instance.ensureLoaded();
     return _selfTest();
   }
 
   Map<String, dynamic> _selfTest() {
-    // 每一项都必须是真测：旧实现把 dart_sandbox / streaming 写死 true
-    // 再据此算 status=ok，属于假自检。现在 dart_sandbox 查沙箱 cube
-    // 注册表是否真实加载；streaming 不在此覆盖，如实列入 not_covered。
+
     final checks = <String, dynamic>{
       'dart_sandbox': cube_shell.SandboxedShell.instance.cubeNames.isNotEmpty,
       'store_writable': store.writable,
@@ -2561,10 +2357,10 @@ class EmbeddedBackend implements QqShellRunner {
 
   bool _cancelTokenSelfTest() {
     final src = CancelTokenSource();
-    // 取消前：未取消；取消后：状态与 reason 同步可读。
+
     final before = !src.token.isCancelled;
     src.cancel('probe');
-    // throwIfCancelled 是协作取消的核心契约，必须真的抛异常。
+
     var threw = false;
     try {
       src.token.throwIfCancelled();
@@ -2579,7 +2375,6 @@ class EmbeddedBackend implements QqShellRunner {
         threw;
   }
 
-  // ---- 硬件自适应调度（真实探针 + 建议 + 队列，不执行模型）----
   Future<Map<String, dynamic>> _onCompute(Map<String, dynamic> p) async {
     final String action = _action(p, 'status');
     switch (action) {
@@ -2636,8 +2431,6 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
-  /// 真实物理内存（GB）：Linux/Android 读 /proc/meminfo，macOS 用 sysctl，
-  /// Windows 用 CIM；探测不到返回 null，调用方须如实显示「未知」而不是猜。
   Future<double?> _physicalMemoryGb() async {
     try {
       if (Platform.isAndroid || Platform.isLinux) {
@@ -2661,13 +2454,11 @@ class EmbeddedBackend implements QqShellRunner {
         if (r.exitCode == 0 && bytes > 0) return bytes / 1024 / 1024 / 1024;
       }
     } on Object {
-      // iOS 禁用 Process.run；命令缺失/无权限同样如实返回未知。
+
     }
     return null;
   }
 
-  /// 聊天权重同时来自普通下载目录与 SFT 产物目录；两处可能有同名文件，
-  /// 调用方需要保留完整 path 才能精确选择，不能只按 basename 猜测。
   List<Map<String, dynamic>> _localWeightFiles() {
     final List<Map<String, dynamic>> files = <Map<String, dynamic>>[];
     for (final String dir in <String>['downloads', 'models']) {
@@ -2704,14 +2495,10 @@ class EmbeddedBackend implements QqShellRunner {
   String _quantization(String path) {
     final name = path.split('/').last.toUpperCase();
     final m = RegExp(r'(Q\d+_K_[SM]|Q\d+_0|F16|F32|BF16)').firstMatch(name);
-    // 解析不到就返回空串（未知），旧实现默认编造 'Q4_K_M' 冒充该模型量化。
+
     return m?.group(1) ?? '';
   }
 
-  // ---- chat / agent_command：真实 AgentLoop ----
-
-  /// 停止当前端侧生成。该控制域独立于 chat 请求，不能等待正在生成的
-  /// `_chat` 返回；云端 HTTP 取消由前端关闭事件订阅处理。
   Map<String, dynamic> _cancelGeneration() {
     final LocalInference inference = LocalInference.instance;
     final bool wasGenerating = inference.isGenerating;
@@ -2723,8 +2510,6 @@ class EmbeddedBackend implements QqShellRunner {
     });
   }
 
-  /// 从输入区拼接的 `[图片] /abs/path` 标记里提取真实存在的图片路径。
-  /// 文件不存在时直接跳过，绝不把空路径交给视觉引擎。
   List<String> _imagePathsFrom(String text) {
     final Iterable<RegExpMatch> matches = RegExp(
       r'^\[图片\]\s*(.+)$',
@@ -2740,8 +2525,7 @@ class EmbeddedBackend implements QqShellRunner {
     final text = (p['text'] ?? p['message'] ?? p['prompt'] ?? '')
         .toString()
         .trim();
-    // 会话边界：前端把当前会话 id 放进 metadata.conversationId，用于按会话
-    // 隔离历史；未提供时退回 session_id，避免跨会话上下文串味。
+
     final dynamic meta = p['metadata'];
     final String session =
         (p['session_id'] ??
@@ -2749,12 +2533,11 @@ class EmbeddedBackend implements QqShellRunner {
                 'default')
             .toString();
     if (text.isEmpty) return _err('消息为空');
-    // 每轮重置：该计数只用于判断"本轮云端是否已逐片投递"，不重置会让
-    // 第二次对话的非流式路径误判为已投递而不再补分片。
+
     _streamedRemoteTokens = 0;
     _streamedLocalTokens = 0;
     Map<String, dynamic>? lastLocalMetrics;
-    // 完整多轮历史（前端已序列化为 [{role, content}]），按 token 预算裁剪。
+
     final List<Map<String, dynamic>> history = _historyFrom(p);
 
     final turnId = await store.insert('turns', <String, dynamic>{
@@ -2764,11 +2547,10 @@ class EmbeddedBackend implements QqShellRunner {
       'ts': _now(),
     });
 
-    // 显式配置 OpenAI 兼容 API 时走真实网络推理；否则用内置 AgentLoop。
     final apiBase = (p['api_base'] ?? '').toString().trim();
     final apiKey = (p['api_key'] ?? '').toString().trim();
     final model = (p['model'] ?? '').toString().trim();
-    // 真实消费用户配置的对话参数（不再硬编码）。
+
     final String system = (p['system'] ?? '').toString();
     final double temperature = _asDouble(p['temperature'], 0.7);
     final int maxTokens = _asInt(p['max_tokens'], 2048);
@@ -2776,14 +2558,12 @@ class EmbeddedBackend implements QqShellRunner {
     final String localPath = (p['local_model_path'] ?? '').toString().trim();
     final bool localSelected =
         (p['model_kind'] ?? '').toString() == 'local' && localPath.isNotEmpty;
-    // 深度思考 / 智能搜索：由输入区的两个真实开关传入。
+
     final bool wantThinking = p['thinking'] == true;
     final bool wantSearch = p['search'] == true;
-    // 内置免费云端模型（如 Kilo 网关 :free 档）：curl 实测无 Authorization
-    // 头即可 200 返回且 cost=0，允许 api_key 为空走真实远程推理。
+
     final bool freeApi = p['free'] == true;
-    // 底座提示词单一真源：用户/人格未提供 system 时用 PromptKit 的结构化底座，
-    // 而不是各处手写的单句「你是 TGA…」，保证行为要求一致且前缀稳定可缓存。
+
     String effectiveSystem;
     final bool freehandMode =
         p['freehand'] != false &&
@@ -2791,7 +2571,7 @@ class EmbeddedBackend implements QqShellRunner {
         model.isNotEmpty &&
         (apiKey.isNotEmpty || freeApi);
     if (freehandMode) {
-      // 极简 Harness：约 200 词运行时提示，只说明 shell 单工具与自管理上下文。
+
       effectiveSystem = system.trim().isEmpty
           ? kFreehandSystemPrompt
           : '$kFreehandSystemPrompt\n\nUser persona / extra instructions:\n'
@@ -2803,8 +2583,7 @@ class EmbeddedBackend implements QqShellRunner {
     }
     String modeSuffix = '';
     if (wantSearch) {
-      // 问题 #4b：检索过程经 chat_status 热点事件真实上报，前端在
-      // 流式气泡上方渲染状态条；results 解析自真实抓取摘要，绝不编造。
+
       _emit('chat_status', <String, dynamic>{
         'phase': 'searching',
         'query': text,
@@ -2823,7 +2602,7 @@ class EmbeddedBackend implements QqShellRunner {
     }
     if (wantThinking) modeSuffix += '+deep-think';
     if (freehandMode) {
-      // 上下文由模型自己维护：只加载它上次主动写下的摘要，不注入固定流程。
+
       final String summary = await _loadFreehandContext(session);
       if (summary.isNotEmpty) {
         effectiveSystem +=
@@ -2847,15 +2626,12 @@ class EmbeddedBackend implements QqShellRunner {
         }
       }
     } else {
-      // 问题 #25：真实技能池——已启用的本地技能注入对话 system prompt；
-      // 停用的技能被过滤，不进对话（云端与本地推理两条路径都生效）。
+
       final skillPool = await _enabledSkillPool();
       if (skillPool.isNotEmpty) {
         effectiveSystem += '\n\n【本地技能池（已启用，可在回答中运用）】\n$skillPool';
       }
-      // 问题 #8：工作区真实可见——枚举 sandbox/ 根目录（与 device_file 同源）
-      // 的真实文件树注入 system，让模型如实回答「工作区里有什么/能不能看见
-      // 文件」。枚举失败静默跳过，不报错也不编造。
+
       final workspaceTree = _workspaceTreeBlock();
       if (workspaceTree.isNotEmpty) {
         effectiveSystem +=
@@ -2863,14 +2639,13 @@ class EmbeddedBackend implements QqShellRunner {
             '当用户问"工作区里有什么/能不能看见文件"时，依据此列表如实回答；'
             '可用 read_file 工具读取其中文件。';
       }
-      // 让模型知道自己有一台 Linux：能力说明随当前沙箱模式如实给出。
+
       effectiveSystem += await _linuxCapabilityBlock();
-      // 跨会话持久记忆：turns 表真实落盘，按最近性 + 词项相关度注入，
-      // 新会话也能召回长期事实；按会话边界与当轮历史去重。
+
       effectiveSystem += await _persistentMemoryBlock(text, session, history);
-      // 三层记忆：显式事实库 + 本会话要点（真实落盘，没有就不注入）。
+
       effectiveSystem += await _layeredMemoryBlock(text, session);
-      // 私有知识库：仅注入真实命中的片段，并要求模型标注来源；无命中不注入。
+
       try {
         final String kbBlock = await knowledge.contextBlock(
           text,
@@ -2878,9 +2653,9 @@ class EmbeddedBackend implements QqShellRunner {
         );
         if (kbBlock.isNotEmpty) effectiveSystem += '\n\n$kbBlock';
       } on Object {
-        // 知识库文件损坏/不可读时不影响本轮对话，也不编造引用。
+
       }
-      // 分层解释：用户偏好优先，自动模式按本轮提问关键词判断水平。
+
       AudienceLevel audience = AudienceLevel.auto;
       try {
         final AudienceLevel pref = await ExplanationLevelPref.load(store);
@@ -2896,11 +2671,10 @@ class EmbeddedBackend implements QqShellRunner {
     if (apiBase.isNotEmpty &&
         model.isNotEmpty &&
         (apiKey.isNotEmpty || freeApi)) {
-      // 1) 显式配置 OpenAI 兼容 API → 真实 HTTP 推理。
+
       String query = text;
       if (wantThinking) {
-        // 两遍真实推理：先让模型产出分步推理要点，再基于要点作答。
-        // 规划阶段同样带历史，避免"要点"脱离上文。
+
         final plan = await _remoteChat(
           apiBase: apiBase,
           apiKey: apiKey,
@@ -2918,10 +2692,7 @@ class EmbeddedBackend implements QqShellRunner {
           query =
               '参考以下推理要点，深入分析后作答：\n${plan.content}\n\n'
               '问题：$text';
-          // 把两遍推理的规划要点作为「思考过程」逐片真实发给 UI：
-          // 前端 tangram_ai_provider 收到 thinking:true 的 stream_token
-          // 会转成 ThinkingDelta，喂给可展开的思考块。内容是模型真实
-          // 产出的规划，绝不编造；按 runes 分片避免切断 emoji。
+
           final Runes planRunes = plan.content.runes;
           const int chunk = 24;
           for (int i = 0; i < planRunes.length; i += chunk) {
@@ -2933,7 +2704,7 @@ class EmbeddedBackend implements QqShellRunner {
               'thinking': true,
             });
           }
-          // 状态条同样上报要点前 200 字（搜索/推理路径可视化）。
+
           _emit('chat_status', <String, dynamic>{
             'phase': 'thinking_done',
             'points': plan.content.length > 200
@@ -2959,8 +2730,7 @@ class EmbeddedBackend implements QqShellRunner {
             _emit('stream_token', <String, dynamic>{'token': d}),
       );
       if (remote.ok) {
-        // 工具回环：模型若输出 tga-shell 代码块，真实执行并把输出回灌，
-        // 让模型据此继续推理（shell 与终端 UI 走同一执行通道）。
+
         reply = await _resolveShellLoops(
           first: remote.content,
           text: query,
@@ -2975,23 +2745,21 @@ class EmbeddedBackend implements QqShellRunner {
         );
         engine = 'openai-compatible:$model$modeSuffix';
       } else {
-        // 裸网关 JSON（尤其 429 带模型名）直接丢给用户非常难看，统一转译成人话。
-        // 429 限流已被 _remoteChat 自动重试过一次仍失败，这里给出明确可操作提示。
+
         reply =
             '外部推理调用失败：${friendlyCloudError(remote.error)}\n\n'
             '（已如实记录，未编造回答。可在模型选择器里切回内置引擎。）';
         engine = 'remote-failed';
       }
     } else if (localSelected) {
-      // 2) 选中已下载的 GGUF 权重 → 端侧 llama.cpp 真推理（不编造回答）。
+
       String localSystem = effectiveSystem.trim().isEmpty
           ? PromptKit.defaultSystem
           : effectiveSystem;
       if (wantThinking) {
         localSystem = '${PromptKit.deepThinkPrefix}\n\n$localSystem';
       }
-      // 端侧 llama.cpp 只接收单条 prompt：把真实历史按角色折进 system，
-      // 与云端走同一份上下文，不引入新依赖、不改推理引擎签名。
+
       if (history.isNotEmpty) {
         final StringBuffer past = StringBuffer('\n\n【此前对话（按时间顺序）】\n');
         for (final Map<String, dynamic> m in history) {
@@ -3029,7 +2797,7 @@ class EmbeddedBackend implements QqShellRunner {
         engine = 'local-inference-failed';
       }
     } else {
-      // 3) 内置 AgentLoop（真实工具 / 记忆 / 计算），如实说明未加载权重。
+
       reply = await _agentLoop(text, session, p);
       engine = 'builtin-agent-loop$modeSuffix';
     }
@@ -3037,7 +2805,7 @@ class EmbeddedBackend implements QqShellRunner {
     if (freehandMode) {
       final String summary = freehandContextFrom(reply);
       if (summary.isNotEmpty) {
-        // 模型主动维护上下文：摘要落盘，下一轮取代更早的历史。
+
         await _saveFreehandContext(session, summary);
       }
       reply = stripFreehandContextBlocks(reply);
@@ -3052,13 +2820,13 @@ class EmbeddedBackend implements QqShellRunner {
         'ts': _now(),
       });
     }
-    // 停止后的残缺回答不进入长期记忆，避免把半句话当成完整事实学习。
+
     if (!generationCancelled) {
       try {
         await memory.learnTurn(session, 'user', text);
         await memory.learnTurn(session, 'assistant', reply);
       } on Object {
-        // 记忆写盘失败不影响本轮回答。
+
       }
     }
     await _appendTrace(<String, dynamic>{
@@ -3069,10 +2837,6 @@ class EmbeddedBackend implements QqShellRunner {
       'ts': _now(),
     });
 
-    // 流式 token 事件：云端真流式已在 onDelta 中逐片投递，不再重复整段；
-    // 非流式路径（端侧 / 内置）仍按可见字符分片真实投递。
-    // 注意：失败错误只作为一次性 reply 返回，不走这里分片，避免与前端兜底
-    // 渲染各投一次、导致同一段错误在 UI 上重复显示两遍。
     final bool failedEngine =
         engine == 'local-inference-failed' || engine == 'remote-failed';
     if (!generationCancelled &&
@@ -3096,9 +2860,6 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
-  /// 把 _webSearch 返回的文本摘要解析成真实 [{title,url}] 对（最多 5 条），
-  /// 供 chat_status 的 search_done 事件可视化检索过程。解析自已抓到的
-  /// 真实内容；解析不到 URL 的条目直接舍弃，绝不凭空补一条来源。
   List<Map<String, String>> _searchResultPairs(String digest) {
     final out = <Map<String, String>>[];
     String pendingTitle = '';
@@ -3121,10 +2882,6 @@ class EmbeddedBackend implements QqShellRunner {
     return out;
   }
 
-  /// 问题 #8：深度受限（≤2 层）真实枚举工作区（sandbox/ 根目录，与
-  /// device_file 沙箱同源）。总条数 ≤80，跳过隐藏目录/文件与 .db/.sqlite；
-  /// 文件行为「相对路径 (大小)」，目录行为「相对路径/」。任何异常返回
-  /// 空串，由调用方静默跳过，不报错也不编造。
   String _workspaceTreeBlock() {
     try {
       final root = store.sub('sandbox');
@@ -3169,12 +2926,9 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// 本轮云端/本地已投递的真实文本片数：>0 表示无需再补整段打字机。
   int _streamedRemoteTokens = 0;
   int _streamedLocalTokens = 0;
 
-  /// 把前端传来的完整 messages 转成标准 OpenAI messages，按 token 预算
-  /// （以字符数近似）保留最近轮次，末尾重复的当前 user 轮去掉。
   List<Map<String, dynamic>> _historyFrom(Map<String, dynamic> p) {
     _streamedRemoteTokens = 0;
     final dynamic raw = p['messages'];
@@ -3196,8 +2950,7 @@ class EmbeddedBackend implements QqShellRunner {
         out.last['content'] == text) {
       out.removeLast();
     }
-    // 不在宿主侧按固定字符阈值自动裁剪：上下文由模型用 tga-context 块
-    // 主动摘要（见 kFreehandSystemPrompt），宿主不再替它做决定。
+
     return out;
   }
 
@@ -3227,12 +2980,10 @@ class EmbeddedBackend implements QqShellRunner {
       await f.parent.create(recursive: true);
       await f.writeAsString(text);
     } on Object {
-      // 摘要落盘失败不影响本轮回复；下次模型可重新摘要。
+
     }
   }
 
-  /// 跨会话长期记忆：turns 表真实落盘，取与本轮词项相关 / 最近的记录，
-  /// 与当轮历史去重后注入 system，实现「新会话仍能召回长期事实」。
   Future<String> _persistentMemoryBlock(
     String text,
     String session,
@@ -3283,13 +3034,10 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// 让模型知道自己拥有一台 Linux：能力与当前沙箱模式如实标注，
-  /// 命令经 shell 工具执行，终端与模型共用同一套 shell / cwd / 已装依赖。
   Future<String> _linuxCapabilityBlock() async {
     final String env = await _sandboxEnvironment();
     final bool android = Platform.isAndroid;
-    // 环境描述只按「唯一那套环境」如实给出：安卓端不描述宿主 toybox，
-    // 桌面端才可能切换到远端 SSH / TCP 桥。
+
     final String pkgHint = proot.profile == 'alpine'
         ? 'apk 装包、python3 / pip 可用'
         : 'apt/dpkg 原生可用（pkg 是 apt-get 的封装）、python3 / pip 可用';
@@ -3315,15 +3063,11 @@ class EmbeddedBackend implements QqShellRunner {
         '可用命令范围会如实给出，不要假装完整 Linux。';
   }
 
-  /// 模型发起 shell 工具调用的显式协议块。用专有标记而非通用 ```bash，
-  /// 避免把回答里的普通代码示例误当成命令执行。
   static final RegExp _shellCallBlock = RegExp(
     r'```tga-shell\s*\n([\s\S]*?)```',
     caseSensitive: false,
   );
 
-  /// 工具回环：真实执行模型给出的 shell 块，把输出回灌后让模型继续推理。
-  /// 对不支持 function calling 的网关也生效；最多 3 轮防止死循环。
   Future<String> _resolveShellLoops({
     required String first,
     required String text,
@@ -3370,8 +3114,7 @@ class EmbeddedBackend implements QqShellRunner {
         'role': 'assistant',
         'content': pending,
       });
-      // 真实执行结果必须进入下一轮 messages；此前只写进展示 transcript，
-      // 模型看不到输出，只能凭想象继续（AI 输出异常/编造的根因之一）。
+
       loopHistory.add(<String, dynamic>{
         'role': 'user',
         'content': observationText,
@@ -3401,7 +3144,7 @@ class EmbeddedBackend implements QqShellRunner {
       pending = answer;
       final String summary = freehandContextFrom(answer);
       if (summary.isNotEmpty) {
-        // 模型主动摘要：后续轮次只带摘要，不再累积全部旧消息。
+
         loopHistory
           ..clear()
           ..add(<String, dynamic>{
@@ -3415,7 +3158,7 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   Iterable<String> _chunks(String s, int size) sync* {
-    // 按 Unicode codepoint 分片，避免 substring 切断 emoji 代理对。
+
     final List<int> runes = s.runes.toList();
     for (var i = 0; i < runes.length; i += size) {
       final end = i + size > runes.length ? runes.length : i + size;
@@ -3434,8 +3177,6 @@ class EmbeddedBackend implements QqShellRunner {
     if (v is String) return int.tryParse(v) ?? fallback;
     return fallback;
   }
-
-  // ---- 多模型群聊：并发提问 + 交叉比对 + 主持人裁决 ----
 
   Future<Map<String, dynamic>> _modelGroup(Map<String, dynamic> p) async {
     final String prompt = (p['text'] ?? p['prompt'] ?? '').toString().trim();
@@ -3584,9 +3325,6 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
-  /// 云端 OpenAI 兼容推理：默认走 SSE 真流式，首字延迟从「整段生成完」
-  /// 降到「第一个 token」；历史轮次按标准 messages 一并转发。
-  /// 网关不支持流式时自动回退一次性请求，不丢回答、不编造内容。
   Future<({bool ok, String content, String error})> _remoteChat({
     required String apiBase,
     required String apiKey,
@@ -3605,8 +3343,7 @@ class EmbeddedBackend implements QqShellRunner {
     );
     final Map<String, String> headers = <String, String>{
       'Content-Type': 'application/json',
-      // 免费端点（Kilo :free）实测不带 Authorization 头即可 200；
-      // 空 Key 时省略该头，避免部分网关对 "Bearer " 直接 401。
+
       if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
     };
     final Map<String, dynamic> body = <String, dynamic>{
@@ -3623,8 +3360,7 @@ class EmbeddedBackend implements QqShellRunner {
       'stream': true,
     };
     try {
-      // 流式请求用底层 Client.send 拿增量字节，按 SSE 行解析 delta，
-      // 边收边上报，避免 http.post 必须等整段生成完导致的数十秒白屏。
+
       final http.Client client = httpClientFactory();
       try {
         final http.Request req = http.Request('POST', uri)
@@ -3635,8 +3371,7 @@ class EmbeddedBackend implements QqShellRunner {
             .timeout(const Duration(seconds: 90));
         if (resp.statusCode != 200) {
           final String raw = await utf8.decoder.bind(resp.stream).join();
-          // 免费端点 429 多为瞬时限流：短暂退避后自动重试一次（真模型），
-          // 仍失败才把错误交给上层转译展示。最多重试一次，避免放大限流。
+
           if (resp.statusCode == 429 && rateLimitRetry < 1) {
             final Duration delay = cloudRateLimitAutoRetryDelay(
               retryAfterHeader: _headerValue(resp.headers, 'retry-after'),
@@ -3680,7 +3415,7 @@ class EmbeddedBackend implements QqShellRunner {
           try {
             decoded = jsonDecode(data);
           } on FormatException {
-            // 网关的 keepalive / 非 JSON 行不应中断整段回复。
+
             return;
           }
           if (decoded is! Map) return;
@@ -3709,7 +3444,7 @@ class EmbeddedBackend implements QqShellRunner {
             }
           }
           if (piece.isEmpty) {
-            // 兼容旧式 completions 的 choices[0].text。
+
             final dynamic legacy = first['text'];
             if (legacy != null) piece = legacy.toString();
           }
@@ -3731,15 +3466,14 @@ class EmbeddedBackend implements QqShellRunner {
           }
           if (done) break;
         }
-        // SSE 最后一行可能没有换行符；不补处理会丢掉最后一个 token。
+
         if (!done && carry.trim().isNotEmpty) handleLine(carry);
         final String content = buf.toString();
         if (content.isNotEmpty) return (ok: true, content: content, error: '');
         if (streamError.isNotEmpty) {
           return (ok: false, content: '', error: streamError);
         }
-        // 网关返回 200 但没给增量（不支持 stream）：回退一次性请求。
-        // 网关返回 200 但没给增量（不支持 stream）：回退一次性请求。
+
       } finally {
         client.close();
       }
@@ -3800,7 +3534,6 @@ class EmbeddedBackend implements QqShellRunner {
   static String _brief(String raw) =>
       raw.length > 120 ? raw.substring(0, 120) : raw;
 
-  /// package:http 的响应头为普通 Map；按大小写不敏感方式取 Retry-After 等头。
   static String? _headerValue(Map<String, String> headers, String name) {
     final String target = name.toLowerCase();
     for (final MapEntry<String, String> entry in headers.entries) {
@@ -3811,12 +3544,6 @@ class EmbeddedBackend implements QqShellRunner {
     return null;
   }
 
-  /// 内置 AgentLoop：先做意图路由，命中就调用真实工具，把工具观测结果
-  /// 组织成回答；未命中时基于真实记忆做检索式回应。全程不编造事实。
-  /// 无模型时的最小兜底：不再编排固定工具流程。
-  ///
-  /// 只保留输入预处理（附件解析、斜杠命令、纯算式）和一条诚实提示；
-  /// 真正的任务规划交给模型通过唯一的 shell 工具完成（Freehand）。
   Future<String> _agentLoop(
     String text,
     String session,
@@ -3826,7 +3553,6 @@ class EmbeddedBackend implements QqShellRunner {
       text,
     ).append(TrajectoryCellKind.user, text);
 
-    // 1) 纯表达式（含常见数学问法）→ 真实求值工具
     final expr = _extractExpression(text);
     if (expr != null) {
       final r = await tools.run('evaluate', <String, dynamic>{
@@ -3842,7 +3568,6 @@ class EmbeddedBackend implements QqShellRunner {
           : '这个表达式没能求值：${r.error}';
     }
 
-    // 2) 显式工具指令 / 关键词路由
     final route = _routeIntent(text);
     if (route != null) {
       final r = await tools.run(route.$1, route.$2);
@@ -3853,7 +3578,6 @@ class EmbeddedBackend implements QqShellRunner {
       return r.ok ? r.content : '工具执行失败：${r.error}';
     }
 
-    // 未知斜杠命令：明确告知可用命令，不落到通用兜底。
     final trimmed = text.trim();
     if (trimmed.startsWith('/')) {
       final cmd = trimmed
@@ -3866,7 +3590,6 @@ class EmbeddedBackend implements QqShellRunner {
           '`/sandbox`。';
     }
 
-    // 3) 记忆检索式回应：用真实落盘的对话轮次做词项打分
     final turns = await store.readRecords('turns');
     final hits = _retrieve(text, turns);
     final snap = trace.append(
@@ -3907,7 +3630,7 @@ class EmbeddedBackend implements QqShellRunner {
 
   (String, Map<String, dynamic>)? _routeIntent(String text) {
     final t = text.trim();
-    // 随消息附上的真实文件内容，优先交给附件解析工具处理。
+
     if (t.contains('[附件]')) {
       return ('attachment_summary', <String, dynamic>{'text': t});
     }
@@ -3956,8 +3679,7 @@ class EmbeddedBackend implements QqShellRunner {
         t.length < 80) {
       return ('remember', <String, dynamic>{'text': t});
     }
-    // MCP 已注册工具：消息里出现工具名即真实调用（key=value 传参）。
-    // tools.run 对未注册名返回 ToolResult.error 而不抛异常，见 core.dart。
+
     for (final fullName in _mcpToolNames) {
       final short = fullName.split('.').last;
       if (short.length > 2 && t.contains(short.toLowerCase())) {
@@ -4007,14 +3729,14 @@ class EmbeddedBackend implements QqShellRunner {
       '',
     );
     t = t.replaceAll(RegExp(r'[?？。！!＝=]\s*$'), '').trim();
-    // 允许数字、运算符、括号、白名单函数/变量、字符串、比较与三元。
+
     final allowed = RegExp(
       r'^[\d\s\+\-\*/\%\(\)\.\,\?\:\<\>\!\&\|\"\x27A-Za-z_]+$',
     );
     if (!allowed.hasMatch(t)) return null;
-    if (!RegExp(r'\d').hasMatch(t)) return null; // 至少有数字
-    if (!RegExp(r'[\+\-\*/\%\(\)]').hasMatch(t)) return null; // 有运算
-    // 排除可疑关键字
+    if (!RegExp(r'\d').hasMatch(t)) return null;
+    if (!RegExp(r'[\+\-\*/\%\(\)]').hasMatch(t)) return null;
+
     if (RegExp(
       r'\b(import|eval|exec|system|process|file|http|dart|new|var)\b',
       caseSensitive: false,
@@ -4029,12 +3751,8 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// 智能搜索：真实抓取搜索结果页（必应 CN 优先 + DuckDuckGo 兜底），
-  /// 解析标题+摘要+链接。失败或无结果返回空串，由调用方如实说明，绝不编造。
   Future<String> _webSearch(String query) async {
-    // 多源并行（提速）：必应 CN（国内可达）与 DuckDuckGo（海外可用）同时
-    // 发起，最坏延迟从串行 ~16s 压到单源超时 ~8s。两源都成功时优先必应，
-    // 保持原有优先级语义；任一失败/超时不影响另一源。绝不编造结果。
+
     final List<String> results = await Future.wait<String>(<Future<String>>[
       _scrapeBing(query),
       _scrapeDdg(query),
@@ -4200,10 +3918,6 @@ class EmbeddedBackend implements QqShellRunner {
     return buf.toString();
   }
 
-  // ---- 工具注册（真实执行体）----
-
-  /// 浏览器工具未显式指定智能体时：优先用给定电脑上的第一个智能体，
-  /// 没有则真实创建一个名为「助手」的智能体（工作区与 profile 都会落盘）。
   Future<Map<String, dynamic>> _resolveComputerBot(
     String botId,
     String computerId,
@@ -4384,9 +4098,7 @@ class EmbeddedBackend implements QqShellRunner {
         execute: (args, _) async {
           final text = args['text'].toString().trim();
           if (text.isEmpty) return ToolResult.error('记忆内容为空');
-          // 复用控制域 _memoryControl（MemoryStore 事实库），与既有
-          // /remember 入口同一写入路径；种子版直接写 turns 原始记录，
-          // 新树 /remember 已改走事实库，直接写 turns 会使 /recall 查不到。
+
           final Map<String, dynamic> r = await _memoryControl(<String, dynamic>{
             'action': 'save',
             'text': text,
@@ -5425,8 +5137,7 @@ class EmbeddedBackend implements QqShellRunner {
         : null;
     if (action == 'shell') return _shellExec(p);
     if (action == 'debian_status') {
-      // 安装中：把最新流式进度作为 proot_progress hot-path 事件随本次
-      // 分发带出（dispatch 期间 _emit 的事件会经 reply.events 送达 UI）。
+
       final ev = proot.progressSnapshot();
       if (ev != null) _emit('proot_progress', ev);
       return proot.status();
@@ -5442,9 +5153,9 @@ class EmbeddedBackend implements QqShellRunner {
             }),
       );
     }
-    // 统一环境自检：一套 Linux 环境只报一次口径（前端与 Agent 共用）。
+
     if (action == 'env_report') return _envReport();
-    // ---- 3D 建模（OBJ/STL/PLY 真实解析、统计、变换与导出）----
+
     if (action == 'model3d_import') return _model3dImport(p);
     if (action == 'model3d_info') return _model3dInfo(p);
     if (action == 'model3d_export') return _model3dExport(p);
@@ -5465,35 +5176,15 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
-  /// 沙箱终端真实 shell（2026-11-14 Linux 全真实执行）：
-  ///
-  /// * 「远端沙箱（SSH）」：所有命令经 dartssh2 真实 SSH 会话在远端
-  ///   Linux 执行——apt/pkg/pip/python 全部真命令真输出；连接/认证失败
-  ///   如实报错，绝不回退本地冒充。
-  /// * 安卓「内置沙箱」+ 已装 Debian 扩展包：命令在 proot 用户态里
-  ///   真实执行（apk/python/pip 真跑）；ROM 拒绝 exec 时如实说明原因。
-  /// * 桌面端（Linux/macOS）：命令交给系统 **bash/sh** 真实执行——
-  ///   `apt`、`pkg-config`、`pip`、`curl`、`gcc`、`grep`、`sed`… 全部是
-  ///   真命令，存在就真跑、不存在就如实 `command not found`。默认落在
-  ///   App 私有 sandbox/ 目录，`cd` 可自由出入（和真 Linux 一样）。
-  /// * 安卓未装扩展包：走 /system/bin/sh（toybox 真实命令集）；无 root 时
-  ///   apt 这类系统命令如实报权限/不存在，不模拟成功。
-  /// * 真实 shell 起不来（平台限制/权限拒绝）才回退内置 Dart 解释器
-  ///   （pwd ls cd cat echo mkdir touch rm mv cp head tail wc date
-  ///   whoami uname help clear，限定 sandbox/ 根内），并在输出如实标注。
   Future<Map<String, dynamic>> _shellExec(Map<String, dynamic> p) async {
     final raw = (p['command'] ?? '').toString().trim();
     if (raw.isEmpty) return _err('命令为空');
     String cwd = (p['cwd'] ?? '.').toString();
 
-    // 权限策略前置：clear/help/算式等内置语义分支同样先过策略。
-    // 审计 detail 只落命令摘要（≤120 字符），不记录环境变量或密钥；
-    // AuditLog 落盘前还会再做一次密钥脱敏。
     final String auditDetail = raw.length > 120 ? raw.substring(0, 120) : raw;
     final String preview = raw.length > 80 ? raw.substring(0, 80) : raw;
     final String grantKey = 'shell|$raw';
-    // round14：deny 审计带规则 id（第一阶段只补 rule，不改门禁语义；
-    // 命中规则与 evaluate 同顺序求值，同一策略实例上结果一致）。
+
     final PermissionPolicy policy = await _ensurePolicy();
     PolicyDecision decision = policy.evaluate(
       tool: 'shell',
@@ -5505,8 +5196,7 @@ class EmbeddedBackend implements QqShellRunner {
       path: cwd,
       args: raw,
     );
-    // ask 命中的一次性放行凭据：批准后重试同一条命令直接执行，不再空转建单；
-    // deny 不看凭据，仍如实拒绝。
+
     if (decision == PolicyDecision.ask && await _consumeGrant(grantKey)) {
       decision = PolicyDecision.allow;
     }
@@ -5531,7 +5221,6 @@ class EmbeddedBackend implements QqShellRunner {
       return _err('命令需要审批：$preview（审批 ID：$id，请在安全中心批准后重试）');
     }
 
-    // round14：执行耗时只从门禁通过后开始计（不含审批等待）。
     final Stopwatch auditSw = Stopwatch()..start();
 
     await _ensureWorkspaceMode();
@@ -5544,25 +5233,21 @@ class EmbeddedBackend implements QqShellRunner {
 
     final String env = await _sandboxEnvironment();
     final bool android = Platform.isAndroid;
-    // 安卓端只有一套 Linux 用户态（proot + Ubuntu/Alpine）。
-    // 宿主 Android toybox shell 永不参与命令执行。
-    // 桌面端选「内置 Linux 沙箱」时同样只走 proot；选「本机电脑」才走宿主。
+
     final bool linuxMode =
         android || (desktop && _workspaceMode == WorkspaceMode.sandbox);
     final bool remoteSsh = !android && env.contains('SSH');
 
-    // 远端/客户机的 cwd 是远端路径，不做本地磁盘存在性校验。
     if (!remoteSsh && !linuxMode) {
       final cwdCheck = File(cwd).isAbsolute ? cwd : '$root/$cwd';
       if (!Directory(cwdCheck).existsSync()) cwd = '.';
     }
 
-    // clear/help/纯算式保留内置语义（UI 依赖 clear 标记；算式走真实求值）。
     final firstWord = (raw.split(RegExp(r'\s+')).first).toLowerCase();
     final isExpression =
         RegExp(r'^[\d\s\+\-\*\/\%\(\)\.\,]+$').hasMatch(raw) && raw.isNotEmpty;
     if (firstWord != 'clear' && firstWord != 'help' && !isExpression) {
-      // ① 远端沙箱（SSH）：真实远端 Linux 执行。
+
       if (remoteSsh) {
         final Map<String, dynamic> r = await SshSandbox.instance.run(raw, cwd);
         _auditShellExec(
@@ -5575,8 +5260,7 @@ class EmbeddedBackend implements QqShellRunner {
         );
         return r;
       }
-      // ② 安卓：唯一那套 Linux 环境（proot 用户态）。未安装时真实触发下载，
-      //    本次命令如实返回「初始化中」，绝不回落到宿主 shell 冒充 Linux。
+
       if (linuxMode) {
         if (desktop &&
             proot.installed &&
@@ -5609,7 +5293,7 @@ class EmbeddedBackend implements QqShellRunner {
             'linux': true,
             'installing': st['installing'] == true,
           };
-          // 未执行（环境初始化中）：记 failed、exit -1。
+
           _auditShellExec(
             raw: raw,
             cwd: cwd,
@@ -5621,11 +5305,7 @@ class EmbeddedBackend implements QqShellRunner {
           );
           return r;
         }
-        // round19：安卓 exec 改走 provider 注册表（接管门禁 + 超时 60 秒 +
-        // 输出上限 65536，与 LocalSandboxProvider 同款契约；门禁仍在
-        // _shellExec 顶部，注册表的 exec 三钩子保持 null，见构造处注释）。
-        // provider 不返回 null：旧 proot.run 返回 null 的分支由
-        // _providerExecToLegacy 的 not-installed / error 结果覆盖。
+
         final SandboxExecResult viaRegistry = await registry.exec(
           raw,
           cwd: cwd,
@@ -5645,11 +5325,7 @@ class EmbeddedBackend implements QqShellRunner {
         );
         return viaLinux;
       }
-      // round20（阶段 1）：POSIX 桌面改走 provider 注册表（Local 后端已与
-      // _realShellExec 等价：bash 优先、marker cwd 追踪、环境注入、
-      // 'unavailable' 回退内置解释器，见设计 §2.4）；Windows 桌面仍走
-      // _realShellExec（cmd marker 待真实 Windows 宿主/CI 验证，阶段 2 再切）。
-      // 审计 provider 仍记 'real-shell'（与今天一致，避免审计口径漂移）。
+
       if (Platform.isWindows) {
         final real = await _realShellExec(raw, root, cwd);
         if (real != null) {
@@ -5669,8 +5345,7 @@ class EmbeddedBackend implements QqShellRunner {
           cwd: cwd,
         );
         if (viaRegistry.status == 'unavailable') {
-          // 环境不可用：落到内置解释器（与 _realShellExec 返回 null 同款；
-          // 不调转换、不以 local/provider 记审计，审计 provider 记 'builtin'）。
+
         } else {
           final Map<String, dynamic> viaLocal = _providerExecToLegacy(
             viaRegistry,
@@ -5763,7 +5438,7 @@ class EmbeddedBackend implements QqShellRunner {
           final name = e.uri.pathSegments.last;
           if (showLong) {
             final st = e.statSync();
-            // 用文件真实修改时间，不再用当前时间伪造 mtime。
+
             final String mtime = st.modified.toIso8601String();
             buf.writeln(
               '${e is Directory ? "drwxr-xr-x" : "-rw-r--r--"} '
@@ -5926,7 +5601,7 @@ class EmbeddedBackend implements QqShellRunner {
           '${Uri.base.scheme == "file" ? Platform.localHostname : "device"}',
         );
       case 'clear':
-        // 由前端识别：stdout 返回标记，页面清空屏幕。
+
         buf.writeln('\x1bclear\x1b');
       case 'help':
         if (remoteSsh) {
@@ -5957,7 +5632,7 @@ class EmbeddedBackend implements QqShellRunner {
           );
         }
       default:
-        // 表达式兜底：2+3*4 之类直接走真实求值（受限 Isolate）。
+
         if (RegExp(r'^[\d\s\+\-\*\/\%\(\)\.\,]+$').hasMatch(raw)) {
           final r = await cube_shell.SandboxedShell.instance.exec(
             'eval_expression',
@@ -5976,11 +5651,10 @@ class EmbeddedBackend implements QqShellRunner {
       'error': ok ? '' : buf.toString(),
       'cwd': newCwd,
       'cube': 'shell',
-      // 如实标注：这是受限内置解释器（真实 shell 不可用时才回退），
-      // 不是系统 shell。终端据此提示用户，避免把模拟命令当成真 shell。
+
       'real': false,
     };
-    // 内置解释器收尾审计（cwd 记门禁评估时的请求 cwd，与其余 5 处一致）。
+
     _auditShellExec(
       raw: raw,
       cwd: cwd,
@@ -5992,27 +5666,6 @@ class EmbeddedBackend implements QqShellRunner {
     return r;
   }
 
-  /// 沙箱 shell 执行审计（round14 第一阶段）：只记元数据，绝不记命令原文
-  /// 与输出。`raw` 为 _shellExec 收到的原始命令——可能含 `shellEnvPrefix`
-  /// 拼进的 `export SECRET='…'; ` 前缀，首词与长度一律取剥离后的原始命令
-  /// （见 [SandboxAuditEvent.stripEnvPrefix]）；`rule` 为门禁命中的规则
-  /// id（allow/ask 批准后的成功执行也记该规则，便于追溯是哪条规则放行
-  /// 的；无规则命中走 fallback 时为空）。审计写盘失败绝不阻断执行，
-  /// 也不改变返回值。
-  /// round19：`SandboxExecResult` → `_shellExec` 沿用的 legacy map。
-  /// 键集合与旧 `proot.run` 返回一致（`cube` / `real` / `debian` 保留，
-  /// 终端页读 `real` 判是否回退内置解释器；见设计 §2.3）。
-  /// round20：新增可选参数 `debian`（默认 false；安卓调用点传 true，
-  /// 桌面调用点不传——否则桌面结果会多一个今天没有的 `debian: true` 键）。
-  /// status `'unavailable'` 不新增 case，走 `default` 分支（ok:false、
-  /// exit -1、error 原文）：该 status 只应出现在桌面分支的前置判断里，
-  /// 其他调用方走 `default` 是防御。
-  /// stdout/stderr 合并：`proot.run` 返回的是合并文本（`stdout` 已含
-  /// stderr，见 proot_sandbox.dart:904）；provider 把两者分开返回，
-  /// 这里按同款拼法（stderr 为空时不补空行）合并，否则终端会丢 stderr。
-  /// 未执行的结果（接管拒绝 / 策略拒绝 / 未安装）一律记 exit_code -1，
-  /// 与旧「未安装 / 启动失败」分支的 failed、exit -1 同款，`_auditShellExec`
-  /// 无需再传 exitOverride。
   Map<String, dynamic> _providerExecToLegacy(
     SandboxExecResult result, {
     required String cwd,
@@ -6051,11 +5704,7 @@ class EmbeddedBackend implements QqShellRunner {
           'installing': false,
         };
       default:
-        // status 'error' + exit -1 只发生在 proot.run 返回 null 时
-        // （见 ProotSandboxProvider.exec 的 execFailed 分支）：保留旧
-        // 「启动失败」分支的完整文案（含重装指引）。
-        // status 'unavailable'（Local 环境不可用）也走这里：桌面分支已在
-        // 调用前拦截并回退内置解释器，其他调用方走到 default 是防御。
+
         final String error = result.status == 'error' && result.exitCode == -1
             ? '${result.error}请到「沙箱」页重新安装 Linux 环境后再试。'
             : result.error;
@@ -6074,10 +5723,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// round19：guest 路径写入口（新增能力，无既有调用方）：委托注册表
-  /// `writeFile`（写 deny/ask 预检与写审计都在 provider choke 点生效，
-  /// 见设计 §3.4；本轮不接待入调用方，调用方属于后续功能轮次）。
-  /// 方法名与 `_workspaceGuard` 的 `workspace.write` 工具名保持一致。
   Future<Map<String, dynamic>> sandboxWrite(String guestPath, String content) {
     return registry.writeFile(guestPath, content);
   }
@@ -6116,11 +5761,10 @@ class EmbeddedBackend implements QqShellRunner {
             .catchError((Object _) {}),
       );
     } on Object catch (_) {
-      // 审计失败绝不阻断执行。
+
     }
   }
 
-  /// 结果 map 的退出码：有 `exit_code` 取之，否则 ok?0:1。
   static int _shellExitOf(Map<String, dynamic> result) {
     final Object? code = result['exit_code'];
     if (code is int) return code;
@@ -6128,8 +5772,6 @@ class EmbeddedBackend implements QqShellRunner {
     return result['ok'] == true ? 0 : 1;
   }
 
-  /// cube 执行审计落盘（round14）：只记事件里的元数据 detail；
-  /// 写盘失败绝不阻断执行（append 的失败由 catchError 吞掉）。
   Future<void> _auditCubeEvent(cube_shell.SandboxAuditEvent event) {
     return _auditLog()
         .append(
@@ -6142,13 +5784,6 @@ class EmbeddedBackend implements QqShellRunner {
         .catchError((Object _) {});
   }
 
-  /// round19：provider 审计事件映射（设计 §2.2/§3.5）——exec 审计归
-  /// `_shellExec`（`_auditShellExec` 是唯一 exec 审计方，带门禁规则归属），
-  /// provider 的 `shell` 事件（含 deny/ask 拒绝与尾部审计）直接丢弃，
-  /// 否则每条执行会记两条审计；只放行 `workspace.write` 事件：写审计
-  /// 只能由 provider choke 点发出（拒绝的规则 id 只存在于 provider 内部）。
-  /// 写盘失败绝不阻断执行（与 `_auditShellExec` 同款 try/catch + 吞错；
-  /// `fireAudit` 本身已吞回调抛错，这里是第二层防护）。
   void _auditProviderEvent(SandboxAuditEvent event) {
     if (event.tool == 'shell') return;
     if (event.tool != 'workspace.write') return;
@@ -6165,16 +5800,10 @@ class EmbeddedBackend implements QqShellRunner {
             .catchError((Object _) {}),
       );
     } on Object catch (_) {
-      // 审计失败绝不阻断执行。
+
     }
   }
 
-  /// round19：接管租约事件落盘（设计 §2.2/§3.1）——租约事件（request /
-  /// grant / release / expired）只含租约 id、持有人、原因标签、剩余秒数，
-  /// 不进 provider 事件流；category 用 `takeover`，与现有 `security` /
-  /// `sandbox` / `approval` / `memory` / `im.proactive` 区分开。
-  /// 回调抛错由 `SandboxTakeover` 内部吞掉（见 sandbox_takeover.dart），
-  /// 这里再包一层 catchError，绝不阻断接管流程。
   void _auditTakeoverEvent(String action, Map<String, dynamic> detail) {
     unawaited(
       _auditLog()
@@ -6189,18 +5818,12 @@ class EmbeddedBackend implements QqShellRunner {
     );
   }
 
-  // ===========================================================================
-  // 3D 建模（内置能力，无独立操作页依赖）
-  // ===========================================================================
-
-  /// 最近一次载入/生成的网格（进程内缓存；导出与统计共用同一份）。
   Mesh3D? _mesh3d;
   String _mesh3dName = 'tangram';
 
   File _resolveSandboxFile(String path) {
     final String root = store.sub('sandbox').path;
-    // Windows 绝对路径是 C:\... 而不是 /...：用平台无关的 isAbsolute 判断，
-    // 否则导出返回的路径再导入会被错误拼到沙箱根下，变成「文件不存在」。
+
     if (File(path).isAbsolute) return File(path);
     final String clean = path.replaceAll(RegExp(r'^\./'), '');
     return File('$root/$clean');
@@ -6217,8 +5840,7 @@ class EmbeddedBackend implements QqShellRunner {
     return _ok(<String, dynamic>{
       'name': name,
       'format': format,
-      // 统计按原始网格（真实尺寸/单位）；渲染顶点归一化到单位盒，
-      // 否则偏离原点的导入模型在画布上会缩成一点或偏出画面。
+
       'stats': stats.toJson(),
       'mesh': mesh.normalized().toJson(),
       if (path.isNotEmpty) 'path': path,
@@ -6226,7 +5848,6 @@ class EmbeddedBackend implements QqShellRunner {
     });
   }
 
-  /// 生成程序化图元（cube / deer），并缓存为当前网格。
   Future<Map<String, dynamic>> _model3dPrimitive(Map<String, dynamic> p) async {
     final String kind = (p['kind'] ?? 'deer').toString().toLowerCase();
     final double scale = double.tryParse('${p['scale'] ?? 1}') ?? 1;
@@ -6249,7 +5870,6 @@ class EmbeddedBackend implements QqShellRunner {
     return _model3dPayload(mesh, format: 'procedural', name: name);
   }
 
-  /// 从沙箱目录导入真实模型文件（OBJ / STL / PLY）。
   Future<Map<String, dynamic>> _model3dImport(Map<String, dynamic> p) async {
     final String rawPath = (p['path'] ?? '').toString().trim();
     if (rawPath.isEmpty) return _err('缺少模型路径');
@@ -6276,7 +5896,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// 只读统计（不覆盖当前网格）：可传 path，也可查当前网格。
   Future<Map<String, dynamic>> _model3dInfo(Map<String, dynamic> p) async {
     final String rawPath = (p['path'] ?? '').toString().trim();
     if (rawPath.isNotEmpty) {
@@ -6301,8 +5920,6 @@ class EmbeddedBackend implements QqShellRunner {
     });
   }
 
-  /// 导出当前网格为 OBJ、二进制 STL、ASCII PLY 或二进制 PLY
-  /// （真实写盘，返回字节数与路径）。
   Future<Map<String, dynamic>> _model3dExport(Map<String, dynamic> p) async {
     final Mesh3D? mesh = _mesh3d;
     if (mesh == null) return _err('还没有载入模型；先生成或导入一个模型');
@@ -6348,7 +5965,6 @@ class EmbeddedBackend implements QqShellRunner {
     });
   }
 
-  /// 启动（幂等）唯一那套 Linux 环境的真实安装，并把流式进度发到 UI。
   Future<Map<String, dynamic>> _startLinuxInstall() async {
     final Map<String, dynamic> st = proot.status();
     if (st['installed'] == true || st['installing'] == true) return st;
@@ -6366,15 +5982,8 @@ class EmbeddedBackend implements QqShellRunner {
     return proot.status();
   }
 
-  /// 统一环境自检（唯一真源）。
-  ///
-  /// 旧版本里「沙箱完整性」由调用方各自跑命令判断：一次落进 proot（uid=0、
-  /// 2.4G 根分区、gcc/python 齐全），一次落进 Android 宿主 toybox
-  /// （uid=10541、933M 分区满、无包管理器），于是被描述成两台互相矛盾的机器。
-  /// 现在只有这一份报告：安卓恒为 proot + 单一 profile（Ubuntu/Alpine）用户态。
   Future<Map<String, dynamic>> _envReport() async {
-    // distro 统一读 /etc/os-release 的 PRETTY_NAME（Ubuntu/Alpine 都有）；
-    // 包管理器同时探测 apk 与 apt-get，由解析层按 apk > apt 取真实值。
+
     const String probe =
         "echo \"kernel:\$(uname -srm)\"; "
         "echo \"uid:\$(id -u)\"; "
@@ -6430,7 +6039,6 @@ class EmbeddedBackend implements QqShellRunner {
       return report;
     }
 
-    // 桌面端：系统真实 shell 探测（与终端同一条链路）。
     final String shell = Platform.isWindows ? 'cmd' : '/bin/sh';
     final List<String> args = Platform.isWindows
         ? <String>['/c', 'ver']
@@ -6459,7 +6067,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// 把 `echo key:value` 形式的探测输出解析成结构化环境快照。
   Map<String, dynamic> _parseEnvReport(String out) {
     final Map<String, String> kv = <String, String>{};
     for (final String line in out.split('\n')) {
@@ -6473,7 +6080,6 @@ class EmbeddedBackend implements QqShellRunner {
       return (v.isEmpty || v == '-') ? '' : v;
     }
 
-    // PRETTY_NAME 通常带引号（"Ubuntu 24.04.5 LTS"），去掉首尾引号。
     String unquote(String raw) {
       var d = raw.trim();
       if (d.length >= 2 &&
@@ -6520,16 +6126,12 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
-  /// 真实 shell 执行：桌面端 bash/sh（安卓宿主 shell 已从链路移除）。
-  /// 返回 null 表示真实 shell 不可用（调用方回退内置解释器）。
-  /// 命令输出/退出码全部来自真实进程，绝不加工、绝不模拟成功。
   Future<Map<String, dynamic>?> _realShellExec(
     String raw,
     String root,
     String cwd,
   ) async {
-    // 安卓端已统一到唯一那套 Linux 环境（proot）：宿主 toybox shell 不参与
-    // 执行，避免出现第二套环境（uid=10541）与 proot（uid=0）互相矛盾。
+
     if (Platform.isAndroid) return null;
     final String shell;
     if (Platform.isWindows) {
@@ -6545,8 +6147,7 @@ class EmbeddedBackend implements QqShellRunner {
       debugPrint('TGA_REAL_SHELL_FAIL: no shell $shell');
       return null;
     }
-    // 平台无关判断绝对路径：Windows 的 C:\... 也必须以 isAbsolute 识别，
-    // 否则会被错误拼成 'root/C:\...'，cwd 校验失败后静默回退内置解释器。
+
     final bool cwdIsAbsolute = Platform.isWindows
         ? RegExp(r'^[A-Za-z]:[\\/]').hasMatch(cwd) || cwd.startsWith(r'\\')
         : cwd.startsWith('/');
@@ -6558,7 +6159,6 @@ class EmbeddedBackend implements QqShellRunner {
       return null;
     }
 
-    // 用唯一标记把「真实输出」与「新 cwd/退出码」分离（POSIX shell 通用）。
     final String marker =
         '__TGA_END_${DateTime.now().microsecondsSinceEpoch}__';
     final String script =
@@ -6584,11 +6184,9 @@ class EmbeddedBackend implements QqShellRunner {
       );
     } on Object catch (e, st) {
       debugPrint('TGA_REAL_SHELL_FAIL: $e\n$st');
-      return null; // 起进程失败：回退内置解释器。
+      return null;
     }
 
-    // allowMalformed:true：真实命令可能输出非 UTF-8 字节（二进制/区域编码），
-    // 严格解码会抛 FormatException 被误报成「执行失败」。宽松解码保留可读文本。
     final Future<String> outF = proc.stdout
         .transform(const Utf8Decoder(allowMalformed: true))
         .join();
@@ -6613,9 +6211,7 @@ class EmbeddedBackend implements QqShellRunner {
     String out = stdoutAll;
     String newCwd = cwd;
     if (!Platform.isWindows) {
-      // round23：marker 解析委托 SandboxProvider.parseCwdTracking，与
-      // Local 后端同款实现（marker 尾换行三处同修；此前内联同形解析，
-      // out 尾部多一个 printf 分隔换行）。newCwd 的 root 相对化仍在本处。
+
       final ({String out, String newCwd, int exitCode}) parsed =
           SandboxProvider.parseCwdTracking(
             stdoutAll,
@@ -6628,7 +6224,7 @@ class EmbeddedBackend implements QqShellRunner {
       if (pwd.isNotEmpty) {
         newCwd = pwd.startsWith('$root/') || pwd == root
             ? (pwd == root ? '.' : pwd.substring(root.length + 1))
-            : pwd; // 沙箱外：如实保留绝对路径（Linux 语义）。
+            : pwd;
       }
     }
     final String text = out + (stderrAll.isEmpty ? '' : '\n$stderrAll');
@@ -6643,12 +6239,6 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
-  // ---- QqShellRunner 实现：供 QQ 沙箱直连扫码（dsh-qqbot）真实执行 ----
-  // dsh 会阻塞等待扫码，必须用托管长驻进程，不能用一次性 60s 命令模型。
-
-  /// 当前平台下用于执行命令的 shell；无可用 shell 返回 null（如实降级）。
-  /// round20：委托 `SandboxProvider.pickHostShell`（行为不变；与 Local
-  /// 后端共用同一选择逻辑，`startDaemon` 的 shell 选择随之统一）。
   String? _pickShell() => SandboxProvider.pickHostShell(
     isWindows: Platform.isWindows,
     isAndroid: Platform.isAndroid,
@@ -6680,15 +6270,11 @@ class EmbeddedBackend implements QqShellRunner {
     final StringBuffer buf = StringBuffer();
     final Process proc;
 
-    // 安卓：dsh-qqbot 依赖的 node/npm 只存在于 proot 用户态里，宿主
-    // /system/bin/sh（toybox）既无 node 也无 npm。旧实现在这里误用宿主
-    // shell，导致「沙箱里装了 node，dsh 却永远起不来、拿不到二维码」。
-    // 现在安卓分支必须与 proot.run 同一套参数启动长驻进程。
     if (Platform.isAndroid) {
       if (!proot.installed) {
         throw StateError('Linux 沙箱尚未就绪，无法启动 dsh-qqbot；请先在「沙箱」页安装 Linux 环境。');
       }
-      // 启动前幂等确保 JS 运行时可用（缺失即真实补装，失败如实抛错）。
+
       final Map<String, dynamic> js = await proot.ensureJs();
       if (js['ok'] != true) {
         throw StateError('${js['error'] ?? 'JS 运行时不可用'}，无法启动 dsh-qqbot。');
@@ -6745,7 +6331,7 @@ class EmbeddedBackend implements QqShellRunner {
       if (shell == null) {
         throw StateError('沙箱无可用 shell，无法启动 dsh-qqbot');
       }
-      // 沙箱根目录必须先存在（store.sub 只拼路径不建目录）。
+
       final Directory sandboxDir = store.sub('sandbox');
       await sandboxDir.create(recursive: true);
       final String root = sandboxDir.path;
@@ -6792,13 +6378,8 @@ class EmbeddedBackend implements QqShellRunner {
     return mp;
   }
 
-  /// round20：委托 `SandboxProvider.shellQuote`（逐字一致）。
   static String _shellQuote(String s) => SandboxProvider.shellQuote(s);
 
-  /// MCP 真实同步：断开重连 mcp_servers.json 里的全部服务，
-  /// HTTP/SSE 传输 → initialize + tools/list，工具注册进 AgentLoop 的
-  /// [tools]（消息里出现工具名即真实调用，支持 key=value 传参）；
-  /// stdio 传输移动端无法 spawn 进程，如实归入 skipped。
   Future<Map<String, dynamic>> _mcpSync() async {
     for (final n in _mcpToolNames) {
       tools.unregister(n);
@@ -6866,8 +6447,7 @@ class EmbeddedBackend implements QqShellRunner {
         failed.add(<String, dynamic>{'name': name, 'error': '$e'});
       }
     }
-    // Integrations 里的 MCP 服务同样真实注册进 AgentLoop；凭据由
-    // IntegrationRegistry 从系统安全存储读取，工具名用 int.<集成>.<工具>。
+
     try {
       final Map<String, dynamic> reg = await integrations.handle(
         'list',
@@ -6942,8 +6522,6 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
-  // ---- model_route：真实版本池 ----
-
   Future<Map<String, dynamic>> _modelRoute(Map<String, dynamic> p) async {
     final action = _action(p, 'list');
     final active = await store.readJson('active.json');
@@ -6961,7 +6539,7 @@ class EmbeddedBackend implements QqShellRunner {
           });
         }
       } on Object {
-        // 损坏的卡片跳过，不冒充版本。
+
       }
     }
     final files = _localWeightFiles();
@@ -7024,8 +6602,7 @@ class EmbeddedBackend implements QqShellRunner {
           'selected_id': selectedId,
           'activated_at': DateTime.now().toIso8601String(),
         });
-        // 注册表切换不会自动卸载已经 load 的旧 GGUF。若不释放，下一轮
-        // infer() 会继续使用旧权重，训练后“直接切模型”只是界面选中态变化。
+
         await _modelReleaser();
         _emit('model_changed', <String, dynamic>{
           'selected_id': selectedId,
@@ -7044,9 +6621,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  // ---- model_store：真实硬件 / 内置目录 / 分片下载 ----
-
-  /// 内置可下载模型目录（真实开源仓库元信息；size 以 HEAD 实测为准）。
   static const List<Map<String, dynamic>>
   builtinCatalog = <Map<String, dynamic>>[
     <String, dynamic>{
@@ -7081,7 +6655,6 @@ class EmbeddedBackend implements QqShellRunner {
     },
   ];
 
-  /// 从 HuggingFace 链接 / owner/repo 中解析仓库，兼容 /tree、/blob、镜像站。
   String? _parseHfRepo(String raw) {
     final s = raw.trim();
     if (s.isEmpty) return null;
@@ -7103,7 +6676,6 @@ class EmbeddedBackend implements QqShellRunner {
     return '${seg[0]}/${seg[1]}';
   }
 
-  /// 依次尝试 huggingface.co / hf-mirror.com；返回解析后的 JSON。
   Future<dynamic> _hfGetJson(String path, {String token = ''}) async {
     Object? last;
     for (final host in <String>['hf-mirror.com', 'huggingface.co']) {
@@ -7150,8 +6722,7 @@ class EmbeddedBackend implements QqShellRunner {
             .map(
               (m) => <String, dynamic>{
                 ...m,
-                // 必须与完整模型 id 对应才算已下载；旧实现只比 id 首段
-                // （如 qwen2），会把同前缀的另一个模型误报为已下载。
+
                 'downloaded': local.any(
                   (f) =>
                       f['name'].toString() == '${m['id']}.gguf' ||
@@ -7201,8 +6772,7 @@ class EmbeddedBackend implements QqShellRunner {
         };
       case 'ms_search':
         {
-          // 魔搭社区真实模型搜索：PUT /api/v1/dolphin/models（实测可用；
-          // GET 风格端点全部 404）。返回真实仓库、下载量与任务标签。
+
           final q = (p['query'] ?? '').toString().trim();
           try {
             final req =
@@ -7216,9 +6786,7 @@ class EmbeddedBackend implements QqShellRunner {
                   ..headers['User-Agent'] =
                       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0'
                   ..body = jsonEncode(<String, dynamic>{
-                    // 2026-11-14 curl 实测：真正的搜索参数是 Name；只传 Query 会被
-                    // 忽略并返回热门榜（旧实现的 bug：搜什么都出同样的榜单）。
-                    // Query 字段保留，兼容接口未来恢复该参数名的可能。
+
                     'Name': q,
                     'Query': q,
                     'PageSize': 20,
@@ -7279,7 +6847,7 @@ class EmbeddedBackend implements QqShellRunner {
         }
       case 'ms_files':
         {
-          // 真实仓库文件列表（递归），只回 .gguf —— 端侧推理可直接下载。
+
           final mp = (p['model_path'] ?? '').toString().trim();
           if (mp.isEmpty || mp.contains('..')) return _err('缺少 model_path');
           try {
@@ -7325,8 +6893,7 @@ class EmbeddedBackend implements QqShellRunner {
         }
       case 'ms_download':
         {
-          // 真实下载魔搭 GGUF：resolve/master 直链 → DownloadManager
-          // 分片 + 断点续传，进度按落盘字节回写。
+
           final mp = (p['model_path'] ?? '').toString().trim();
           final file = (p['file'] ?? '').toString().trim();
           if (mp.isEmpty ||
@@ -7537,8 +7104,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  // ---- distill：工作蒸馏 / 版本池 ----
-
   Future<Map<String, dynamic>> _distill(Map<String, dynamic> p) async {
     final action = _action(p, 'describe');
     switch (action) {
@@ -7564,7 +7129,7 @@ class EmbeddedBackend implements QqShellRunner {
             'harness': <String, dynamic>{
               'work_traces': traces.length,
               'dialog_turns': turns.length,
-              // 真实可蒸馏问答对数与门槛，供 UI 显示按钮可用状态。
+
               'distill_pairs': pairs.length,
               'distill_min_pairs': _minDistillPairs,
               'trainer': proot.trainerStatus(),
@@ -7593,8 +7158,7 @@ class EmbeddedBackend implements QqShellRunner {
         };
       case 'traces':
         {
-          // 真实分页：limit（1..500，默认 100）/ offset（>=0）/ query（大小写
-          // 不敏感包含匹配 task/text/reply/source）/ since（秒级 ts 下界）。
+
           final int limit = _asInt(p['limit'], 100).clamp(1, 500).toInt();
           final int rawOffset = _asInt(p['offset'], 0);
           final int offset = rawOffset < 0 ? 0 : rawOffset;
@@ -7657,7 +7221,7 @@ class EmbeddedBackend implements QqShellRunner {
           },
         };
       case 'run':
-        // 知识蒸馏：对 turns 表的真实对话语料做统计抽取，产出知识蒸馏包。
+
         return await _distillRun();
       case 'install_trainer':
         return await proot.ensureTrainer(
@@ -7666,7 +7230,7 @@ class EmbeddedBackend implements QqShellRunner {
       case 'train_sft':
         return await _distillTrainSft(p);
       case 'distill':
-        // 真实蒸馏需要模型权重与教师输出；不具备时明确拒绝，不产出假模型。
+
         final traces = await store.readRecords('work_traces');
         return <String, dynamic>{
           'ok': false,
@@ -7714,9 +7278,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  // ---- 知识蒸馏（run）：真实统计抽取对话语料，产出知识蒸馏包 ----
-
-  /// 中文常见双字停用词（统计话题簇时剔除，避免「什么/怎么」霸榜）。
   static const Set<String> _cjkStopwords = <String>{
     '什么',
     '怎么',
@@ -7776,19 +7337,8 @@ class EmbeddedBackend implements QqShellRunner {
     '使用',
   };
 
-  /// 对 turns 表的真实对话语料做统计蒸馏：
-  ///  1) 按 session 把 user→assistant 配成 Q→A 对（取近 400 对）；
-  ///  2) 话题簇：用户提问分词（ASCII 词 + 中文连续串双字组），词频 top 20；
-  ///  3) 高频问答对：最多 60 条真实抽取（截断存储）；
-  ///  4) 用户偏好摘要 + 语料统计（轮数 / token 估算），全部来自真实计数；
-  ///  5) 写入 models/ 目录（_ownModels 扫描目录），命名 tga-distill-日期.json。
-  /// 产物是统计抽取的知识包，不是神经网络权重，文件内如实标注。
-  /// 蒸馏门槛按「一问一答的配对数」计：几轮真实对话即可产出知识包，
-  /// 不必凑满十条消息（旧门槛与 UI 显示的消息条数语义不一致）。
   static const int _minDistillPairs = 3;
 
-  /// 把 turns 按 session 配成 user→assistant 问答对。
-  /// describe 与 run 共用，UI 显示的可蒸馏轮数与实际执行条件才一致。
   static List<Map<String, dynamic>> _qaPairsFrom(
     List<Map<String, dynamic>> turns,
   ) {
@@ -7816,7 +7366,6 @@ class EmbeddedBackend implements QqShellRunner {
     return pairs;
   }
 
-  /// 真实神经网络 SFT：只使用当前已选择的本地 GGUF 和真实问答记录。
   Future<Map<String, dynamic>> _distillTrainSft(Map<String, dynamic> p) async {
     final selected = await _selectedChatParams();
     final String modelPath = (p['model_path'] ?? selected['local_model_path'] ?? '').toString();
@@ -7895,7 +7444,6 @@ class EmbeddedBackend implements QqShellRunner {
         ? allPairs.sublist(allPairs.length - 400)
         : allPairs;
 
-    // ---- 2) 话题簇：对用户提问分词统计 ----
     final freq = <String, int>{};
     final asciiRe = RegExp(r'[A-Za-z0-9_+#.\-]{2,}');
     final cjkRe = RegExp(r'[\u4e00-\u9fff]+');
@@ -7936,7 +7484,6 @@ class EmbeddedBackend implements QqShellRunner {
       });
     }
 
-    // ---- 3) 高频问答对：真实抽取，截断存储 ----
     final qaPairs = corpus.reversed
         .take(60)
         .toList()
@@ -7950,7 +7497,6 @@ class EmbeddedBackend implements QqShellRunner {
         )
         .toList();
 
-    // ---- 4) 用户偏好摘要 + 语料统计（全部真实计数）----
     var qChars = 0, aChars = 0, shortQ = 0, cjkChars = 0, asciiWords = 0;
     final sessions = <String>{};
     final days = <String>{};
@@ -7996,7 +7542,6 @@ class EmbeddedBackend implements QqShellRunner {
           '话题集中在 ${topInterests.join('、')}',
     };
 
-    // ---- 5) 写入 _ownModels 扫描目录（models/），命名带日期 ----
     final now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
     final day = '${now.year}-${two(now.month)}-${two(now.day)}';
@@ -8053,8 +7598,6 @@ class EmbeddedBackend implements QqShellRunner {
         (tsSeconds * 1000).round(),
       ).toLocal().toIso8601String().substring(0, 10);
 
-  /// 判断 models/ 下的 JSON 是否是知识蒸馏包（按文件内 type 标记识别，
-  /// 重命名后依然能被识别；解析失败一律不算，不虚构条目）。
   bool _isKnowledgePack(String path) {
     try {
       final f = File(path);
@@ -8081,7 +7624,7 @@ class EmbeddedBackend implements QqShellRunner {
               'kind': 'gguf',
             },
           ),
-      // 知识蒸馏包：models/ 下带 tga-knowledge-pack 标记的真实 JSON 文件。
+
       ...store
           .scanFiles('models', extensions: <String>{'.json'})
           .where((f) => _isKnowledgePack(f['path'].toString()))
@@ -8139,8 +7682,6 @@ class EmbeddedBackend implements QqShellRunner {
   Future<int> _appendTrace(Map<String, dynamic> record) =>
       store.insert('work_traces', record);
 
-  // ---- device_file：真实受限文件操作（沙箱内，路径防越界）----
-
   Future<Map<String, dynamic>> _deviceFile(Map<String, dynamic> p) async {
     final action = _action(p, 'status');
     final args = p['args'] is Map
@@ -8196,12 +7737,7 @@ class EmbeddedBackend implements QqShellRunner {
             'content': await f.readAsString(),
           };
         case 'write':
-          // round20：写动作接 sandboxWrite（设计 §3.2）——新增策略门禁
-          // （deny 路径拒绝、ask 路径建审批单）与写审计；门禁恰好一处
-          // （provider checkWritePolicy），本 case 此前无任何门禁。
-          // guestPath 由 host 路径去 '$root/' 前缀推导（规范形
-          // '/workspace/<rel>'）；成功返回保持原形（path 为 host 绝对路径，
-          // written 为字节数，不用 sandboxWrite 返回的字符数 size）。
+
           final f = File(resolve((args['path'] ?? '').toString()));
           final String rel = f.path == root
               ? ''
@@ -8298,8 +7834,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  // ---- memory_event：真实日记 ----
-
   Future<Map<String, dynamic>> _memoryEvent(Map<String, dynamic> p) async {
     final action = _action(p, 'diary');
     final turns = await store.readRecords('turns');
@@ -8352,8 +7886,6 @@ class EmbeddedBackend implements QqShellRunner {
     return <String, dynamic>{'ok': false, 'error': '未知动作：$action'};
   }
 
-  // ---- proactive_task：真实规则 ----
-
   Future<Map<String, dynamic>> _proactiveTask(Map<String, dynamic> p) async {
     final action = _action(p, 'list');
     final rules = await store.readRecords('proactive_rules');
@@ -8367,8 +7899,7 @@ class EmbeddedBackend implements QqShellRunner {
                   'title': r['title'] ?? r['name'] ?? '规则',
                   'name': r['name'] ?? r['title'] ?? '规则',
                   'enabled': r['enabled'] == true || r['enabled'] == 1,
-                  // 规则由 App 内 TaskScheduler 执行：每 30s 轮询，
-                  // 仅在 App 进程存活期间触发（平台限制，如实说明）。
+
                   'scheduled': true,
                   'ts': r['ts'],
                 },
@@ -8429,12 +7960,8 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  // ---- security_approval：真实审批 + 权限策略 + 审计 ----
-
-  /// 懒加载的权限策略：首次使用时从 security/policy.json 恢复。
   late PermissionPolicy _policy = PermissionPolicy.withDefaults();
 
-  /// 懒加载的审计日志（append-only，落 HarnessStore）。
   late final AuditLog _audit = AuditLog(store: store);
 
   bool _policyLoaded = false;
@@ -8453,15 +7980,10 @@ class EmbeddedBackend implements QqShellRunner {
     await store.writeJson(_policyFile, _policy.toJson());
   }
 
-  /// 权限策略引擎（懒加载：首次使用时恢复 security/policy.json）。
   Future<PermissionPolicy> _policyEngine() => _ensurePolicy();
 
-  /// 审计日志（懒加载，append-only）。
   AuditLog _auditLog() => _audit;
 
-  /// 一次性放行凭据：ask 拦截时建单即写入 grant_key，用户「批准」后由被拦
-  /// 动作在下次重试时消费（consumed=1）。否则批准只改 status，重试仍被拦截
-  /// 并重复建单，审批永远空转。
   Future<bool> _consumeGrant(String grantKey) async {
     if (grantKey.isEmpty) return false;
     final List<Map<String, dynamic>> rows = await store.readRecords(
@@ -8493,10 +8015,6 @@ class EmbeddedBackend implements QqShellRunner {
     return false;
   }
 
-  /// ToolRegistry 审批入口（round13）：ask 命中时沿用 shell 同款一次性
-  /// 凭据——批准后重试同一工具+参数直接放行；未批准则建审批单并返回 false。
-  /// shell 与 workspace.* 工具不在 run() 层过策略（它们在 execute 内
-  /// 自己过策略并消费凭据），这里不会收到它们的回调。
   Future<bool> _requestToolApproval(
     String tool,
     Map<String, dynamic> args,
@@ -8530,9 +8048,6 @@ class EmbeddedBackend implements QqShellRunner {
     return false;
   }
 
-  /// cube ask 审批入口（round15 第二阶段）：照抄 [_requestToolApproval]
-  /// 的结构——grantKey 用表达式前 160 字符；批准后重试同一表达式直接放行，
-  /// 未批准则建审批单并返回 false。
   Future<bool> _requestCubeApproval(String cube, String expression) async {
     final String truncated = expression.length > 160
         ? expression.substring(0, 160)
@@ -8559,16 +8074,6 @@ class EmbeddedBackend implements QqShellRunner {
     return false;
   }
 
-  /// round19：写 ask 审批入口（设计 §3.4）：照抄 [_requestCubeApproval]
-  /// 的结构——grantKey 用 `workspace|write|<guestPath>`；先消费一次性凭据，
-  /// 命中则返回 true，否则建审批单并返回 false。
-  /// round25（⑦a）：与 [_workspaceGuard] 的互认只在守卫路径被归一化为同一
-  /// guest 形时成立（见 `WorkspaceMappingService._guardDenied` 的归一化，
-  /// 映射内路径适用）；归一化不到的路径（Android link 映射、映射前路径）
-  /// 仍各建各的单，不谎称互认。
-  /// 不得直接复用 [_workspaceGuard] 本身：它在 ask 时抛
-  /// `WorkspaceGuardDenied` 而不是返回 bool，而 `checkWritePolicy` 会把
-  /// 审批入口的抛错按“未获批”处理且不建单——复用它会丢审批单。
   Future<bool> _requestWriteApproval(String guestPath) async {
     final String grantKey = 'workspace|write|$guestPath';
     if (await _consumeGrant(grantKey)) return true;
@@ -8592,8 +8097,6 @@ class EmbeddedBackend implements QqShellRunner {
     return false;
   }
 
-  /// 工作区域文件动作守卫：策略 allow 放行，ask/deny 拦截并写审计。
-  /// ask 时额外落一条 approvals 待办，并把审批单号带回拒绝信息。
   Future<bool> _workspaceGuard(String tool, String path) async {
     final String action = 'workspace.$tool';
     final String grantKey = 'workspace|$tool|$path';
@@ -8601,7 +8104,7 @@ class EmbeddedBackend implements QqShellRunner {
       tool: action,
       path: path,
     );
-    // ask 命中的一次性放行凭据：批准后重试同一文件动作直接放行，不再空转建单。
+
     if (decision == PolicyDecision.ask && await _consumeGrant(grantKey)) {
       decision = PolicyDecision.allow;
     }
@@ -8705,10 +8208,7 @@ class EmbeddedBackend implements QqShellRunner {
         if (replaced) {
           rules[index] = rule;
         } else {
-          // 规则按声明顺序求值、首个命中即生效：内置 default-allow-shell /
-          // default-allow-workspace 等放行规则排在前面时，用户新建的 shell
-          // deny/ask 规则永远命中不到。新规则插到第一条内置 allow 规则之前，
-          // 既优先于内置放行，又保留内置 deny/ask（私钥、破坏性命令）的前置拦截。
+
           final int firstDefaultAllow = rules.indexWhere(
             (PermissionRule r) =>
                 r.decision == PolicyDecision.allow &&
@@ -8813,14 +8313,11 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  // ---- plugin_lifecycle / plugin_community ----
-
   Future<Map<String, dynamic>> _pluginLifecycle(Map<String, dynamic> p) async {
     final action = _action(p, 'list');
     final files = store.scanFiles('plugins', extensions: <String>{'.json'});
     if (action == 'list') {
-      // 如实上报：dep_status 不做依赖检查就不能报「就绪」；版本读插件
-      // 自身 json 里声明的 version，而不是拿 App 版本号充数。
+
       final plugins = <Map<String, dynamic>>[];
       for (final f in files) {
         var declared = '';
@@ -8884,9 +8381,7 @@ class EmbeddedBackend implements QqShellRunner {
 
   Future<Map<String, dynamic>> _pluginCommunity(Map<String, dynamic> p) async {
     final action = _action(p, 'catalog');
-    // 内置能力目录：随包的内置工具/技能清单。旧实现给每项编了 heat
-    // 热度数字冒充市场数据——没有任何统计来源，已全部删除；条目本身
-    // 是真实内置能力，但这不是一个「市场」，kind/source 如实标注。
+
     const List<Map<String, dynamic>> items = <Map<String, dynamic>>[
       <String, dynamic>{
         'name': 'model-download',
@@ -8920,8 +8415,7 @@ class EmbeddedBackend implements QqShellRunner {
       final name = (p['name'] ?? '').toString();
       final found = items.where((i) => i['name'] == name).toList();
       if (found.isEmpty) return _err('内置目录里没有插件：$name');
-      // 真安装：在 plugins 池落一条本地注册记录（与 plugin_lifecycle
-      // install 同一落点）；旧实现什么都不写就报 ok，是假安装成功。
+
       final f = store.file(
         'plugins/${name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')}.json',
       );
@@ -8940,7 +8434,7 @@ class EmbeddedBackend implements QqShellRunner {
         'installed': true,
       });
     }
-    // 从本地文件添加插件：content 为用户通过文件选择器读到的 JSON 文本。
+
     if (action == 'install_local') {
       final name = (p['name'] ?? '').toString().trim();
       final content = (p['content'] ?? '').toString();
@@ -8972,10 +8466,7 @@ class EmbeddedBackend implements QqShellRunner {
         'installed': true,
       });
     }
-    // 技能：扫描随包/用户安装的 skills 目录（.md / .json 清单）。
-    // 问题 #25：正确解析 YAML frontmatter 取 name/description（旧实现拿
-    // 文件首行当描述，带 frontmatter 的文件把「---」直接显示到界面）；
-    // 并返回每条的启用状态（停用 = 不进对话技能池，见 _enabledSkillPool）。
+
     if (action == 'skills_list') {
       final files = <Map<String, dynamic>>[
         ...store.scanFiles('skills', extensions: <String>{'.md', '.json'}),
@@ -9007,8 +8498,7 @@ class EmbeddedBackend implements QqShellRunner {
         'dir': store.sub('skills').path,
       });
     }
-    // 启用/停用技能：持久化到 skill_state.json（真实生效——对话只注入
-    // 已启用技能，见 _chat → _enabledSkillPool）。name 为技能文件名。
+
     if (action == 'skill_set_enabled') {
       final fileName = (p['name'] ?? '').toString().trim();
       if (fileName.isEmpty ||
@@ -9033,7 +8523,7 @@ class EmbeddedBackend implements QqShellRunner {
       });
       return _ok(<String, dynamic>{'name': fileName, 'enabled': enabled});
     }
-    // 编辑技能：读取 / 保存技能文件真实文本（⋮ 菜单「编辑」用）。
+
     if (action == 'skill_read') {
       final fileName = (p['name'] ?? '').toString().trim();
       if (fileName.isEmpty ||
@@ -9064,8 +8554,7 @@ class EmbeddedBackend implements QqShellRunner {
       await f.writeAsString(content, flush: true);
       return _ok(<String, dynamic>{'name': fileName, 'path': f.path});
     }
-    // 从本地添加技能：真实写入 skills/ 目录（device_file 根限定 sandbox/，
-    // 越界不可达，故在此提供专用动作）。
+
     if (action == 'skill_add') {
       final name = (p['name'] ?? '').toString().trim();
       final content = (p['content'] ?? '').toString();
@@ -9100,7 +8589,7 @@ class EmbeddedBackend implements QqShellRunner {
         }
       }
       if (ok) {
-        // 删除后清理停用状态，避免残留脏记录。
+
         final cfg = await store.readJson('skill_state.json');
         final set =
             (cfg['disabled'] is List
@@ -9117,7 +8606,7 @@ class EmbeddedBackend implements QqShellRunner {
       }
       return <String, dynamic>{'ok': ok, 'name': name};
     }
-    // MCP 服务：真实落盘的 mcp_servers.json 配置。
+
     if (action == 'mcp_list') {
       final cfg = await store.readJson('mcp_servers.json');
       final servers = (cfg['servers'] is List)
@@ -9155,7 +8644,7 @@ class EmbeddedBackend implements QqShellRunner {
       await store.writeJson('mcp_servers.json', <String, dynamic>{
         'servers': servers,
       });
-      // 保存即真实重连：新服务的工具立刻注册进 AgentLoop。
+
       return _ok(<String, dynamic>{
         'name': name,
         'count': servers.length,
@@ -9181,21 +8670,16 @@ class EmbeddedBackend implements QqShellRunner {
         'mcp_status': await _mcpSync(),
       });
     }
-    // 手动重连全部 MCP 服务并返回真实状态（供插件社区页展示）。
+
     if (action == 'mcp_sync') {
       return _ok(await _mcpSync());
     }
-    // 问题 #23：真实在线目录（GitHub Search API + 官方注册表）与真实安装。
+
     if (action == 'discover') return _pluginDiscover(p);
     if (action == 'install_repo') return _installRepoPlugin(p);
     return _err('未知 plugin_community 动作：$action');
   }
 
-  // ---- 插件社区 · 真实在线目录（问题 #23）----
-
-  /// 各标签发现区的 GitHub topic 过滤（curl 实测匿名可达：
-  /// topic:mcp-server ≈4.3 万仓库、topic:claude-skills ≈1.6 万、
-  /// topic:claude-code-plugin ≈1.5 万；匿名 60 次/小时限流按需搜索够用）。
   static const Map<String, String> _discoverTopics = <String, String>{
     'plugin': 'claude-code-plugin',
     'skill': 'claude-skills',
@@ -9210,9 +8694,6 @@ class EmbeddedBackend implements QqShellRunner {
       'Authorization': 'Bearer ${UpdateService.githubToken}',
   };
 
-  /// 发现区数据源：GitHub 仓库搜索（远端关键词过滤，不是本地过滤）
-  /// + 官方注册表（发布通道仓库 raw plugins.json，文件不存在如实跳过）。
-  /// GitHub 失败时如实带 error；两路都空才报「暂无结果」。
   Future<Map<String, dynamic>> _pluginDiscover(Map<String, dynamic> p) async {
     final kindRaw = (p['kind'] ?? 'plugin').toString();
     final kind = _discoverTopics.containsKey(kindRaw) ? kindRaw : 'plugin';
@@ -9259,7 +8740,7 @@ class EmbeddedBackend implements QqShellRunner {
     } on Object catch (e) {
       searchError = 'GitHub 搜索请求失败：$e';
     }
-    // 官方注册表排在前面（自家发布通道），GitHub 结果随后。
+
     items.insertAll(0, await _registryPlugins());
     if (items.isEmpty) {
       return _err(searchError ?? '远端目录暂无结果（GitHub 搜索 + 官方注册表均为空）');
@@ -9272,8 +8753,6 @@ class EmbeddedBackend implements QqShellRunner {
     });
   }
 
-  /// 官方注册表：读发布通道仓库（与 UpdateService 同一 owner/repo 常量）
-  /// 的 raw plugins.json。文件不存在（404）/网络失败一律如实跳过，不编造。
   Future<List<Map<String, dynamic>>> _registryPlugins() async {
     final uri = Uri.parse(
       'https://raw.githubusercontent.com/'
@@ -9314,16 +8793,11 @@ class EmbeddedBackend implements QqShellRunner {
         };
       }).toList();
     } on Object {
-      // plugins.json 不存在或不可达：跳过（不冒充有官方条目）。
+
       return <Map<String, dynamic>>[];
     }
   }
 
-  /// 真实安装：先用 git/trees 递归列出仓库里真实存在的技能/插件文件
-  /// （含 skills/*/SKILL.md 子目录），再并发下载落盘。
-  /// 技能写 skills/*.md（skills_list 与启用链路可识别），插件清单写
-  /// plugins/<safe>.json（与 plugin_lifecycle 同一落点，「已安装」可见可卸载）。
-  /// 网络不可达与仓库确无文件分开如实上报，不再把超时误报成 404。
   Future<Map<String, dynamic>> _installRepoPlugin(
     Map<String, dynamic> p,
   ) async {
@@ -9343,7 +8817,6 @@ class EmbeddedBackend implements QqShellRunner {
         'Authorization': 'Bearer ${UpdateService.githubToken}',
     };
 
-    // 一次列目录即可覆盖子目录技能；列不动时退回根目录常见文件。
     List<String> paths = <String>[];
     try {
       final http.Response tree = await http
@@ -9375,7 +8848,7 @@ class EmbeddedBackend implements QqShellRunner {
         }
       }
     } on Object {
-      // 目录 API 超时/限流：退回根目录候选，不阻塞安装。
+
     }
     if (paths.isEmpty) {
       paths = <String>['plugin.json', 'SKILL.md', 'skill.md', 'README.md'];
@@ -9449,7 +8922,7 @@ class EmbeddedBackend implements QqShellRunner {
         }
         continue;
       }
-      // 技能 .md 原样落盘（保留 frontmatter），文件名展平子目录避免重名。
+
       final String flat = path.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
       final File target = store.file('skills/${safe}_$flat.md');
       if (!await target.parent.exists()) {
@@ -9482,10 +8955,6 @@ class EmbeddedBackend implements QqShellRunner {
     });
   }
 
-  // ---- 技能 frontmatter 解析 / 启用状态（问题 #25）----
-
-  /// 解析技能文件：.md 取 YAML frontmatter 的 name/description（剥掉
-  /// --- 头），无 frontmatter 时回退首个非标题正文行；.json 读清单字段。
   static ({String name, String description}) _parseSkillDoc(
     String fileName,
     String text,
@@ -9500,7 +8969,7 @@ class EmbeddedBackend implements QqShellRunner {
           description = (j['description'] ?? '').toString();
         }
       } on Object {
-        // 非法 JSON：回退文件名。
+
       }
       return (name: name, description: description);
     }
@@ -9513,7 +8982,7 @@ class EmbeddedBackend implements QqShellRunner {
           i++;
           break;
         }
-        // 只认顶层 key（缩进行是嵌套结构，跳过）。
+
         if (lines[i].startsWith(' ') || lines[i].startsWith('\t')) continue;
         final idx = lines[i].indexOf(':');
         if (idx <= 0) continue;
@@ -9543,7 +9012,6 @@ class EmbeddedBackend implements QqShellRunner {
     return (name: name, description: description);
   }
 
-  /// 停用技能文件名集合（skill_state.json 持久化，默认全部启用）。
   Future<Set<String>> _skillDisabled() async {
     final cfg = await store.readJson('skill_state.json');
     return cfg['disabled'] is List
@@ -9551,8 +9019,6 @@ class EmbeddedBackend implements QqShellRunner {
         : <String>{};
   }
 
-  /// 对话技能池：只把「已启用」技能注入 system prompt（问题 #25：
-  /// 停用 = 不进对话技能池，真实生效）。无启用技能时返回空串不注入。
   Future<String> _enabledSkillPool() async {
     try {
       final files = store.scanFiles(
@@ -9584,11 +9050,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  // ---- im_event → ImService（真实 AGP/WebSocket 网关，见 im_service.dart）----
-
-  /// IM 消息的真实推理回调：读取当前选中的模型配置（云端 API 或本地 GGUF），
-  /// 注入 _chat 走真实推理，把真实回复文本交回网关发回微信/QQ。
-  /// 没有任何编造：云端失败就如实返回失败说明，本地权重未加载就如实说明。
   Future<String> _imInfer(String text) async {
     final params = await _selectedChatParams();
     final r = await _chat(<String, dynamic>{
@@ -9600,9 +9061,6 @@ class EmbeddedBackend implements QqShellRunner {
     return reply.isEmpty ? '（本次推理未产生回复）' : reply;
   }
 
-  /// 从 model_registry.json 读取「当前选中模型」的真实推理参数。
-  /// 与 UI 侧 ModelRegistry.chatParams() 语义保持一致。
-  /// 测试专用：验证 IM/agent 与 UI 使用同一份当前模型解析结果。
   Future<Map<String, dynamic>> selectedChatParamsForTest() => _selectedChatParams();
 
   Future<Map<String, dynamic>> _selectedChatParams() async {
@@ -9622,9 +9080,7 @@ class EmbeddedBackend implements QqShellRunner {
           }
         }
       }
-      // 内置免费云端模型（Kilo 网关 :free 档）不落注册表文件，在代码表里；
-      // IM 通道必须同样解析，否则 App 内选了免费模型、微信/QQ 对话会
-      // 退化成内置 AgentLoop 兜底回复。
+
       for (final e in kBuiltinFreeModels) {
         if (e.id == selectedId) {
           return <String, dynamic>{
@@ -9636,9 +9092,7 @@ class EmbeddedBackend implements QqShellRunner {
           };
         }
       }
-      // active.json 由 model_route 在激活时同步，保存完整路径，避免两个
-      // 目录存在同名 GGUF 时按 basename 选中旧权重。旧配置没有该字段时
-      // 仍按 ModelRegistry 的 downloads → models 顺序回退。
+
       final active = await store.readJson('active.json');
       final String activePath = (active['active_path'] ?? '').toString();
       final String selectedPath = (cfg['selected_path'] ?? '').toString();
@@ -9678,12 +9132,10 @@ class EmbeddedBackend implements QqShellRunner {
         }
       }
     } on Object {
-      // 配置读取失败：退回内置 AgentLoop（真实工具/记忆），不编造。
+
     }
     return <String, dynamic>{'model_kind': 'builtin'};
   }
-
-  // ---- 其余域 ----
 
   Future<Map<String, dynamic>> _responsibilityTrace() async =>
       _ok(<String, dynamic>{
@@ -9691,9 +9143,6 @@ class EmbeddedBackend implements QqShellRunner {
         'file': store.file('work_traces.json').path,
       });
 
-  /// 真实更新源：GET GitHub Releases API releases/latest
-  /// （UpdateService.checkLatest，http 包 + 15s 超时，按需调用、不阻塞启动）。
-  /// 网络/API 失败如实 ok:false 带 error，绝不假装有更新。
   Future<Map<String, dynamic>> _updateStatus() async {
     final UpdateInfo info = await UpdateService().checkLatest();
     if (info.error != null) {
@@ -9733,11 +9182,6 @@ class EmbeddedBackend implements QqShellRunner {
         '无 Python、无 CPython、无 Chaquopy。',
   };
 
-  /// 感知采集：真实读取本机状态（时钟/时区/平台/CPU/内存/网卡/磁盘）。
-  ///
-  /// 旧实现无条件返回「未接入」错误，是 controlDomains 里一个永远不可用的假域。
-  /// 现在所有字段都来自 dart:io 的真实读数；屏幕内容、摄像头、传感器、位置、
-  /// 无障碍等确实需要系统权限，本应用未申请，如实列出边界，绝不编造数据。
   Future<Map<String, dynamic>> _perceptionEvent() async {
     final DateTime now = DateTime.now();
     final Map<String, dynamic> data = <String, dynamic>{
@@ -9789,7 +9233,6 @@ class EmbeddedBackend implements QqShellRunner {
     return data;
   }
 
-  /// Linux/Android 读 /proc/meminfo 得到真实物理内存与可用内存（KB）。
   Future<Map<String, dynamic>?> _readMemInfoKb() async {
     if (!Platform.isLinux && !Platform.isAndroid) return null;
     try {
@@ -9815,7 +9258,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  /// 用真实 `df -k` 读工作区所在磁盘剩余空间（KB）；不支持/失败返回 null。
   Future<int?> _diskFreeKb() async {
     if (!Platform.isLinux && !Platform.isAndroid && !Platform.isMacOS)
       return null;
@@ -9828,7 +9270,7 @@ class EmbeddedBackend implements QqShellRunner {
       final List<String> lines = '${r.stdout}'.trim().split('\n');
       if (lines.length < 2) return null;
       final List<String> cols = lines.last.trim().split(RegExp(r'\s+'));
-      // Filesystem 1K-blocks Used Available Use% Mounted-on
+
       if (cols.length < 4) return null;
       return int.tryParse(cols[3]);
     } on Object {
@@ -9854,17 +9296,13 @@ class EmbeddedBackend implements QqShellRunner {
   };
 
   Future<void> dispose() async {
-    // 先等后台预热/装配收敛：否则 dispose 返回后 fire-and-forget 仍在写盘，
-    // 会与调用方清理数据目录产生竞态（目录被重建、删除时目录非空）。
+
     final Future<void>? boot = _kernelBoot;
     if (boot != null) await boot;
-    // 再卸载插件树（可逆撤销工具/接缝注册），关闭热流控制器。
-    // 幂等：forTest 场景下 _kernel 可能为 null。
-    // 释放 Team Computer 浏览器的 HTTP 连接。
+
     computer.dispose();
     integrations.dispose();
-    // SandboxedShell 是进程级单例，回调闭包绑定本后端；dispose 时先摘除，
-    // 避免测试实例释放后迟到的审计/审批回调继续写已删除的临时目录。
+
     final cube_shell.SandboxedShell shell = cube_shell.SandboxedShell.instance;
     shell.onAudit = null;
     shell.denyCheck = null;
@@ -9876,7 +9314,6 @@ class EmbeddedBackend implements QqShellRunner {
   }
 }
 
-/// 托管长驻进程句柄：实现 [QqShellProc]，供 QQ 沙箱直连扫码真实执行 dsh。
 class _ManagedProc implements QqShellProc {
   _ManagedProc(this._buf);
   final StringBuffer _buf;
@@ -9894,7 +9331,6 @@ class _ManagedProc implements QqShellProc {
   }
 }
 
-/// 把真实 RoutineService 接到 AgentManager 的 RoutineScheduler 接口。
 class _RoutineSchedulerAdapter implements RoutineScheduler {
   _RoutineSchedulerAdapter(this._routines);
   final RoutineService _routines;

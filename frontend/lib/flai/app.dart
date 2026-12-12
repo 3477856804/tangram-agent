@@ -38,7 +38,6 @@ class _FlaiAppState extends State<FlaiApp> {
   bool _isRestoringSession = true;
   StreamSubscription<({String? accessToken, String? refreshToken})>? _tokenSub;
 
-  /// Provider 缺失（独立复用 / 测试）时的主题默认值。
   static final UiCustomizationConfig _fallbackUiConfig =
       UiCustomizationConfig.defaults();
 
@@ -100,8 +99,6 @@ class _FlaiAppState extends State<FlaiApp> {
     }
   }
 
-  /// 依据 PersonaStore.themeMode + 系统 brightness 决定 FlaiThemeData 亮暗。
-  /// config.theme 若显式提供则尊重它（用于测试 / 定制注入）。
   FlaiThemeData _resolveTheme(ThemeMode mode, Brightness platformBrightness) {
     if (widget.config.theme != null) return widget.config.theme!;
     final bool dark =
@@ -110,8 +107,6 @@ class _FlaiAppState extends State<FlaiApp> {
     return dark ? TangramTheme.flaiThemeDark() : TangramTheme.flaiTheme();
   }
 
-  /// 读取界面自定义配置（取**已保存**的当前作用域配置，草稿不直接生效）；
-  /// 没有 Provider 时用默认值，绝不让主题装配抛错。
   UiCustomizationConfig _uiConfig(BuildContext context) {
     try {
       final UiCustomizationStore store = Provider.of<UiCustomizationStore>(
@@ -123,11 +118,6 @@ class _FlaiAppState extends State<FlaiApp> {
     }
   }
 
-  /// 深/浅冲突规则（PersonaStore 始终是决定方）：
-  /// 1. PersonaStore.themeMode 显式「深色 / 浅色」优先，UI 自定义不覆盖；
-  /// 2. PersonaStore 为「跟随系统」时，surfacePreset 的 mist / midnight 才强制
-  ///    浅 / 深，auto 继续跟随系统亮度；
-  /// 3. 强调色 / 字号 / 信息密度 / 圆角在任何情况下都由 UI 自定义覆盖。
   ThemeMode _resolveThemeMode(String themePref, UiSurfacePreset surface) {
     final ThemeMode personaMode = switch (themePref) {
       '深色' => ThemeMode.dark,
@@ -142,7 +132,7 @@ class _FlaiAppState extends State<FlaiApp> {
 
   @override
   Widget build(BuildContext context) {
-    // 主题配置落到 PersonaStore 后，在这里真正驱动 MaterialApp 与 FlaiTheme。
+
     final PersonaStore persona = context.watch<PersonaStore>();
     final UiCustomizationConfig uiConfig = _uiConfig(context);
     final ThemeMode mode = _resolveThemeMode(
@@ -151,16 +141,14 @@ class _FlaiAppState extends State<FlaiApp> {
     );
     final Brightness platform = MediaQuery.platformBrightnessOf(context);
     final theme = _resolveTheme(mode, platform);
-    // 主题监听集中处：系统栏图标亮度随深浅主题切换（问题 #10，
-    // edgeToEdge + 透明栏在 main.dart 启动时已设置）。
+
     applyTgaSystemUi(
       (mode == ThemeMode.dark ||
               (mode == ThemeMode.system && platform == Brightness.dark))
           ? Brightness.dark
           : Brightness.light,
     );
-    // 语言真实生效：简体中文/繁體中文/English → MaterialApp locale，
-    // 系统组件（时间/日期选择器等弹窗）与内置词典同步切换。
+
     final Locale locale = TgaL10n.localeOf(persona.language);
 
     if (_isRestoringSession) {
@@ -192,22 +180,17 @@ class _FlaiAppState extends State<FlaiApp> {
           routerConfig: _router,
           title: widget.config.appTitle,
           debugShowCheckedModeBanner: false,
-          // 界面自定义：强调色 / 信息密度 / 卡片与按钮圆角真实落到两套主题上；
-          // 深浅仍由上面的 themeMode（PersonaStore 优先）决定。
+
           theme: applyUiCustomizationTheme(TangramTheme.light(), uiConfig),
           darkTheme: applyUiCustomizationTheme(TangramTheme.dark(), uiConfig),
           themeMode: mode,
           locale: locale,
           localizationsDelegates: TgaL10n.delegates,
           supportedLocales: TgaL10n.supported,
-          // Tga.* 是全局静态色板，原先只在 TgaPage.build 同步；聊天页等
-          // 不经 TgaPage 的路由会停留在浅色文字令牌，深色模式下 AI 正文
-          // 与背景近同色而不可见。根层每帧按当前 Theme 亮度统一同步。
-          // 启动 3 秒后静默检查一次更新，发现新版才弹窗（问题 #8）。
+
           builder: (BuildContext ctx, Widget? child) {
             Tga.syncFrom(ctx);
-            // 字号缩放真实生效：系统缩放 × 配置缩放，整体 clamp 到 0.85–1.35，
-            // 避免超大字号把既有布局撑破。
+
             final MediaQueryData media = MediaQuery.of(ctx);
             final double textScale = uiEffectiveTextScale(
               media.textScaler.scale(1),
@@ -220,8 +203,7 @@ class _FlaiAppState extends State<FlaiApp> {
                   children: <Widget>[
                     const Positioned.fill(child: TgaBackgroundLayer()),
                     Positioned.fill(child: child ?? const SizedBox.shrink()),
-                    // 鹿灵桌宠：全局浮层，可拖动/互动/睡觉；未启用时
-                    // 自身返回 SizedBox.shrink()，不占布局也不拦截触摸。
+
                     Positioned.fill(
                       child: TgaDeerPet(
                         navigatorKey: _router.routerDelegate.navigatorKey,

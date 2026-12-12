@@ -1,22 +1,10 @@
-/// 真实联网搜索：DuckDuckGo HTML 端点优先，失败/无结果时回退中文维基百科 API。
-///
-/// 实现要点（参考 SearXNG / httpx / BeautifulSoup 的行为，但只用 Dart 原生）：
-///   * 网络层只用 dart:io HttpClient，带 User-Agent，整体 10s 超时；可注入
-///     httpGet 或 base URL 以便测试，不需要新增依赖。
-///   * HTML 解析按 class 属性定位 `result__a` / `result__snippet`，
-///     对属性顺序、单双引号、实体转义与嵌套标签全部容错。
-///   * DuckDuckGo 的 `/l/?uddg=` 跳转链接会还原成真实 URL；非 http(s) 链接丢弃。
-///   * 按 url 去重、按 limit 截断；两个来源都拿不到结果时返回 ok=false，
-///     绝不编造标题、链接或摘要。
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// 可注入的 HTTP GET：返回响应正文（UTF-8 解码，容错非法字节）。
 typedef HttpGetFn = Future<String> Function(Uri uri);
 
-/// 一条真实搜索结果。
 class WebSearchResult {
   const WebSearchResult({
     required this.title,
@@ -30,7 +18,6 @@ class WebSearchResult {
   final String url;
   final String snippet;
 
-  /// 'duckduckgo' | 'wikipedia'
   final String source;
   final DateTime fetchedAt;
 
@@ -59,7 +46,6 @@ class WebSearchService {
   static const String _userAgent =
       'TangramAgent/0.0.11 (+https://github.com/tangram-agent; web_search)';
 
-  /// 真实搜索。任何异常都转成结构化结果，不向调用方抛未捕获异常。
   Future<Map<String, dynamic>> search(String query, {int limit = 8}) async {
     final String q = query.trim();
     if (q.isEmpty) {
@@ -73,7 +59,6 @@ class WebSearchService {
     final DateTime fetchedAt = DateTime.now().toUtc();
     final List<String> notes = <String>[];
 
-    // ---- 1) DuckDuckGo HTML ----
     List<WebSearchResult> ddg = const <WebSearchResult>[];
     try {
       final Uri uri = Uri.parse(duckDuckGoBaseUrl)
@@ -98,7 +83,6 @@ class WebSearchService {
       };
     }
 
-    // ---- 2) 中文维基百科 API 回退 ----
     List<WebSearchResult> wiki = const <WebSearchResult>[];
     try {
       final Uri uri = Uri.parse(wikipediaBaseUrl).replace(
@@ -132,7 +116,6 @@ class WebSearchService {
       };
     }
 
-    // ---- 3) 全部失败：如实返回空，不编造来源 ----
     return <String, dynamic>{
       'ok': false,
       'query': q,
@@ -172,10 +155,6 @@ class WebSearchService {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // DuckDuckGo HTML 解析
-  // ---------------------------------------------------------------------------
-
   List<WebSearchResult> _parseDuckDuckGo(String html, DateTime fetchedAt) {
     final List<_Element> elements = _elements(html);
     final List<_DdgEntry> entries = <_DdgEntry>[];
@@ -207,7 +186,6 @@ class WebSearchService {
     return out;
   }
 
-  /// 把 DuckDuckGo 的跳转链接还原成真实地址；非 http(s) 一律丢弃。
   String _resolveResultUrl(String href) {
     String h = _decodeEntities(href).trim();
     if (h.isEmpty) return '';
@@ -229,10 +207,6 @@ class WebSearchService {
     if (uri.scheme != 'http' && uri.scheme != 'https') return '';
     return uri.toString();
   }
-
-  // ---------------------------------------------------------------------------
-  // 维基百科 API 解析
-  // ---------------------------------------------------------------------------
 
   List<WebSearchResult> _parseWikipedia(String body, DateTime fetchedAt) {
     final Object? decoded = jsonDecode(body);
@@ -258,13 +232,6 @@ class WebSearchService {
     return out;
   }
 
-  // ---------------------------------------------------------------------------
-  // 容错解析工具
-  // ---------------------------------------------------------------------------
-
-  /// 扫描所有 `<tag attrs>inner</tag>` 元素（支持任意标签、大小写、跨行）。
-  /// 只提取 `<a ...>...</a>`：详情页结果都是锚点；若用通用标签正则，
-  /// 外层 div 会先吞掉内部锚点，导致一个结果都解析不到。
   List<_Element> _elements(String html) {
     final RegExp re = RegExp(
       r'<a\b([^>]*)>(.*?)</a\s*>',
@@ -281,7 +248,6 @@ class WebSearchService {
     return out;
   }
 
-  /// 读取属性值，兼容双引号 / 单引号 / 无引号。
   String? _attrValue(String attrs, String name) {
     final RegExp re = RegExp(
       r'\b' + RegExp.escape(name) +

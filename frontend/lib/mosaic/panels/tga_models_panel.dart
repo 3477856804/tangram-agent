@@ -1,4 +1,3 @@
-// 约定面板：模型页。新增/替换面板只改本文件，不动主入口与路由表。
 
 import 'package:flutter/material.dart';
 

@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
-/// 作品类型（由目录内真实产物判定）。
 enum TgaWorkKind { website, app, script }
 
 String tgaWorkKindLabel(TgaWorkKind kind) => switch (kind) {
@@ -11,9 +10,6 @@ String tgaWorkKindLabel(TgaWorkKind kind) => switch (kind) {
       TgaWorkKind.script => '脚本',
     };
 
-/// 一个「作品」：真实工作区里一个含产物的目录。
-///
-/// 全部字段来自磁盘真实扫描（mtime / 字节数 / 文件数），不做任何虚构。
 class TgaWork {
   TgaWork({
     required this.name,
@@ -25,41 +21,25 @@ class TgaWork {
     this.entryFile,
   });
 
-  /// 展示名：目录名（根目录散件作品用根目录名）。
   final String name;
   final TgaWorkKind kind;
 
-  /// 作品目录绝对路径。
   final String dirPath;
 
-  /// 目录内产物的最近修改时间。
   final DateTime modified;
 
-  /// 目录内文件总字节数与文件数（递归，有上限防失控）。
   final int totalBytes;
   final int fileCount;
 
-  /// 网站类作品的主 html（优先 index.html，否则最大的 html）。
   final String? entryFile;
 }
 
-/// 作品登记表：扫描 Agent 真实写文件的目录，把含产物的子目录识别为作品。
-///
-/// 扫描根（与后端真实写入位置一致）：
-///  1. PersonaStore.workspaceRoot —— 用户创建的「本地工作区」
-///     （tga_workspace_page 经 device_file mkdir 落在 App 沙箱内）；
-///  2. <App 文档目录>/tangram_harness/sandbox —— 内置沙箱 shell /
-///     code_task / device_file 的可写根（embedded_backend 的 writable_roots）。
-///
-/// 判定规则（递归，深度与文件数有限）：有 *.html → 网站；有 pubspec.yaml
-/// → App；有 *.py / *.sh → 脚本。隐藏目录（. 开头，含隔离区）一律跳过。
 class WorksRegistry {
   WorksRegistry._();
 
   static const int _maxDepth = 4;
   static const int _maxFiles = 500;
 
-  /// 扫描全部真实工作区根，返回按最近修改排序的作品列表。
   static Future<List<TgaWork>> scan({String? workspaceRoot}) async {
     final List<String> roots = await _roots(workspaceRoot);
     final List<TgaWork> out = <TgaWork>[];
@@ -88,8 +68,7 @@ class WorksRegistry {
           entryFile: a.entryHtml,
         ));
       }
-      // 根目录直接散落的产物（Agent 常把单个脚本 / html 写在根）：
-      // 只看根目录这一层的文件，不与子目录作品重复计数。
+
       final _DirArtifacts? loose = _inspectLoose(dir);
       if (loose != null) {
         out.add(TgaWork(
@@ -107,7 +86,6 @@ class WorksRegistry {
     return out;
   }
 
-  /// 作品目录内的真实文件清单（相对路径展示，递归，跳过隐藏项）。
   static List<File> listFiles(String dirPath, {int max = 300}) {
     final Directory dir = Directory(dirPath);
     if (!dir.existsSync()) return <File>[];
@@ -138,10 +116,6 @@ class WorksRegistry {
     return out;
   }
 
-  // ---------------------------------------------------------------------------
-  // 内部实现
-  // ---------------------------------------------------------------------------
-
   static Future<List<String>> _roots(String? workspaceRoot) async {
     Directory base;
     try {
@@ -160,7 +134,6 @@ class WorksRegistry {
   static String _baseName(String path) =>
       path.replaceAll('\\', '/').split('/').where((String s) => s.isNotEmpty).last;
 
-  /// 递归统计一个目录的产物特征；无产物返回 null。
   static _DirArtifacts? _inspect(Directory dir, int depth) {
     final _DirArtifacts acc = _DirArtifacts();
     List<FileSystemEntity> entries;
@@ -191,7 +164,6 @@ class WorksRegistry {
     return acc.toResult();
   }
 
-  /// 只看目录这一层的文件（根目录散件判定，不递归子目录）。
   static _DirArtifacts? _inspectLoose(Directory dir) {
     final _DirArtifacts acc = _DirArtifacts();
     List<FileSystemEntity> entries;
@@ -217,7 +189,6 @@ class WorksRegistry {
   }
 }
 
-/// 扫描累加器：产物特征 + 体量统计。
 class _DirArtifacts {
   bool html = false;
   bool pubspec = false;
@@ -235,7 +206,7 @@ class _DirArtifacts {
     final String lower = name.toLowerCase();
     if (lower.endsWith('.html') || lower.endsWith('.htm')) {
       html = true;
-      // index.html 优先；同为 index / 同为普通 html 时取更大的那个作入口。
+
       final bool otherIndex = _isIndex(entryHtml);
       if (lower == 'index.html') {
         if (!otherIndex || stat.size > _entryHtmlSize) _setEntry(path, stat.size);

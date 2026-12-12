@@ -7,19 +7,12 @@ import '../core/models/conversation.dart';
 import '../core/models/message.dart';
 import 'storage_provider.dart';
 
-/// 真实落盘的会话存储：JSON 写入应用文档目录，进程重启后仍可恢复。
-///
-/// 与 InMemoryStorageProvider 实现同一个 StorageProvider 接口，但不再是
-/// 重启即丢失的假存储。所有字段（附件 / 工具调用 / 引用 / token 用量）
-/// 都完整序列化，不丢弃数据；读取失败时保持空状态，不编造会话。
 class PersistentStorageProvider implements StorageProvider {
   final Map<String, Conversation> _conversations = <String, Conversation>{};
   final Map<String, List<Message>> _messages = <String, List<Message>>{};
   final Set<String> _starred = <String>{};
   bool _loaded = false;
 
-  /// 真实落盘，带桌面无 XDG 环境时的降级：App 文档目录不可用时用系统
-  /// 临时目录，仍然是真实磁盘文件，会话不会丢，也不是内存伪造。
   Future<File> get _file async {
     Directory dir;
     try {
@@ -64,8 +57,6 @@ class PersistentStorageProvider implements StorageProvider {
       'starred': _starred.toList(),
     }));
   }
-
-  // ---- 全字段序列化 ----
 
   Map<String, dynamic> _conversationToJson(Conversation c) =>
       <String, dynamic>{
@@ -238,8 +229,6 @@ class PersistentStorageProvider implements StorageProvider {
             : null,
       );
 
-  // ---- StorageProvider ----
-
   @override
   Future<List<Conversation>> loadConversations() async {
     await _ensureLoaded();
@@ -307,7 +296,7 @@ class PersistentStorageProvider implements StorageProvider {
     } else {
       messages.add(message);
     }
-    // 同步会话里的 messages 视图，保证 displayTitle / messageCount 一致
+
     final Conversation? conv = _conversations[conversationId];
     if (conv != null) {
       _conversations[conversationId] = conv.copyWith(

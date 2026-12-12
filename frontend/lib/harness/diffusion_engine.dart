@@ -1,11 +1,4 @@
-/// 跨平台本地扩散推理（stable-diffusion.cpp C API）。
-///
-/// 同一套 Dart FFI 代码在 Android / iOS / macOS / Linux / Windows 上加载
-/// 各平台编译出的 `stable-diffusion` 动态库；调用的是官方 2026-11 的
-/// opaque options / tensor / result C API，支持 MiniMax-H3-Image 等
-/// 文本生图与参考图编辑模型。
-///
-/// 库不存在时如实返回「未编译」，绝不伪造生成结果。
+
 library;
 
 import 'dart:ffi';
@@ -18,8 +11,6 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// 一次生图请求。MiniMax-H3-Image 需要三个组件：
-/// diffusion transformer、专用 VAE、Qwen3-VL 文本编码器。
 class DiffusionRequest {
   const DiffusionRequest({
     required this.diffusionModelPath,
@@ -101,7 +92,6 @@ class DiffusionEngine {
   static DiffusionEngine? _instance;
   static Object? _loadError;
 
-  /// 当前平台是否已打包扩散原生库。
   static bool get isAvailable => open() != null;
 
   static String? get loadError => _loadError?.toString();
@@ -112,7 +102,7 @@ class DiffusionEngine {
     try {
       final DynamicLibrary lib;
       if (Platform.isIOS || Platform.isMacOS) {
-        // iOS 静态链接进主二进制；macOS 优先进程符号。
+
         lib = DynamicLibrary.process();
       } else if (Platform.isAndroid) {
         lib = DynamicLibrary.open('libstable-diffusion.so');
@@ -121,8 +111,7 @@ class DiffusionEngine {
       } else {
         lib = DynamicLibrary.open('libstable-diffusion.so');
       }
-      // 探测入口符号：库存在但没导出 C API（例如错误架构/旧版本）时
-      // 直接判为不可用，避免延迟到点「生成」才炸。
+
       lib.lookup('sd_ctx_opt_create');
       return _instance = DiffusionEngine._(lib);
     } on Object catch (e) {
@@ -186,7 +175,6 @@ class DiffusionEngine {
     throw StateError('$operation 失败：${_error()}');
   }
 
-  /// 生成一张图并写入应用图片目录；返回真实文件路径。
   Future<DiffusionResult> generate(DiffusionRequest req) async {
     if (!File(req.diffusionModelPath).existsSync()) {
       return const DiffusionResult(ok: false, error: '扩散模型文件不存在，请先完成下载');
@@ -247,10 +235,8 @@ class DiffusionEngine {
       _putInt(imgOpt, 'sample.steps', req.steps);
       _putStr(imgOpt, 'sample.method', req.sampler);
       _putDouble(imgOpt, 'sample.guidance.txt_cfg', req.cfgScale);
-      // VAE tiling 属于生图选项，不是上下文选项；H3 1024² 在手机上必需。
+
       _putBool(imgOpt, 'vae_tiling.enabled', true);
-      // MiniMax-H3-Image 的 6 步 PDD sigma 由默认离散调度器在 steps=6 时生成；
-      // 不传自定义 sample.sigmas（那是浮点数组，不是预设名）。
 
       final Pointer<Pointer<Void>> outResult = calloc<Pointer<Void>>();
       try {

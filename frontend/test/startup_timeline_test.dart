@@ -1,4 +1,4 @@
-/// 启动时间线单元测试：注入假时钟验证真实耗时、预算判定与报告结构。
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangram/harness/startup_timeline.dart';
 
@@ -18,7 +18,6 @@ void main() {
       final _FakeClock clock = _FakeClock(1000000);
       final StartupTimeline timeline = StartupTimeline(clock: clock.now);
 
-      // 首个打点之前的等待不属于任何阶段。
       clock.advance(999);
       timeline.mark('backend.enter');
       clock.advance(120);

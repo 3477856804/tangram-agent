@@ -1,14 +1,3 @@
-/// 完整 Linux 虚拟机（真内核）管理器。
-///
-/// 与 proot 用户态不同：这里用 QEMU 全系统模拟运行 arm64 Linux 内核 +
-/// Ubuntu 24.04 根盘，拥有独立内核、init 与 apt/dpkg。资产由
-/// `scripts/build_linux_vm_assets.sh` 生成（Image / initrd.gz / root.sqfs）。
-///
-/// 平台差异（如实返回，不伪造可用）：
-/// * Linux/macOS/Windows 桌面：使用系统 `qemu-system-aarch64`；
-/// * Android：需要把 QEMU 可执行文件放到 `vm/qemu-system-aarch64` 或设置
-///   `TGA_QEMU`；没有时 [status] 返回 `qemu_ready=false` 与安装说明。
-/// * iOS：不允许启动子进程，状态明确为不支持。
 
 import 'dart:async';
 import 'dart:convert';
@@ -21,7 +10,6 @@ class LinuxVm {
 
   final HarnessStore store;
 
-  /// 显式指定的 QEMU 路径（空 = 自动探测）。
   final String qemuOverride;
 
   static const String kernelName = 'Image';
@@ -29,7 +17,6 @@ class LinuxVm {
   static const String rootfsName = 'root.sqfs';
   static const String manifestName = 'manifest.json';
 
-  /// 资产最低大小（字节），防止把半截下载当成可用镜像。
   static const int minKernelBytes = 8 * 1024 * 1024;
   static const int minInitrdBytes = 4 * 1024 * 1024;
   static const int minRootfsBytes = 16 * 1024 * 1024;
@@ -48,7 +35,6 @@ class LinuxVm {
       rootfs.existsSync() &&
       rootfs.lengthSync() >= minRootfsBytes;
 
-  /// 解析 QEMU 可执行文件；找不到返回空串。
   Future<String> resolveQemu() async {
     final String override = qemuOverride.trim().isNotEmpty
         ? qemuOverride.trim()
@@ -73,13 +59,12 @@ class LinuxVm {
         final String p = '${r.stdout}'.trim().split('\n').first.trim();
         if (r.exitCode == 0 && p.isNotEmpty && File(p).existsSync()) return p;
       } on Object {
-        // 继续尝试下一个路径。
+
       }
     }
     return '';
   }
 
-  /// 真实状态：资产、QEMU、平台能力。缺什么就写什么，不谎报。
   Future<Map<String, dynamic>> status() async {
     final String qemu = await resolveQemu();
     String manifestText = '';
@@ -120,7 +105,6 @@ class LinuxVm {
     };
   }
 
-  /// 生成与实测一致的命令参数：真内核实测可启动 Ubuntu 24.04 + apt。
   List<String> buildArgs({int memoryMB = 1024, int cpus = 2}) {
     final int mem = memoryMB < 256 ? 256 : memoryMB;
     final int cpu = cpus < 1 ? 1 : (cpus > 8 ? 8 : cpus);
@@ -137,7 +121,6 @@ class LinuxVm {
     ];
   }
 
-  /// 启动 VM。调用方需读取 [Process.stdout]/[stderr] 展示控制台。
   Future<Process> start({int memoryMB = 1024, int cpus = 2}) async {
     if (!assetsReady) {
       throw StateError('VM 资产不完整：请先构建并放入 ${dir.path}');

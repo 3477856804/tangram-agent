@@ -8,15 +8,9 @@ import '../../design/tga_design.dart';
 import '../../harness/store.dart';
 import '../../harness/video_studio.dart';
 
-/// AI 视频剪辑工作室：素材路径 → 真实 ffmpeg / video_edit.py 命令 → 执行。
-///
-/// 页面只调用 [VideoStudio]：生成可执行命令、展示依赖检查、真实执行并把
-/// stdout JSON / 退出码 / 错误原样展示；任务历史落盘可删。预览时可注入
-/// 空 shell 回调，缺依赖 / 失败都会如实显示。
 class TgaVideoStudioPage extends StatefulWidget {
   const TgaVideoStudioPage({super.key, this.studio, this.shell});
 
-  /// 构造时可注入服务或 shell；预览默认回调如实返回未接入。
   final VideoStudio? studio;
   final VideoShell? shell;
 

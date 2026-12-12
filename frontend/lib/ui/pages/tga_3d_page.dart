@@ -9,12 +9,6 @@ import '../../bridge/backend_client.dart';
 import '../../bridge/bridge_protocol.dart';
 import '../../design/tga_design.dart';
 
-/// 3D 建模工作台。
-///
-/// 全部几何数据来自内嵌后端 `code_task{action:model3d_*}` 的真实解析结果
-/// （OBJ / STL / PLY），本页只做投影绘制与交互：拖拽旋转、双指/滚轮缩放、
-/// 自动旋转、视角复位。统计（顶点/三角面/尺寸/体积/是否闭合）都是实算值，
-/// 不显示任何写死的示例数字。
 class Tga3DPage extends StatefulWidget {
   const Tga3DPage({super.key});
 
@@ -631,10 +625,6 @@ class _Tga3DPageState extends State<Tga3DPage> {
   }
 }
 
-/// 线框 + 半透明面片投影绘制。
-///
-/// 旋转 → 透视投影 → 按平均深度排序（远到近），面片亮度按法向与光源夹角
-/// 变化，避免纯线框看不出结构。空网格直接跳过，不画任何占位图形。
 class _MeshPainter extends CustomPainter {
   _MeshPainter({
     required this.vertices,
@@ -681,10 +671,10 @@ class _MeshPainter extends CustomPainter {
       double x = vertices[i * 3];
       double y = vertices[i * 3 + 1];
       double z = vertices[i * 3 + 2];
-      // X 轴
+
       final double y1 = y * cxr - z * sx;
       final double z1 = y * sx + z * cxr;
-      // Y 轴
+
       final double x2 = x * cyr + z1 * sy;
       final double z2 = -x * sy + z1 * cyr;
       depth[i] = z2;
@@ -715,7 +705,7 @@ class _MeshPainter extends CustomPainter {
       final Offset p1 = pts[a];
       final Offset p2 = pts[b];
       final Offset p3 = pts[c];
-      // 屏幕空间法向（叉积 z 分量）用于判断朝向与做平面着色。
+
       final double cross =
           (p2.dx - p1.dx) * (p3.dy - p1.dy) - (p2.dy - p1.dy) * (p3.dx - p1.dx);
       final double shadeMix = (cross.abs() / 900).clamp(0.0, 1.0);

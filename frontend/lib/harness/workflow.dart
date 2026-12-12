@@ -1,14 +1,3 @@
-/// 可视化工作流 / 批量自动化引擎。
-///
-/// 工作流是**真实可执行**的步骤序列，不是示意图：
-///  * `prompt` 步骤走对话推理；
-///  * `shell` 步骤走当前沙箱真实 shell（退出码非 0 视为失败）；
-///  * `knowledge` 步骤走私有知识库检索。
-/// 步骤输出可通过 `{{变量名}}` 在后续步骤引用；`save_as` 把输出写入变量。
-///
-/// 所有定义与运行记录落盘（`workflows.json` / `workflow_runs.json`），
-/// 支持 JSON 导入导出、每日定时触发标记与批量输入。没有可用执行器时如实失败，
-/// 不伪造步骤成功。
 
 import 'dart:async';
 import 'dart:convert';
@@ -389,7 +378,7 @@ class WorkflowEngine {
     if (wf == null) {
       return <String, dynamic>{'ok': false, 'error': '导入内容不是工作流对象'};
     }
-    // 导入不覆盖已有同 id：清空 id 新建副本，避免误删本地流程。
+
     wf['id'] = '';
     wf['name'] = '${wf['name'] ?? '导入的工作流'}（导入）';
     return _save(<String, dynamic>{'workflow': wf});
@@ -406,8 +395,6 @@ class WorkflowEngine {
     };
   }
 
-  /// 每日定时触发：返回已到点且今天尚未执行的启用工作流。
-  /// 由 TaskScheduler 每 30 秒轮询调用。
   Future<Map<String, dynamic>> _due() async {
     final DateTime now = DateTime.now();
     final String today =
@@ -433,7 +420,6 @@ class WorkflowEngine {
     return <String, dynamic>{'ok': true, 'due': due, 'checked_at': now.toIso8601String()};
   }
 
-  /// 内置模板：全部是可执行步骤，不含占位数据。
   static List<Map<String, dynamic>> templates() => <Map<String, dynamic>>[
         <String, dynamic>{
           'id': 'tpl-daily-review',

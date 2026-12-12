@@ -1,15 +1,4 @@
-/// 语音通话记录：真实落盘的会话、逐句转写与状态。
-///
-/// 与 Rakazo 的 Calls 对齐的持久层部分：
-///   * 一次通话一条记录（bot / 开始 / 结束 / 状态 / 逐句转写）；
-///   * 转写按说话人区分 user / bot / system，文本上限与条数上限真实校验；
-///   * 列表按时间倒序，最多保留 [maxCalls] 条，删除是真删；
-///   * 损坏的记录不会伪装成有效通话。
-///   * 主动外呼（OutboundCallRequest）：只调度与记录，不实际拨打真实电话；
-///     未接来电自动建待回拨记录（MissedCallCallback，pending/done/skipped）。
-///
-/// 通话的语音链路在 UI 层：设备语音识别（speech_to_text）→ chat 控制域 →
-/// Edge TTS 播放。本层只负责把真实发生的转写保存下来，不生成任何假内容。
+
 library;
 
 import 'dart:convert';
@@ -45,15 +34,6 @@ class CallEntry {
   }
 }
 
-/// bot 主动外呼请求：只做「调度与记录」，不实际拨打真实电话。
-///
-/// 调度入口：[CallStore.dueOutboundCalls]（到期未处理的外呼）+ handle 的
-/// `record_outbound_attempt`（记录一次调度尝试并推进重试/终态）。
-/// Routines 是按 prompt 运行的例程、没有动作分发，因此这里不硬接 Routines；
-/// 干净的接线方式是：建一个 cron 触发的 Routine（prompt 写「检查并处理到期的
-/// 外呼请求」），由例程执行方调 `due_outbound` + `record_outbound_attempt`；
-/// 同样可由 Python 侧 TaskScheduler 按同一入口轮询。真实拨打链路
-/// （PSTN / SIP / 会议 bot 入会）未实现——本层绝不假装已拨出。
 class OutboundCallRequest {
   const OutboundCallRequest({
     required this.id,
@@ -79,8 +59,6 @@ class OutboundCallRequest {
   final DateTime createdAt;
   final String lastNote;
 
-  /// 外呼状态：scheduled 待执行 / completed 已接通（调度方确认）/
-  /// failed 重试耗尽 / cancelled 已取消。`due` 是计算态，不落盘。
   static const Set<String> statuses = <String>{
     'scheduled',
     'completed',
@@ -151,8 +129,6 @@ class OutboundCallRequest {
       );
 }
 
-/// 未接来电回拨记录：通话 status=missed 落盘时自动建一条 pending；
-/// 用户回拨后由界面调 `mark_callback` 置 done / skipped。
 class MissedCallCallback {
   const MissedCallCallback({
     required this.callId,
@@ -168,7 +144,6 @@ class MissedCallCallback {
   final DateTime createdAt;
   final DateTime? doneAt;
 
-  /// 回拨状态：pending 待回拨 / done 已回拨 / skipped 已忽略。
   static const Set<String> statuses = <String>{
     'pending',
     'done',
@@ -218,14 +193,12 @@ class CallStore {
   List<Map<String, dynamic>>? _records;
   Future<void>? _initFuture;
 
-  /// 外呼重试退避：与 Routines 的 60s / 300s / 900s 同一套节拍。
   static const List<Duration> outboundRetryBackoff = <Duration>[
     Duration(seconds: 60),
     Duration(seconds: 300),
     Duration(seconds: 900),
   ];
 
-  /// 外呼与回拨记录的保留上限。
   static const int maxOutbound = 100;
   static const int maxCallbacks = 100;
 
@@ -258,12 +231,11 @@ class CallStore {
             .toList();
       }
     } on Object {
-      // 损坏文件按空态处理。
+
     }
     await _loadOutbound();
   }
 
-  /// 外呼与回拨记录与通话记录分文件存放：损坏的外呼文件不影响通话记录。
   List<Map<String, dynamic>> _outbound = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _callbacks = <Map<String, dynamic>>[];
 
@@ -289,7 +261,7 @@ class CallStore {
             .toList();
       }
     } on Object {
-      // 损坏文件按空态处理。
+
     }
   }
 
@@ -349,11 +321,6 @@ class CallStore {
     }
   }
 
-  // ---- 主动外呼（调度与记录，不实际拨打真实电话） ----
-
-  /// 到期的外呼请求：status=scheduled 且 next_attempt_at 已到。
-  /// 调度入口：Routine（cron 触发，prompt 写「检查并处理到期的外呼请求」）
-  /// 或 TaskScheduler 轮询本方法；执行方负责真实拨打，本层只给清单。
   Future<List<OutboundCallRequest>> dueOutboundCalls({
     DateTime? now,
   }) async {
@@ -474,9 +441,6 @@ class CallStore {
     return <String, dynamic>{'ok': false, 'error': '外呼请求不存在'};
   }
 
-  /// 记录一次调度尝试：`reached=true` 表示调度方确认已接通 → completed；
-  /// 否则 attempts+1，未耗尽按 60s/300s/900s 退避约到下一次，耗尽 → failed。
-  /// 本层不拨打电话，`reached` 的真实性由调度方负责。
   Future<Map<String, dynamic>> _recordOutboundAttempt(
     Map<String, dynamic> p,
   ) async {
@@ -531,9 +495,6 @@ class CallStore {
     return <String, dynamic>{'ok': false, 'error': '外呼请求不存在'};
   }
 
-  // ---- 未接来电回拨 ----
-
-  /// 未接通话落盘时自动建一条 pending 回拨（同一通话只建一次）。
   Future<void> _ensureMissedCallback(
     String callId,
     String botName,
@@ -682,7 +643,7 @@ class CallStore {
       _records!.removeLast();
     }
     await _save();
-    // 未接来电自动建一条待回拨记录（同一通话只建一次，见 _ensureMissedCallback）。
+
     if (status == 'missed') {
       await _ensureMissedCallback(id, botName);
     }

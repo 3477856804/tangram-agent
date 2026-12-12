@@ -6,9 +6,6 @@ import 'package:tangram/harness/embedded_backend.dart';
 import 'package:tangram/harness/local_inference.dart';
 import 'package:tangram/harness/store.dart';
 
-/// 真实模型 opt-in 集成测试：
-/// `TGA_LIVE=1 TGA_LIVE_MODEL=/path/model.gguf flutter test test/local_inference_live_test.dart`
-/// 可选 TGA_LIVE_MODEL_2 用于比较两个线程/量化配置。
 void main() {
   test('真实 GGUF 逐块推理并输出性能基线', () async {
     if (Platform.environment['TGA_LIVE'] != '1') {
@@ -72,7 +69,7 @@ void main() {
       'text': result.text,
     };
     const JsonEncoder encoder = JsonEncoder.withIndent('  ');
-    // 以明确标记输出，报告脚本可直接提取，不把模型文本误当性能 JSON。
+
     stdout.writeln('TGA_LIVE_METRICS_BEGIN');
     stdout.writeln(encoder.convert(report));
     stdout.writeln('TGA_LIVE_METRICS_END');

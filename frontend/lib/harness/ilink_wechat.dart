@@ -1,25 +1,3 @@
-/// 微信 iLink Bot 官方协议直连适配（Dart 移植自本仓库
-/// `im/adapters/wechat_ilink.py`，协议真源：@tencent-weixin/openclaw-weixin
-/// v2.4.x dist/src/api/api.js、auth/login-qr.js、messaging/send.js）。
-///
-/// 端点与其一一对应：
-///   POST https://ilinkai.weixin.qq.com/ilink/bot/get_bot_qrcode?bot_type=3
-///        body {"local_token_list":[...], "base_info":{...}}
-///        -> {"qrcode", "qrcode_img_content"}
-///   GET  ilink/bot/get_qrcode_status?qrcode=
-///        -> {"status": wait|scaned|confirmed, "bot_token", "ilink_bot_id"}
-///   POST ilink/bot/getupdates   body {"get_updates_buf","base_info"}
-///        -> {"msgs","get_updates_buf","ret"}
-///   POST ilink/bot/sendmessage  body {"msg":{...},"base_info"}
-///
-/// 鉴权头：AuthorizationType: ilink_bot_token；登录后 Authorization:
-/// Bearer <bot_token>；X-WECHAT-UIN 随机。凭据经 HarnessStore 落盘
-/// weixin_ilink.json（App 私有目录，与 Python 网关同名同字段）。
-///
-/// 二维码是腾讯 iLink 刚下发的**真码**，5 分钟内有效；过期后重新
-/// fetchQr 即可拿新码（UI 上的「要新码」按钮）。扫完在微信里给 bot 发
-/// 一条消息，getupdates 长轮询即收到，走真实推理后 sendmessage 回发——
-/// 这就是真链路。本文件不生成、不伪造任何二维码。
 
 import 'dart:convert';
 import 'dart:math';
@@ -35,13 +13,10 @@ class IlinkQrTicket {
     this.expiresIn = 300,
   });
 
-  /// 状态轮询用的 qrcode 句柄（get_qrcode_status?qrcode=...）。
   final String qrcode;
 
-  /// qrcode_img_content：真正要渲染成二维码给用户扫的内容。
   final String scanContent;
 
-  /// 腾讯 iLink 真码有效期（秒），与官方一致 5 分钟。
   final int expiresIn;
 }
 
@@ -53,7 +28,6 @@ class IlinkPollResult {
     this.error = '',
   });
 
-  /// wait / scaned / confirmed / expired / error
   final String status;
   final String botToken;
   final String botId;
@@ -76,7 +50,6 @@ class IlinkInboundMessage {
   final String messageId;
 }
 
-/// 与 wechat_ilink.py WeChatILinkAdapter 对应的 Dart 实现。
 class IlinkWeChat {
   IlinkWeChat(this.store, {http.Client? client, String? baseUrl})
       : _client = client ?? http.Client(),
@@ -89,7 +62,6 @@ class IlinkWeChat {
   static const int _messageTypeBot = 2;
   static const int _stateFinish = 2;
 
-  /// 凭据落盘文件：与 Python 网关 TANGRAM_DATA/weixin_ilink.json 同名同构。
   static const String credFile = 'weixin_ilink.json';
 
   final HarnessStore store;
@@ -122,8 +94,6 @@ class IlinkWeChat {
     });
   }
 
-  /// 10 位随机 UIN（对齐 Python secrets.randbelow(10**10)；Dart
-  /// Random.nextInt 上限 2^32，用两段拼接）。
   String _uin() =>
       (_rng.nextInt(100000) * 100000 + _rng.nextInt(100000)).toString();
 
@@ -153,7 +123,6 @@ class IlinkWeChat {
     return d is Map ? Map<String, dynamic>.from(d) : null;
   }
 
-  /// 向腾讯 iLink 申请真实登录二维码（5 分钟有效）。
   Future<IlinkQrTicket> fetchQr() async {
     await loadCred();
     final resp = await _postJson(
@@ -171,12 +140,11 @@ class IlinkWeChat {
     return IlinkQrTicket(qrcode: qrcode, scanContent: content);
   }
 
-  /// 轮询扫码状态；confirmed 时拿真实 bot_token 并落盘。
   Future<IlinkPollResult> pollQrStatus(String qrcode) async {
     final ep = 'ilink/bot/get_qrcode_status?qrcode=${Uri.encodeQueryComponent(qrcode)}';
     Map<String, dynamic>? resp;
     try {
-      // 官方端点是长轮询：扫码前会挂住连接，超时视作继续等待。
+
       final res = await _client
           .get(_u(ep), headers: _headers())
           .timeout(const Duration(seconds: 40));
@@ -197,7 +165,6 @@ class IlinkWeChat {
     return IlinkPollResult(status: status);
   }
 
-  /// 长轮询接收消息（getupdates）。网络异常返回空列表，不伪造。
   Future<List<IlinkInboundMessage>> getUpdates(
       {Duration timeout = const Duration(seconds: 35)}) async {
     await loadCred();
@@ -224,7 +191,6 @@ class IlinkWeChat {
     return msgs.whereType<Map>().map(_parseInbound).toList();
   }
 
-  /// 入站归一化：官方 msgs 结构 from_user_id + item_list（text/voice）。
   IlinkInboundMessage _parseInbound(Map<dynamic, dynamic> raw) {
     final from = (raw['from_user_id'] ?? '').toString();
     final ctx = (raw['context_token'] ?? '').toString();
@@ -235,7 +201,7 @@ class IlinkWeChat {
       if (t == _itemText) {
         texts.add(((item['text_item'] as Map?)?['text'] ?? '').toString());
       } else if (t == _itemVoice) {
-        // 官方同款：voice_item.text 是微信内置语音转文字结果，直接采用。
+
         final v = (item['voice_item'] as Map?)?['text'];
         if (v != null && v.toString().isNotEmpty) texts.add(v.toString());
       }
@@ -248,7 +214,6 @@ class IlinkWeChat {
     );
   }
 
-  /// 真实出站：sendmessage 文本消息（message_type=BOT, state=FINISH）。
   Future<void> sendText(String toUserId, String text,
       {String contextToken = ''}) async {
     if (token.isEmpty) {

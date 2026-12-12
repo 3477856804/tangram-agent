@@ -7,10 +7,6 @@ import 'package:share_plus/share_plus.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// 本地产物：工作区、Pages 版本与 Team Computer 文件。
-///
-/// 列表、预览、删除、分享全部针对真实文件；图片直接预览，文本读取上限
-/// 由后端控制。没有产物时显示空态，不生成示例。
 class TgaArtifactsPage extends StatefulWidget {
   const TgaArtifactsPage({super.key});
 

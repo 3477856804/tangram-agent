@@ -1,8 +1,4 @@
-// 性能守卫：TgaCard 是全项目复用最广的容器（296 处、32 页）。
-// 一旦有人把 BackdropFilter / 合成滤镜 / CustomPainter 加回 TgaCard，
-// 低端真机打开列表页会同时跑几十个离屏合成，直接卡死（「啥都点不动」）。
-// 本脚本用纯 Dart 读源码做静态断言，不依赖 Flutter 引擎/原生库，
-// 可直接 `dart run tool/card_perf_guard.dart` 在任意环境回归。
+
 import 'dart:io';
 
 void main() {
@@ -12,7 +8,6 @@ void main() {
     pass++;
   }
 
-  // 剔除注释行，避免注释里提到的词触发误报。
   String stripComments(String src) =>
       src.split('\n').where((l) => !l.trimLeft().startsWith('//')).join('\n');
 
@@ -61,7 +56,6 @@ void main() {
     '关闭背景时跳过绘制，强度变化触发重绘',
   );
 
-  // 运行时 BackdropFilter 仅允许少数顶层大面板：玻璃容器、输入框、抽屉。
   const files = <String>[
     'lib/design/tga_design.dart',
     'lib/design/tga_glass.dart',

@@ -27,17 +27,10 @@ class FlaiVoiceController extends ChangeNotifier {
   String? _lastTranscript;
   bool _discardNextTranscript = false;
 
-  /// 转写序号：每收到一次非空最终转写就 +1。
-  /// UI 用它判断「是否有新转写」，而不是比较文本字符串——
-  /// 连续两次说出相同内容时文本不变，字符串比较会漏掉第二次，
-  /// 导致「识别成功却没进输入框」。这是语音输入曾不可用的根因之一。
   int _transcriptSeq = 0;
 
   int get transcriptSeq => _transcriptSeq;
 
-  /// 最新一次真实麦克风声级（0.0 ~ 1.0），由 VoiceAmplitude 事件驱动。
-  /// 提供方不发声级事件时恒为 0；界面用「是否收到过声级样本」区分
-  /// 「无声级来源」与「真实静音」，见 composer 的 _InlineWaveform。
   final ValueNotifier<double> amplitude = ValueNotifier<double>(0.0);
 
   bool get isRecording => _isRecording;
@@ -86,8 +79,7 @@ class FlaiVoiceController extends ChangeNotifier {
     if (!_isRecording) return;
 
     _isRecording = false;
-    // 上滑取消后，平台仍可能回调最后一段转写；这一条必须丢弃，
-    // 否则「取消」等于还是把话说进了输入框。
+
     _discardNextTranscript = true;
     amplitude.value = 0.0;
     notifyListeners();

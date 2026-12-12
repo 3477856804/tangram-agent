@@ -21,19 +21,11 @@ import 'widgets/tangram_surfaces.dart';
 AppScaffoldConfig buildTangramConfig({
   required AiProvider aiProvider,
   required StorageProvider storageProvider,
-  // 由 main.dart 从后端 model_route{list} 拉取真实模型卡；没有模型就是空列表，
-  // 不再预置「我训练的模型 / 本地基底 / API 教师」这类编造条目。
+
   List<ModelOption> availableModels = const <ModelOption>[],
-  // UI 自定义的可见导航项；null / 空集合 = 全部入口（配置缺失时不缩减侧栏）。
+
   List<String>? visibleNavKeys,
-  // Kokoro 本地 TTS（OpenAI 兼容协议）：默认关闭。不传 kokoroBaseUrl
-  // 时与以前完全一致；传了也仍默认本地 Edge TTS，只有同时传
-  // preferredVoiceBackend 为 VoiceProviderKind.openAiCompatible 时
-  // 才切到 Kokoro（见 _resolveVoiceProvider）。密钥走安全存储
-  // （voiceCredentials 未传时用 FlutterSecretVault），Kokoro 本地
-  // 服务通常无密钥，无密钥时请求不带 Authorization 头。
-  // 不新增操作页面：开关与地址目前只走本函数参数（调用方传入），
-  // UI 设置入口待以后接现有语音/模型配置页时再加。
+
   String? kokoroBaseUrl,
   String kokoroTtsVoice = OpenAiCompatibleVoiceProvider.kokoroDefaultVoice,
   String kokoroTtsModel = OpenAiCompatibleVoiceProvider.kokoroDefaultModel,
@@ -43,12 +35,7 @@ AppScaffoldConfig buildTangramConfig({
   authProvider: TangramLocalAuthProvider(),
   aiProvider: aiProvider,
   storageProvider: storageProvider,
-  // 语音输入：默认本地后端（LocalVoiceProvider）——STT 仍走平台语音识别
-  // （speech_to_text）真实实现，TTS 补上已实测的 Edge TTS；注入后 app_router
-  // 自动启用 enableVoice，麦克风按钮、录音波形（真实声级）、转写全部生效。
-  // 云端后端（OpenAI 兼容 / ElevenLabs）由 VoiceProviderRegistry 切换，
-  // 未配置密钥时诚实报未配置、不伪造成功；Kokoro 本地 TTS 见上方
-  // kokoroBaseUrl / preferredVoiceBackend 参数（默认关闭）。
+
   voiceProvider: _resolveVoiceProvider(
     kokoroBaseUrl: kokoroBaseUrl,
     kokoroTtsVoice: kokoroTtsVoice,
@@ -56,15 +43,13 @@ AppScaffoldConfig buildTangramConfig({
     voiceCredentials: voiceCredentials,
     preferredVoiceBackend: preferredVoiceBackend,
   ),
-  // Keep the Flai theme unset so FlaiApp resolves it from the active theme mode.
-  // 应用显示名：产品名 tangram-agent 的简称，短到 Android 启动器不会截断。
-  // 产品全称仍为 tangram-agent（见「关于」区），版本取单一真源 kAppVersion。
+
   appTitle: 'TGA',
   showSplash: false,
   onboardingConfig: null,
   chatExperienceConfig: ChatExperienceConfig(
     assistantName: '我的 Agent',
-    // 设计稿 2026-11-12：居中问候语改为完整一句。
+
     greeting: '你好，有什么我能帮你的吗？',
     greetingSubtitle: '',
     composerPlaceholder: '输入消息，/ 查看指令',
@@ -97,25 +82,15 @@ AppScaffoldConfig buildTangramConfig({
   sidebarConfig: SidebarConfig(
     appName: 'TGA',
     appLogo: const BrandMark(size: 36),
-    // 精简侧栏（rakazo 式）：只保留每日高频入口；其余真实页面全部
-    // 收进命令面板。内置核心（插件内核 / Super Agent / 沙箱）不设操作页，
-    // 因此两个列表都始终剔除它们。
+
     navItems: buildPrimaryNavItems(visibleKeys: visibleNavKeys),
     commandItems: buildCommandNavItems(visibleKeys: visibleNavKeys),
     enableSearch: true,
-    // 设计稿 2026-11-12 主页顶栏：菜单 · 静音 · 新对话加号。
-    // 菜单与新对话由 HomeScreen 自身渲染，这里补「静音」开关。
-    // 静音已收进顶栏「更多」锚点菜单，顶栏右侧只保留一个「···」按钮（左右平衡）。
+
     topNavActions: const <Widget>[],
   ),
 );
 
-/// 解析语音后端：默认本地（STT 平台识别 + Edge TTS），行为不变。
-/// kokoroBaseUrl 非空时把 Kokoro 后端构造并注册进注册表；是否启用
-/// 由 preferredVoiceBackend 决定，未传 Kokoro 地址时传
-/// openAiCompatible 也会被忽略、留在本地。
-/// 同步构造期不做异步自检：Kokoro 自检只查 baseUrl 在位、无密钥也
-/// 通过；服务未起时首次合成/转写如实抛错，不伪装可用。
 VoiceProvider _resolveVoiceProvider({
   String? kokoroBaseUrl,
   required String kokoroTtsVoice,

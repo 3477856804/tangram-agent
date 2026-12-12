@@ -8,11 +8,6 @@ import '../design/tga_design.dart';
 import '../services/persona_store.dart';
 import '../services/tts_edge.dart';
 
-/// 音色设置底部表（问题 #12：接入真实 Edge TTS）。
-///
-/// 打开即真实拉取微软 Edge TTS 音色列表（zh-CN / en-US），分组展示；
-/// 每行可试听（在线合成短句并用 audioplayers 播放 mp3），点行选择音色
-/// 并持久化到 [PersonaStore]，当前选中打勾。加载/失败状态如实显示。
 Future<void> showTgaVoiceSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -35,7 +30,6 @@ class _TgaVoiceSheetState extends State<_TgaVoiceSheet> {
   late Future<List<EdgeTtsVoice>> _voices;
   final AudioPlayer _player = AudioPlayer();
 
-  /// 正在试听（合成/播放中）的音色 ShortName；null 表示空闲。
   String? _previewing;
 
   @override

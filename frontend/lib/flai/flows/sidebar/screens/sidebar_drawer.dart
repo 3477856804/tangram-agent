@@ -13,14 +13,8 @@ import '../../../../ui/pages/tga_settings_page.dart';
 import '../sidebar_config.dart';
 import '../widgets/chat_list_item.dart';
 
-/// i18n 词典尚未收录的新导航 key 的中文兜底（显示为可读文案而不是裸 key）。
-/// round18：已删 key 的兜底随之删除；本表暂空，以后新增入口且词典未收录时再补。
 const Map<String, String> _navFallbackZh = <String, String>{};
 
-/// 侧栏导航采用 Muse 信息架构（DEX 实测 `AuraSidePanelTabsKt`）：
-/// 主聊天置顶 + 固定 Tab 组 + Spaces 组，分组标题可折叠。
-/// 分组顺序严格对齐 Muse `FixedTab`：动态/灵感/目标/连接/连接器/资料库。
-/// 分组归属与 key 映射来自 [muse_ia.dart] 的单一数据源，功能一个不丢。
 const List<MuseTabGroup> _museGroupOrder = <MuseTabGroup>[
   MuseTabGroup.feed,
   MuseTabGroup.ideas,
@@ -30,7 +24,6 @@ const List<MuseTabGroup> _museGroupOrder = <MuseTabGroup>[
   MuseTabGroup.library,
 ];
 
-/// 侧栏：dsh 的会话抽屉 —— 品牌字标 · 新会话 · 导航 · 会话列表 · 底部设置。
 class FlaiSidebarDrawer extends StatefulWidget {
   final SidebarConfig config;
 
@@ -60,8 +53,6 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
   String _searchQuery = '';
   bool _searching = false;
 
-  /// Muse `AuraSidePanelCollapseState`：分组标题可折叠。默认全部展开，
-  /// 折叠只影响侧栏导航分组的显示，不隐藏会话列表、不删任何功能。
   final Set<MuseTabGroup> _collapsedGroups = <MuseTabGroup>{};
 
   @override
@@ -82,8 +73,6 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
         .toList();
   }
 
-  /// 按 Muse IA 分组；未登记 key 由 [museGroupOf] 回落到资料库，
-  /// 未来新增入口也不会消失。分组后保持原声明顺序（组内顺序不变）。
   Map<MuseTabGroup, List<NavItem>> _groupedNavItems() {
     final Map<MuseTabGroup, List<NavItem>> grouped =
         <MuseTabGroup, List<NavItem>>{};
@@ -95,7 +84,6 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
     return grouped;
   }
 
-  /// UI 自定义仓库可能不存在（独立测试 / 单独复用抽屉）：缺失时保持原有分组形态。
   UiCustomizationStore? _uiCustomizationOf(BuildContext context) {
     try {
       return Provider.of<UiCustomizationStore>(context);
@@ -107,8 +95,6 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
   String _labelOf(BuildContext context, NavItem item) =>
       context.t(item.labelKey, zh: _navFallbackZh[item.labelKey]);
 
-  /// sidebarGrouping=false → 平铺；true → 现有业务分组。
-  /// 可见性过滤已在 config 层（visibleNavKeys）完成，这里绝不二次过滤。
   List<Widget> _buildNavList(
     BuildContext context,
     DshPalette c, {
@@ -136,7 +122,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
       if (items == null || items.isEmpty) continue;
       final bool collapsed = _collapsedGroups.contains(group);
       final ({String labelKey, String zh}) title = kMuseGroupTitles[group]!;
-      // Muse AuraSidePanelSectionHeader：分组标题可点击折叠，右侧 chevron 指示状态。
+
       children.add(
         Semantics(
           header: true,
@@ -168,7 +154,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                     ),
                   ),
                   const Spacer(),
-                  // Muse strings.xml 实测：Collapse section=收起版块 / Expand section=展开版块。
+
                   Semantics(
                     label: context.t(
                       collapsed ? kMuseSideSections['expand']!.labelKey : kMuseSideSections['collapse']!.labelKey,
@@ -203,8 +189,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
   }
 
   void _openSettings(BuildContext context) {
-    // 用户实测反馈 2026-11-13：「设置」改整页 push 新版 TgaSettingsPage，
-    // 不再打开旧版 showSettingsDrawer 抽屉。
+
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext _) => const TgaSettingsPage(),
@@ -215,7 +200,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
   void _openNavItem(BuildContext context, NavItem item) {
     final Widget? page = item.page;
     if (page == null) return;
-    // 设计稿 2026-11-12：新页面自带完整 Scaffold，整页 push，不再套旧顶栏。
+
     if (item.fullPage) {
       Navigator.of(
         context,
@@ -249,13 +234,11 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
 
   @override
   Widget build(BuildContext context) {
-    // PersonaStore.language 驱动 MaterialApp.locale：watch 保证切语言时
-    // 整个抽屉即时重建（context.t 亦会注册 Localizations 依赖）。
+
     context.watch<PersonaStore>();
-    // UI 自定义：只有显式关闭分组时才平铺；仓库缺失时保持既有分组形态。
-    // 取已保存的当前作用域配置，未保存的草稿不改变侧栏结构。
+
     final UiCustomizationStore? uiStore = _uiCustomizationOf(context);
-    // 精简导航（<=8 项）时不再分组，避免「5 个入口 + 4 个分组标题」更臃肿。
+
     final bool grouped =
         (uiStore?.apply(uiStore.scope).sidebarGrouping ?? true) &&
         widget.config.navItems.length > 8;
@@ -264,9 +247,9 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
     final List<ConversationItem> recents = _filtered(widget.recents);
 
     return Drawer(
-      // Muse 式抽屉：屏幕宽 - 56，最大 340；留出右侧对话内容的可见边缘。
+
       width: (MediaQuery.sizeOf(context).width - 56).clamp(272.0, 340.0).toDouble(),
-      // 玻璃抽屉：背景透明，child 内 BackdropFilter + 半透明填充提供毛玻璃。
+
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -283,7 +266,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            // 品牌字标
+
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 DshSpace.x16,
@@ -312,8 +295,6 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
               ),
             ),
 
-            // Muse strings.xml 实测 0x7f1201cb New side chat=新旁聊。
-            // 能力不变（仍触发 onNewChat 新建对话），文案对齐 Muse。
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: DshSpace.x12),
               child: _DrawerButton(
@@ -326,7 +307,6 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
               ),
             ),
 
-            // 搜索与命令：侧栏不再塞全量功能，其余入口统一走命令面板。
             if (widget.config.onOpenCommandPalette != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -381,8 +361,6 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                 ),
               ),
 
-            // 导航项按业务分组，限高滚动：小屏也不把会话列表挤掉，
-            // 同时保证 12+ 个入口全部可达（不再截断成「更多…」）。
             if (widget.config.navItems.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: DshSpace.x4),
@@ -405,7 +383,6 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                 ),
               ),
 
-            // 会话列表头
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 DshSpace.x16,
@@ -416,7 +393,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
               child: Row(
                 children: <Widget>[
                   Text(
-                    // Muse strings.xml 实测 0x7f1209a9 Side chats=旁聊。
+
                     context.t(kMuseSideSections['sideChats']!.labelKey, zh: kMuseSideSections['sideChats']!.zh),
                     style: DshType.xs13m.copyWith(color: c.labelTertiary),
                   ),
@@ -429,7 +406,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                       tint: c.labelTertiary,
                       onTap: () => setState(() {
                         _searching = !_searching;
-                        // 收起搜索时同步清空过滤词，避免列表被隐藏条件继续筛掉。
+
                         if (!_searching) {
                           _searchController.clear();
                           _searchQuery = '';
@@ -642,8 +619,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
   }
 
   Widget _account(BuildContext context, DshPalette c) {
-    // 用户实测反馈 2026-11-13：「个人」入口整页 push 新版 TgaProfilePage，
-    // 不再打开旧版身份设置面板。
+
     final String name = context.watch<PersonaStore>().displayName;
     return InkWell(
       onTap: () => Navigator.of(context).push(
@@ -691,8 +667,7 @@ class _DrawerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final DshPalette c = DshPalette.of(context);
-    // rakazo 的 ink 主操作：深色用白底黑字、浅色用黑底白字，
-    // 不再用彩色品牌按钮抢走对话内容的注意力。
+
     final Color ink = c.isDark ? const Color(0xFFF5F5F5) : const Color(0xFF111111);
     final Color onInk = c.isDark ? const Color(0xFF111111) : Colors.white;
     return Semantics(

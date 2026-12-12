@@ -41,19 +41,6 @@ import 'package:tangram/ui/pages/tga_workspace_page.dart';
 
 import '../sidebar/sidebar_config.dart';
 
-/// 侧边栏工作台入口（设计稿 2026-11-12 全面换版）。
-///
-/// 全部入口均为「浅蓝灰底 + 白卡片 + 蓝色分组标题」的新设计稿页面，
-/// 自带完整 Scaffold，`fullPage: true` 让侧栏整页 push、不再套旧顶栏。
-/// 用户实测反馈 2026-11-13：「设置」「个人」不再作为「更多…」导航条目，
-/// 改由侧栏底部左下角「设置」按钮与右下角「个人」chip 直达整页。
-///
-/// 2026-11 架构收敛：**「万物皆插件」内核与 Super Agent 是内置核心**，
-/// 随进程常驻、由内嵌后端自动装配，不再作为可点选的选项页/操作页暴露在
-/// 导航里（对应 `tga_plugins_page` / `tga_kernel_page` / `tga_super_agent_page`
-/// 三个入口已移除，能力仍在 `PluginKernel` / `SuperAgent` 里真实运行）。
-/// [visibleKeys] 为空 / 全部未知时回退全部入口：配置损坏也绝不把侧栏清空。
-/// 过滤只按 key 保留原声明顺序，NavItem 字段与页面绑定保持不变。
 List<NavItem> buildWorkspaceNavItems({Iterable<String>? visibleKeys}) {
   final List<NavItem> all = _allWorkspaceNavItems();
   if (visibleKeys == null) return all;
@@ -62,7 +49,7 @@ List<NavItem> buildWorkspaceNavItems({Iterable<String>? visibleKeys}) {
   final Map<String, NavItem> byKey = <String, NavItem>{
     for (final NavItem item in all) item.labelKey: item,
   };
-  // List 输入代表用户拖拽后的明确顺序；Set 输入保持原有声明顺序（测试/旧调用）。
+
   final List<NavItem> filtered = <NavItem>[];
   if (visibleKeys is List<String>) {
     for (final String key in keys) {
@@ -77,11 +64,6 @@ List<NavItem> buildWorkspaceNavItems({Iterable<String>? visibleKeys}) {
   return filtered.isEmpty ? all : filtered;
 }
 
-/// 侧栏只保留的高频入口（rakazo 式精简导航）。
-///
-/// 设计原则：侧栏只负责「每天都会点」的 5–6 个入口，其余全部收进
-/// 命令面板（⌘/Ctrl+K）与设置。顺序即侧栏顺序；不在此集合里的页面
-/// 仍然真实存在，只是通过命令面板进入，避免功能被删。
 const List<String> kPrimaryNavKeys = <String>[
   'sidebar.overview',
   'sidebar.store',
@@ -91,10 +73,6 @@ const List<String> kPrimaryNavKeys = <String>[
   'sidebar.schedule',
 ];
 
-/// 内置核心：万物皆插件 / Super Agent / 沙箱。
-///
-/// 这些能力随进程常驻、由内嵌后端自动装配，**不设操作页**，因此既不能
-/// 出现在侧栏，也不能出现在命令面板里（避免把内核误当普通功能管理）。
 const Set<String> kBuiltinCoreNavKeys = <String>{
   'sidebar.sandbox',
   'sidebar.kernel',
@@ -102,7 +80,6 @@ const Set<String> kBuiltinCoreNavKeys = <String>{
   'sidebar.superAgent',
 };
 
-/// 侧栏导航：只取主要入口，并始终剔除内置核心。
 List<NavItem> buildPrimaryNavItems({Iterable<String>? visibleKeys}) {
   final List<NavItem> all = _allWorkspaceNavItems();
   final Set<String>? visible = _visibleSet(visibleKeys);
@@ -111,7 +88,7 @@ List<NavItem> buildPrimaryNavItems({Iterable<String>? visibleKeys}) {
       .where((NavItem item) => !kBuiltinCoreNavKeys.contains(item.labelKey))
       .where((NavItem item) => visible == null || visible.contains(item.labelKey))
       .toList(growable: false);
-  // 用户自定义里没有任何高频入口时回退到默认主入口，绝不出现空侧栏。
+
   if (picked.isEmpty) {
     return all
         .where((NavItem item) => kPrimaryNavKeys.contains(item.labelKey))
@@ -121,7 +98,6 @@ List<NavItem> buildPrimaryNavItems({Iterable<String>? visibleKeys}) {
   return picked;
 }
 
-/// 命令面板导航：除内置核心外的全部真实页面（用户的显式可见集优先）。
 List<NavItem> buildCommandNavItems({Iterable<String>? visibleKeys}) {
   final List<NavItem> all = _allWorkspaceNavItems();
   final Set<String>? visible = _visibleSet(visibleKeys);
@@ -274,11 +250,7 @@ List<NavItem> _allWorkspaceNavItems() => <NavItem>[
   NavItem(
     icon: Icons.dashboard_outlined,
     labelKey: 'sidebar.mosaic',
-    // mosaic 拼装壳：左侧导航 + 右侧面板，面板由约定注册表生成
-    //（新增面板文件即自动出现，零改主入口）。
-    // 能力集合目前由侧栏全量授予——与今日两个面板无条件出现在导航里
-    // 的行为一致；能力授权落地后改为真实授权集合，visible() 会自动
-    // 过滤缺失能力的面板。现有 channels/models 入口原样保留。
+
     page: MosaicHost(
       registry: MosaicRegistry(panels: tgaPanels()),
       available: MosaicCapability.values.toSet(),

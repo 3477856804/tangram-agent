@@ -51,8 +51,6 @@ class FlaiColors {
     required this.assistantBubbleForeground,
   });
 
-  // Muse 浅色：DE 实测 AuraColorsPaletteKt——画布 #FFFCFCFC / 主文字 #FF111112 /
-  // 强调 #FF0064D4 / 错误 #FFFF3040（见 docs/ui-reference/design-tokens.md §10.6）。
   factory FlaiColors.light() => const FlaiColors(
         background: Color(0xFFFCFCFC),
         foreground: Color(0xFF111112),
@@ -73,15 +71,13 @@ class FlaiColors {
         border: Color(0xFFE9EAEB),
         input: Color(0xFFE9EAEB),
         ring: Color(0xFF0064D4),
-        // Muse 实测 bubble #EEEFF0（§10.6），中性灰气泡。
+
         userBubble: Color(0xFFEEEFF0),
         userBubbleForeground: Color(0xFF111111),
         assistantBubble: Color(0xFFF2F2F7),
         assistantBubbleForeground: Color(0xFF111111),
       );
 
-  // Muse 深色：DE 实测——画布 #FF050505 / 主文字 #FFF5F5F5 / 强调 #FF007FFD /
-  // 表面 #FF1C2B33 / 错误 #FFE7354A。
   factory FlaiColors.dark() => const FlaiColors(
         background: Color(0xFF050505),
         foreground: Color(0xFFF5F5F5),

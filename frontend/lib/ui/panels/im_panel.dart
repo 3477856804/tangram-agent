@@ -1,5 +1,3 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
-
 
 import 'dart:async';
 import 'dart:convert';
@@ -19,14 +17,6 @@ import 'package:tangram/flai/widgets/tangram_surfaces.dart';
 import 'package:tangram/ui/panels/async_panel_mixin.dart';
 import 'package:tangram/ui/social_gateway.dart';
 
-/// 更多通信：QQ / 微信 / 飞书连接器。
-///
-/// 真实接入：扫码登录走仓库自带网关 `im/serve.py` 的 REST 端点
-/// （`/api/login/wechat/qr` 等，二维码由腾讯 iLink / NapCat 真实下发），
-/// 登录成功后网关回传 AGP WebSocket 地址与凭据，底层走 OpenClaw AGP 协议
-/// （见 harness/agp_protocol.dart、im_gateway.dart、im_service.dart）建立
-/// 真实连接。消息经端侧真实模型推理后原样发回，状态与收发计数全部来自
-/// 真实 socket，绝不谎称已连接，也绝不本地伪造二维码。
 class PersonalIMPanel extends StatefulWidget {
   const PersonalIMPanel({super.key});
 
@@ -85,12 +75,10 @@ class _PersonalIMPanelState extends State<PersonalIMPanel>
     }
   }
 
-  /// 手填优先；留空时回退到构建注入的默认网关（未注入则为空，
-  /// 由调用方明确提示用户先启动并填写网关，不拿死链冒充内置网关）。
   String _effectiveUrl() {
     final String v = _urlCtrl.text.trim();
     final String url = v.isEmpty ? kDefaultGatewayUrl : v;
-    // 让同一网关地址供「录音文件转文字」等其它功能复用；失败不影响本面板。
+
     if (url.isNotEmpty) {
       SharedPreferences.getInstance().then(
         (prefs) => prefs.setString(AudioTranscribeService.gatewayPrefKey, url),
@@ -113,7 +101,7 @@ class _PersonalIMPanelState extends State<PersonalIMPanel>
         final payload = env.payload;
         if (payload is Map && payload['config'] is Map) {
           final c = Map<String, dynamic>.from(payload['config'] as Map);
-          // 只有保存过自定义网关才覆盖；未配置时保留当前输入，别把输入框清空。
+
           final String saved = (c['url'] ?? '').toString().trim();
           if (saved.isNotEmpty) _urlCtrl.text = saved;
           _guidCtrl.text = (c['guid'] ?? '').toString();
@@ -127,7 +115,7 @@ class _PersonalIMPanelState extends State<PersonalIMPanel>
           return;
         }
         final backend = context.read<BackendClient>();
-        // 先落盘配置再直接拉起扫码弹窗，无需先建 AGP 连接。
+
         await backend.sendControl('im_event', <String, dynamic>{
           'action': 'configure',
           'connector': _connector,
@@ -138,8 +126,6 @@ class _PersonalIMPanelState extends State<PersonalIMPanel>
         await _openQrLogin(_connector);
       });
 
-  /// 连接器行里的「连接」= 直接弹出真二维码；扫码确认后由 ImService
-  /// 自动落盘凭据并建立 AGP WebSocket 连接，不需要用户手填任何地址。
   Future<void> _connectOne(String id) => _openQrLogin(id);
 
   Future<void> _disconnect(String id) => runGuarded(() async {
@@ -152,11 +138,8 @@ class _PersonalIMPanelState extends State<PersonalIMPanel>
         _readAdapters(env);
       });
 
-  /// 打开扫码接入弹窗：向网关申请真实登录二维码。
-  /// 弹窗关闭后刷新适配器状态（扫码成功时可能已自动建立连接）。
   Future<void> _openQrLogin([String? connector]) async {
-    // 零配置：即使未填网关地址，也直接打开扫码弹窗。ImService 会先在局域网
-    // 自动发现网关；只有发现失败才在弹窗内给出「手动填写」的引导。
+
     final BackendClient backend = context.read<BackendClient>();
     final String id = connector ?? _connector;
     final String name = _connectors.firstWhere(
@@ -209,7 +192,6 @@ class _PersonalIMPanelState extends State<PersonalIMPanel>
           ),
         const SizedBox(height: TangramSpacing.md),
 
-        // ---- 真实网关配置 ----
         SectionTitle(
           title: '网关配置',
           subtitle: '一般无需填写，自动发现失败时再用',
@@ -260,8 +242,7 @@ class _PersonalIMPanelState extends State<PersonalIMPanel>
                     prefixIcon: Icon(Icons.link, size: 18),
                   ),
                 ),
-                // 空态下 TextField 只显示 label、不显示 hint，格式示例改为常显，
-                // 避免用户不知道该填什么。
+
                 const Padding(
                   padding: EdgeInsets.only(top: 5, left: 2),
                   child: Text(
@@ -331,7 +312,6 @@ class _PersonalIMPanelState extends State<PersonalIMPanel>
         ),
         const SizedBox(height: TangramSpacing.md),
 
-        // ---- 扫码接入：点一下就向网关申请真二维码 ----
         _QrLoginCard(
           connector: _connector,
           onConnectorChanged: (String v) {
@@ -341,11 +321,10 @@ class _PersonalIMPanelState extends State<PersonalIMPanel>
           onStart: () => _openQrLogin(_connector),
         ),
         const SizedBox(height: TangramSpacing.md),
-        // 真实接入路径说明：把「部署网关 → 扫码 → 下载小模型」串成一条路径。
+
         const _ConnectGuideCard(),
         const SizedBox(height: TangramSpacing.xl),
 
-        // ---- 连接器真实状态 ----
         const SectionTitle(
           title: '连接器',
           subtitle: '连接状态与收发计数',
@@ -392,8 +371,6 @@ class _PersonalIMPanelState extends State<PersonalIMPanel>
   }
 }
 
-/// 接入指引：把「点连接出码 → 扫码 → 下载小模型」串成三步。
-/// 网关地址已内置，全部是真实操作说明，不含虚构的「一键登录 / 已连接」状态。
 class _ConnectGuideCard extends StatelessWidget {
   const _ConnectGuideCard();
 
@@ -485,12 +462,6 @@ class _GuideStep extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 扫码接入：向 OpenClaw 网关申请真实登录二维码
-// ---------------------------------------------------------------------------
-
-/// 扫码接入卡片：选通道 → 点一下申请真二维码。
-/// 二维码内容全部来自网关响应，本卡片不生成任何二维码。
 class _QrLoginCard extends StatelessWidget {
   const _QrLoginCard({
     required this.connector,
@@ -562,14 +533,8 @@ class _QrLoginCard extends StatelessWidget {
   }
 }
 
-/// 扫码弹窗的展示阶段（对应网关返回的登录状态机）。
 enum _QrPhase { loading, waiting, scanned, confirmed, expired, needVerify, error }
 
-/// 扫码登录弹窗。
-///
-/// 真实链路：请求网关二维码 → 渲染（qr_flutter）→ 每秒轮询登录状态 →
-/// 确认后由 ImService 自动落盘凭据并建立 AGP WebSocket 连接。
-/// 网关未下发二维码时只展示真实错误原因，**不画占位码**。
 class QrLoginSheet extends StatefulWidget {
   const QrLoginSheet({
     super.key,
@@ -609,7 +574,7 @@ class _QrLoginSheetState extends State<QrLoginSheet> {
   @override
   void dispose() {
     _timer?.cancel();
-    // 关闭弹窗时撤销在途登录会话（已确认的不撤销，连接保持）。
+
     if (_sessionId != null && _phase != _QrPhase.confirmed) {
       unawaited(_cancelSession());
     }
@@ -623,7 +588,7 @@ class _QrLoginSheetState extends State<QrLoginSheet> {
         'connector': widget.connector,
       });
     } on Object {
-      // 关闭阶段忽略取消失败。
+
     }
   }
 
@@ -657,7 +622,7 @@ class _QrLoginSheetState extends State<QrLoginSheet> {
         });
         return;
       }
-      // 网关已有登录态：不必再出码，直接展示成功并自动建立连接。
+
       if (m['already_logged_in'] == true ||
           (m['status'] ?? '').toString() == 'confirmed') {
         if (!mounted) return;
@@ -846,8 +811,7 @@ class _QrLoginSheetState extends State<QrLoginSheet> {
       );
     }
     if (_qrContent.isEmpty && _qrImage == null) {
-      // 错误原因在下方状态区展示一次即可，这里只给一句下一步引导，
-      // 避免同一段文字重复三遍。
+
       return const SizedBox(
         height: 190,
         child: Center(

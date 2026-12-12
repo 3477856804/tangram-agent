@@ -1,6 +1,3 @@
-/// 多角色子 Agent：字段持久化 / 兼容 / 权限校验 / 对话注入边界 / 独立记忆。
-///
-/// 全部使用真实临时目录与真实 JSON 落盘，不 mock 存储、不伪造结果。
 
 import 'dart:convert';
 import 'dart:io';
@@ -33,7 +30,7 @@ void main() {
     try {
       if (await tmp.exists()) await tmp.delete(recursive: true);
     } on FileSystemException {
-      // 后台落盘竞态不影响断言。
+
     }
   });
 

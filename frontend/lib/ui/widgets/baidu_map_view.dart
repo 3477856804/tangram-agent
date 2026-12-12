@@ -6,13 +6,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-/// 百度地图 WebView（使用原工程 AK）。
-///
-/// - Android/iOS：加载百度 JS API，真实街道底图 + 轨迹/标记/点击选点；
-/// - 其它平台：不支持 WebView 的百度 JS，页面会回退 OSM。
-///
-/// 坐标沿用原工程：默认点位与轨迹都按百度坐标系（BD-09）处理，
-/// 不做 WGS84→BD09 二次转换，避免和原版偏移。
 class BaiduMapView extends StatefulWidget {
   const BaiduMapView({
     super.key,
@@ -79,7 +72,7 @@ class _BaiduMapViewState extends State<BaiduMapView> {
         if (lat != 0 && lng != 0) widget.onTap(lat, lng);
       }
     } on Object {
-      // 非法消息忽略，不影响地图。
+
     }
   }
 
@@ -184,8 +177,7 @@ if (window.BMap) { initMap(); }
       children: <Widget>[
         WebViewWidget(
           controller: _controller,
-          // 地图在 ListView 里：必须让 WebView 赢得手势竞技场，
-          // 否则上下滑动会被外层列表抢走，表现为“地图拖不动/点不了”。
+
           gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
             Factory<OneSequenceGestureRecognizer>(
               () => EagerGestureRecognizer(),

@@ -12,24 +12,6 @@ import '../../harness/store.dart';
 import '../../services/model_registry.dart';
 import 'tga_hf_panel.dart';
 
-/// 模型商店（2026-11-14 GGUF 可下载性改造）：
-/// - 搜索：防抖后调用后端 `model_store ms_search` RPC（魔搭 PUT dolphin 接口
-///   Name 参数，返回真实模型仓库）；空关键词默认搜 'GGUF'。
-/// - GGUF 优先：对每个候选仓库并行调用 `ms_files`（魔搭 repo/files 真实文件
-///   API）探测是否含 .gguf；带 GGUF 的仓库排在前面并加绿色「GGUF」角标，
-///   无 GGUF 的（safetensors 全量权重）保留在后并如实标注。
-/// - 无 GGUF 死路修复：点进无 GGUF 的仓库时，自动以「仓库名 GGUF」再搜魔搭，
-///   找到真实量化版仓库（同样逐个探测确认含 GGUF）列出，一键切换后直接下载。
-/// - 点击在线条目 → 底部弹层 `ms_files` 列出真实 GGUF 文件（名称 + 人类可读
-///   大小，按大小升序），每个文件「下载」走 `ms_download`（后端真实 Range 分片
-///   下载），弹层内该行显示真实字节进度（轮询 `download_status`）；完成 toast
-///   提示可在训练设置选用，失败如实显示 job.error。
-/// - 本地已下载区：沿用 `model_store list` 的 local_files 真实扫描，
-///   下载完成静默刷新后即出现。
-/// - 推荐位：按 CanIRun.ai 语义，用真实探测到的本机内存筛出能跑的 GGUF
-///   规格（参数量 / 量化 / 预估占用），点击填入搜索框走真实 ms_search；
-///   内存探测不到时由用户手动选档位，绝不编造硬件或仓库。
-/// - 网络失败 / 无结果：如实显示错误与重试按钮，不放假数据。
 class TgaStorePage extends StatefulWidget {
   const TgaStorePage({super.key});
 
@@ -38,16 +20,13 @@ class TgaStorePage extends StatefulWidget {
 }
 
 class _TgaStorePageState extends State<TgaStorePage> {
-  /// 分类胶囊（任务类型）。
+
   static const List<String> _cats = <String>[
     '全部', '文本生成', '文生图', '视觉多模态', '语音合成', '其他',
   ];
 
-  /// 空关键词时的默认搜索词：限定端侧可直接下载的 GGUF 仓库，首屏即真实内容。
   static const String _defaultQuery = 'GGUF';
 
-  /// 硬件档位 → 可运行规格（参数量 / 量化 / 预估占用 GB / 真实搜索词）。
-  /// 数值是选型估算，最终以 ms_files 返回的 GGUF 文件真实大小为准。
   static const List<_Tier> _tiers = <_Tier>[
     _Tier('超轻量', '0.5B~1.5B', 'Q4_K_M', 1.5, 'Qwen2.5 1.5B GGUF'),
     _Tier('轻量', '3B~4B', 'Q4_K_M', 3.0, 'Qwen2.5 3B GGUF'),
@@ -56,7 +35,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
     _Tier('高配', '32B', 'Q4_K_M', 20.0, 'Qwen2.5 32B GGUF'),
   ];
 
-  /// 内存探测不到时的手动档位（GB）。
   static const List<_MemChoice> _memChoices = <_MemChoice>[
     _MemChoice('≤4 GB', 4),
     _MemChoice('8 GB', 8),
@@ -65,27 +43,23 @@ class _TgaStorePageState extends State<TgaStorePage> {
   ];
 
   String _cat = '全部';
-  /// 顶部三个入口：推荐 / 已装 / 抱脸。命名统一为 2–3 个字。
+
   String _mode = '推荐';
   bool _loading = false;
-  String _note = ''; // 在线搜索来源说明（如实展示，不静默吞掉）
-  String _error = ''; // 在线搜索失败原因（如实展示 + 重试按钮）
-  String _localError = ''; // 本地扫描失败原因
+  String _note = '';
+  String _error = '';
+  String _localError = '';
   final TextEditingController _searchCtrl = TextEditingController();
   List<_ModelItem> _online = <_ModelItem>[];
   List<_ModelItem> _local = <_ModelItem>[];
   Timer? _debounce;
 
-  /// 真实探测到的物理内存（GB）；null = 未读到，如实显示而非猜测。
   double? _memoryGb;
 
-  /// 内存未知时用户手动选的档位（GB）；null = 用自动探测值。
   double? _manualGb;
 
-  /// 每个在线仓库的 GGUF 探测结果：path → .gguf 文件数（真实 repo/files API）。
   final Map<String, int> _ggufCount = <String, int>{};
 
-  /// 搜索代际号：防抖后旧请求的探测/结果一律作废，避免乱序覆盖。
   int _searchGen = 0;
 
   @override
@@ -102,13 +76,11 @@ class _TgaStorePageState extends State<TgaStorePage> {
     super.dispose();
   }
 
-  /// 输入防抖：停顿 700ms 后才真正发起 ms_search，避免逐字符打接口。
   void _onQueryChanged(String _) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 700), () => _search());
   }
 
-  /// 真实读取本机物理内存（model_store hardware）；读不到保持 null，不猜测。
   Future<void> _loadHardware() async {
     try {
       final env = await context.read<BackendClient>().sendControl(
@@ -118,13 +90,12 @@ class _TgaStorePageState extends State<TgaStorePage> {
       final dynamic v = p is Map ? p['memory_gb'] : null;
       setState(() => _memoryGb = v is num ? v.toDouble() : null);
     } on Object {
-      // 后端未就绪：保持「未知」，由用户手动选档位，绝不编造硬件。
+
     }
   }
 
   double? get _effectiveGb => _manualGb ?? _memoryGb;
 
-  /// 约 60% 物理内存可用于模型，其余留给系统；按可跑规格从大到小取前 3。
   List<_Tier> get _recommendations {
     final double? gb = _effectiveGb;
     if (gb == null || gb <= 0) return <_Tier>[];
@@ -135,7 +106,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
     return can.take(3).toList();
   }
 
-  /// 推荐项点击：填入真实搜索词并发起 ms_search，结果全部来自魔搭真实 API。
   void _applyRecommend(_Tier t) {
     _searchCtrl.text = t.query;
     setState(() => _cat = '全部');
@@ -143,9 +113,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
     _search();
   }
 
-  /// 拉取模型列表：在线 ms_search（真实魔搭模型仓库）→ 并行 ms_files 探测
-  /// 每个仓库是否含 GGUF（GGUF 优先排序）→ 本地 list/local_files 真实扫描。
-  /// [quiet] 用于下载完成后的静默刷新（不闪 loading）。
   Future<void> _search({bool quiet = false}) async {
     final String q = _searchCtrl.text.trim();
     final String query = q.isEmpty ? _defaultQuery : q;
@@ -159,7 +126,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
     String note = '';
     String localError = '';
 
-    // ---- 1. 在线真实搜索：model_store ms_search ----
     try {
       final env = await backend.sendControl('model_store', <String, dynamic>{
         'action': 'ms_search',
@@ -209,8 +175,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
       error = '在线搜索失败：$e';
     }
 
-    // ---- 1.5 GGUF 探测：对每个候选仓库并行调 ms_files（魔搭 repo/files
-    // 真实文件 API，后端只回 .gguf），带 GGUF 的优先展示并加角标。----
     _ggufCount.clear();
     if (error.isEmpty && online.isNotEmpty) {
       await Future.wait(online.map((_ModelItem it) async {
@@ -223,12 +187,12 @@ class _TgaStorePageState extends State<TgaStorePage> {
             n = (p['files'] as List).length;
           }
         } on Object {
-          n = 0; // 探测失败如实按「无 GGUF」处理，不猜测
+          n = 0;
         }
         if (gen == _searchGen) _ggufCount[it.id] = n;
       }));
-      if (gen != _searchGen) return; // 已有更新的搜索，本批作废
-      // 稳定排序：GGUF 数 >0 的排前面，其余保持搜索相关度顺序。
+      if (gen != _searchGen) return;
+
       final List<int> idx =
           List<int>.generate(online.length, (int i) => i);
       idx.sort((int a, int b) {
@@ -246,7 +210,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
       note += ' · 其中 $ggufN 个含可直接下载的 GGUF（已优先展示）';
     }
 
-    // ---- 2. 本地已下载区：model_store list → local_files 真实扫描 ----
     try {
       final env = await backend.sendControl('model_store', <String, dynamic>{
         'action': 'list',
@@ -291,8 +254,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
     });
   }
 
-  /// 按 ms_search 真实返回的 tasks / tags（其次名称/路径关键词）归类任务类型；
-  /// 识别不了归「其他」。
   static String _classify(String raw) {
     final String s = raw.toLowerCase();
     if (s.contains('文生图') ||
@@ -323,8 +284,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
     return '其他';
   }
 
-  /// 推荐位：按 CanIRun.ai 语义用真实内存筛规格，点击走真实搜索；
-  /// 内存读不到时给手动档位，绝不编造硬件或仓库。
   Widget _recommendSection() {
     final double? gb = _effectiveGb;
     final List<_Tier> recs = _recommendations;
@@ -418,8 +377,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
     );
   }
 
-  /// 本地已下载条目：点卡片看真实路径/体积，并可直接设为当前模型。
-  /// 此前这里是 `onTap: () {}`，看起来可点却什么都不发生。
   void _openLocalSheet(_ModelItem item) {
     showModalBottomSheet<void>(
       context: context,
@@ -479,11 +436,9 @@ class _TgaStorePageState extends State<TgaStorePage> {
     );
   }
 
-  /// 本地条目路径：后端返回的 local_files 把绝对路径放在 id 里。
   String _localPathOf(_ModelItem item) =>
       item.id.isNotEmpty ? item.id : item.name;
 
-  /// 本地权重直接运行：设为当前模型并回到对话页。
   Future<void> _runLocal(_ModelItem item) async {
     try {
       final registry = context.read<ModelRegistry>();
@@ -513,7 +468,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
     }
   }
 
-  /// 点击在线条目 → 底部弹层列出该仓库真实 GGUF 文件并可逐个下载。
   void _openFilesSheet(_ModelItem item) {
     final BackendClient backend = context.read<BackendClient>();
     showModalBottomSheet<void>(
@@ -531,7 +485,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
     );
   }
 
-  /// 导入本地 GGUF：复制到 downloads 目录，随后「已装」即可看到并运行。
   Future<void> _importLocal() async {
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -552,7 +505,7 @@ class _TgaStorePageState extends State<TgaStorePage> {
           RegExp(r'[^A-Za-z0-9._-]'), '_');
       final target = File('${dir.path}/$name');
       if (await target.exists() && await target.length() == await src.length()) {
-        // 同大小视为已导入，避免重复复制几个 GB。
+
       } else {
         await src.copy(target.path);
       }
@@ -713,7 +666,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
     );
   }
 
-  /// 搜索失败：如实显示错误 + 重试按钮，不放假数据。
   Widget _errorArea() {
     return Center(
       child: Column(
@@ -746,8 +698,6 @@ class _TgaStorePageState extends State<TgaStorePage> {
       );
 }
 
-/// 推荐规格档位：gb 是 Q4 量化的粗略占用估算（选型用，非下载文件大小），
-/// query 是发给真实 ms_search 的关键词，不写死任何仓库路径。
 class _Tier {
   const _Tier(this.label, this.params, this.quant, this.gb, this.query);
 
@@ -755,7 +705,6 @@ class _Tier {
   final double gb;
 }
 
-/// 内存探测不到时的手动档位。
 class _MemChoice {
   const _MemChoice(this.label, this.gb);
 
@@ -763,7 +712,6 @@ class _MemChoice {
   final double gb;
 }
 
-/// 在线 / 本地模型条目（字段全部来自后端真实返回，缺失显示「—」）。
 class _ModelItem {
   _ModelItem({
     required this.id,
@@ -807,7 +755,6 @@ class _StoreCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onRun;
 
-  /// ms_files 真实探测到的 .gguf 文件数；null = 未探测/本地条目。
   final int? ggufCount;
 
   @override
@@ -896,8 +843,6 @@ class _StoreCard extends StatelessWidget {
     );
   }
 
-  /// 右侧操作区：在线条目按真实探测结果提示（GGUF 数 / 可切换量化版）；
-  /// 本地条目如实标记已下载。
   Widget _trailing() {
     if (item.online) {
       final bool hasGguf = ggufCount != null && ggufCount! > 0;
@@ -936,7 +881,6 @@ class _StoreCard extends StatelessWidget {
   }
 }
 
-/// GGUF 文件条目（ms_files 真实返回，按大小升序）。
 class _MsFile {
   _MsFile({required this.path, required this.name, required this.size})
     : role = classifyGgufPath(path);
@@ -945,15 +889,12 @@ class _MsFile {
   final GgufPathInfo role;
 }
 
-/// 量化版仓库候选（原仓库无 GGUF 时，ms_search「仓库名 GGUF」+ ms_files
-/// 真实探测确认含 .gguf 后才展示）。
 class _QuantRepo {
   _QuantRepo({required this.path, required this.name, required this.ggufCount});
   final String path, name;
   final int ggufCount;
 }
 
-/// 弹层内单个文件的真实下载进度（字节来自后端落盘统计，不编造）。
 class _FileJob {
   _FileJob({required this.jobId, required this.fileName});
   final String jobId, fileName;
@@ -963,8 +904,6 @@ class _FileJob {
   String error = '';
 }
 
-/// 底部弹层：ms_files 列出真实 GGUF 文件，逐个 ms_download 真实下载，
-/// 行内显示真实进度（轮询 download_status），完成 toast + 刷新本地列表。
 class _MsFilesSheet extends StatefulWidget {
   const _MsFilesSheet({
     required this.backend,
@@ -981,13 +920,13 @@ class _MsFilesSheet extends StatefulWidget {
 
 class _MsFilesSheetState extends State<_MsFilesSheet>
     with WidgetsBindingObserver {
-  // 当前仓库：初始为点开的条目；若其无 GGUF，可一键切换到搜到的量化版仓库。
+
   late String _repoPath;
   late String _repoName;
   late String _repoDesc;
   final List<_MsFile> _files = <_MsFile>[];
   final Map<String, _FileJob> _jobs = <String, _FileJob>{};
-  List<_QuantRepo> _quant = <_QuantRepo>[]; // 无 GGUF 时的量化版候选（真实探测）
+  List<_QuantRepo> _quant = <_QuantRepo>[];
   bool _quantSearching = false;
   String _quantError = '';
   bool _loading = true;
@@ -1012,7 +951,6 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
     super.dispose();
   }
 
-  // 退后台停进度轮询、回前台恢复，避免不可见时持续打后端接口耗电。
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
@@ -1063,7 +1001,7 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
             ..addAll(files);
           _loading = false;
         });
-        // 无 GGUF 不再是死路：自动去魔搭搜该模型的量化版仓库。
+
         if (files.isEmpty) _findQuantRepos();
       } else {
         if (!mounted) return;
@@ -1082,9 +1020,6 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
     }
   }
 
-  /// 该仓库无 GGUF：以「仓库名 GGUF」再搜魔搭（dolphin Name 搜索，实测可命中
-  /// unsloth / QuantFactory 等量化仓库），逐个 ms_files 真实探测确认含 .gguf
-  /// 后列出，供用户一键切换下载。
   Future<void> _findQuantRepos() async {
     setState(() {
       _quantSearching = true;
@@ -1125,7 +1060,7 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
             }
           }
         } on Object {
-          // 探测失败：如实跳过该候选，不猜测。
+
         }
       }));
       if (!mounted) return;
@@ -1143,7 +1078,6 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
     }
   }
 
-  /// 一键切换到量化版仓库：重载其真实 GGUF 文件列表，即可直接下载。
   void _switchRepo(_QuantRepo r) {
     setState(() {
       _repoPath = r.path;
@@ -1156,7 +1090,6 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
     _loadFiles();
   }
 
-  /// 发起真实下载（ms_download → 后端 Range 分片 + 断点续传）。
   Future<void> _startDownload(_MsFile f) async {
     try {
       final env = await widget.backend.sendControl('model_store',
@@ -1189,7 +1122,6 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
     _timer = Timer.periodic(const Duration(milliseconds: 900), (_) => _poll());
   }
 
-  /// 轮询 download_status 取真实落盘字节进度；完成/失败如实呈现。
   Future<void> _poll() async {
     if (_polling) return;
     final List<MapEntry<String, _FileJob>> running = _jobs.entries
@@ -1228,7 +1160,7 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
               e.value.error = (job['error'] ?? '').toString();
             }
           } else {
-            // 任务不存在等：如实把原因留在该行。
+
             e.value.status = 'failed';
             e.value.error =
                 '${p is Map ? p['error'] ?? '后端返回非预期结构' : '后端返回非预期结构'}';
@@ -1247,7 +1179,7 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
       _timer?.cancel();
       _timer = null;
     }
-    // 有文件下载完成 → 通知页面静默刷新，本地已下载区真实呈现。
+
     if (finished) widget.onDownloaded();
   }
 
@@ -1509,7 +1441,6 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
 Map<String, dynamic> _asMap(Map<dynamic, dynamic> m) =>
     m.map((dynamic k, dynamic v) => MapEntry(k.toString(), v));
 
-/// 人类可读字节大小。
 String _fmtBytes(int bytes) {
   if (bytes >= 1024 * 1024 * 1024) {
     return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
@@ -1521,7 +1452,6 @@ String _fmtBytes(int bytes) {
   return '$bytes B';
 }
 
-/// 进度行短格式（与页面原进度样式一致）。
 String _fmtShort(int bytes) {
   if (bytes >= 1024 * 1024 * 1024) {
     return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)}G';
@@ -1533,7 +1463,6 @@ String _fmtShort(int bytes) {
   return '${bytes}B';
 }
 
-/// 下载量千分位（真实数值，不缩写不编造）。
 String _fmtThousands(int n) {
   final String s = n.toString();
   final StringBuffer out = StringBuffer();

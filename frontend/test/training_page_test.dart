@@ -10,7 +10,6 @@ import 'package:tangram/harness/store.dart';
 import 'package:tangram/services/model_registry.dart';
 import 'package:tangram/ui/pages/tga_training_page.dart';
 
-/// 只提供训练页初始化所需的真实控制协议，不启动完整 Agent 内核。
 class _FakeClient extends BackendClient {
   @override
   Future<BridgeEnvelope> sendControl(String topic, Map<String, dynamic> payload) async {

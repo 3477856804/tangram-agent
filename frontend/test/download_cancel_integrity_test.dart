@@ -33,7 +33,7 @@ void main() {
       try {
         await request.response.close();
       } on Object {
-        // 客户端取消后连接关闭是预期路径。
+
       }
     });
 
@@ -132,7 +132,7 @@ void main() {
       ).firstMatch(request.headers.value('range') ?? '');
       final int start = int.parse(range!.group(1)!);
       int end = int.parse(range.group(2)!);
-      // 让最后一片提前结束：服务端声明较短 content-length 并只写一半。
+
       if (start > 0 && end == bytes.length - 1) end = start + 10;
       response.statusCode = 206;
       response.headers.contentLength = end - start + 1;
@@ -172,7 +172,7 @@ void main() {
         await request.response.close();
         return;
       }
-      // 模拟未声明长度、但调用方已知模型应为 4096 B 的响应。
+
       request.response.contentLength = -1;
       request.response.add(List<int>.filled(1024, 7));
       await request.response.close();

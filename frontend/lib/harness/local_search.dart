@@ -1,11 +1,4 @@
-/// 本机全局搜索：在真实落盘的数据里找对话、页面、知识库、通话、Routine、
-/// 工作流与集成，并读产物文件（work/ 与 Team Computer 的 computer/homes/）
-/// 的真实内容。
-///
-/// 多词查询按词频打分：每词命中次数累加，标题/文件名命中加权，全部词都
-/// 命中时额外加分；单字查询与原来完全一致。只读文件，不修改任何数据；
-/// 超大文件、二进制文件、浏览器配置与凭据类文件（cookie/secret/token）
-/// 一律跳过，不读不搜。
+
 library;
 
 import 'dart:convert';
@@ -19,7 +12,6 @@ class LocalSearchService {
   static const int maxResults = 100;
   static const int maxScanRecords = 20000;
 
-  /// 产物文件内容搜索：单次最多扫描的文件数与单个文件上限。
   static const int maxScanFiles = 200;
   static const int maxFileBytes = 64 * 1024;
 
@@ -39,7 +31,7 @@ class LocalSearchService {
       return <String, dynamic>{'ok': false, 'error': '搜索关键字不能为空'};
     }
     final String q = query.toLowerCase();
-    // 多词查询拆词去重；单字查询 terms == [q]，打分与原来完全一致。
+
     final List<String> terms = q
         .split(RegExp(r'\s+'))
         .where((String s) => s.isNotEmpty)
@@ -93,8 +85,6 @@ class LocalSearchService {
       'truncated': results.length > limit,
     };
   }
-
-  // ---- 各数据源 ----
 
   Future<List<Map<String, dynamic>>> _searchTurns(List<String> terms) async {
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
@@ -300,11 +290,6 @@ class LocalSearchService {
     return out;
   }
 
-  /// 产物文件内容搜索：读 work/ 与 computer/homes/ 下文本文件的真实内容。
-  ///
-  /// pages/ 的内容已由 _searchPages（读当前版本 HTML）覆盖，这里不再重复
-  /// 扫，避免同一内容出现两次。只读、不改；超大、二进制、浏览器配置与
-  /// 凭据类文件一律跳过。
   Future<List<Map<String, dynamic>>> _searchFiles(
     List<String> terms,
   ) async {
@@ -319,7 +304,7 @@ class LocalSearchService {
       '.csv',
       '.log',
     };
-    // 文件名里带这些词的一律不读（凭据 / 会话数据，不应出现在搜索结果里）。
+
     const List<String> blockedNameParts = <String>[
       'cookie',
       'secret',
@@ -365,7 +350,7 @@ class LocalSearchService {
         try {
           content = await e.readAsString();
         } on Object {
-          // 二进制 / 无法解码 → 跳过，不伪造内容。
+
           continue;
         }
         scannedFiles++;
@@ -385,8 +370,6 @@ class LocalSearchService {
     }
     return out;
   }
-
-  // ---- 工具 ----
 
   Future<List<Map<String, dynamic>>> _readRecords(
     String relative,
@@ -413,8 +396,6 @@ class LocalSearchService {
     }
   }
 
-  /// 词频打分：每词命中次数累加（每词最多计 10 次），全部词都命中时
-  /// 额外 +5；单字查询与原来的子串计数完全一致。
   static int _score(String text, List<String> terms) {
     if (text.isEmpty || terms.isEmpty) return 0;
     final String lower = text.toLowerCase();
@@ -436,7 +417,6 @@ class LocalSearchService {
     return score;
   }
 
-  /// 命中片段：取任一词最早出现的位置，前后各留上下文；无命中返回截断文本。
   static String _snippet(String text, List<String> terms) {
     final String lower = text.toLowerCase();
     int first = -1;

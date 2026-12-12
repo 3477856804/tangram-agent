@@ -5,27 +5,19 @@ import 'package:flutter/material.dart';
 import 'dsh_motion.dart';
 import 'dsh_tokens.dart';
 
-/// TGA 液态玻璃外观层（精简版）。
-///
-/// 只保留主界面真正使用的能力：滤镜（blur+saturate）、半透明玻璃填充、
-/// 真 BackdropFilter 容器、镜面高光。已删除早期实验遗留的卡片/滑杆/
-/// 壁纸背景等零引用代码，用更少的文件与行数达到同样的玻璃观感。
 class TgaGlass {
   const TgaGlass._();
 
   static const double defaultBlurSigma = 28;
   static const double defaultSaturation = 1.7;
 
-  /// 玻璃倒角宽度：边缘折射高光带的厚度。
   static const double bezelWidth = 1.4;
 
-  /// 边缘折射高光亮度，克制取值避免变成彩色描边。
   static const double rimLuminance = 0.92;
 
   static ImageFilter blurFilter([double sigma = defaultBlurSigma]) =>
       ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
 
-  /// 饱和度颜色矩阵（ITU-R BT.709 亮度权重），x=1 单位矩阵，x>1 增饱和。
   static ColorFilter saturateFilter([double x = defaultSaturation]) {
     final double r = 0.2126 * (1 - x);
     final double g = 0.7152 * (1 - x);
@@ -54,7 +46,6 @@ class TgaGlass {
     ]);
   }
 
-  /// 完整玻璃滤镜 = 模糊 + 增饱和，对应 CSS blur() saturate()。
   static ImageFilter glassFilter([
     double sigma = defaultBlurSigma,
     double saturation = defaultSaturation,
@@ -63,8 +54,6 @@ class TgaGlass {
     inner: saturateFilter(saturation),
   );
 
-  /// 轻量玻璃填充：半透明底色 + 内高光发丝描边 + 克制投影（纯 paint，
-  /// 无 BackdropFilter）。用于顶栏按钮、胶囊、快捷卡片等同屏多实例场景。
   static BoxDecoration surface({
     required BuildContext context,
     double radius = 18,
@@ -119,19 +108,9 @@ class TgaGlass {
     );
   }
 
-  /// ===== 全局统一玻璃配方 =====
-  ///
-  /// 主界面所有可见玻璃面（顶栏圆按钮 / 名字胶囊 / 快捷卡 / 输入框 /
-  /// 底栏 / Muse 卡片与内容行）统一走 [panel]，杜绝各处 opacity 漂移
-  /// 与「白色描边在近白画布上隐形」导致的发扁、观感不一致。
-  /// 取顶栏圆按钮的实测观感为唯一基准：发丝灰描边 + 内高光 + 双层投影。
   static const double panelOpacityLight = 0.40;
   static const double panelOpacityDark = 0.10;
 
-  /// 标准玻璃面板装饰。调用方只传圆角，其余观感参数集中在此单一数据源。
-  /// 浅色底强制用可见发丝灰描边（白色描边在 #FCFCFC 画布上等于隐形）；
-  /// 深色底沿用默认白色高光描边。[borderColor]/[tint]/[opacity] 供个别
-  /// 需要强调的场景覆盖，不覆盖时全局完全一致。
   static BoxDecoration panel(
     BuildContext context, {
     required double radius,
@@ -149,7 +128,6 @@ class TgaGlass {
     );
   }
 
-  /// 内部镜面高光渐变：斜向掠过的柔和光带（specular），纯 Dart 实现。
   static LinearGradient specularGradient({
     bool isDark = false,
     double x = 0.28,
@@ -165,8 +143,6 @@ class TgaGlass {
   }
 }
 
-/// 真·液态玻璃容器：BackdropFilter 模糊 + 增饱和 + 内高光 + 折射描边。
-/// 只用于顶层面板（底栏等）；密集列表请用 [TgaGlass.surface] 避免掉帧。
 class TgaLiquidGlass extends StatelessWidget {
   const TgaLiquidGlass({
     super.key,
@@ -215,8 +191,7 @@ class TgaLiquidGlass extends StatelessWidget {
                 ),
                 if (!DshMotion.reduced(context))
                   Positioned.fill(
-                    // 纯视觉高光不得盖住 child 的 InkWell，否则顶层面板
-                    // （尤其底栏）所有点击都会被透明装饰层吞掉。
+
                     child: IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
@@ -229,14 +204,13 @@ class TgaLiquidGlass extends StatelessWidget {
             ),
           ),
         ),
-        // 折射描边画在裁剪之外，避免被 blur 吃掉。
+
         Positioned.fill(child: TgaRimBorder(radius: radius)),
       ],
     );
   }
 }
 
-/// 玻璃表面折射描边：上/左亮、下/暗的双色发丝线，模拟边缘折射。
 class TgaRimBorder extends StatelessWidget {
   const TgaRimBorder({super.key, required this.radius});
 

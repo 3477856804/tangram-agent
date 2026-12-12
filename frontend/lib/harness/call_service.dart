@@ -1,4 +1,3 @@
-/// 通话记录服务：把纯 Dart 仓储绑定到 App 私有存储目录。
 
 import 'call_store.dart';
 import 'store.dart';

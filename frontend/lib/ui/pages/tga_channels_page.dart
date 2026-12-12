@@ -20,27 +20,9 @@ import '../../bridge/bridge_protocol.dart';
 import '../../design/tga_design.dart';
 import '../panels/proactive_send_sheet.dart';
 
-/// 更多通信（真实化改造）：
-///
-/// 1. 紧凑单行渠道列表：官方品牌图标（assets/icons 真实下载）+ 名称 +
-///    状态小标签 + 右侧「去授权」；状态来自 im_event{action:'status'}
-///    返回的真实网关适配器快照，授权成功后持久化到安全存储。
-/// 2. 扫码授权弹窗：点「去授权」永远出一个真实可扫的二维码——
-///    飞书优先走官方设备授权流直连（im_event/login_qr 返回真实验证 URL，
-///    本地 QrImageView 渲染，扫码即建应用，无需网关）；微信有网关时
-///    渲染网关下发的真登录码；未发现网关时渲染「网关部署说明」真实 URL
-///    的引导码 + 如实文案 + 手填网关地址即自动重试出码。
-///    QQ 是三条真实路径（见 _QqAuthSheet）：①官方机器人——填 AppID/
-///    AppSecret 即真实调用官方 getAppAccessToken 验证并连 wss 网关收
-///    消息、被动回复；②沙箱网关（NapCat）——保留网关真码扫码流程；
-///    ③沙箱直连（扫码）——走「我们的沙箱」真实执行腾讯官方
-///    @tencent-connect/dsh-qqbot（npx dsh），捕获其终端输出的扫码二维码，
-///    渲染方式与微信完全一致。全程轮询状态；绝不伪造登录二维码或画占位码。
-///    「保存到相册」把真实二维码渲染成 PNG 交给系统分享。
 class TgaChannelsPage extends StatefulWidget {
   const TgaChannelsPage({super.key});
 
-  /// 每次构建按当前激活色板取值，保证主题切换后颜色即时跟随。
   static List<_Channel> get _channels => <_Channel>[
     _Channel('飞书', 'feishu', Icons.flutter_dash_rounded, Tga.iconCyanBg,
         Tga.iconCyan),
@@ -58,11 +40,9 @@ class _TgaChannelsPageState extends State<TgaChannelsPage> {
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
   static const String _authKey = 'tangram.channels.v1';
 
-  /// im_event status 返回的真实适配器快照：connector id -> adapter json。
   Map<String, Map<String, dynamic>> _adapters =
       <String, Map<String, dynamic>>{};
 
-  /// 本地持久化的「曾授权成功」记录（后端不可达时的如实兜底展示）。
   final Set<String> _authorized = <String>{};
 
   bool _loading = true;
@@ -91,14 +71,12 @@ class _TgaChannelsPageState extends State<TgaChannelsPage> {
         }
       }
     } on Object {
-      // 安全存储不可用时仅影响兜底展示。
+
     }
     await _refreshStatus();
     if (mounted) setState(() => _loading = false);
   }
 
-  /// 安全读取根 Provider：任何情况下都绝不因 Provider 缺失抛出未捕获异常
-  /// （未捕获的异步异常在 release 模式会直接终止进程 = 用户看到的崩溃）。
   BackendClient? _safeClient() {
     try {
       if (!mounted) return null;
@@ -108,7 +86,6 @@ class _TgaChannelsPageState extends State<TgaChannelsPage> {
     }
   }
 
-  /// 拉取真实网关连接状态（im_event{action:'status'}）。
   Future<void> _refreshStatus() async {
     final BackendClient? client = _safeClient();
     if (client == null) {
@@ -147,12 +124,11 @@ class _TgaChannelsPageState extends State<TgaChannelsPage> {
             'updated_at': DateTime.now().toIso8601String(),
           }));
     } on Object {
-      // 落盘失败不影响本次会话展示。
+
     }
     await _refreshStatus();
   }
 
-  /// 状态标签：优先真实适配器快照；后端不可达时如实标「本地记录」。
   (String, Color) _statusOf(_Channel ch) {
     final Map<String, dynamic>? a = _adapters[ch.id];
     if (a != null) {
@@ -178,10 +154,9 @@ class _TgaChannelsPageState extends State<TgaChannelsPage> {
     }
     showDialog<void>(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.45), // 列表压暗
+      barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (BuildContext ctx) => ch.id == 'qq'
-          // QQ 两条真实路径：官方机器人（AppID/Secret 直连官方端点）
-          // 或沙箱网关（NapCat 真码），见 _QqAuthSheet。
+
           ? _QqAuthSheet(
               client: client,
               channel: ch,
@@ -251,7 +226,6 @@ class _Channel {
   final Color bg, fg;
 }
 
-/// 紧凑单行：图标 + 名称 + 状态标签 + 右侧「去授权」。
 class _ChannelRow extends StatelessWidget {
   const _ChannelRow(
       {required this.channel, required this.status, required this.onAuthorize});
@@ -284,8 +258,6 @@ class _ChannelRow extends StatelessWidget {
   }
 }
 
-/// 官方品牌图标：assets/icons/<id>.png 真实下载的品牌 logo；
-/// 资源缺失/损坏时如实回退 Material 图标。
 class _BrandIcon extends StatelessWidget {
   const _BrandIcon({required this.channel, required this.size});
   final _Channel channel;
@@ -304,10 +276,6 @@ class _BrandIcon extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 扫码授权弹窗（真实网关二维码 + 轮询 + 成功持久化）
-// embedded=true 时只渲染内容区（供 QQ 双路径弹窗内嵌 NapCat 扫码页）
-// ---------------------------------------------------------------------------
 class _QrAuthSheet extends StatefulWidget {
   const _QrAuthSheet(
       {required this.client,
@@ -319,8 +287,7 @@ class _QrAuthSheet extends StatefulWidget {
   final _Channel channel;
   final Future<void> Function() onConfirmed;
   final bool embedded;
-  /// null = 原网关真码流程（login_qr/login_status）；
-  /// 'qq_sandbox' = QQ 沙箱直连扫码（qq_sandbox_start/status/cancel）。
+
   final String? mode;
 
   @override
@@ -333,21 +300,17 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
 
   String _content = '';
   Uint8List? _image;
-  String _status = 'loading'; // loading / waiting / scanned / confirmed / error
+  String _status = 'loading';
   String _error = '';
   Timer? _timer;
   bool _persisted = false;
 
-  /// 真码有效期倒计时（腾讯 iLink 真码 5 分钟有效；网关码同样按
-  /// expires_in 如实倒计时）。归零即过期，出「要新码」按钮。
   int _remaining = 0;
   Timer? _cdTimer;
   bool _expired = false;
 
   bool get _needsNewCode => _expired || _status == 'error';
 
-  /// 无网关引导模式：二维码内容是网关部署说明的真实 URL（不是伪造登录码），
-  /// 下方给出如实文案 + 手填网关地址入口（填了自动重试出码）。
   bool _guide = false;
   String _guideText = '';
   final TextEditingController _gwCtl = TextEditingController();
@@ -363,7 +326,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
     _timer?.cancel();
     _cdTimer?.cancel();
     _gwCtl.dispose();
-    // QQ 沙箱直连：未确认就关闭弹窗时，回收后台 dsh 进程，避免僵尸进程。
+
     if (widget.mode == 'qq_sandbox' && _status != 'confirmed') {
       unawaited(widget.client.sendControl(
           'im_event', <String, dynamic>{'action': 'qq_sandbox_cancel'}));
@@ -371,7 +334,6 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
     super.dispose();
   }
 
-  /// 出码成功后开始 5 分钟倒计时；归零即标记过期并停轮询。
   void _startCountdown(int seconds) {
     _cdTimer?.cancel();
     _expired = false;
@@ -397,7 +359,6 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
     return p is Map ? Map<String, dynamic>.from(p) : <String, dynamic>{};
   }
 
-  /// 网关错误如实转述；明显不支持的渠道给出人话提示，不抛堆栈。
   String _friendlyError(String raw) {
     if (raw.contains('404') || raw.contains('not found')) {
       return '该渠道暂不支持扫码授权（网关未提供对应登录端点）';
@@ -406,8 +367,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
   }
 
   Future<void> _requestQr({String? gatewayUrl}) async {
-    // 记住用户填写的网关地址，供「录音文件转文字」等其它功能复用；
-    // 保存失败不影响扫码流程。
+
     final String gw = gatewayUrl?.trim() ?? '';
     if (gw.isNotEmpty) {
       SharedPreferences.getInstance().then(
@@ -426,13 +386,13 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
       _remaining = 0;
     });
     try {
-      // QQ 沙箱直连（扫码）：先回收上一次可能残留的后台 dsh 进程，再拉起。
+
       if (widget.mode == 'qq_sandbox') {
         try {
           await widget.client.sendControl('im_event',
               <String, dynamic>{'action': 'qq_sandbox_cancel'});
         } on Object {
-          // 忽略取消失败，继续拉起新进程。
+
         }
       }
       final String action =
@@ -455,7 +415,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
         });
         return;
       }
-      // 无网关的如实引导结果：渲染部署说明真实 URL，不轮询登录状态。
+
       if (m['guide'] == true) {
         if (!mounted) return;
         setState(() {
@@ -474,7 +434,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
         await _onConfirmed();
         return;
       }
-      // QQ 沙箱直连：start 不含二维码，进入等待后由 _poll 拉取真实二维码。
+
       if (widget.mode == 'qq_sandbox') {
         if (!mounted) return;
         setState(() => _status = 'waiting');
@@ -536,7 +496,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
       return;
     }
     if (!mounted) return;
-    // QQ 沙箱直连：真实二维码内容由 start 之后的轮询逐步吐出，先缓存再渲染。
+
     final String? qr = m['qr_content']?.toString();
     if (qr != null && qr.isNotEmpty && qr != _content) {
       setState(() => _content = qr);
@@ -560,7 +520,6 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
     }
   }
 
-  /// 授权成功：状态标签变「已连接」并持久化，再刷新真实网关快照。
   Future<void> _onConfirmed() async {
     setState(() => _status = 'confirmed');
     if (!_persisted) {
@@ -574,7 +533,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
     final Widget content = Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        // 平台官方图标 + 标题（内嵌模式由外层 QQ 弹窗统一出标题）
+
         if (!widget.embedded) ...<Widget>[
           Container(
             width: 46,
@@ -587,7 +546,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
           Text('${widget.channel.name}授权', style: Tga.h2),
         ],
         const SizedBox(height: 18),
-        // 二维码区域
+
         RepaintBoundary(
           key: _qrKey,
           child: Container(
@@ -604,7 +563,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
         ),
         const SizedBox(height: 14),
         Text(_hint(), style: Tga.sub, textAlign: TextAlign.center),
-        // 引导模式：手填网关地址入口，填了自动重试出码。
+
         if (_guide)
           Padding(
             padding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
@@ -654,7 +613,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
             ),
           ),
         const SizedBox(height: 20),
-        // 取消 / 要新码（过期或失败时）/ 保存到相册（有码时）
+
         Row(
           children: <Widget>[
             Expanded(
@@ -760,8 +719,6 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
     }
   }
 
-  /// 引导模式：手填网关地址后立即重试出码（login_qr 带 url 会跳过局域网
-  /// 发现并在后端落盘，下次免填）。
   Future<void> _retryWithGateway() async {
     final String url = _gwCtl.text.trim();
     if (url.isEmpty) {
@@ -810,12 +767,10 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
     }
   }
 
-  /// 把真实二维码渲染成 PNG 并交给系统分享面板（用户可从中保存到相册）。
-  /// 无二维码时按钮置灰，不会保存占位图；截的是网关下发的真码，不是伪造图。
   Future<void> _saveToAlbum() async {
     if (!_hasQr) return;
     try {
-      // 截取当前展示的二维码 widget（含网关下发图片或 QrImageView 渲染的真码）。
+
       final RenderRepaintBoundary boundary = _qrKey.currentContext!
           .findRenderObject()! as RenderRepaintBoundary;
       final ui.Image image = await boundary.toImage(pixelRatio: 3.0);
@@ -828,7 +783,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
       final File file = File(
           '${dir.path}/tga_${widget.channel.id}_qr_${DateTime.now().millisecondsSinceEpoch}.png');
       await file.writeAsBytes(bytes, flush: true);
-      // 系统分享面板里选择「保存到相册 / 文件」；不落地到代码库、不写入凭据。
+
       await Share.shareXFiles(<XFile>[
         XFile(file.path, mimeType: 'image/png'),
       ], subject: '${widget.channel.name}授权二维码');
@@ -842,17 +797,6 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// QQ 授权弹窗：唯一路径 = 沙箱直连（扫码）。
-//   走「我们的 Linux 沙箱」真实执行腾讯官方 @tencent-connect/dsh-qqbot
-//   （npx dsh）；沙箱初始化时预装并配置 JS 运行时（nodejs/npm），保证
-//   dsh 能真实启动。捕获其终端输出的扫码二维码渲染给用户，扫码登录
-//   成功后由沙箱直连接收消息。渲染方式与微信完全一致（内嵌
-//   _QrAuthSheet(mode:'qq_sandbox')）。
-//   状态标签只认沙箱进程真实输出，UI 绝不假绿、绝不伪造二维码。
-//   说明：官方机器人（_QqOfficialBody）与 NapCat 网关的内核实现仍保留在
-//   控制域内可被调用，但不再作为用户可见的授权选项暴露。
-// ---------------------------------------------------------------------------
 class _QqAuthSheet extends StatefulWidget {
   const _QqAuthSheet(
       {required this.client, required this.channel, required this.onConfirmed});
@@ -896,8 +840,7 @@ class _QqAuthSheetState extends State<_QqAuthSheet> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
-              // 唯一授权路径：沙箱直连（扫码）。沙箱会真实安装并配置 JS
-              // 运行时（nodejs/npm），登录二维码来自 dsh 的真实终端输出。
+
               _QrAuthSheet(
                 client: widget.client,
                 channel: widget.channel,
@@ -913,9 +856,6 @@ class _QqAuthSheetState extends State<_QqAuthSheet> {
   }
 }
 
-/// 官方机器人路径：真实验证 + 真实网关状态展示。
-/// 保留实现供控制域/未来复用；当前 QQ 授权 UI 只暴露沙箱直连，故此类
-/// 暂未从 UI 实例化（内核 qq_official.dart 的协议实现不受影响）。
 // ignore: unused_element
 class _QqOfficialBody extends StatefulWidget {
   const _QqOfficialBody(
@@ -928,8 +868,7 @@ class _QqOfficialBody extends StatefulWidget {
 }
 
 class _QqOfficialBodyState extends State<_QqOfficialBody> {
-  /// QQ 开放平台真实入口（官方文档站 bot.q.qq.com 现 302 到 q.qq.com，
-  /// 机器人创建与「开发设置」里的 AppID/AppSecret 都在这里）。
+
   static const String _consoleUrl = 'https://q.qq.com/';
   static const String _docsUrl = 'https://bot.q.qq.com/wiki/develop/api-v2/';
 
@@ -940,7 +879,6 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
   bool _saving = false;
   bool _loading = true;
 
-  /// qq_official_status 返回的真实快照（token/网关状态均来自官方应答）。
   Map<String, dynamic> _snap = <String, dynamic>{};
   String _detail = '';
   String _result = '';
@@ -1069,7 +1007,7 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        // 真实状态行：只来自官方 token / 网关状态快照
+
         Row(
           children: <Widget>[
             TgaTag(tag, color: tagColor),

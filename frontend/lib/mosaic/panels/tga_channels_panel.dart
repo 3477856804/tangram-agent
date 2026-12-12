@@ -1,4 +1,3 @@
-// 约定面板：IM 通道（微信 / QQ / 飞书）。
 
 import 'package:flutter/material.dart';
 

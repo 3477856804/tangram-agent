@@ -1,8 +1,3 @@
-/// 认知页面纯逻辑 + 账号运营定时发布/互动/订单的真实行为测试。
-///
-/// 全部使用临时 HarnessStore 真实落盘；注入的 send 只替代外部发布通道，
-/// 服务内部的审批状态机、到期筛选与审计都是真实逻辑。认知部分只测纯函数，
-/// 不构建 Provider/页面，也不访问网络。
 
 import 'dart:convert';
 import 'dart:io';
@@ -26,7 +21,7 @@ void main() {
     try {
       if (await tmp.exists()) await tmp.delete(recursive: true);
     } on FileSystemException {
-      // 后台落盘竞态不影响断言。
+
     }
   });
 
@@ -76,14 +71,14 @@ void main() {
       await approvedDraft(
           ops, enabled, now.add(const Duration(hours: 1)).toIso8601String());
       await approvedDraft(ops, enabled, '');
-      // 未审批：scheduled_at 已到点，但状态仍是 draft。
+
       final Map<String, dynamic> pending = await ops.createDraft(
         accountId: enabled,
         content: '未审批内容',
         scheduledAt: now.subtract(const Duration(hours: 1)).toIso8601String(),
       );
       final String pendingId = ((pending['draft'] as Map)['id']).toString();
-      // 停用账号：审批通过后停用，到期也不得发布。
+
       final String disabledDraftId = await approvedDraft(
           ops,
           disabled,

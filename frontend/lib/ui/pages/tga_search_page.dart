@@ -6,9 +6,6 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// 全局搜索：真实扫描本机对话、页面、知识库、通话、Routine、工作流与集成。
-///
-/// 输入后自动防抖查询；结果只来自磁盘上已有的记录，不联网、不编造。
 class TgaSearchPage extends StatefulWidget {
   const TgaSearchPage({super.key});
 

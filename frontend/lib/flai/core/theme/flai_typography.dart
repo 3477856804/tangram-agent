@@ -27,7 +27,6 @@ class FlaiTypography {
     this.bold = FontWeight.w700,
   });
 
-
   TextStyle get sm => TextStyle(
         fontFamily: fontFamily,
         fontSize: smSize,
@@ -57,7 +56,6 @@ class FlaiTypography {
         fontSize: xxlSize,
         fontWeight: bold,
       );
-
 
   TextStyle bodySmall({Color? color}) => TextStyle(
         fontFamily: fontFamily,

@@ -15,23 +15,17 @@ import 'ai_provider.dart';
 class TangramAiProvider implements AiProvider {
   TangramAiProvider({
     required this.client,
-    // 对话走真流式，需大于 BackendClient 的 chat 预算，避免长回复被提前掐断；
-    // 短控制域仍由 BackendClient.requestTimeout(45s) 兜底。
+
     this.timeout = const Duration(minutes: 10),
   });
 
   final BackendClient client;
   final Duration timeout;
 
-  /// 当前选中的真实模型。选中云端模型时，聊天请求会带上真实 api_base /
-  /// api_key / model，让后端发起真实 HTTP 推理；由 main 在注册表加载后注入。
   ModelRegistry? registry;
 
-  /// 用户的人格/对话参数（system prompt、temperature 等），真实注入推理请求。
   PersonaStore? persona;
 
-  /// 场景感知 / 情绪 / 打断恢复状态；由主流程注入。
-  /// 为 null 时提示词与行为完全保持改造前不变。
   PresenceStore? presence;
 
   StreamSubscription<BridgeEnvelope>? _active;
@@ -39,8 +33,6 @@ class TangramAiProvider implements AiProvider {
   int _sequence = 0;
   bool _cancelled = false;
 
-  // 内嵌后端（capability_negotiation 已确认）提供真实的逐 token hot-path
-  // 事件与工具调用轨迹；回复内容由后端真实计算，不做任何编造。
   @override
   bool get supportsStreaming => true;
 
@@ -73,14 +65,10 @@ class TangramAiProvider implements AiProvider {
     return request.messages.isEmpty ? '' : request.messages.last.content;
   }
 
-  /// 把云端推理的底层错误转成用户可懂的中文，绝不伪造成功。
-  /// 复用 [friendlyCloudError] 单一真源：覆盖 429 限流并去除裸 JSON，
-  /// 与内嵌后端保持一致，避免两处转译不一致。
   String _friendlyCloudError(String raw) => friendlyCloudError(raw);
 
   Map<String, dynamic> _payload(ChatRequest request, String system) {
-    // 真实模型参数由注册表按当前选中项产出：云端 → API 凭据 + 模型名，
-    // 本地权重 → 真实路径，内置 → 引擎标识。放在最后覆盖默认空 model。
+
     final Map<String, dynamic> modelParams =
         registry?.chatParams() ?? <String, dynamic>{};
     return <String, dynamic>{
@@ -88,8 +76,7 @@ class TangramAiProvider implements AiProvider {
     'text': _promptOf(request),
     'model': request.model ?? '',
     'stream': request.stream ?? true,
-    // 「深度思考 / 智能搜索」两个胶囊的真实状态透传给内嵌后端：
-    // thinking=true 走两遍推理，search=true 做真实 DuckDuckGo 检索注入上下文。
+
     'thinking': request.thinking,
     'search': request.search,
     'messages': request.messages
@@ -123,10 +110,6 @@ class TangramAiProvider implements AiProvider {
     };
   }
 
-  /// 人格 system prompt + 当前启用的自定义智能体人设（智能体中心 #14）
-  /// + 在场状态块（场景模式 / 情绪 / 打断任务）。
-  /// 无启用智能体且未注入 PresenceStore 时与改造前完全一致；
-  /// agents.json 读取失败也不影响对话。
   Future<String> _systemWithAgents() async {
     final String base = persona?.systemPrompt ?? '';
     final String agents = await AgentsStore.enabledSystemPromptBlock();
@@ -167,14 +150,12 @@ class TangramAiProvider implements AiProvider {
 
     Future<void> start() async {
       _cancelled = false;
-      // 每轮用户消息只在这里记录一次，供场景/情绪状态判断语气。
+
       final String prompt = _promptOf(request);
       if (prompt.trim().isNotEmpty) {
         presence?.recordUserMessage(prompt);
       }
-      // 保留 hot-path 监听：将来后端推送真实逐 token 流时可直接消费。
-      // 当前内嵌后端把完整回复放在 control payload，下面用打字机分片呈现，
-      // 内容 100% 来自后端真实计算，不做任何编造。
+
       subscription = client.onHotPath.listen((BridgeEnvelope env) {
         if (env.topic == 'chat_status') {
           final dynamic p = env.payload;
@@ -226,7 +207,7 @@ class TangramAiProvider implements AiProvider {
         if (!emitted) {
           final Map<String, dynamic>? payloadMap =
               response.payload is Map ? response.payload as Map<String, dynamic> : null;
-          // 后端明确报错时如实转成错误事件，绝不把错误当正文渲染。
+
           if (payloadMap != null && payloadMap['ok'] == false) {
             final err = (payloadMap['error'] ?? '后端返回失败').toString();
             emit(ChatError(StateError(_friendlyCloudError(err)), StackTrace.current));
@@ -234,12 +215,9 @@ class TangramAiProvider implements AiProvider {
             return;
           }
           final String reply = _textOf(response.payload);
-          // 按 Unicode codepoint 边界分片，避免切断 emoji 代理对；
-          // 每片带短延迟，呈现真实的逐字输出观感。
+
           final runes = reply.runes.toList();
-          // 提速：仅在后端完全没发流式 token 时走此兜底。把分片加大、
-          // 间隔缩短，把「逐字观感」的额外开销从约 0.4s 压到 <0.1s；
-          // 真流式路径（emitted=true）完全不经过这里，零人为延迟。
+
           const int chunk = 24;
           const int delayMs = 3;
           for (var i = 0; i < runes.length; i += chunk) {
@@ -301,15 +279,13 @@ class TangramAiProvider implements AiProvider {
     final bool firstCancel = !_cancelled;
     _cancelled = true;
     if (firstCancel) {
-      // 独立控制请求直接通知原生推理；不能 await 当前 chat 控制请求，
-      // 否则会一直等到生成结束才发出取消。这里也不等待取消响应，避免
-      // 原生桥繁忙时 UI 停止动作反而被拖住。
+
       final Future<BridgeEnvelope> request = client.sendControl(
         'generation_cancel',
         const <String, dynamic>{},
       );
       unawaited(request.catchError((Object _) {
-        // 云端/外部桥可能尚未实现该控制域；关闭事件订阅仍停止 UI 等待。
+
         return BridgeEnvelope.control(
           'generation_cancel',
           const <String, dynamic>{'ok': false},
@@ -323,8 +299,7 @@ class TangramAiProvider implements AiProvider {
     final StreamController<ChatEvent>? controller = _activeController;
     _activeController = null;
     if (controller != null && !controller.isClosed) {
-      // 关闭对 UI 的事件流，使 HomeController 的 await for 立即结束；
-      // 不依赖后端 chat 控制请求何时真正退出。
+
       await controller.close();
     }
   }

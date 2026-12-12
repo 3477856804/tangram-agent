@@ -47,7 +47,6 @@ class AuthController extends ChangeNotifier {
   VerificationReason get verificationReason => _verificationReason;
   bool get isSignUpMode => _isSignUpMode;
 
-
   void goTo(AuthScreen screen) {
     _errorMessage = null;
     _currentScreen = screen;
@@ -63,7 +62,7 @@ class AuthController extends ChangeNotifier {
     _errorMessage = null;
     switch (_currentScreen) {
       case AuthScreen.loginLanding:
-        break; // Already at root
+        break;
       case AuthScreen.emailEntry:
         _currentScreen = AuthScreen.loginLanding;
       case AuthScreen.passwordEntry:
@@ -79,7 +78,6 @@ class AuthController extends ChangeNotifier {
     }
     notifyListeners();
   }
-
 
   void submitEmail(String email) {
     _email = email;
@@ -108,8 +106,7 @@ class AuthController extends ChangeNotifier {
         SocialAuthType.apple => await _provider.signInWithApple(),
         SocialAuthType.google => await _provider.signInWithGoogle(),
         SocialAuthType.microsoft => await _provider.signInWithMicrosoft(),
-        // 本机账号体系没有手机号 + 短信服务端：如实说明可用渠道，
-        // 不抛未捕获异常让界面崩溃，也绝不伪造登录成功。
+
         SocialAuthType.phone => const AuthFailure(
           '本应用无短信服务端，不支持手机号登录；请使用邮箱与口令，'
           '或 Google / Apple / Microsoft 登录。',
@@ -141,7 +138,7 @@ class AuthController extends ChangeNotifier {
         case AuthFailure(:final message):
           _errorMessage = message;
         case AuthNeedsVerification():
-          break; // Stay on verification screen
+          break;
       }
     });
   }
@@ -159,7 +156,6 @@ class AuthController extends ChangeNotifier {
       _handleResult(result);
     });
   }
-
 
   void _handleResult(AuthResult result) {
     switch (result) {

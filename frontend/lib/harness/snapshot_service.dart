@@ -1,14 +1,3 @@
-/// 本地快照 / 备份 / 恢复。
-///
-/// 覆盖：人格之外的 Harness 数据（模型注册表、智能体、Super Agent 工单与
-/// 事件流、知识库、工作流、运行记录、日记 / 记忆、规则、插件与沙箱策略），
-/// 可选把工作区（sandbox/）一起打包。
-///
-/// 真实性约束：
-///  * 每个快照都是磁盘上的真实目录与文件副本，manifest 记录逐文件字节数与
-///    SHA256，恢复前重新校验，绝不把损坏文件当成恢复成功。
-///  * 恢复前自动生成一份「恢复前备份」快照，避免误操作不可逆。
-///  * 不做假的「加密云同步」：未配置云端时如实返回 `cloud_enabled=false`。
 
 import 'dart:convert';
 import 'dart:io';
@@ -25,7 +14,6 @@ class SnapshotService {
   static const int _maxTotalBytes = 300 * 1024 * 1024;
   static const int _maxFiles = 8000;
 
-  /// 根目录下允许纳入快照的 JSON 文档（白名单，避免把大模型权重打进去）。
   static const Set<String> _rootJsonWhitelist = <String>{
     'model_registry.json',
     'agents.json',
@@ -112,7 +100,7 @@ class SnapshotService {
               (dynamic k, dynamic v) => MapEntry(k.toString(), v)));
         }
       } on Object {
-        // 损坏的 manifest 不冒充可用快照。
+
       }
     }
     out.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
@@ -221,7 +209,6 @@ class SnapshotService {
         ? manifest['files'] as List
         : <dynamic>[];
 
-    // 恢复前自动备份当前状态，失败可回滚；备份失败则中止恢复。
     final Map<String, dynamic> before = await _create(<String, dynamic>{
       'label': '恢复前自动备份（$id）',
       'include_workspace': manifest['include_workspace'] == true,

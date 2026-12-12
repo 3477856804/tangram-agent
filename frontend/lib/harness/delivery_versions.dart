@@ -1,9 +1,3 @@
-/// 迭代式渐进交付 —— 交付物版本化底座。
-///
-/// 每一次交付都以真实文件落盘到 `work/deliverables/<slug>/v<N>.<ext>`，
-/// 同目录的 `index.json` 记录全部版本的元数据（状态、SHA-256、父版本、时间）。
-/// 状态机只有 `draft → review → final` 两条边，非法跳转一律抛 StateError，
-/// 绝不静默改写状态。
 
 import 'dart:convert';
 import 'dart:io';
@@ -13,10 +7,6 @@ import 'package:path/path.dart' as path;
 
 import 'store.dart';
 
-/// 交付物版本状态。
-///
-/// `final` 是 Dart 保留字，不能作为枚举值，故写作 `final_`；
-/// 序列化到 JSON 时仍然是 `"final"`。
 enum VersionStatus { draft, review, final_ }
 
 String _statusName(VersionStatus status) => switch (status) {
@@ -36,7 +26,6 @@ int _asInt(Object? raw) {
   return int.tryParse(raw?.toString() ?? '') ?? 0;
 }
 
-/// 单个交付物版本的元数据。
 class DeliverableVersion {
   DeliverableVersion({
     required this.id,
@@ -50,28 +39,22 @@ class DeliverableVersion {
     this.parentVersion,
   });
 
-  /// 唯一标识，形如 `<slug>-v<N>`。
   final String id;
 
-  /// 交付物原名（未 slug 化）。
   final String name;
 
-  /// 从 1 开始递增的版本号。
   final int version;
 
   final VersionStatus status;
 
-  /// 真实文件相对 store 根目录的路径。
   final String filePath;
 
-  /// 文件内容的 SHA-256（小写 hex）。
   final String sha256;
 
   final String note;
 
   final DateTime createdAt;
 
-  /// 修订来源版本；初版为 null。
   final int? parentVersion;
 
   DeliverableVersion copyWith({VersionStatus? status}) => DeliverableVersion(
@@ -115,7 +98,6 @@ class DeliverableVersion {
   }
 }
 
-/// 交付物版本仓库。所有数据都经 [HarnessStore] 真实落盘。
 class DeliveryVersions {
   DeliveryVersions(this.store);
 
@@ -123,10 +105,6 @@ class DeliveryVersions {
 
   static final RegExp _allowed = RegExp(r'[\u4e00-\u9fa5A-Za-z0-9]');
 
-  /// 把交付物名称转成安全的目录名：保留中文/字母/数字，其他字符替换为 `-`。
-  ///
-  /// 由于 `/`、`\`、`.` 都会被替换，结果不可能包含目录分隔符或 `..`；
-  /// 空名称回退为 `untitled`。
   static String slug(String name) {
     final StringBuffer out = StringBuffer();
     for (final int rune in name.runes) {
@@ -199,7 +177,6 @@ class DeliveryVersions {
     final String relative = _versionPath(slug, next, ext);
     final File target = store.file(relative);
 
-    // 双保险：即使 slug / extension 规则被放宽，也不允许写出交付物目录。
     if (!path.isWithin(store.file(_dir(slug)).absolute.path, target.absolute.path)) {
       throw StateError('非法交付物路径：$relative');
     }
@@ -223,7 +200,6 @@ class DeliveryVersions {
     return version;
   }
 
-  /// 保存一版草稿。N 从 1 递增，内容真实写入磁盘并计算 SHA-256。
   Future<DeliverableVersion> saveDraft(
     String name,
     List<int> bytes, {
@@ -239,12 +215,10 @@ class DeliveryVersions {
     );
   }
 
-  /// 按版本号升序列出全部版本；交付物不存在时返回空列表。
   Future<List<DeliverableVersion>> list(String name) {
     return _read(DeliveryVersions.slug(name));
   }
 
-  /// 读取指定版本的真实文件内容；版本不存在时抛 [StateError]。
   Future<String> readText(String name, int version) async {
     final DeliverableVersion found = await _find(name, version);
     final File file = store.file(found.filePath);
@@ -254,7 +228,6 @@ class DeliveryVersions {
     return utf8.decode(await file.readAsBytes());
   }
 
-  /// draft → review。
   Future<DeliverableVersion> submit(String name, int version) {
     return _transition(
       name,
@@ -264,7 +237,6 @@ class DeliveryVersions {
     );
   }
 
-  /// review → final；draft 直接 final 会被拒绝。
   Future<DeliverableVersion> finalize(String name, int version) {
     return _transition(
       name,
@@ -274,7 +246,6 @@ class DeliveryVersions {
     );
   }
 
-  /// 基于 [fromVersion] 生成新的 draft，并记录 parentVersion。
   Future<DeliverableVersion> revise(
     String name,
     int fromVersion,

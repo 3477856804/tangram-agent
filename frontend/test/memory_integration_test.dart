@@ -1,6 +1,3 @@
-/// 分层记忆接线测试：控制域、事实库、共享作用域、开关与凭据拒绝。
-///
-/// 直接走 `EmbeddedBackend.dispatch` 与临时目录，不 mock 数据结构。
 
 import 'dart:io';
 

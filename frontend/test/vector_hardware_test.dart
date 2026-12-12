@@ -1,7 +1,3 @@
-/// 向量存储 / 混合检索 / 硬件自适应调度的真实行为测试。
-///
-/// 本地向量真实落盘并重新加载；远程未配置时明确报错；知识库降级时
-/// 如实标注 degraded；硬件探针失败不抛异常。
 
 import 'dart:io';
 
@@ -65,7 +61,7 @@ void main() {
     try {
       if (await tmp.exists()) await tmp.delete(recursive: true);
     } on FileSystemException {
-      // 后台落盘竞态不影响断言。
+
     }
   });
 

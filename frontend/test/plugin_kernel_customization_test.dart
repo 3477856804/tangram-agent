@@ -1,16 +1,9 @@
-/// P2-3「万物皆插件」自定义能力轻量测试。
-///
-/// 用内存持久化 + 真实 PluginKernel 验证 pages / text_overrides /
-/// permission_policies / widget_slots 的真实读写与可逆性；用内建插件验证
-/// ui/pages 与 core/sandbox 的扩展 method 真实生效。不伪造响应、不依赖磁盘
-/// 与外部后端；权限策略是纯数据规则，内核不冒充判定方。
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tangram/harness/builtin_plugins.dart';
 import 'package:tangram/harness/core.dart';
 import 'package:tangram/harness/plugin_kernel.dart';
 
-/// 往内核注册全部四类自定义接缝的测试插件：验证挂载生效、卸载恢复。
 class _CustomPlugin extends Plugin {
   @override
   String get id => 'test.custom';
@@ -309,7 +302,7 @@ void main() {
       r = await kernel.invoke('ui/pages', 'list', <String, dynamic>{}, trustedRoot: true);
       expect(((r['result'] as Map)['pages'] as List).length, 1);
       expect((r['result'] as Map)['all'], contains('custom.page'));
-      // nav_pages 是只读真实基线，不因自定义页凭空新增导航入口。
+
       expect((r['result'] as Map)['nav_pages'], isNot(contains('custom.page')));
 
       r = await kernel.invoke('ui/pages', 'remove', <String, dynamic>{
@@ -346,7 +339,7 @@ void main() {
       r = await k.invoke('core/sandbox', 'exec', <String, dynamic>{
         'command': 'echo hi',
       }, trustedRoot: true);
-      // shell 延迟 60ms > 5ms：真实超时，绝不假绿。
+
       expect((r['result'] as Map)['ok'], false);
       expect((r['result'] as Map)['error'].toString(), contains('超时'));
       expect(seenCommand, contains("export FOO='bar';"));

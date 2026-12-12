@@ -1,7 +1,4 @@
-/// 内嵌后端新增能力测试：3D 建模动作、统一环境自检、主动发送拒绝语义。
-///
-/// 全部走真实 `EmbeddedBackend.dispatch`，落盘到临时目录；断言的是真实
-/// 返回结构与真实文件，不用 mock 响应。
+
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -144,7 +141,7 @@ void main() {
       expect(r['single_environment'], isTrue);
       expect(r['platform'], Platform.operatingSystem);
       expect(r.containsKey('environment'), isTrue);
-      // 桌面端返回系统 shell 的真实探测结果（Windows 下为 ver 输出）。
+
       expect(r.containsKey('kernel'), isTrue);
     });
   });

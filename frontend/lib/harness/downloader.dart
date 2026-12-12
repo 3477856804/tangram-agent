@@ -1,11 +1,3 @@
-/// Tangram 分片断点续传下载器 —— 纯 Dart 实现。
-///
-/// 移植自 `myniqx/downloadx`（分片 Range / 断点 sidecar / 空闲停滞恢复）的
-/// 核心思路：先用 HEAD 探测 Content-Length 与 Accept-Ranges，再按分片并发
-/// GET `Range: bytes=a-b`，每片独立写 `.partN` 临时文件并把已下载字节记入
-/// `.tangram_dl.json` sidecar；中断后重启从 sidecar 记录的偏移续传，全部分片
-/// 完成后原子合并成目标文件。所有进度来自真实落盘字节数，不编造百分比。
-
 
 import 'dart:async';
 import 'dart:convert';
@@ -17,10 +9,8 @@ import 'package:tangram/harness/store.dart';
 
 final RegExp _sha256Pattern = RegExp(r'^[0-9a-f]{64}$');
 
-/// 是否为规范化（小写 64 位 hex）的 SHA-256 摘要。
 bool isValidSha256(String value) => _sha256Pattern.hasMatch(value);
 
-/// 流式计算文件真实 SHA-256，避免一次性把大模型文件读入内存。
 Future<String> sha256OfFile(File file) async {
   final digest = await sha256.bind(file.openRead()).first;
   return digest.toString();
@@ -50,7 +40,6 @@ class DownloadJob {
   DateTime startedAt = DateTime.now();
   DateTime? finishedAt;
 
-  /// 仅当提供了期望摘要且实际摘要与之相等时为 true。
   bool get verified =>
       expectedSha256 != null && expectedSha256 == actualSha256;
 
@@ -85,7 +74,6 @@ class DownloadManager {
   List<Map<String, dynamic>> get all =>
       _jobs.values.map((DownloadJob j) => j.toJson()).toList(growable: false);
 
-  /// 真实进度：统计各分片临时文件已落盘字节。
   Map<String, dynamic> progress(DownloadJob job) {
     var done = 0;
     final parts = <Map<String, dynamic>>[];
@@ -109,10 +97,6 @@ class DownloadManager {
     };
   }
 
-  /// 启动一次真实下载。返回 job_id；网络/文件失败如实写入 job.error。
-  ///
-  /// [expectedSha256] 非空时必须是 64 位 hex（大小写不敏感），下载完成后
-  /// 校验真实文件摘要，不匹配则删除目标文件并标记失败。
   Future<DownloadJob> start(
     String url, {
     String? filename,
@@ -147,7 +131,6 @@ class DownloadManager {
       expected = normalized;
     }
 
-    // 先探测真实大小与是否支持 Range。
     int total = 0;
     var resumable = false;
     try {
@@ -158,31 +141,27 @@ class DownloadManager {
       resumable = resp.headers.value('accept-ranges')?.toLowerCase() == 'bytes';
       client.close(force: true);
     } on Object catch (e) {
-      // HEAD 失败不阻断：退化为单流 GET，进度按实际落盘字节统计。
+
       resumable = false;
       total = 0;
       _lastProbeError = '$e';
     }
-    // CDN 的 HEAD 有时返回错误/重定向页大小（例如 117MB），
-    // 以目录里的真实文件大小为准，否则进度会假 100% 后连接断开。
+
     if (expectedBytes > total) {
       total = expectedBytes;
-      // 已知预期大小不代表支持 Range；并行仍只信 HEAD 的 accept-ranges。
+
     }
 
-    // 分片数自适应提速：大 GGUF 在弱网/高延迟 CDN 上单连接吞吐受限，
-    // 8 路 Range 并行能显著提升聚合带宽。按已探测的真实文件大小上调分片，
-    // 调用方给的 chunks 作为下限（默认 4），上限 8；小文件/不支持 Range 退单流。
     int n = 1;
     if (resumable && total > 1024 * 1024) {
       final int floor = chunks > 1 ? chunks : 4;
       int adaptive = floor;
       if (total >= 4 * 1024 * 1024 * 1024) {
-        adaptive = 8; // >=4GB：顶格 8 路
+        adaptive = 8;
       } else if (total >= 1024 * 1024 * 1024) {
-        adaptive = floor >= 8 ? floor : 8; // >=1GB：8 路
+        adaptive = floor >= 8 ? floor : 8;
       } else if (total >= 512 * 1024 * 1024) {
-        adaptive = floor >= 6 ? floor : 6; // >=512MB：6 路
+        adaptive = floor >= 6 ? floor : 6;
       }
       n = adaptive.clamp(1, 8);
     }
@@ -205,8 +184,7 @@ class DownloadManager {
   String? get lastProbeError => _lastProbeError;
 
   Future<void> _run(DownloadJob job) async {
-    // 进度上报定时器：Android 上每 400ms 把真实落盘字节刷到通知栏，
-    // 让「模型名 + 百分比 + 已下载/总量」在下拉通知里实时可见。
+
     Timer? notifyTimer;
     if (Platform.isAndroid) {
       unawaited(_reportNotification(job));
@@ -215,13 +193,13 @@ class DownloadManager {
       });
     }
     try {
-      // overrideForTest 或被清理过的工作区可能尚未创建 downloads/。
+
       final Directory targetDirectory = File(job.target).parent;
       if (!await targetDirectory.exists()) {
         await targetDirectory.create(recursive: true);
       }
       final sidecar = File('${job.target}.tangram_dl.json');
-      // 恢复断点：sidecar 存在且 url/size 一致时保留 .partN 续传。
+
       if (sidecar.existsSync()) {
         try {
           final m = jsonDecode(await sidecar.readAsString()) as Map<String, dynamic>;
@@ -282,19 +260,16 @@ class DownloadManager {
     } on Object catch (e) {
       final bool wasCancelled = job.status == 'cancelled';
       if (!wasCancelled) job.error = '$e';
-      // 网络中断、分片缺失或合并失败时，target 可能已被创建/部分写入。
-      // 模型扫描只认 .gguf 文件名，绝不能让这种半成品被当成完整权重。
-      // .partN 不受影响，仍可在下次任务中按 offset 续传。
+
       final File target = File(job.target);
       if (await target.exists()) {
         try {
           await target.delete();
         } on Object {
-          // 删除失败时保留原错误；下次同目标下载会以 write 模式截断合并。
+
         }
       }
-      // 清理完成后再发布 failed，避免轮询方先看到失败终态、随后又看到
-      // 尚未删除的坏目标。若清理期间用户取消，则保留取消终态。
+
       if (!wasCancelled && job.status != 'cancelled') {
         job.status = 'failed';
       }
@@ -309,8 +284,7 @@ class DownloadManager {
       if (job.status != 'running') {
         job.finishedAt ??= DateTime.now();
       }
-      // 终态刷新：仅当没有其它仍在下载的任务时，才把通知栏更新为「完成/失败」，
-      // 避免多任务并行时先完成的任务把正在下载的任务的通知覆盖成「完成」。
+
       final bool othersRunning = _jobs.values.any(
           (DownloadJob j) => j.id != job.id && j.status == 'running');
       if (!othersRunning) {
@@ -322,7 +296,6 @@ class DownloadManager {
     }
   }
 
-  /// Android 前台服务保活：让 Dart 下载在退到后台后继续跑。
   static const MethodChannel _keepAlive =
       MethodChannel('tga/model_download');
 
@@ -332,17 +305,15 @@ class DownloadManager {
       await _keepAlive.invokeMethod<void>(
           on ? 'startKeepAlive' : 'stopKeepAlive');
     } on Object {
-      // 原生层缺失时退化为普通前台下载，不阻断任务。
+
     }
   }
 
-  /// 把真实下载进度上报到 Android 前台服务通知栏：标题=模型名，
-  /// 内容=百分比 + 已下载/总量。非 Android / 原生层缺失时静默忽略。
   Future<void> _reportNotification(DownloadJob job, {bool done = false}) async {
     if (!Platform.isAndroid) return;
     try {
       final prog = progress(job);
-      // 模型名优先用目标文件名（去掉 .gguf/.bin 后缀），比 URL 更可读。
+
       final base = job.target.split(RegExp(r'[\\/]')).last;
       final name = base.replaceFirst(RegExp(r'\.(gguf|bin)$', caseSensitive: false), '');
       await _keepAlive.invokeMethod<void>('updateProgress', <String, dynamic>{
@@ -354,7 +325,7 @@ class DownloadManager {
         'done': done || job.status == 'done' || job.status == 'failed',
       });
     } on Object {
-      // 通知刷新失败不影响下载本身。
+
     }
   }
 
@@ -385,7 +356,7 @@ class DownloadManager {
         throw HttpException('HTTP ${resp.statusCode}', uri: Uri.parse(job.url));
       }
       sink = File('${job.target}.part0').openWrite();
-      // 空闲 30s 才判停滞：慢但持续推进的下载不被误杀；连接假死则抛错。
+
       await sink.addStream(resp.timeout(const Duration(seconds: 30)));
       await sink.close();
       sink = null;
@@ -395,7 +366,7 @@ class DownloadManager {
       try {
         await sink?.close();
       } on Object {
-        // 异常路径保留已经落盘的部分；关闭失败不覆盖原始网络错误。
+
       }
       client.close(force: true);
       _unregisterClient(job, client);
@@ -412,12 +383,12 @@ class DownloadManager {
     int offset = start;
     if (part.existsSync()) {
       final existing = part.lengthSync();
-      if (existing == end - start + 1) return; // 该分片已完成
+      if (existing == end - start + 1) return;
       if (existing > end - start + 1) {
         await part.delete();
         offset = start;
       } else {
-        offset = start + existing; // 从真实落盘字节续传
+        offset = start + existing;
       }
     }
     for (var attempt = 0; attempt < 4; attempt++) {
@@ -435,7 +406,7 @@ class DownloadManager {
           throw HttpException('分片 $index HTTP ${resp.statusCode}',
               uri: Uri.parse(job.url));
         }
-        // 服务器忽略 Range 返回 200 时，不能在旧分片后追加，必须重写。
+
         if (resp.statusCode == 200 && offset > start) {
           offset = start;
           if (part.existsSync()) await part.delete();
@@ -458,7 +429,7 @@ class DownloadManager {
         try {
           await sink?.close();
         } on Object {
-          // 关闭失败继续重试。
+
         }
         if (job.status == 'cancelled') {
           _throwIfCancelled(job);
@@ -467,7 +438,7 @@ class DownloadManager {
           throw HttpException('分片 $index 下载失败：$e',
               uri: Uri.parse(job.url));
         }
-        // 连接被 CDN 提前关闭时，等 1/2/4 秒后从已落盘字节继续。
+
         await Future<void>.delayed(Duration(seconds: 1 << attempt));
         final existing = part.existsSync() ? part.lengthSync() : 0;
         if (existing == end - start + 1) return;
@@ -501,13 +472,11 @@ class DownloadManager {
     }
   }
 
-  /// 取消任务：标记状态（已落盘分片保留，供下次续传）。
   bool cancel(String id) {
     final job = _jobs[id];
     if (job == null || job.status != 'running') return false;
     job.status = 'cancelled';
-    // 仅改状态无法中断 HttpClient 的响应流，后台仍可能落盘甚至完成。
-    // 强制关闭该任务的所有连接，catch 会保留 cancelled 终态和已下载分片。
+
     for (final HttpClient client in _activeClients[id] ?? <HttpClient>{}) {
       client.close(force: true);
     }

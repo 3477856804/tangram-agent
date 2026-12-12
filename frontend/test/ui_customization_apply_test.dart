@@ -1,10 +1,3 @@
-/// 界面自定义「真正生效」回归测试：
-///   * visibleNavKeys 过滤（空 / 未知回退全部，绝不把侧栏清空）；
-///   * accent 预设 → 色值 / ThemeData 覆盖；
-///   * fontScale / radius / density 的应用层 clamp 映射；
-///   * UI 插件槽页在无后端时安全空态（不崩溃、如实提示）。
-///
-/// 只测纯函数与 NavItem 过滤，不引入真实 Provider / 网络 / 磁盘。
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,8 +46,7 @@ void main() {
         config.visibleNavKeys.toSet(),
         UiCustomizationConfig.knownNavKeys.toSet(),
       );
-      // 新增入口（经验库 / Creator / 界面自定义 / UI 插件槽 / 视频 / 账号运营）
-      // 必须能被真实配置覆盖，否则保存配置后它们会被误隐藏。
+
       for (final String key in <String>[
         'sidebar.experience',
         'sidebar.creator',

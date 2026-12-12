@@ -1,12 +1,4 @@
-/// 桌面操控适配层：优先读系统无障碍树，后台查询、不抢焦点。
-///
-/// * macOS：System Events（osascript）查询「UI elements enabled」与实际
-///   UI 元素；未授权时明确返回 permission-required，不伪造成功。
-/// * Windows：PowerShell + UIAutomationClient 枚举起桌面子元素。
-/// * Linux：AT-SPI（python3-gi + at-spi2-core）；缺失时明确降级，不假装支持。
-/// * Android/iOS：没有可用的跨应用无障碍树，明确返回 unsupported。
-///
-/// 所有实现只做查询（不 activate / 不点击），因此不会抢占鼠标焦点。
+
 library;
 
 import 'dart:convert';
@@ -15,12 +7,6 @@ import 'dart:io';
 class DesktopAccessibility {
   static const int _timeoutMs = 8000;
 
-  // F-13（round39）：探测结果缓存。成功（permission == 'granted'）缓存
-  // 60 秒，其余（未授权 / 未安装 / 不支持）缓存 10 秒：状态页每刷新一次
-  // 就 spawn 一个探测进程（Linux 上 python3 解释器启动本身就有可观开销，
-  // 超时上限 8 秒），缓存后命中时不再 spawn。60 秒内插拔设备 / 改授权后
-  // 状态页显示旧值是可接受的（状态页不是实时监控；失败仅缓存 10 秒，
-  // 用户刚授权后最多 10 秒即刷新）。不做 in-flight 去重、不做手动失效接口。
   static Map<String, dynamic>? _cachedCaps;
   static DateTime? _cachedAt;
   static const Duration _cacheTtlGranted = Duration(seconds: 60);
@@ -29,10 +15,6 @@ class DesktopAccessibility {
   static bool get _desktop =>
       Platform.isMacOS || Platform.isWindows || Platform.isLinux;
 
-  /// 平台能力与真实权限状态（缓存未过期时直接返回缓存副本，不再实测；
-  /// 过期或无缓存时实际探测一次，失败如实说明）。
-  ///
-  /// 返回值始终是副本而非缓存实例本身，防调用方改动 map 污染缓存。
   static Future<Map<String, dynamic>> capabilities() async {
     final Map<String, dynamic>? cached = _cachedCaps;
     final DateTime? cachedAt = _cachedAt;
@@ -50,7 +32,6 @@ class DesktopAccessibility {
     return Map<String, dynamic>.of(fresh);
   }
 
-  /// 真实探测一次（spawn 系统进程），不走缓存。
   static Future<Map<String, dynamic>> _probeCapabilities() async {
     if (!_desktop) {
       return <String, dynamic>{
@@ -120,8 +101,6 @@ class DesktopAccessibility {
     };
   }
 
-  /// 读取当前桌面的无障碍树（最多 [maxNodes] 个节点）。
-  /// 查询失败/未授权时返回 `ok:false` 或 `degraded:true`，绝不返回假节点。
   static Future<Map<String, dynamic>> tree({int maxNodes = 300}) async {
     final Map<String, dynamic> caps = await capabilities();
     if (caps['supported'] != true || caps['permission'] != 'granted') {

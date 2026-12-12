@@ -10,15 +10,6 @@ import '../../design/tga_design.dart';
 import '../../services/persona_store.dart';
 import '../../services/ssh_workspace.dart';
 
-/// 工作区域（真实化改造）：
-/// - 「工作区」列表来自 PersonaStore.workspaceRoot 指向的真实目录：
-///   存在性用 device_file list 校验（沙箱外路径退回 dart:io 真实探测），
-///   不存在显示「未初始化」；⋮ 菜单支持设为当前 / 重命名（改记录别名）/ 删除。
-/// - 「本地工作区」= device_file mkdir 真实创建目录 + setWorkspaceRoot
-///   + rpc sandbox_policy_set{environment:'工作区沙箱'}。
-/// - 「SSH 远程工作区」= dartssh2 真实握手与认证（密码 / 私钥），
-///   「连接测试」实际登录远端并 exec `echo ok` 验证、取回 `uname -a`；
-///   点条目进入真实 sftp 目录浏览。配置与凭据存 flutter_secure_storage。
 class TgaWorkspacePage extends StatefulWidget {
   const TgaWorkspacePage({super.key});
 
@@ -27,30 +18,24 @@ class TgaWorkspacePage extends StatefulWidget {
 }
 
 class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
-  /// 本地工作区别名的安全存储 key。
+
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
   static const String _aliasKey = 'tangram.workspace.alias.v1';
 
-  /// 本地工作区在 App 沙箱内的相对目录（device_file 以此为根）。
   static const String _localRel = 'workspace';
 
-  /// SSH 远程工作区服务（真实握手/认证/sftp + 配置加密持久化）。
   final SshWorkspace _sshWs = SshWorkspace();
 
-  /// 沙箱根绝对路径（device_file status 返回的 roots[0]）。
   String _sandboxRoot = '';
 
-  /// 本地工作区校验状态：none / ready / missing / external。
   String _localState = 'none';
   bool _loading = true;
   bool _modeBusy = false;
   Map<String, dynamic> _workspaceStatus = <String, dynamic>{};
   String _loadError = '';
 
-  /// 已保存的 SSH 配置，null 表示尚未配置。
   SshWorkspaceConfig? _ssh;
 
-  /// workspaceRoot 绝对路径 -> 展示别名（重命名只改记录，不动磁盘）。
   Map<String, String> _aliases = <String, String>{};
 
   @override
@@ -59,10 +44,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     _load();
   }
 
-  // ---------------------------------------------------------------------------
-  // 数据装载与真实校验
-  // ---------------------------------------------------------------------------
-
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -70,7 +51,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     });
     final BackendClient client = context.read<BackendClient>();
     try {
-      // 1) 取沙箱根目录（真实文件操作域 status）。
+
       final Map<String, dynamic> st = await client.deviceFile('status');
       if (st['ok'] == true && st['data'] is Map) {
         final dynamic roots = (st['data'] as Map)['roots'];
@@ -78,7 +59,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
             ? roots.first.toString()
             : '';
       }
-      // 2) 读 SSH 配置（安全存储）与别名。
+
       _ssh = await _sshWs.load();
       final env = await client.sendControl('workspace', <String, dynamic>{
         'action': 'status',
@@ -94,7 +75,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
               ),
             )
           : <String, String>{};
-      // 3) 校验当前 workspaceRoot 指向的真实目录。
+
       await _verifyLocal(client);
     } on Object catch (e) {
       _loadError = '后端未就绪：$e';
@@ -102,7 +83,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     if (mounted) setState(() => _loading = false);
   }
 
-  /// 桌面端切换「内置 Linux 沙箱 / 本机电脑」；失败原因如实弹出。
   Future<void> _switchMode(String mode) async {
     if (_modeBusy) return;
     setState(() => _modeBusy = true);
@@ -160,7 +140,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     );
   }
 
-  /// 工作区来源（桌面可选；Android 明确说明固定沙箱 + 目录映射）。
   Widget _workspaceSourceSection(bool sshCurrent) {
     final Map<String, dynamic> platform =
         (_workspaceStatus['platform'] as Map?)?.cast<String, dynamic>() ??
@@ -249,7 +228,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     );
   }
 
-  /// workspaceRoot 相对沙箱根的路径；不在沙箱内返回 null。
   String? _relOf(String abs) {
     if (_sandboxRoot.isEmpty) return null;
     if (abs == _sandboxRoot) return '';
@@ -259,7 +237,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     return null;
   }
 
-  /// 真实校验本地工作区目录是否存在。
   Future<void> _verifyLocal(BackendClient client) async {
     final String ws = context.read<PersonaStore>().workspaceRoot ?? '';
     if (ws.isEmpty) {
@@ -278,8 +255,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
         _localState = 'missing';
       }
     } else {
-      // 沙箱外的绝对路径（如系统文件选择器选的目录）：dart:io 真实探测，
-      // 存在则如实标「外部路径」，不存在标「未初始化」。
+
       _localState = Directory(ws).existsSync() ? 'external' : 'missing';
     }
   }
@@ -288,7 +264,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     try {
       await _storage.write(key: _aliasKey, value: jsonEncode(_aliases));
     } on Object {
-      // 存储不可用时保持内存态，不谎称已保存。
+
     }
   }
 
@@ -297,15 +273,11 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  // ---------------------------------------------------------------------------
-  // 本地工作区：真实创建 / 菜单操作
-  // ---------------------------------------------------------------------------
-
   Future<void> _createLocalWorkspace() async {
     final BackendClient client = context.read<BackendClient>();
     final PersonaStore persona = context.read<PersonaStore>();
     try {
-      // 1) 在 App 私有沙箱内真实创建 workspace 目录（幂等）。
+
       final Map<String, dynamic> r = await client.deviceFile(
         'mkdir',
         args: <String, dynamic>{'path': _localRel},
@@ -315,12 +287,12 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
         return;
       }
       final String abs = ((r['data'] as Map?)?['path'] ?? '').toString();
-      // 2) 写入工作区记录 + 沙箱环境。
+
       persona.setWorkspaceRoot(abs);
       persona.setSandboxEnvironment('工作区沙箱');
       _aliases[abs] = '本地工作区';
       await _saveAliases();
-      // 3) 后端沙箱策略同步切到「工作区沙箱」。
+
       await client.sendControl('rpc', <String, dynamic>{
         'action': 'sandbox_policy_set',
         'environment': '工作区沙箱',
@@ -343,7 +315,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
         'environment': '工作区沙箱',
       });
     } on Object {
-      // 后端未就绪时本地记录已更新，如实提示。
+
       _toast('已设为当前工作区（沙箱策略未同步：后端未就绪）');
       setState(() {});
       return;
@@ -361,8 +333,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
       initial: _displayName(ws),
     );
     if (name == null || name.trim().isEmpty || !mounted) return;
-    // 重命名 = 改记录里的别名（device_file rename 只支持文件，
-    // 目录改名会破坏真实路径，故不动磁盘、只改展示名）。
+
     _aliases[ws] = name.trim();
     await _saveAliases();
     if (mounted) setState(() {});
@@ -399,10 +370,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     if (mounted) setState(() {});
     _toast('已清除工作区记录${inside ? '及沙箱内目录' : '（外部目录未动）'}');
   }
-
-  // ---------------------------------------------------------------------------
-  // SSH 远程工作区（dartssh2 真实握手/认证 + sftp 浏览）
-  // ---------------------------------------------------------------------------
 
   Future<void> _createSshWorkspace() async {
     final bool? saved = await showDialog<bool>(
@@ -456,10 +423,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
       ),
     );
   }
-
-  // ---------------------------------------------------------------------------
-  // 通用小工具
-  // ---------------------------------------------------------------------------
 
   String _displayName(String abs) {
     final String? alias = _aliases[abs];
@@ -572,10 +535,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // UI
-  // ---------------------------------------------------------------------------
-
   @override
   Widget build(BuildContext context) {
     final PersonaStore persona = context.watch<PersonaStore>();
@@ -627,7 +586,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
               if (hasSsh) _sshCard(sshCurrent),
             ],
 
-            // ---------- 新建入口（两种类型）----------
             const TgaGroupTitle('新建工作区'),
             TgaCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -820,7 +778,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
                 case 'current':
                   _setSshCurrent();
                 case 'rename':
-                  _createSshWorkspace(); // 重新编辑配置
+                  _createSshWorkspace();
                 case 'delete':
                   _deleteSsh();
               }
@@ -861,9 +819,6 @@ class _MoreMenu extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// SSH 表单：主机/端口/用户名/认证方式（密码/私钥）+ dartssh2 真实握手认证测试
-// ---------------------------------------------------------------------------
 class _SshFormDialog extends StatefulWidget {
   const _SshFormDialog({required this.initial, required this.workspace});
 
@@ -910,8 +865,6 @@ class _SshFormDialogState extends State<_SshFormDialog> {
     super.dispose();
   }
 
-  /// 真实连接测试：dartssh2 握手 + 认证 + exec `echo ok` 验证 + `uname -a`。
-  /// 成功后立即把配置（含 verifiedAt / uname）写入安全存储。
   Future<void> _testConnection() async {
     final String host = _host.text.trim();
     final int port = int.tryParse(_port.text.trim()) ?? 0;
@@ -1121,9 +1074,6 @@ class _SshFormDialogState extends State<_SshFormDialog> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 远端目录浏览：真实 sftp listdir（目录/文件 + 大小 + mtime）
-// ---------------------------------------------------------------------------
 class _SshBrowserPage extends StatefulWidget {
   const _SshBrowserPage({required this.config, required this.workspace});
 
@@ -1146,7 +1096,6 @@ class _SshBrowserPageState extends State<_SshBrowserPage> {
     _load('');
   }
 
-  /// [path] 为空串时由服务端解析远端登录用户 home 目录。
   Future<void> _load(String path) async {
     setState(() {
       _loading = true;

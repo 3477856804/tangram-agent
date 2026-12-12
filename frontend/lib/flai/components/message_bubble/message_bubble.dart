@@ -8,13 +8,6 @@ import '../../../design/dsh_motion.dart';
 import '../../../design/dsh_tokens.dart';
 import '../../core/theme/flai_theme.dart';
 
-/// AI 对话正文前景色：必须跟随应用主题真源 FlaiTheme。
-///
-/// 不可改用 Theme.of(context).brightness——Material 主题在局部 Theme 覆盖、
-/// 路由缓存或深浅切换过渡时会与 FlaiTheme 不同步，深色背景下将取到
-/// Colors.black（对比度约 1.05:1，正文完全不可见，2026-11-19 用户截图反馈）。
-/// theme.colors.foreground 由 _resolveTheme 独立决定：
-/// 深色 #EDEFF5（近白）、浅色 #17181C（近黑）。
 Color chatForegroundColor(FlaiThemeData theme) => theme.colors.foreground;
 
 class MessageBubble extends StatelessWidget {
@@ -80,19 +73,11 @@ class _ChatLayout extends StatelessWidget {
     final isUser = message.isUser;
 
     final isError = message.status == MessageStatus.error;
-    // 需求：深色模式输出区文字白色、浅色模式黑色。
-    // 关键：前景色必须跟随【应用主题真源 FlaiTheme】，而不是 Material 的
-    // Theme.of(context).brightness。后者在局部 Theme 覆盖、路由缓存或深浅
-    // 切换过渡时会与 FlaiTheme 不同步，导致深色背景下正文取到 Colors.black
-    // （对比度约 1.05:1，完全不可见）。theme.colors.foreground 由 app.dart
-    // 的 _resolveTheme 独立决定：深色 #EDEFF5（近白）、浅色 #17181C（近黑），
-    // 从根上消除双主题源不同步造成的黑字。
+
     final Color chatFg = chatForegroundColor(theme);
-    // 用户气泡改用主题自带的前景色，避免深色气泡（浅色主题下的用户气泡）
-    // 上出现低对比度文字。
+
     final Color bubbleFg = isUser ? theme.colors.userBubbleForeground : chatFg;
-    // FlaiTheme.dark 的 destructive 是深红底色，直接当文字色在深底上不可读；
-    // 错误提示统一取 dsh 语义错误色（深色 #EF4444 / 浅色 #DC2626）。
+
     final Color errorFg = DshPalette.of(context).error;
 
     return Semantics(
@@ -147,7 +132,7 @@ class _ChatLayout extends StatelessWidget {
                       color: isUser
                           ? theme.colors.userBubble
                           : Colors.transparent,
-                      // Muse AuraShapes.card = 22（DEX 实测 §10.3）
+
                       borderRadius: BorderRadius.circular(DshR.auraCard),
                     ),
                     child: Column(
@@ -177,7 +162,6 @@ class _ChatLayout extends StatelessWidget {
                   ),
                 ),
 
-                // 长消息不再只能靠长按猜操作：气泡下方常驻复制 / 重试入口。
                 if (!message.isStreaming &&
                     message.content.trim().isNotEmpty) ...[
                   SizedBox(height: theme.spacing.xs),
@@ -218,7 +202,7 @@ class _ChatLayout extends StatelessWidget {
     if (message.content.isEmpty) return;
     Clipboard.setData(ClipboardData(text: message.content));
     HapticFeedback.lightImpact();
-    // 连续复制时先撤掉上一条提示，避免 SnackBar 排队堆叠。
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -242,7 +226,6 @@ class _ChatLayout extends StatelessWidget {
   }
 }
 
-/// 错误气泡顶部提示：用图标 + 文案直说失败，而不是只靠一个重试按钮。
 class _ErrorNotice extends StatelessWidget {
   final FlaiThemeData theme;
   final Color color;
@@ -268,7 +251,6 @@ class _ErrorNotice extends StatelessWidget {
   }
 }
 
-/// 气泡可见操作（复制 / 重试）：常驻显示，避免长按才有入口。
 class _BubbleAction extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -441,7 +423,7 @@ class _ThinkingBlock extends StatefulWidget {
 
 class _ThinkingBlockState extends State<_ThinkingBlock>
     with SingleTickerProviderStateMixin {
-  // 默认直接展示思考过程：用户可点击收起，再点展开（状态仅在本气泡生命周期内）。
+
   bool _expanded = true;
   late final AnimationController _controller;
   late final Animation<double> _expandAnimation;
@@ -454,7 +436,7 @@ class _ThinkingBlockState extends State<_ThinkingBlock>
       duration: const Duration(milliseconds: 200),
       vsync: this,
     );
-    // 已展开状态直接就位，避免每条历史消息入场时都播一次展开动画。
+
     _controller.value = 1.0;
     _expandAnimation = CurvedAnimation(
       parent: _controller,
@@ -498,8 +480,7 @@ class _ThinkingBlockState extends State<_ThinkingBlock>
         child: Container(
           padding: EdgeInsets.all(theme.spacing.sm),
           decoration: BoxDecoration(
-            // 用不透明容器而非 0.5 透明：半透明容器会与深色底混合，把正文
-            // 对比度从 5:1 拉低到 3.6:1（截图里整段思考内容发暗的根因）。
+
             color: theme.colors.muted,
             borderRadius: BorderRadius.circular(theme.radius.md),
             border: Border.all(color: theme.colors.border),
@@ -522,7 +503,7 @@ class _ThinkingBlockState extends State<_ThinkingBlock>
                     ),
                   ),
                   const Spacer(),
-                  // 明确的折叠状态提示：收起时显示「展开」，展开时显示「收起」。
+
                   Text(
                     _expanded ? '收起' : '展开',
                     style: theme.typography.sm.copyWith(
@@ -547,8 +528,7 @@ class _ThinkingBlockState extends State<_ThinkingBlock>
                   padding: EdgeInsets.only(top: theme.spacing.xs),
                   child: Text(
                     widget.content,
-                    // 思考内容是真实信息，用正文前景色保证深浅主题均清晰；
-                    // 不再用 mutedForeground + 斜体（小字斜体叠加低对比度不可读）。
+
                     style: theme.typography.bodySmall(
                       color: theme.colors.foreground,
                     ),
@@ -607,8 +587,7 @@ class _ToolCallChip extends StatelessWidget {
           Icon(
             isComplete ? Icons.check_circle : Icons.hourglass_top,
             size: 12,
-            // 完成态用正文前景色（主题感知，深浅均清晰）；不再硬编码
-            // #4ADE80——它在浅色 chip 上对比度偏低且完全不随主题切换。
+
             color: isComplete
                 ? theme.colors.foreground
                 : theme.colors.mutedForeground,
@@ -708,9 +687,6 @@ class _MessageContent extends StatelessWidget {
     required this.cursorColor,
   });
 
-  /// 同一套前景色 / 字号的 MarkdownStyleSheet 只构造一次。
-  /// 长会话滚动时，原本每个气泡重建都会 new 出约 30 个 TextStyle 与
-  /// 若干 BoxDecoration —— 纯 GC 压力，且与最终渲染结果无关。
   static final Map<int, MarkdownStyleSheet> _sheetCache =
       <int, MarkdownStyleSheet>{};
 
@@ -725,7 +701,7 @@ class _MessageContent extends StatelessWidget {
     );
     final MarkdownStyleSheet? cached = _sheetCache[key];
     if (cached != null) return cached;
-    // UI 自定义字号是连续值，给缓存设上限，避免长期运行无限增长。
+
     if (_sheetCache.length >= 24) _sheetCache.clear();
     final MarkdownStyleSheet sheet = _buildSheet(style, cursorColor);
     _sheetCache[key] = sheet;
@@ -733,9 +709,7 @@ class _MessageContent extends StatelessWidget {
   }
 
   static MarkdownStyleSheet _buildSheet(TextStyle style, Color cursorColor) {
-    // 所有文本样式都显式沿用气泡前景色：MarkdownStyleSheet 未设置的
-    // 元素会回退到 Theme 默认前景色，深色模式下标题/加粗/引用/表格
-    // 会与 AI 气泡背景近同色而不可见（问题 #1）。
+
     final TextStyle heading = style.copyWith(
       fontWeight: FontWeight.w700,
       height: 1.3,
@@ -848,7 +822,7 @@ class _BlinkingCursorState extends State<_BlinkingCursor>
       vsync: this,
     );
     _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
-    // 系统要求减少动态效果时保持常亮光标：不常驻逐帧刷新，也更省电。
+
     if (DshMotion.reduced(context)) {
       _controller.value = 1.0;
     } else {
@@ -928,7 +902,7 @@ class _CodeBlockWidget extends StatelessWidget {
             ),
             child: Row(
               children: [
-                // 语言名占满剩余宽度并省略，复制入口始终固定在右上角。
+
                 Expanded(
                   child: Text(
                     language ?? '',
@@ -992,7 +966,7 @@ class _CodeBlockWidget extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.all(12),
-            // 超长单行代码横向滚动，避免把气泡撑出屏幕。
+
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: SelectableText(

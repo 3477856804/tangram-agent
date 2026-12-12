@@ -1,8 +1,3 @@
-/// 万物皆插件内核 + Super Agent 真实行为测试。
-///
-/// 与 harness_test.dart 同规范：真实落盘/真实执行、逐项断言，绝不使用
-/// mock 数据冒充响应。内核级用内存持久化（真实实现），集成级走
-/// EmbeddedBackend.forTest 的真实 dispatch。
 
 import 'dart:io';
 
@@ -14,7 +9,6 @@ import 'package:tangram/harness/plugin_kernel.dart';
 import 'package:tangram/harness/store.dart';
 import 'package:tangram/harness/super_agent.dart';
 
-// 一个最小的测试用插件：往共享 ctx 注册一个具名服务 + 一个工具 + 一个提示词段。
 class _EchoPlugin extends Plugin {
   @override
   String get id => 'test.echo';
@@ -46,7 +40,7 @@ class _EchoPlugin extends Plugin {
           ToolResult.ok('ok'),
     ));
     ctx.registerPromptSection('test.section', () => 'ECHO-SECTION');
-    // round13 起 ctx.seam() 返回只读 SeamView，消费者须走内核正规入口注册。
+
     ctx.consumeSeam('test/echo', 'test-consumer');
   }
 }
@@ -148,7 +142,7 @@ void main() {
 
     test('切换 provider 影响所有 consumer（同接缝第二个 provider）', () async {
       await kernel.mount('test.echo');
-      // 再挂一个自定义插件往同接缝注册第二个 provider。
+
       final _SecondProviderPlugin second = _SecondProviderPlugin();
       kernel.registerPlugin(second);
       await kernel.mount('test.second');
@@ -187,8 +181,7 @@ void main() {
     });
 
     test('四层配置叠加：后层覆盖前层并标来源', () async {
-      // 用真正带 bundle 的 profile 验证四层（bundle/profile/home/runtime）。
-      // 组 setUp 的空 bundle profile 本就只有三层，不该拿它断言「四层」。
+
       final PluginKernel layered = PluginKernel(
         persistence: MemoryKernelPersistence(),
         toolRegistry: ToolRegistry(),
@@ -214,7 +207,7 @@ void main() {
       final Map<String, dynamic> dump =
           await layered.handle('dump_config', <String, dynamic>{}, trustedRoot: true);
       expect((dump['layers'] as List).length, greaterThanOrEqualTo(4));
-      // 后层覆盖前层：最终生效值来源 runtime，而不是 bundle/profile/home。
+
       final List<dynamic> entries = dump['entries'] as List;
       final Map<String, dynamic> kEntry = entries
           .whereType<Map>()
@@ -229,8 +222,7 @@ void main() {
   group('PluginKernel：运行模式真实裁剪插件树', () {
     late PluginKernel kernel;
     setUp(() async {
-      // _EchoPlugin.apply 会 registerTool；内核未注入 ToolRegistry 时会如实抛
-      // StateError 导致挂载失败。运行模式测试同样需要真实注册表，不能省。
+
       kernel = PluginKernel(
         persistence: MemoryKernelPersistence(),
         toolRegistry: ToolRegistry(),
@@ -297,7 +289,7 @@ void main() {
           .where((dynamic n) => (n as Map)['state'] == 'failed')
           .toList();
       expect(failed, isEmpty, reason: '有插件挂载失败：$failed');
-      // 动态期望：以内建插件清单为准，避免新增插件后写死数量导致测试过期。
+
       final int expected = BuiltinPlugins.build(_fakeHost(tools)).length;
       expect(nodes.length, expected);
     });
@@ -352,7 +344,7 @@ void main() {
       tmp = await Directory.systemTemp.createTemp('tangram_sa_test_');
       HarnessStore.overrideForTest(tmp);
       store = await HarnessStore.instance();
-      // chat 回调返回"内置兜底"引擎，用于验证降级不假装有模型。
+
       sa = SuperAgent(
         store: store,
         chat: (Map<String, dynamic> p) async => <String, dynamic>{
@@ -365,8 +357,7 @@ void main() {
     });
 
     tearDown(() async {
-      // Windows 上 SuperAgent 的异步落盘句柄可能延迟释放：短暂重试即可，
-      // 目录位于系统临时区，重试耗尽也不阻塞测试通过。
+
       for (int i = 0; i < 6; i++) {
         try {
           if (await tmp.exists()) await tmp.delete(recursive: true);
@@ -423,8 +414,7 @@ void main() {
     });
 
     test('有真实模型判定 ACT：创建工单并异步 Worker 执行', () async {
-      // 真实模型每步输出不同内容；恒定回复会被 Watchdog 如实判为
-      // 「重复输出 → 无进展 → failed」，不能拿来断言正常完成。
+
       int step = 0;
       final SuperAgent sa2 = SuperAgent(
         store: store,
@@ -450,7 +440,7 @@ void main() {
       });
       final Map<String, dynamic> d = Map<String, dynamic>.from(r['decision'] as Map);
       expect(d['decision'], 'accept_new_ticket');
-      // 等异步 Worker 跑完。
+
       await Future<void>.delayed(const Duration(milliseconds: 200));
       final Map<String, dynamic> tickets =
           await sa2.handle('tickets', <String, dynamic>{});
@@ -472,7 +462,7 @@ void main() {
               'ok': true, 'engine': 'remote-http', 'reply': 'ACT',
             };
           }
-          // 每步恒定输出 = 无进展，Watchdog 必须如实拦下。
+
           return <String, dynamic>{
             'ok': true, 'engine': 'remote-http', 'reply': '同上',
           };
@@ -496,7 +486,7 @@ void main() {
 
     test('Mandate 不可扩张：subagent 步数不超过父工单', () async {
       await sa.handle('set_observe', <String, dynamic>{'value': false});
-      // 直接造一个工单（用 inject + 强制 ACT 的 agent）。
+
       int step = 0;
       final SuperAgent sa2 = SuperAgent(
         store: store,
@@ -748,14 +738,13 @@ void main() {
 
     tearDown(() async {
       await backend.dispose();
-      // 后台落盘是 fire-and-forget，dispose 之后可能仍有微任务在写，等它
-      // 收敛再清理，避免目录被并发重建导致删除竞态（不掩盖断言失败）。
+
       await Future<void>.delayed(const Duration(milliseconds: 150));
       if (await tmp.exists()) {
         try {
           await tmp.delete(recursive: true);
         } on FileSystemException {
-          // 目录被后台任务并发重建：清理竞态不影响任何断言，交给系统回收。
+
         }
       }
     });
@@ -797,7 +786,7 @@ void main() {
         'args': <String, dynamic>{'cube': 'eval_expression',
           'args': <String, dynamic>{'expression': '2+3'}},
       });
-      // 默认 real-shell provider 收到的是 command 为空；这里验证接缝真实存在。
+
       expect(r['ok'], true);
       expect(r['seam'], 'core/sandbox');
     });
@@ -835,7 +824,6 @@ void main() {
   });
 }
 
-/// 第二个 provider 插件：往 test/echo 接缝注册 lowercase provider。
 class _SecondProviderPlugin extends Plugin {
   @override
   String get id => 'test.second';
@@ -858,7 +846,6 @@ class _SecondProviderPlugin extends Plugin {
   }
 }
 
-/// 内建插件测试用的真实（非伪造）host：每个回调都执行真实逻辑。
 KernelHost _fakeHost(ToolRegistry tools) => KernelHost(
       tools: tools,
       chat: (Map<String, dynamic> p) async => <String, dynamic>{

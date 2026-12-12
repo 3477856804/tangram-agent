@@ -1,15 +1,4 @@
-/// Team Computer 的浏览器会话：真实 HTTP 请求 + Cookie + 历史 + 快照。
-///
-/// 每个智能体拥有独立 profile 目录（`cookies.json` / `history.json`），
-/// 登录态与浏览历史互不干扰、重启后恢复。页面操作基于 [HtmlSnapshot]：
-///   * `navigate` 发起真实 GET/POST，跟随重定向并保存 Set-Cookie；
-///   * `act` 支持 click / fill / submit / back / forward / reload；
-///   * 每次操作返回最新文字快照，Agent 工具与页面共用同一份结果。
-///
-/// 真实性边界（必须在 UI 与能力声明中如实标注）：
-///   * 不执行 JavaScript，脚本动态渲染的内容不会出现；
-///   * 不做验证码识别、不自动登录、不绕过站点风控；
-///   * 仅允许 http/https，单页上限 4MB，超时 25 秒。
+
 library;
 
 import 'dart:async';
@@ -30,12 +19,6 @@ class BrowserSession {
   })  : _client = client ?? _directClient(),
         _ownsClient = client == null;
 
-  /// 真实直连客户端。
-  ///
-  /// 不沿用系统/环境里的 HTTP 代理：部分 Android 设备的代理配置会把
-  /// `https://baidu.com` 解析成 `baidu.com:<代理端口>`，导致
-  /// `Connection refused`（真实用户反馈）。Team Computer 的浏览器只做
-  /// 普通出站访问，显式 DIRECT 才能稳定工作。
   static http.Client _directClient() {
     final HttpClient inner = HttpClient()
       ..findProxy = ((Uri _) => 'DIRECT')
@@ -52,7 +35,6 @@ class BrowserSession {
   static const int maxBodyBytes = 4 * 1024 * 1024;
   static const int maxHistory = 200;
 
-  /// host -> cookie 名 -> {value, secure}
   final Map<String, Map<String, Map<String, String>>> _cookies =
       <String, Map<String, Map<String, String>>>{};
   final List<Map<String, dynamic>> _history = <Map<String, dynamic>>[];
@@ -100,7 +82,7 @@ class BrowserSession {
           });
         }
       } on Object {
-        // 损坏的 cookie 文件按空处理，不冒充已有登录态。
+
       }
     }
     final File hist = File('${profileDir.path}/history.json');
@@ -119,7 +101,7 @@ class BrowserSession {
           }
         }
       } on Object {
-        // 同上：历史损坏不阻塞浏览器启动。
+
       }
       if (_history.isNotEmpty) {
         _cursor = _history.length - 1;
@@ -128,7 +110,6 @@ class BrowserSession {
     }
   }
 
-  /// 打开地址并返回文字快照；支持省略协议（默认 https）。
   Future<Map<String, dynamic>> navigate(String rawUrl) {
     final Uri? uri = _normalize(rawUrl);
     if (uri == null) {
@@ -177,7 +158,6 @@ class BrowserSession {
     return _navigateUri(uri, recordHistory: false);
   }
 
-  /// 页面动作。ref 来自当前快照；[values] 可一次填多个字段。
   Future<Map<String, dynamic>> act({
     required String action,
     String ref = '',
@@ -379,7 +359,6 @@ class BrowserSession {
     };
   }
 
-  /// 当前状态（不发起网络请求）。
   Map<String, dynamic> state() {
     final HtmlSnapshot? snap = _snapshot;
     return <String, dynamic>{
@@ -524,12 +503,10 @@ class BrowserSession {
     await tmp.rename(file.path);
   }
 
-  /// 测试 / 页面退出时释放连接。
   void close() {
     if (_ownsClient) _client.close();
   }
 
-  /// 清空该智能体的浏览器 profile（Cookie + 历史），真实删除磁盘文件。
   Future<void> clearProfile() async {
     _cookies.clear();
     _history.clear();

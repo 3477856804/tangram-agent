@@ -6,12 +6,6 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// 认知工作台：澄清提问 / 风险扫描 / 方案对比 / 决策日志。
-///
-/// 全部请求走 `super_agent` 控制域（clarify / risk_scan / options /
-/// decision_log / log_decision），不在这里 new SuperAgent，也不在本页做任何
-/// 推理兜底：模型未配置或回复无法解析时，如实展示 unstructured / 降级原因，
-/// 绝不伪造问题、风险或路线。
 class TgaCognitionPage extends StatefulWidget {
   const TgaCognitionPage({super.key});
 
@@ -19,11 +13,6 @@ class TgaCognitionPage extends StatefulWidget {
   State<TgaCognitionPage> createState() => _TgaCognitionPageState();
 }
 
-// ---------------------------------------------------------------------------
-// 纯逻辑（供单测，不依赖网络 / Provider）
-// ---------------------------------------------------------------------------
-
-/// 风险等级颜色：critical/high 红、medium 橙、low 绿、未知灰。
 Color riskLevelColor(String level) {
   switch (level.toLowerCase()) {
     case 'critical':
@@ -53,7 +42,6 @@ String riskLevelLabel(String level) {
   }
 }
 
-/// 一条路线是否信息完整：名称、收益、代价、风险、适用场景、取舍都要有。
 bool optionIsComplete(Map<String, dynamic> option) {
   bool hasList(dynamic v) => v is List && v.isNotEmpty;
   final String name = (option['name'] ?? '').toString().trim();
@@ -70,10 +58,8 @@ bool optionIsComplete(Map<String, dynamic> option) {
 int completeOptionCount(List<Map<String, dynamic>> options) =>
     options.where(optionIsComplete).length;
 
-/// 方案对比要求 2-3 条路线（模型给少了不补齐）。
 bool meetsRouteRange(int count) => count >= 2 && count <= 3;
 
-/// 结构化结论缺失时的如实说明；正常结构化返回空串。
 String cognitionDegradationNote(Map<String, dynamic> result) {
   if (result['structured'] == true) return '';
   final String engine = (result['engine'] ?? '').toString().trim();
@@ -82,7 +68,6 @@ String cognitionDegradationNote(Map<String, dynamic> result) {
       '${degraded ? '，已降级' : ''}）；以下不展示伪造结论。';
 }
 
-/// 风险扫描里模型补充未解析时的说明；规则结果仍然有效。
 String riskScanModelNote(Map<String, dynamic> result) {
   if (result['model_structured'] == true) return '';
   final String engine = (result['engine'] ?? '').toString().trim();

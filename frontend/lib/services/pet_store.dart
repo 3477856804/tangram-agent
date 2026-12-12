@@ -1,10 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 鹿灵桌宠状态：显隐、屏幕相对位置、睡醒、提示轮换，全部真实持久化。
-///
-/// 设计约束与项目其它 Store 一致：任何存储异常都只回退内存态，
-/// 绝不阻断启动或设置页；位置以 0–1 的相对坐标保存，换机/旋转后仍有效。
 class PetStore extends ChangeNotifier {
   PetStore({SharedPreferences? prefs, bool enabled = true})
     : _prefs = prefs,
@@ -16,11 +12,9 @@ class PetStore extends ChangeNotifier {
   static const String _kSleeping = 'tga.pet.sleeping';
   static const String _kTip = 'tga.pet.tip';
 
-  /// 默认停靠点：右下角靠上，避开底部输入区与右下角悬浮按钮。
   static const double defaultX = 0.86;
   static const double defaultY = 0.78;
 
-  /// 桌宠吹泡泡时的真实能力提示（不是编造数据，全部对应已有功能）。
   static const List<String> tips = <String>[
     '我住在鹿角里。拖我去你喜欢的位置吧。',
     'Ubuntu 用 apt 装软件，Alpine 用 apk。装好 Python 后就能在沙箱里跑脚本。',
@@ -78,7 +72,6 @@ class PetStore extends ChangeNotifier {
     await _persist();
   }
 
-  /// 记录拖动后的相对位置；调用方在拖动结束时调用，避免每帧写盘。
   Future<void> setPosition(double x, double y) async {
     final double nx = x.clamp(0.0, 1.0).toDouble();
     final double ny = y.clamp(0.0, 1.0).toDouble();
@@ -96,7 +89,6 @@ class PetStore extends ChangeNotifier {
     await _persist();
   }
 
-  /// 点击互动：醒来并轮换下一条提示，返回本次应显示的文案。
   String poke() {
     if (_sleeping) {
       _sleeping = false;

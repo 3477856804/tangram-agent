@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../harness/gateway_discovery.dart';
 import '../harness/im_service.dart' show kDefaultGatewayUrl;
 
-/// 录音文件转文字结果。
 class TranscriptionResult {
   final String text;
   final String gateway;
@@ -16,7 +15,6 @@ class TranscriptionResult {
   const TranscriptionResult({required this.text, required this.gateway});
 }
 
-/// 转写失败（如实抛给上层显示，绝不返回假文字）。
 class TranscriptionException implements Exception {
   final String message;
   const TranscriptionException(this.message);
@@ -25,11 +23,6 @@ class TranscriptionException implements Exception {
   String toString() => message;
 }
 
-/// 录音文件 → 真实 ASR 转文字。
-///
-/// 链路：选择本地录音文件 → base64 → POST {网关}/api/asr → 返回文字。
-/// 后端用 whisper/在线 ASR 真实转写；未配置后端时如实返回错误。
-/// 绝不生成、猜测或占位任何识别文字。
 class AudioTranscribeService {
   AudioTranscribeService({http.Client? client, SharedPreferences? prefs})
       : _client = client ?? http.Client(),
@@ -38,13 +31,10 @@ class AudioTranscribeService {
   final http.Client _client;
   final SharedPreferences? _prefs;
 
-  /// IM 面板保存网关地址的共享键（与 UI 面板约定一致）。
   static const String gatewayPrefKey = 'tangram.gateway.url';
 
-  /// 单次上传音频上限（18 MiB 原始，对应网关 _ASR_MAX_BODY 的 base64 膨胀）。
   static const int maxAudioBytes = 18 * 1024 * 1024;
 
-  /// 解析网关地址：显式传入 > 用户在 IM 面板保存的地址 > dart-define > 局域网发现。
   Future<String> resolveGateway({String? explicit}) async {
     final String explicitUrl = explicit?.trim() ?? '';
     if (explicitUrl.isNotEmpty) return _normalize(explicitUrl);
@@ -54,7 +44,7 @@ class AudioTranscribeService {
       final String saved = (prefs.getString(gatewayPrefKey) ?? '').trim();
       if (saved.isNotEmpty) return _normalize(saved);
     } catch (_) {
-      // 存储不可用时继续尝试其它来源
+
     }
 
     if (kDefaultGatewayUrl.trim().isNotEmpty) {
@@ -80,7 +70,6 @@ class AudioTranscribeService {
     return u.replaceAll(RegExp(r'/+$'), '');
   }
 
-  /// 转写本地录音文件。失败抛 [TranscriptionException]。
   Future<TranscriptionResult> transcribeFile(
     String filePath, {
     String? gatewayUrl,

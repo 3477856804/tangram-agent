@@ -5,8 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tangram/services/pet_store.dart';
 import 'package:tangram/ui/widgets/tga_deer_pet.dart';
 
-/// 鹿灵桌宠的真实行为回归：状态持久化、点击提示、双击睡觉、拖动落点。
-/// 不 mock 组件，直接 pump 真实 widget；SharedPreferences 用官方内存实现。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -62,9 +60,9 @@ void main() {
     expect(pet, findsOneWidget);
 
     await tester.tap(pet);
-    // onTap 与 onDoubleTap 共存时，单击要等双击判定窗口结束才触发。
+
     await tester.pump(const Duration(milliseconds: 360));
-    // 第一条提示来自真实能力清单。
+
     expect(find.text(PetStore.tips[0]), findsOneWidget);
 
     await tester.tap(pet);
@@ -74,7 +72,6 @@ void main() {
     expect(store.sleeping, isTrue);
     expect(find.bySemanticsLabel('鹿灵桌宠（睡眠中）'), findsOneWidget);
 
-    // 收尾：停掉 idle 动画，避免测试结束时有活动 ticker。
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });

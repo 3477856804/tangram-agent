@@ -5,14 +5,10 @@ import 'settings_config.dart';
 class NavItem {
   final IconData icon;
 
-  /// i18n 词典 key（sidebar.*）。侧栏在 build 时用 `context.t(labelKey)`
-  /// 运行时解析，语言切换即时刷新，不再持有构造期中文常量。
   final String labelKey;
 
   final Widget? page;
 
-  /// 设计稿 2026-11-12：新页面自带完整 Scaffold + 浅蓝灰 AppBar。
-  /// 为 true 时侧栏直接整页 push，不再套旧的 DshTopBar（避免双标题栏）。
   final bool fullPage;
 
   const NavItem({
@@ -91,11 +87,8 @@ class SidebarConfig {
 
   final List<NavItem> navItems;
 
-  /// 命令面板（⌘/Ctrl+K）里的全部功能入口：侧栏放不下的页面都在这里，
-  /// 保证「精简侧栏」不等于删功能。内置核心不在此列表。
   final List<NavItem> commandItems;
 
-  /// 打开命令面板；由 HomeScreen 注入，抽屉/顶栏共用同一个入口。
   final VoidCallback? onOpenCommandPalette;
 
   final bool enableSearch;

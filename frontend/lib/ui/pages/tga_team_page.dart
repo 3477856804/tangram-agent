@@ -4,10 +4,6 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 
-/// 团队协作沙箱（本机）。
-///
-/// 真实目录 + 角色权限 + 审计日志：viewer 只读、runner 只读、editor 可写、
-/// owner 可管理成员与删除。所有操作真实落盘，页面明确标注未实现跨设备实时同步。
 class TgaTeamPage extends StatefulWidget {
   const TgaTeamPage({super.key});
 

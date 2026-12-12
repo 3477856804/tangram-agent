@@ -7,7 +7,6 @@ import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 import '../../harness/routine_service.dart';
 
-/// 新建 / 编辑对话框返回的草稿；不直接落库，保存失败可停留在页面提示。
 class _RoutineDraft {
   const _RoutineDraft({
     required this.name,
@@ -24,19 +23,9 @@ class _RoutineDraft {
   final String timezone;
   final bool active;
 
-  /// 一次性 Routine 的时间表由对话创建，编辑时原样保留。
   final bool preserveSchedule;
 }
 
-/// 定时例程页（对照 Rakazo Routines）：
-///   * 多时间表（每小时 / 每天 / 工作日 / 每周 / 每月 / 间隔 / 高级 cron）；
-///   * 时区（设备本地 / UTC / 固定偏移 / 常用 IANA）；
-///   * 每条 Routine 的真实运行历史（状态、耗时、迟到、结果 / 错误）；
-///   * 启用 / 暂停 / 立即运行 / 复制 / 删除。
-///
-/// 所有数据经 `routine` 控制域读写；`next_run_at` 由后端按 cron + 时区计算。
-/// 调度仍只随 App 进程存活：内置 TaskScheduler 每 30 秒触发一次到期例程，
-/// 页面打开时也会补检；后台被系统杀死后不会执行，界面如实标注。
 class TgaSchedulePage extends StatefulWidget {
   const TgaSchedulePage({super.key});
 
@@ -84,8 +73,6 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
       unawaited(_checkDue());
     }
   }
-
-  // ------------------------------------------------------------ 后端调用
 
   Future<Map<String, dynamic>> _call(
     String action, [
@@ -136,7 +123,6 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
     }
   }
 
-  /// 前台补检：到点则真实执行并刷新列表；后端会再次校验并推进 next_run。
   Future<void> _checkDue() async {
     if (_checking || _loading || !_foreground) return;
     _checking = true;
@@ -149,8 +135,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
           if (raw is! Map) continue;
           final String id = '${raw['id'] ?? ''}';
           if (id.isEmpty) continue;
-          // 不等待推理完成：后端会先推进 next_run 并检查是否到点，
-          // 即使下一轮 tick 也不会重复执行；页面立即刷新显示新的计划时间。
+
           unawaited(
             _call('run', <String, dynamic>{
               'id': id,
@@ -164,7 +149,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
       await _load();
       if (mounted) setState(() => _lastChecked = DateTime.now());
     } on Object {
-      // 后端暂不可用：本轮跳过，下个周期重试，不伪造执行。
+
     } finally {
       _checking = false;
     }
@@ -260,8 +245,6 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
     await _load();
     _snack('已删除「${routine['name']}」');
   }
-
-  // ------------------------------------------------------------ 编辑流程
 
   Future<void> _editTask([Map<String, dynamic>? existing]) async {
     final TextEditingController nameCtrl = TextEditingController(
@@ -673,8 +656,6 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
     _snack(existing == null ? '已创建 Routine' : '已保存修改');
   }
 
-  // ------------------------------------------------------------ UI
-
   void _snack(String message, {bool error = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1026,7 +1007,6 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
   }
 }
 
-/// 运行历史页：真实分页，不合并、不伪造。
 class _RoutineHistoryPage extends StatefulWidget {
   const _RoutineHistoryPage({
     required this.routineId,

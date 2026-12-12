@@ -37,8 +37,7 @@ class _ModelSelectorSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = FlaiTheme.of(context);
-    // 是否只剩内置兜底引擎（ModelRegistry 中除 kBuiltinEngine 外无任何
-    // 用户模型：cloudEntries 与 localEntries 均空，用户项分组不为「内置」）。
+
     final bool onlyBuiltin = models.every((ModelOption m) => m.group == '内置');
 
     return SafeArea(
@@ -125,8 +124,7 @@ class _ModelSelectorSheet extends StatelessWidget {
                             color: theme.colors.primary,
                             fontWeight: FontWeight.w600,
                           ),
-                          // 「添加」蓝色可点：整页 push 训练设置页，
-                          // 在那里保存云端 API / 下载本地权重。
+
                           recognizer: TapGestureRecognizer()
                             ..onTap = () {
                               Navigator.of(context).push(

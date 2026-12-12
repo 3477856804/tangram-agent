@@ -1,8 +1,3 @@
-/// Pages：Agent 生成的版本化看板 / 文档。
-///
-/// 列表、版本、置顶与导出都走 EmbeddedBackend 的 `pages` 控制域；
-/// 预览使用 WebView（默认禁用 JavaScript），桌面无 WebView 时真实调用
-/// 系统默认浏览器打开导出的 HTML，不伪造渲染结果。
 
 import 'dart:io';
 
@@ -451,7 +446,7 @@ class _TgaPageDetailPageState extends State<TgaPageDetailPage> {
         ..setBackgroundColor(Tga.card)
         ..setNavigationDelegate(
           NavigationDelegate(
-            // 预览只允许内联/本地内容，阻止页面偷偷加载远程图片或脚本。
+
             onNavigationRequest: (NavigationRequest request) {
               final String url = request.url;
               final bool local =

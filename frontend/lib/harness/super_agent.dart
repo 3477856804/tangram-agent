@@ -1,24 +1,3 @@
-/// Tangram Super Agent —— 对标 DeepSeek Harness《Super-agent 设计探索》与
-/// Claude Code subagents / Codex 并行线程 / WorkBuddy 定时任务。
-///
-/// 核心不是"更长的系统提示词"，而是把会话管理、授权、任务状态与执行分开：
-///  * **Router**：常驻的全局协调节点（Main Session）。统一接收多源 Trigger，
-///    维护跨源视图，做准入决策，派发授权工作，长任务不阻塞接收新事件。
-///  * **Worker**：每个 Ticket 一个隔离执行上下文（独立 session + 工作目录 +
-///    历史），异步执行，可接收跟进消息、报告进度、必要时派生 Subagent。
-///  * **两级过滤**：程序规则先筛掉绝大多数无关消息，再由大模型判断是否行动；
-///    无人 @ 也能识别潜在缺陷。模型不可用时如实标记降级、绝不假装判断。
-///  * **Ticket / Mandate / Subscription**：工单保留授权范围（不可自我扩张）
-///    与订阅；后续评论、CI 结果按 thread 映射回同一工单，而不是另起会话。
-///  * **Watchdog**：独立检查步数/超时/重复输出/无进展，判定 stalled 并尝试
-///    一次 re-plan，否则如实标记失败。
-///  * **存算分离**：执行循环在内存，Tickets/Decisions/Events/上下文全部落到
-///    HarnessStore；重启 load() 恢复，本地只留轻量 daemon。
-///  * **observe 模式**：只记录"会接受什么"，不实际派发（对齐原型 begin in observe）。
-///
-/// 红线：GitHub / CI / 飞书 / 邮件等外部 Source 未配置凭据时如实标注未连接，
-/// 绝不假装监听；Worker 只走真实推理链路，缺模型用内置 AgentLoop 的真实回复
-/// 并如实标注 engine，绝不编造"已完成"；Mandate 越界一律拒绝。
 
 import 'dart:async';
 import 'dart:convert';
@@ -27,11 +6,6 @@ import 'package:tangram/harness/plugin_kernel.dart';
 import 'package:tangram/harness/store.dart';
 import 'package:tangram/services/agent_memory.dart';
 
-// ---------------------------------------------------------------------------
-// 领域模型
-// ---------------------------------------------------------------------------
-
-/// 环境事件（群聊消息 / GitHub issue / CI 结果 / 邮件 / 定时 / 手动注入）。
 class SuperTrigger {
   SuperTrigger({
     required this.id,
@@ -80,7 +54,6 @@ class SuperTrigger {
       );
 }
 
-/// 授权范围：一旦签发不可自我扩张。
 class Mandate {
   Mandate({
     required this.scope,
@@ -116,7 +89,6 @@ class Mandate {
 
 enum TicketStatus { queued, running, done, failed, stopped, stalled, paused }
 
-/// 任务工单：独立上下文、订阅、授权、进度、隔离工作目录。
 class SuperTicket {
   SuperTicket({
     required this.id,
@@ -140,11 +112,8 @@ class SuperTicket {
   final Mandate mandate;
   final String? parentId;
 
-  /// 用户可协商的工单优先级（0 最低、9 最高，默认 5）。
-  /// 只影响排队顺序，不放大授权范围。
   int priority = 5;
 
-  /// 延后执行的最早时间（ISO8601）；为空表示立即可调度。
   String? notBefore;
   TicketStatus status;
   final String createdAt;
@@ -153,8 +122,7 @@ class SuperTicket {
   final List<String> subscriptions = <String>[];
   final List<String> watchdogNotes = <String>[];
   final List<Map<String, dynamic>> reviews = <Map<String, dynamic>>[];
-  /// Inline/Spill 分级存储：活跃上下文留在 [history]，低频历史压成
-  /// [contextSummary] 并保留事件引用 [spillRefs]，避免上下文无限膨胀。
+
   String contextSummary = '';
   final List<int> spillRefs = <int>[];
   String result = '';
@@ -164,17 +132,13 @@ class SuperTicket {
   String workDir = '';
   bool replanned = false;
 
-  /// 绑定的角色子 Agent（可选）：独立记忆文件、角色名与记忆作用域。
   String agentId = '';
   String agentName = '';
   String agentMemoryScope = 'isolated';
 
-  /// 子工单的人格设定（name/identity/personality/audience）与角色说明。
-  /// 只影响 Worker prompt 的表达方式，不改变 Mandate 授权范围。
   final Map<String, dynamic> persona = <String, dynamic>{};
   String role = '';
 
-  /// 风险扫描 / 澄清结论的工单级注入项：只有真实产生时才会出现在 prompt。
   final List<String> riskNotes = <String>[];
   final List<String> clarifications = <String>[];
 
@@ -276,7 +240,6 @@ class SuperTicket {
   }
 }
 
-/// 两级过滤的审计决策（可查、只追加）。
 class FilterDecision {
   FilterDecision({
     required this.id,
@@ -292,11 +255,11 @@ class FilterDecision {
 
   final String id;
   final String triggerId;
-  final String stage1; // pass / drop
+  final String stage1;
   final String stage1Rule;
-  final String stage2; // act / ignore / degraded / skipped
+  final String stage2;
   final String stage2Reason;
-  final String decision; // accept_new_ticket / attach / stop / ignore / observe_only
+  final String decision;
   final String ticketId;
   final String ts;
 
@@ -313,7 +276,6 @@ class FilterDecision {
       };
 }
 
-/// 一个具名事件源的状态（read position / 是否真实连接）。
 class SourceState {
   SourceState(this.id, this.kind, this.connected, this.note);
   final String id;
@@ -333,10 +295,6 @@ class SourceState {
       };
 }
 
-// ---------------------------------------------------------------------------
-// Super Agent 主控
-// ---------------------------------------------------------------------------
-
 typedef SuperAgentChat = Future<Map<String, dynamic>> Function(
     Map<String, dynamic> p);
 
@@ -354,12 +312,11 @@ class SuperAgent {
   final void Function(String topic, Map<String, dynamic> data)? onEvent;
 
   bool _initialized = false;
-  bool observe = true; // 默认 observe：只记录会接受什么，不擅自行动
+  bool observe = true;
   int maxWorkers = 3;
   int defaultMaxSteps = 3;
   int defaultDeadlineSeconds = 180;
 
-  /// 长任务收尾时自动做一次阶段复盘（真实推理，失败不影响交付）。
   bool autoReview = true;
   int _seq = 0;
 
@@ -385,12 +342,10 @@ class SuperAgent {
   bool get initialized => _initialized;
   int get runningCount => _runningWorkers.length;
 
-  /// 从磁盘恢复全部状态（存算分离：执行循环在内存，状态落盘）。
   Future<void> init() async {
     if (_initialized) return;
     final Map<String, dynamic> cfg = await store.readJson('super_config.json');
-    // 默认 observe（只读、不擅自行动）只在磁盘显式写过 observe 时才被恢复值覆盖。
-    // 首次启动无配置文件时必须保持 true，避免 `null == true` 把默认值踩成 false。
+
     observe = cfg.containsKey('observe') ? cfg['observe'] == true : true;
     maxWorkers = (cfg['max_workers'] is num)
         ? (cfg['max_workers'] as num).toInt()
@@ -424,7 +379,6 @@ class SuperAgent {
     final List<dynamic> ctx = await store.readList('super_router_context.json');
     _routerContext.addAll(ctx.map((dynamic e) => e.toString()));
 
-    // 真实源清单：manual 永远可用（本地注入，确实连着）；其余如实标注未配置。
     final Map<String, dynamic> savedSources =
         await store.readJson('super_sources.json');
     _sources['manual'] = SourceState('manual', 'local', true, '本地注入通道，真实可用');
@@ -468,22 +422,16 @@ class SuperAgent {
     if (k != null) k.emit(topic, 'super-agent', data);
   }
 
-  /// 轨迹落盘尽力而为：内存 _events 已真实追加，回调与内核事件照常派发；
-  /// 一次磁盘异常不得变成未捕获异步异常崩掉常驻 Router。事件量大，失败
-  /// 不逐条记账以免刷屏；状态类落盘失败由 _safeWrite 如实记录。
   Future<void> _persistLog(Map<String, dynamic> ev) async {
     try {
       await store.insert('super_events', ev);
     } on Object {
-      // 如实吞掉，见上方注释。
+
     }
   }
 
-  /// 状态落盘失败如实记账（内存状态是主状态，磁盘只是可恢复副本）。
   final List<String> _persistErrors = <String>[];
 
-  /// 所有状态落盘统一走这里：数据目录被清理 / 只读 / 空间不足时，
-  /// 绝不让 fire-and-forget 变成未捕获异步异常崩掉常驻 Router。
   Future<void> _safeWrite(Future<void> Function() op, String what) async {
     try {
       await op();
@@ -499,7 +447,6 @@ class SuperAgent {
         await store.insert(key, record);
       }, key);
 
-  /// 只追加记录：落盘后把真实自增 id 回填到内存记录；失败如实记账。
   Future<void> _appendRecord(String key, Map<String, dynamic> record) async {
     try {
       final int id = await store.insert(key, record);
@@ -511,7 +458,6 @@ class SuperAgent {
     }
   }
 
-  /// 从模型回复中提取严格 JSON 对象。解析失败返回空 map，绝不脑补字段。
   Map<String, dynamic> _parseJsonObject(String reply) {
     final String text = reply.trim();
     if (text.isEmpty) return <String, dynamic>{};
@@ -531,13 +477,12 @@ class SuperAgent {
               (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v));
         }
       } on Object {
-        // 该候选不是合法 JSON，继续尝试下一个。
+
       }
     }
     return <String, dynamic>{};
   }
 
-  /// 把任意值规整成字符串数组（只接受列表/字符串，其它形态不臆测）。
   List<String> _stringList(dynamic v) {
     if (v is List) {
       return v
@@ -552,7 +497,6 @@ class SuperAgent {
     return <String>[];
   }
 
-  /// 内置兜底 / 远端失败不算真实模型推理，调用方据此如实标注。
   bool _engineDegraded(Map<String, dynamic> r) {
     final String engine = (r['engine'] ?? '').toString();
     return r['ok'] == false ||
@@ -579,7 +523,6 @@ class SuperAgent {
     return out;
   }
 
-  /// 统一走真实 chat 回调；调用异常如实回传 error，不伪造引擎名。
   Future<Map<String, dynamic>> _chatFor(String prompt, String session) async {
     try {
       return await chat(<String, dynamic>{'text': prompt, 'session_id': session});
@@ -588,9 +531,6 @@ class SuperAgent {
     }
   }
 
-  // ---- L3 认知闭环：澄清 / 隐性目标 / 风险扫描 / 路线对比 / 决策日志 ----
-
-  /// 澄清目标：产出问题清单、隐性目标、缺失条件与验收标准。
   Future<Map<String, dynamic>> _clarify(Map<String, dynamic> p) async {
     final String goal = (p['goal'] ?? '').toString().trim();
     if (goal.isEmpty) {
@@ -647,7 +587,6 @@ class SuperAgent {
     };
   }
 
-  /// 隐性目标：区分表层指令与真实意图，并列出必须人工确认的点。
   Future<Map<String, dynamic>> _implicitGoal(Map<String, dynamic> p) async {
     final String goal = (p['goal'] ?? '').toString().trim();
     if (goal.isEmpty) {
@@ -702,7 +641,6 @@ class SuperAgent {
     };
   }
 
-  /// 确定性风险规则：纯文本匹配 + Mandate 越界检查，不依赖模型。
   List<Map<String, dynamic>> _deterministicRisks(
     String goal,
     Map<String, dynamic>? mandate,
@@ -818,8 +756,6 @@ class SuperAgent {
     return out;
   }
 
-  /// 风险扫描：确定性规则先行，模型只补充规则未覆盖的风险。
-  /// 高危自动写审计事件；Mandate 一律不改写、不放权。
   Future<Map<String, dynamic>> _riskScan(Map<String, dynamic> p) async {
     final String goal = (p['goal'] ?? '').toString().trim();
     if (goal.isEmpty) {
@@ -894,8 +830,6 @@ class SuperAgent {
     };
   }
 
-  /// 路线对比：要求模型给出 2-3 条路线及推荐，严格 JSON。
-  /// 模型给少了不补齐（绝不编造），用 meets_route_range 如实标记。
   Future<Map<String, dynamic>> _optionsAction(Map<String, dynamic> p) async {
     final String goal = (p['goal'] ?? '').toString().trim();
     if (goal.isEmpty) {
@@ -964,8 +898,6 @@ class SuperAgent {
     };
   }
 
-  /// 追加式决策日志：choice / options_considered / reason / constraints /
-  /// rejected / ticket_id，落盘 super_decision_log。
   Future<Map<String, dynamic>> _logDecision(Map<String, dynamic> p) async {
     final String choice = (p['choice'] ?? '').toString().trim();
     if (choice.isEmpty) {
@@ -990,8 +922,6 @@ class SuperAgent {
     return <String, dynamic>{'ok': true, 'entry': entry};
   }
 
-  /// 决策视图：汇总 decisions / reviews / options / clarifications /
-  /// decision_log 的最近记录（每条最多 limit 条）。
   Map<String, dynamic> _decisionLogView(Map<String, dynamic> p) {
     final int limit = p['limit'] is num
         ? (p['limit'] as num).toInt().clamp(1, 100)
@@ -1014,8 +944,6 @@ class SuperAgent {
     };
   }
 
-  /// 人工修订：追加反馈并按需重新入队。running 工单拒绝改动，
-  /// 避免破坏正在累加的步数账本；重入队保留既有 steps 记录。
   Future<Map<String, dynamic>> _revise(Map<String, dynamic> p) async {
     final String id = (p['id'] ?? '').toString();
     final SuperTicket? t = _tickets[id];
@@ -1103,9 +1031,6 @@ class SuperAgent {
         await store.writeJson('super_router_context.json', _routerContext);
       }, 'super_router_context');
 
-  // ---- 两级过滤 ----
-
-  /// 第一级：程序规则（去重/长度/黑白名单/来源准入/频率）。快速、确定性。
   (String, String) _stage1(SuperTrigger t) {
     if (t.text.trim().length < ((_rules['min_length'] as num?)?.toInt() ?? 4)) {
       return ('drop', 'too_short');
@@ -1136,9 +1061,6 @@ class SuperAgent {
     return ('pass', 'rules_ok');
   }
 
-  /// 第二级：大模型判断是否值得行动。
-  /// 真实调用 _chat；若引擎是内置兜底或远端失败，如实标记 degraded 并保守不行动，
-  /// 绝不假装模型做了判断。返回 (stage2, reason, shouldAct)。
   Future<(String, String, bool)> _stage2(SuperTrigger t) async {
     const String judge = '你是 Super Agent 的准入过滤器。仅依据下面这条环境事件判断'
         '是否需要 AI 主动介入处理（如明确的缺陷报告、修复请求、任务分派）。'
@@ -1151,7 +1073,7 @@ class SuperAgent {
     }
     final String engine = (r['engine'] ?? '').toString();
     final String reply = (r['reply'] ?? '').toString();
-    // 内置 AgentLoop 兜底 / 远端失败 ≠ 真实模型判断，如实降级。
+
     if (engine == 'builtin-agent-loop' || engine == 'remote-failed' ||
         engine.isEmpty || r['ok'] == false) {
       return ('degraded', '无真实推理引擎（engine=$engine），保守不行动', false);
@@ -1161,9 +1083,6 @@ class SuperAgent {
     return (act ? 'act' : 'ignore', 'model engine=$engine', act);
   }
 
-  // ---- Router：接收 Trigger → 两级过滤 → 决策 ----
-
-  /// 注入一个环境事件并异步走完整 Router 决策链。
   Future<Map<String, dynamic>> ingest(SuperTrigger t) async {
     await init();
     _triggers.add(t);
@@ -1178,15 +1097,12 @@ class SuperAgent {
     if (_routerContext.length > 200) _routerContext.removeAt(0);
     await _persistRouterContext();
 
-    // 去重判定必须基于「本次事件之前」的历史：先把本次 key 加进去再判定会让
-    // 每条事件都命中 duplicate（自己撞自己）。判定结束后才登记，供后续去重。
     final (String s1, String rule) = _stage1(t);
     _seenDedup.add(t.dedupKey);
     if (s1 == 'drop') {
       return await _recordDecision(t, 'drop', rule, 'ignored', 'ignore');
     }
 
-    // observe 模式：记录"会接受什么"，但绝不实际派发。
     if (observe) {
       return await _recordDecision(t, 'pass', rule, 'skipped', 'observe_only',
           reason: 'observe 模式：仅记录，不派发');
@@ -1197,7 +1113,6 @@ class SuperAgent {
       return await _recordDecision(t, 'pass', rule, s2, 'ignore', reason: reason);
     }
 
-    // 同一 thread 已有活动工单 → attach 跟进消息（订阅回原工单）。
     final SuperTicket? existing = _activeTicketForThread(t.thread);
     if (existing != null) {
       existing.history.add('[跟进·${t.source}] ${t.text}');
@@ -1212,7 +1127,6 @@ class SuperAgent {
           ticketId: existing.id, reason: reason);
     }
 
-    // 达到并发上限 → 如实排队（不谎称已在跑）。
     if (_runningWorkers.length >= maxWorkers) {
       final SuperTicket queued = await _createTicket(t);
       return await _recordDecision(t, 'pass', rule, s2, 'accept_new_ticket',
@@ -1300,8 +1214,6 @@ class SuperAgent {
     return ticket;
   }
 
-  /// 快捷建任务：直接用目标文本建单，不经过 Trigger 注入与两级过滤。
-  /// mandate 可选，缺省用默认策略；任何越界值按 clamp 收敛，绝不放大权限。
   Future<SuperTicket> _createTicketDirect({
     required String goal,
     required String source,
@@ -1364,8 +1276,6 @@ class SuperAgent {
     return ticket;
   }
 
-  // ---- Worker：隔离上下文、异步执行、真实推理、有限步 ----
-
   Future<void> _runWorker(String ticketId) async {
     final SuperTicket? ticket = _tickets[ticketId];
     if (ticket == null) return;
@@ -1384,7 +1294,7 @@ class SuperAgent {
             ticket.status == TicketStatus.paused) {
           break;
         }
-        // Mandate 不可自我扩张：步数与方法都受签发范围约束。
+
         if (!ticket.mandate.allowedTools.contains('chat')) {
           ticket.watchdogNotes.add('Mandate 拒绝：chat 不在允许工具内');
           ticket.status = TicketStatus.failed;
@@ -1408,7 +1318,7 @@ class SuperAgent {
         ticket.history.add('[step ${step + 1}·${ticket.engine}] $reply');
         ticket.result = reply;
         ticket.updatedAt = DateTime.now().toIso8601String();
-        // 绑定角色 Agent 时，把本步结果写入其独立记忆（isolated 不串 Agent）。
+
         if (ticket.agentId.isNotEmpty) {
           try {
             await AgentMemory(store, ticket.agentId,
@@ -1416,11 +1326,11 @@ class SuperAgent {
                 .append('assistant', reply,
                     <String, dynamic>{'ticket': ticketId, 'step': step + 1});
           } on Object {
-            // 记忆写入失败不改变工单交付，watchdog 记录可查。
+
             ticket.watchdogNotes.add('角色记忆写入失败（不影响本步结果）');
           }
         }
-        // Inline/Spill：每步后把低频历史归档为摘要 + 事件引用，抑制上下文膨胀。
+
         _compactHistory(ticket);
         _log('super.worker.step', <String, dynamic>{
           'ticket': ticketId,
@@ -1431,7 +1341,6 @@ class SuperAgent {
         });
         await _persistTickets();
 
-        // Watchdog 输入：检测重复输出（无效循环的信号）。
         if (reply.trim().isNotEmpty && reply.trim() == lastOutput.trim()) {
           repeated += 1;
         } else {
@@ -1443,8 +1352,7 @@ class SuperAgent {
           if (!recovered) break;
         }
       }
-      // 阶段复盘检查点：长任务（≥2 步）收尾时自动做一次自检纠偏。
-      // 复盘失败只记录，不影响已完成的交付；判定目标偏离才触发 Watchdog。
+
       if (autoReview &&
           ticket.status == TicketStatus.running &&
           ticket.steps >= 2) {
@@ -1452,7 +1360,7 @@ class SuperAgent {
       }
     } finally {
       if (ticket.status == TicketStatus.running) {
-        // 内置兜底同样如实：engine 标注，不谎称真实模型自主完成。
+
         ticket.status = TicketStatus.done;
         ticket.updatedAt = DateTime.now().toIso8601String();
       }
@@ -1468,8 +1376,6 @@ class SuperAgent {
     }
   }
 
-  /// Inline/Spill 分级存储：活跃历史留在会话内（Inline），低频历史压成
-  /// 摘要并保留事件流引用（Spill）。摘要按条数截断，永远不会无限增长。
   void _compactHistory(SuperTicket t) {
     const int inlineLimit = 14;
     const int spillThreshold = 18;
@@ -1492,7 +1398,7 @@ class SuperAgent {
       'spilled': spilled.length,
       'inline': t.history.length,
     });
-    // 引用刚落盘的事件序号，供按线索链回溯原始上下文。
+
     t.spillRefs.add(_seq);
     t.watchdogNotes.add(
         '上下文归档：${spilled.length} 条历史转入 Spill（ref #${t.spillRefs.last}）');
@@ -1567,8 +1473,6 @@ class SuperAgent {
     return b.toString();
   }
 
-  /// 阶段复盘：读取目标与执行轨迹，检查是否偏离、是否遗漏约束、
-  /// 是否有更优路径。要求模型输出严格 JSON；解析失败如实标记 unstructured。
   Future<Map<String, dynamic>> _reviewTicket(
     SuperTicket t, {
     bool automatic = false,
@@ -1643,7 +1547,6 @@ class SuperAgent {
     };
   }
 
-  /// Watchdog：判定 stalled，尝试一次 re-plan（真实追加跟进），否则如实失败。
   Future<bool> _watchdog(SuperTicket t, String reason) async {
     t.watchdogNotes.add('${DateTime.now().toIso8601String()} 触发：$reason');
     _log('super.watchdog', <String, dynamic>{'ticket': t.id, 'reason': reason});
@@ -1657,14 +1560,13 @@ class SuperAgent {
     t.history.add('[Watchdog re-plan] 检测到$reason，请换一种思路重新分析目标，'
         '给出与上一轮不同的结果。');
     await _persistTickets();
-    // 返回 true 让循环继续多跑一步（re-plan 是真实跟进，不是伪造恢复）。
+
     return true;
   }
 
   Future<void> _drainQueue() async {
     if (_runningWorkers.length >= maxWorkers) return;
-    // 优先级协商：高优先级先跑；同优先级按创建时间先来先服务。
-    // 延后（notBefore 未到）的工单保持 queued，不占用 Worker。
+
     final double now = DateTime.now().millisecondsSinceEpoch / 1000.0;
     final List<SuperTicket> queued = _tickets.values
         .where((SuperTicket t) =>
@@ -1684,8 +1586,6 @@ class SuperAgent {
       if (_runningWorkers.length >= maxWorkers) break;
     }
   }
-
-  // ---- 控制域动作分发（super_agent）----
 
   Future<Map<String, dynamic>> handle(
       String action, Map<String, dynamic> p) async {
@@ -1750,8 +1650,7 @@ class SuperAgent {
               .toList(),
         };
       case 'tickets': {
-        // 可选过滤：query 模糊匹配 id/goal/source/thread/status/engine；
-        // status 精确匹配 TicketStatus.name。无过滤时返回全部（向后兼容）。
+
         final String query = (p['query'] ?? '').toString().trim().toLowerCase();
         final String statusFilter =
             (p['status'] ?? '').toString().trim().toLowerCase();
@@ -1787,8 +1686,7 @@ class SuperAgent {
             ? <String, dynamic>{'ok': false, 'error': '工单不存在'}
             : <String, dynamic>{'ok': true, 'ticket': t.toJson()};
       case 'create_direct': {
-        // 用户主动快捷建任务：绕过 Trigger 注入与两级过滤，直接建单并入队执行。
-        // 与 subagent 同语义，不检查 observe；返回真实 id 与真实状态。
+
         final String goal = (p['goal'] ?? '').toString().trim();
         if (goal.isEmpty) {
           return <String, dynamic>{'ok': false, 'error': '目标内容为空'};
@@ -1958,8 +1856,7 @@ class SuperAgent {
       case 'rules':
         return <String, dynamic>{'ok': true, 'rules': _rules};
       case 'queue': {
-        // 队列协商视图：真实排队顺序、并发占用与影响预估。
-        // 顺带触发一次调度，让延后到点的工单无需等新事件即可开始。
+
         await _drainQueue();
         final List<SuperTicket> queued = _tickets.values
             .where((SuperTicket t) => t.status == TicketStatus.queued)
@@ -2008,7 +1905,7 @@ class SuperAgent {
           'before': before,
           'after': t.priority,
         });
-        // 影响预估：排在该工单前面（更高优先级）的数量 + 当前并发占用。
+
         int ahead = 0;
         for (final SuperTicket other in _tickets.values) {
           if (other.id == t.id || other.status != TicketStatus.queued) continue;
@@ -2210,7 +2107,6 @@ class SuperAgent {
     }
   }
 
-  /// 独立 Watchdog 扫描：超时 / stalled / 无进展。
   Future<Map<String, dynamic>> _scanWatchdog() async {
     final List<String> flagged = <String>[];
     final double now = DateTime.now().millisecondsSinceEpoch / 1000.0;
@@ -2236,8 +2132,6 @@ class SuperAgent {
     return <String, dynamic>{'ok': true, 'flagged': flagged};
   }
 
-  /// Subagent：Worker 派生独立子工单，共享 Router、隔离 session。
-  /// persona/role 只用于 Worker prompt 的角色表达；Mandate 仍沿用父级，不可扩张。
   Future<Map<String, dynamic>> _spawnSubagent(
     String parentId,
     String goal, {
@@ -2259,7 +2153,7 @@ class SuperAgent {
         'error': '该角色 Agent 未开启独立执行（executionEnabled=false）',
       };
     }
-    // Mandate 不可自我扩张：子工单沿用父授权范围或更窄，绝不放宽。
+
     final String id = 'ticket-${++_seq}';
     final SuperTicket child = SuperTicket(
       id: id,
@@ -2288,7 +2182,7 @@ class SuperAgent {
         child.role = (agent?['role'] ?? '').toString();
       }
     }
-    // 风险与澄清结论随父工单继承，避免子任务在同样风险上重复踩坑。
+
     child.riskNotes.addAll(parent.riskNotes);
     child.clarifications.addAll(parent.clarifications);
     child.workerSession = 'worker-$id';

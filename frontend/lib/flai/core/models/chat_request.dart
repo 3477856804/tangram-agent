@@ -21,10 +21,8 @@ class ChatRequest {
   final bool? stream;
   final Map<String, dynamic>? metadata;
 
-  /// 「深度思考」开关：true 时后端走两遍推理。
   final bool thinking;
 
-  /// 「智能搜索」开关：true 时后端做真实 DuckDuckGo 检索并注入上下文。
   final bool search;
 
   const ChatRequest({

@@ -3,13 +3,6 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
-/// 一个自定义智能体的完整定义：对话人设 + 子 Agent 角色配置。
-///
-/// 所有字段都真实持久化在 agents.json；旧版只有
-/// id/name/description/systemPrompt/enabled，缺失字段在 [fromJson] 中回退默认。
-/// round30 增 instructionVersion / modelVersion / owner / kind（只做字段
-/// 准备，不加任何同步/投影/审批代码——双源头方案仍待用户拍板，见设计文档
-/// §2.6/§3 阶段一；SubAgentRecord 侧的对应字段见 agent_manager.dart）。
 class TgaAgent {
   TgaAgent({
     required this.id,
@@ -51,53 +44,31 @@ class TgaAgent {
   final String description;
   final String systemPrompt;
 
-  /// 对话人设注入开关（与 [executionEnabled] 完全独立）。
   final bool enabled;
 
-  /// 角色标签，如 researcher / writer / reviewer / operator；null 表示未设置。
   final String? role;
 
-  /// 绑定的私有知识库 id（KnowledgeBase 的 library id）。
   final List<String> knowledgeIds;
 
-  /// 权限策略：tools(allow/ask/deny) + files(正则) + note。
-  /// 默认最小权限：不 allow 任何工具、deny `*`、无文件规则。
   final Map<String, dynamic> permissions;
 
-  /// 作为子 Agent 执行时的最大步数，构造时强制 clamp 到 1~20。
   final int maxSteps;
 
-  /// 是否允许作为子 Agent 被调度（与 [enabled] 独立）。
   final bool executionEnabled;
 
-  /// 偏好模型 id；null 表示沿用全局模型。
   final String? modelId;
 
-  /// 'isolated'（默认，仅自己的记忆文件）或 'shared'（可只读全局 turns）。
   final String memoryScope;
 
-  /// 最近一次变更时间（毫秒时间戳），0 表示旧数据从未记录。
   final int updatedAt;
 
-  /// 指令版本号（round30 字段准备）：每次成功改指令 +1；旧数据缺失回退 1。
-  /// 与 `SubAgentRecord.instructionVersion`（agent_manager.dart）同义，
-  /// 但两者今天没有同步代码——双源头方案待用户拍板前，这里只存字段。
   final int instructionVersion;
 
-  /// 模型版本号（round30 字段准备）：每次成功改模型 +1；旧数据缺失回退 1。
   final int modelVersion;
 
-  /// 注册该 agent 的主体（round30 字段准备）：'user'（默认）/ 'super' /
-  /// 'system'；空串回退 'user'。只做字段准备，不决定管理权。
   final String owner;
 
-  /// agent 种类（round30 字段准备）：'super' / 'worker'（默认）/ 'role' /
-  /// 'external'；不在集合内回退 'worker'。只做字段准备。
   final String kind;
-
-  // ------------------------------------------------------------------
-  // 默认值 / 归一化 / 校验
-  // ------------------------------------------------------------------
 
   static Map<String, dynamic> defaultPermissions() => <String, dynamic>{
         'tools': <String, dynamic>{
@@ -125,16 +96,13 @@ class TgaAgent {
   static String normalizeMemoryScope(String value) =>
       value == scopeShared ? scopeShared : scopeIsolated;
 
-  /// owner 归一化：空串回退 'user'（注册主体缺省即用户）。
   static String normalizeOwner(String? value) {
     final String v = (value ?? '').trim();
     return v.isEmpty ? 'user' : v;
   }
 
-  /// kind 的取值集合（round30 字段准备）：super / worker / role / external。
   static const Set<String> kinds = <String>{'super', 'worker', 'role', 'external'};
 
-  /// kind 归一化：不在集合内回退 'worker'。
   static String normalizeKind(String? value) {
     final String v = (value ?? '').trim();
     return kinds.contains(v) ? v : 'worker';
@@ -160,10 +128,6 @@ class TgaAgent {
     return out;
   }
 
-  /// 校验权限结构；返回 null 表示合法，否则返回可直接展示的错误文案。
-  ///
-  /// 结构：`{tools:{allow:[],ask:[],deny:[]}, files:"正则", note:"说明"}`。
-  /// tools 只允许 allow/ask/deny 三个键；allow/ask 与 deny 不允许冲突。
   static String? validatePermissions(Map<String, dynamic>? permissions) {
     if (permissions == null) return null;
     for (final String key in permissions.keys) {
@@ -215,7 +179,6 @@ class TgaAgent {
     return null;
   }
 
-  /// 把任意输入归一化为完整权限结构；结构非法时回退最小权限。
   static Map<String, dynamic> normalizePermissions(
       Map<String, dynamic>? raw) {
     if (raw == null || raw.isEmpty) return defaultPermissions();
@@ -245,7 +208,6 @@ class TgaAgent {
     return defaultPermissions();
   }
 
-  /// 校验整个智能体定义；返回 null 表示可保存。
   String? validate() {
     if (name.trim().isEmpty) return '名称不能为空';
     final String? permissionError = validatePermissions(permissions);
@@ -256,10 +218,6 @@ class TgaAgent {
     return null;
   }
 
-  // ------------------------------------------------------------------
-  // 摘要（供列表与 system prompt 注入；绝不输出文件绝对路径）
-  // ------------------------------------------------------------------
-
   int get toolAllowCount => _stringList(_tools['allow']).length;
   int get toolAskCount => _stringList(_tools['ask']).length;
   int get toolDenyCount => _stringList(_tools['deny']).length;
@@ -269,21 +227,15 @@ class TgaAgent {
   Map<dynamic, dynamic> get _tools =>
       permissions['tools'] is Map ? permissions['tools'] as Map : const <dynamic, dynamic>{};
 
-  /// 列表展示的一行权限摘要（只给数量与是否配置，不泄露具体路径）。
   String get permissionSummary =>
       '工具 允许$toolAllowCount/确认$toolAskCount/禁止$toolDenyCount'
       '${_filesRule.isEmpty ? ' · 文件不限' : ' · 文件有规则'}'
       '${_note.isEmpty ? '' : ' · 有备注'}';
 
-  /// 注入 system prompt 的权限边界摘要，刻意不包含 files 正则原文与 note 内容。
   String get permissionBoundarySummary =>
       '工具允许 $toolAllowCount 个、需确认 $toolAskCount 个、禁止 $toolDenyCount 个；'
       '文件范围${_filesRule.isEmpty ? '未限制' : '已配置正则规则（不展示内容）'}'
       '${_note.isEmpty ? '' : '；备注已配置'}';
-
-  // ------------------------------------------------------------------
-  // 序列化
-  // ------------------------------------------------------------------
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
@@ -393,11 +345,6 @@ class TgaAgent {
       );
 }
 
-/// 智能体中心持久化：App 文档目录 agents.json，真实落盘、重启可恢复。
-///
-/// 「启用」的智能体经 [enabledSystemPromptBlock] 注入对话 system prompt
-/// （见 flai/providers/tangram_ai_provider.dart 的 persona 注入点）；
-/// `executionEnabled` 只决定是否可作为子 Agent 被调度，不影响对话注入。
 class AgentsStore {
   AgentsStore._(this._file);
 
@@ -408,7 +355,6 @@ class AgentsStore {
 
   List<TgaAgent> get agents => List<TgaAgent>.unmodifiable(_agents);
 
-  /// 全局单例：解析文档目录并加载（读失败回退空态，绝不抛给 UI）。
   static Future<AgentsStore> instance() async {
     final AgentsStore? existing = _instance;
     if (existing != null) return existing;
@@ -424,14 +370,12 @@ class AgentsStore {
     return store;
   }
 
-  /// 在指定路径打开一个独立实例（用于测试/导入工具），真实读取磁盘。
   static Future<AgentsStore> openAt(String path) async {
     final AgentsStore store = AgentsStore._(File(path));
     await store._load();
     return store;
   }
 
-  /// 测试注入全局单例；传 null 清除。仅影响 [instance]/[enabledSystemPromptBlock]。
   static void overrideForTest(AgentsStore? store) {
     _instance = store;
   }
@@ -447,7 +391,7 @@ class AgentsStore {
             TgaAgent.fromJson(m.map((dynamic k, dynamic v) =>
                 MapEntry<String, dynamic>(k.toString(), v)))));
     } on Object {
-      // 文件损坏按空态处理，不冒充数据。
+
     }
   }
 
@@ -459,13 +403,12 @@ class AgentsStore {
           flush: true);
       await tmp.rename(_file.path);
     } on Object {
-      // 落盘失败保持内存态，由 UI 如实提示重试。
+
     }
   }
 
   static int _now() => DateTime.now().millisecondsSinceEpoch;
 
-  /// 新建智能体；名称/权限不合法时抛 [ArgumentError]，不写入任何数据。
   Future<TgaAgent> create({
     required String name,
     String description = '',
@@ -503,7 +446,6 @@ class AgentsStore {
     return agent;
   }
 
-  /// 更新既有智能体的全部字段；校验失败抛 [ArgumentError]，不落盘。
   Future<void> update(TgaAgent agent) async {
     final int idx = _agents.indexWhere((TgaAgent a) => a.id == agent.id);
     if (idx < 0) return;
@@ -534,7 +476,6 @@ class AgentsStore {
     await _save();
   }
 
-  /// 翻转「对话注入」开关，返回翻转后的值；不存在返回 false。
   Future<bool> toggle(String id) async {
     final TgaAgent? agent = resolve(id);
     if (agent == null) return false;
@@ -543,7 +484,6 @@ class AgentsStore {
     return next;
   }
 
-  /// 独立设置「是否允许作为子 Agent 被调度」。
   Future<void> setExecution(String id, bool enabled) async {
     final TgaAgent? agent = resolve(id);
     if (agent == null || agent.executionEnabled == enabled) return;
@@ -567,7 +507,6 @@ class AgentsStore {
     await _save();
   }
 
-  /// 按 id 查找智能体（不存在返回 null）。
   TgaAgent? resolve(String id) {
     for (final TgaAgent a in _agents) {
       if (a.id == id) return a;
@@ -575,15 +514,10 @@ class AgentsStore {
     return null;
   }
 
-  /// 导出全部智能体为格式化 JSON 数组（与 agents.json 同构）。
   String exportJson() =>
       const JsonEncoder.withIndent('  ').convert(
           _agents.map((TgaAgent a) => a.toJson()).toList(growable: false));
 
-  /// 导入全部智能体 JSON：支持裸数组或 `{"agents":[...]}`。
-  ///
-  /// 任一条目名称/权限结构非法则整体拒绝（不写入半份数据）；
-  /// 同 id 覆盖旧记录，缺 id 自动生成。返回 `{ok, imported}` 或 `{ok:false,error}`。
   Future<Map<String, dynamic>> importJson(String json) async {
     dynamic decoded;
     try {
@@ -665,10 +599,6 @@ class AgentsStore {
     return <String, dynamic>{'ok': true, 'imported': parsed.length};
   }
 
-  /// 对话注入块：所有「启用且写了人设」的智能体 systemPrompt 拼成一段文本；
-  /// 附带角色/权限边界摘要（不含文件绝对路径）。无启用项或读取失败返回空串。
-  ///
-  /// 只受 [TgaAgent.enabled] 影响；[TgaAgent.executionEnabled] 不参与此处判断。
   static Future<String> enabledSystemPromptBlock() async {
     try {
       final AgentsStore store = await instance();

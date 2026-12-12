@@ -54,11 +54,7 @@ class AuthFlowConfig {
   final VoidCallback? onGuestContinue;
 
   List<SocialAuthType> get enabledSocialAuth {
-    // 只展示「本平台真的能调起来」的登录方式：
-    // google_sign_in 只有 Android / iOS / Web 实现，sign_in_with_apple 只有在
-    // Apple 平台（含 Web）才有可用实现。Windows / Linux 上这两个按钮点了必然
-    // 抛 MissingPluginException——显示出来就是假入口，这里按平台过滤掉。
-    // Microsoft 是 RFC 8628 设备码 + 纯 HTTP，不依赖原生插件，全平台可用。
+
     final bool appleSupported =
         kIsWeb || defaultTargetPlatform == TargetPlatform.iOS ||
             defaultTargetPlatform == TargetPlatform.macOS;

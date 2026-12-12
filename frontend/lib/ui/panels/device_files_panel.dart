@@ -1,5 +1,3 @@
-/// 旧版面板:当前 App 无入口引用,保留备查。
-
 
 import 'dart:io';
 
@@ -14,9 +12,6 @@ import 'package:tangram/services/device_files.dart';
 import 'package:tangram/services/persona_store.dart';
 import 'package:tangram/services/sandbox.dart';
 
-/// 工作区域：由用户手动选定隔离文件夹，所有读写 / 删除都限制在该目录内。
-/// 隔离根与内置沙箱 sandbox.py 的可写根统一；保留存储权限与
-/// 「一键全文件访问」应急开关。
 class DeviceFilesPanel extends StatefulWidget {
   const DeviceFilesPanel({super.key, this.service});
 

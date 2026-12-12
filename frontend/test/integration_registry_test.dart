@@ -1,7 +1,3 @@
-/// Integrations 测试：MCP / OpenAPI / GraphQL 的真实请求与凭据隔离。
-///
-/// 全部走 `package:http/testing.dart` 的 MockClient，不访问外网；
-/// 断言包含「凭据不落 integrations.json」「工具缓存」「真实请求参数」。
 
 import 'dart:convert';
 import 'dart:io';

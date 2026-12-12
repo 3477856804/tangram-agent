@@ -5,10 +5,6 @@ import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 import '../../services/model_registry.dart';
 
-/// 多模型群聊：把本地/云端模型拉进同一场讨论。
-///
-/// 每个成员独立作答，再由主持人交叉比对一致点与分歧并裁决。
-/// 密钥只随本次请求进入本进程内嵌后端，不写日志、不在结果中回显。
 class TgaGroupChatPage extends StatefulWidget {
   const TgaGroupChatPage({super.key});
 
@@ -54,7 +50,7 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
           ...params,
         };
       }).toList();
-      // 主持人优先用第一个云端成员；没有云端时走内置引擎汇总。
+
       ModelEntry? aggregator;
       for (final ModelEntry e in selected) {
         if (e.kind == ModelKind.cloud) {

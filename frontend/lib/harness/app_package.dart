@@ -1,10 +1,3 @@
-/// Agent 应用市场（行业工作站模板）。
-///
-/// 应用包 = 人格预设 + 工作流 + 知识库模板 + 权限建议 + 默认模型组合。
-/// 一键安装会真实创建工作流与知识库；人格预设返回给界面，由页面向
-/// PersonaStore 写入。权限建议只做展示与记录，**不自动放宽**任何权限。
-///
-/// 没有支付系统，付费包只标记价格，不收款、不伪造购买状态。
 
 import 'dart:convert';
 
@@ -201,7 +194,6 @@ class AppPackageService {
     };
   }
 
-  /// 内置免费行业模板（可直接安装，不含编造的业务数据）。
   static List<Map<String, dynamic>> templates() => <Map<String, dynamic>>[
         <String, dynamic>{
           'format': format,

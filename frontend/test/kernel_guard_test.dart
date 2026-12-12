@@ -1,4 +1,3 @@
-// 0.0.41 守卫 / 快照 / WASM 契约测试（纯函数与序列化，不依赖平台通道）。
 
 import 'dart:convert';
 import 'dart:typed_data';

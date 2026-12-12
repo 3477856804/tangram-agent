@@ -1,4 +1,3 @@
-/// 目录映射真实行为：宿主 → 沙箱、回写、只读拒绝、敏感目录拒绝。
 
 import 'dart:io';
 
@@ -135,7 +134,6 @@ void main() {
     expect(await File('$linkPath/a.txt').readAsString(), 'hello-link');
     expect(await File('$hostPath/a.txt').readAsString(), 'hello-link');
 
-    // 通过沙箱链接写入，内容即时落到宿主真实目录。
     await File('$linkPath/a.txt').writeAsString('via-link');
     expect(await File('${hostDir.path}/a.txt').readAsString(), 'via-link');
 
@@ -174,8 +172,6 @@ void main() {
     expect(back['ok'], false);
     expect(back['error'].toString(), contains('只读'));
 
-    // 读写的 link：写入前确实调用 guard('write', canonical guest 路径)，
-    // 拒绝时不返回可写路径。round25 起 guard 与工具策略共用 /workspace 形。
     final Directory rwDir = Directory('${hostDir.path}/rw');
     await rwDir.create();
     final Map<String, dynamic> addedRw = await guarded.handle('add',
@@ -232,7 +228,6 @@ void main() {
   });
 }
 
-/// 探测当前测试环境是否支持创建符号链接（Windows 需开发者模式/权限）。
 bool _probeSymlink() {
   final Directory probe =
       Directory.systemTemp.createTempSync('tga_link_probe_');
@@ -248,5 +243,4 @@ bool _probeSymlink() {
   }
 }
 
-/// 链接用例的 skip 条件：环境不支持 symlink 时跳过并说明原因。
 final bool _symlinkSupported = _probeSymlink();

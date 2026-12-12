@@ -64,8 +64,6 @@ class SandboxStatus {
 
   final List<String> allowedModules;
 
-  /// 「未加载」占位：所有字段都是空的，不含任何预置策略数字。
-  /// 真实策略只能来自后端 rpc{sandbox_policy}（sandbox_policy.json）。
   static const SandboxStatus notLoaded = SandboxStatus(
     version: '未加载',
     fileIsolationEnabled: false,
@@ -124,7 +122,6 @@ class SandboxStatus {
   String get networkSummary =>
       networkAllowlist.isEmpty ? '（无出站白名单）' : networkAllowlist.join('、');
 
-  /// 精简摘要：UI 默认只展示这一行，避免长路径刷屏。
   String get briefSummary => quota.summary;
 
   String get summary => <String>[
@@ -165,8 +162,6 @@ class SandboxView extends ChangeNotifier {
 
   bool get loading => _loading;
 
-  /// 只有后端真正返回了 gates 才算加载成功；加载失败一律回到 notLoaded，
-  /// 不展示任何预置策略数字。
   bool get isLoaded => _loaded;
 
   Future<void> load(BackendClient client) async {

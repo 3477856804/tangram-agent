@@ -1,7 +1,3 @@
-/// distill traces 真实分页与筛选测试。
-///
-/// 全部数据经 HarnessStore 真实落盘，再走 EmbeddedBackend.dispatch，
-/// 不做任何 mock 响应。
 
 import 'dart:io';
 
@@ -26,7 +22,6 @@ void main() {
     store = await HarnessStore.instance();
     backend = EmbeddedBackend.forTest(store);
 
-    // 5 条真实记录，ts 乱序写入，用于验证倒序与切片。
     final List<Map<String, dynamic>> records = <Map<String, dynamic>>[
       <String, dynamic>{
         'kind': 'work', 'task': 'Alpha 任务', 'ts': 300, 'source': 'manual',
@@ -132,7 +127,7 @@ void main() {
       final Map<String, dynamic> r = await traces(<String, dynamic>{
         'query': 'builtin', 'limit': 1, 'offset': 1,
       });
-      expect(r['total'], 0); // engine 不在匹配字段内，命中空集
+      expect(r['total'], 0);
       expect(r['data'], isEmpty);
 
       final Map<String, dynamic> chat = await traces(<String, dynamic>{

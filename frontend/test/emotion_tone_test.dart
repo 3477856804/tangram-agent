@@ -1,7 +1,3 @@
-/// 情绪感知与连贯的真实行为测试。
-///
-/// 覆盖词库极性、否定翻转、空文本不编造、EMA 平滑方向、decay 回归、
-/// 真实落盘重载、summaryBlock 约束，以及 PresenceStore 的接入点。
 
 import 'dart:io';
 
@@ -23,9 +19,7 @@ void main() {
   });
 
   tearDown(() async {
-    // EmotionContinuity 的落盘是 unawaited 的，tearDown 可能抢在写入
-    // 完成前删除临时目录，导致「Directory not empty」。这里短重试，
-    // 只清测试目录，不影响被测逻辑。
+
     for (var i = 0; i < 5; i++) {
       try {
         if (await tmp.exists()) await tmp.delete(recursive: true);
@@ -157,7 +151,6 @@ void main() {
       expect(second.valence, lessThan(first.valence));
       expect(second.label, EmotionLabel.angry);
 
-      // 置信度更低的新标签不覆盖已有标签。
       final EmotionReading third = c.update(const EmotionReading(
         label: EmotionLabel.tired,
         valence: 0.5,

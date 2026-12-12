@@ -1,15 +1,6 @@
-/// 分层解释 / 因材施教 —— 按用户水平调整讲解深度的纯 Dart 层。
-///
-/// - [ExplanationLevelPref]：偏好真实落盘到 `prefs/explanation_level.json`，
-///   文件缺失或损坏时回退 [AudienceLevel.auto]，绝不冒充已保存的配置。
-/// - [AudienceDetector]：用户显式选择优先；自动模式下按提问关键词判断，
-///   无信号时保持 auto（由模型自行判断，不硬套某一层级）。
-/// - [ExplanationStyle]：为每一级给出真实的系统提示词片段；只描述讲解方式
-///   与必须遵守的诚实边界，不承诺本模块做不到的事。
 
 import 'store.dart';
 
-/// 讲解层级：自动判断 / 新手 / 开发者 / 交易者 / 创作者。
 enum AudienceLevel {
   auto('自动'),
   novice('新手'),
@@ -28,18 +19,15 @@ enum AudienceLevel {
   }
 }
 
-/// 讲解层级偏好的持久化。
 abstract final class ExplanationLevelPref {
   static const String _path = 'prefs/explanation_level.json';
 
-  /// 读取偏好；文件缺失、损坏或取值未知时回退 [AudienceLevel.auto]。
   static Future<AudienceLevel> load(HarnessStore store) async {
     final Map<String, dynamic> doc = await store.readJson(_path);
     final String raw = (doc['level'] ?? '').toString();
     return AudienceLevel.tryParse(raw) ?? AudienceLevel.auto;
   }
 
-  /// 写入偏好；真实落盘成功返回 true，失败返回 false（不抛异常）。
   static Future<bool> save(HarnessStore store, AudienceLevel level) async {
     try {
       await store.writeJson(_path, <String, dynamic>{'level': level.name});
@@ -50,7 +38,6 @@ abstract final class ExplanationLevelPref {
   }
 }
 
-/// 用户水平识别：显式偏好优先，其次按文本关键词判定。
 abstract final class AudienceDetector {
   static const List<String> _developer = <String>[
     '代码', '编译', 'api', 'dart', 'python',
@@ -65,9 +52,6 @@ abstract final class AudienceDetector {
     '怎么用', '新手', '入门', '是什么',
   ];
 
-  /// [preferred] 不是 auto 时直接采纳用户选择；否则按关键词判定，
-  /// 多类信号并存时按 开发者 → 交易者 → 创作者 → 新手 的优先级取首个，
-  /// 完全没有信号则返回 auto。
   static AudienceLevel detect(
     String text, {
     AudienceLevel preferred = AudienceLevel.auto,
@@ -84,7 +68,6 @@ abstract final class AudienceDetector {
   }
 }
 
-/// 每一级的系统提示词片段（真实约束，注入 system 末尾）。
 abstract final class ExplanationStyle {
   static String hint(AudienceLevel level) {
     switch (level) {

@@ -1,27 +1,3 @@
-/// QQ 官方机器人 APIv2 直连适配（纯 Dart，协议真源：腾讯官方开源 SDK
-/// tencent-connect/botpy master，与 Python 侧 im/adapters/qq_official.py
-/// 同协议；端点已于 2026-11 用 curl 实测可达）：
-///
-///   POST https://bots.qq.com/app/getAppAccessToken
-///        body {"appId", "clientSecret"}
-///        -> {"access_token", "expires_in"}（失败返回 {"code","message"}，
-///           如 10004 机器人不存在 —— 原样上报，绝不伪造成功）
-///   GET  https://api.sgroup.qq.com/gateway   （沙箱：sandbox.api.sgroup.qq.com）
-///        -> {"url": "wss://api.sgroup.qq.com/websocket"}
-///        鉴权头 Authorization: "QQBot <access_token>" + X-Union-Appid
-///   wss  握手（botpy gateway.py 逐字段对齐）：
-///        op10 HELLO(d.heartbeat_interval ms) -> op2 IDENTIFY
-///        d {"token":"QQBot <at>","intents":1<<25,"shard":[0,1]} -> op0 READY
-///        心跳 op1 d=last_seq；op11 ACK；op7 重连；op9 会话失效重新鉴权
-///   POST https://api.sgroup.qq.com/v2/users/{openid}/messages      （C2C 被动回复）
-///   POST https://api.sgroup.qq.com/v2/groups/{group_openid}/messages（群 @ 被动回复）
-///        body {"msg_type":0,"content":text,"msg_id":事件 id}
-///        msg_id 为入站事件顶层 id，官方限 20 分钟内被动回复。
-///
-/// intents 1<<25 = botpy flags.py public_messages（群@消息 + C2C 私聊）。
-/// 凭据经 HarnessStore 落盘 qq_official.json（App 私有目录，与 Python 网关
-/// TANGRAM_DATA/qq_official.json 同名同字段）。连接状态只来自真实 HTTP 应答
-/// 与真实 wss READY 事件：拿不到就是拿不到，UI 上绝不出现假绿。
 
 import 'dart:async';
 import 'dart:convert';
@@ -31,18 +7,16 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'package:tangram/harness/store.dart';
 
-/// 官方机器人网关连接状态（全部由真实网络事件驱动）。
 enum QqGatewayState {
   disconnected,
   connecting,
-  ready, // 收到官方 READY 事件，事件流已建立
+  ready,
 }
 
-/// 官方 DISPATCH 事件归一化后的入站消息。
 class QqInboundMessage {
   const QqInboundMessage({
     required this.targetId,
-    required this.scope, // users=C2C 私聊 / groups=群
+    required this.scope,
     required this.text,
     required this.msgId,
   });
@@ -53,7 +27,6 @@ class QqInboundMessage {
   final String msgId;
 }
 
-/// 与 botpy Token/BotWebSocket/BotAPI 对应的 Dart 实现。
 class QQOfficial {
   QQOfficial(this.store, {http.Client? client, WebSocketChannel Function(Uri)? wsConnector})
       : _client = client ?? http.Client(),
@@ -66,7 +39,6 @@ class QQOfficial {
   static const String sandboxApiBase = 'https://sandbox.api.sgroup.qq.com';
   static const int intentsPublicMessages = 1 << 25;
 
-  /// 凭据落盘文件：与 Python 网关 TANGRAM_DATA/qq_official.json 同名同构。
   static const String credFile = 'qq_official.json';
 
   final HarnessStore store;
@@ -77,8 +49,8 @@ class QQOfficial {
   String appId = '';
   String clientSecret = '';
   String accessToken = '';
-  double expiresAt = 0; // epoch 秒
-  bool sandbox = false; // true=沙箱环境（未发布 bot 用 sandbox.api.sgroup.qq.com）
+  double expiresAt = 0;
+  bool sandbox = false;
 
   QqGatewayState _state = QqGatewayState.disconnected;
   String lastError = '';
@@ -92,10 +64,8 @@ class QQOfficial {
   QqGatewayState get gatewayState => _state;
   bool get gatewayReady => _state == QqGatewayState.ready;
 
-  /// 本机是否存有官方机器人凭据。
   bool get hasCred => appId.isNotEmpty && clientSecret.isNotEmpty;
 
-  /// access_token 是否仍在官方签发的有效期内（真实值，不做乐观外推）。
   bool get tokenValid =>
       accessToken.isNotEmpty &&
       DateTime.now().millisecondsSinceEpoch / 1000 < expiresAt - 60;
@@ -132,7 +102,6 @@ class QQOfficial {
         'Content-Type': 'application/json',
       };
 
-  /// 官方错误体如实转述：{"code":10004,"message":"机器人不存在"} 之类。
   static String _platformError(String body) {
     try {
       final d = jsonDecode(body);
@@ -144,13 +113,11 @@ class QQOfficial {
         }
       }
     } on Object {
-      // 非 JSON 响应体，原样带出。
+
     }
     return body.length > 200 ? '${body.substring(0, 200)}…' : body;
   }
 
-  /// 1) token 换取：POST bots.qq.com/app/getAppAccessToken。
-  ///    成功返回 access_token 并落盘；失败抛 StateError（带官方 code/message）。
   Future<String> fetchAccessToken() async {
     if (appId.isEmpty || clientSecret.isEmpty) {
       throw StateError('未填写 AppID/AppSecret');
@@ -185,12 +152,10 @@ class QQOfficial {
     return accessToken;
   }
 
-  /// token 失效则真实重新换取（对齐 botpy Token.check_token）。
   Future<void> _ensureToken() async {
     if (!tokenValid) await fetchAccessToken();
   }
 
-  /// 2) 网关地址：GET {apiRoot}/gateway -> {"url":"wss://..."}。
   Future<String> fetchGatewayUrl() async {
     await _ensureToken();
     final res = await _client
@@ -206,8 +171,6 @@ class QQOfficial {
     return url;
   }
 
-  /// 3) 建立 wss 长连接：HELLO→IDENTIFY→READY。任何一步失败都如实置
-  ///    disconnected + lastError，不谎称已连接。
   Future<void> connectGateway() async {
     if (_state == QqGatewayState.connecting || _state == QqGatewayState.ready) {
       return;
@@ -251,7 +214,7 @@ class QQOfficial {
     try {
       await _channel?.sink.close();
     } on Object {
-      // 已断开 socket 的关闭异常无需上报。
+
     }
     _channel = null;
   }
@@ -276,19 +239,19 @@ class QQOfficial {
     final s = (msg['s'] as num?)?.toInt() ?? 0;
     if (s > 0) _lastSeq = s;
     switch (op) {
-      case 10: // HELLO：拿心跳间隔后立即 IDENTIFY
+      case 10:
         final hello = msg['d'];
         final intervalMs =
             (hello is Map ? hello['heartbeat_interval'] : null) as num? ?? 45000;
         _startHeartbeat(Duration(milliseconds: intervalMs.toInt()));
         unawaited(_identify());
-      case 11: // HEARTBEAT_ACK
+      case 11:
         break;
-      case 7: // RECONNECT：官方要求重连
+      case 7:
         unawaited(_reconnect());
-      case 9: // INVALID_SESSION：会话失效，重新鉴权
+      case 9:
         unawaited(_identify());
-      case 0: // DISPATCH
+      case 0:
         final event = (msg['t'] ?? '').toString();
         if (event == 'READY') {
           _setState(QqGatewayState.ready);
@@ -346,12 +309,11 @@ class QQOfficial {
       try {
         await connectGateway();
       } on Object {
-        // connectGateway 已记录 lastError。
+
       }
     }
   }
 
-  /// 主动断开（保留凭据，重开 App 可恢复）。
   Future<void> disconnectGateway() async {
     _manualStop = true;
     _heartbeat?.cancel();
@@ -360,8 +322,6 @@ class QQOfficial {
     _setState(QqGatewayState.disconnected);
   }
 
-  /// 4) 被动回复（官方 v2 消息 API；msg_id 取入站事件顶层 id）。
-  ///    失败抛 StateError 带官方 code/message，由上层如实展示。
   Future<void> replyText({
     required String scope,
     required String targetId,
@@ -397,12 +357,6 @@ class QQOfficial {
     }
   }
 
-  /// 主动发送（不依赖入站 msg_id）：官方 v2 消息 API。
-  ///
-  /// * scope=`users` 走 `/v2/users/{openid}/messages`（单聊）；
-  /// * scope=`groups` 走 `/v2/groups/{group_openid}/messages`（群）。
-  /// 官方对主动消息有频次/权限限制，被拒时把 code/message 原样抛出，
-  /// 上层如实展示，不假装发送成功。
   Future<void> sendProactive({
     required String scope,
     required String targetId,
@@ -446,7 +400,6 @@ class QQOfficial {
     }
   }
 
-  /// 状态快照：一切字段来自真实 HTTP/wss 结果。
   Map<String, dynamic> status() => <String, dynamic>{
         'has_cred': hasCred,
         'app_id': appId,

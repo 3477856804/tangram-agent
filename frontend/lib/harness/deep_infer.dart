@@ -1,25 +1,9 @@
-/// 内置推理加速与稳定性调度（DeepInfer 思路的端侧落地）。
-///
-/// 参考 DeepSeek 系推理工程里被验证过的三件事，只保留能在端侧真实生效、
-/// 且不假装「用了某个加速就算加速」的部分：
-///
-///  1. **稳定前缀**：system 段逐字稳定、只在末尾追加用户内容。llama.cpp /
-///     llama-cpp-python 的 prompt cache 以「相同前缀」为命中条件，前缀一旦
-///     抖动（时间戳、随机 id、人设顺序变化）就等于每次全量重算。
-///  2. **预算化的生成长度**：把 `context - prompt` 作为 maxTokens 上限，
-///     避免超出上下文后静默截断、输出半句话。
-///  3. **投机解码参数**：按历史接受率决定起草长度（0/2/4/6），
-///     起草模型由真正支持它的后端（Python 侧 llama_cpp 的
-///     LlamaPromptLookupDecoding）执行；本类只负责给出可信的调度参数与
-///     统计，不对未接入的后端虚报「已加速」。
-///
-/// 所有统计都来自真实调用：`record()` 只在一次生成结束后被调用。
+
 library;
 
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
-/// 单次生成计划：全部字段都能直接喂给推理后端。
 class GenerationPlan {
   const GenerationPlan({
     required this.stableSystem,
@@ -31,25 +15,18 @@ class GenerationPlan {
     required this.prefixReused,
   });
 
-  /// 逐字稳定的 system 段（与上次完全一致时 prefixReused=true）。
   final String stableSystem;
 
-  /// 受上下文预算约束后的生成长度。
   final int maxTokens;
 
-  /// 估算的 prompt token 数（CJK 按字、拉丁按词折算）。
   final int promptTokens;
 
-  /// 分块预填充的每块 token 数（首块小、后续 2 倍递增，降低首字延迟）。
   final List<int> prefillChunks;
 
-  /// 建议投机起草长度（0 = 不做投机，直接用主模型）。
   final int draftTokens;
 
-  /// 建议线程数（不超过 CPU 核数，避免线程争抢）。
   final int threads;
 
-  /// 本次 system 前缀是否与上一次完全一致（命中引擎 KV 缓存的前提）。
   final bool prefixReused;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -62,13 +39,11 @@ class GenerationPlan {
       };
 }
 
-/// 前缀稳定性追踪：只记「最近一次 system 文本」，用来判断能否命中缓存。
 class PrefixTracker {
   String _last = '';
   int _hits = 0;
   int _misses = 0;
 
-  /// 返回本次是否为稳定前缀（同时把当前 system 记为最新）。
   bool observe(String system) {
     final bool hit = system.isNotEmpty && system == _last;
     if (hit) {
@@ -93,14 +68,12 @@ class PrefixTracker {
       };
 }
 
-/// 投机解码接受率追踪：决定下一轮起草多少个 token。
 class SpeculativeTracker {
   double _ema = 0;
   int _drafted = 0;
   int _accepted = 0;
   int _rounds = 0;
 
-  /// 记录了真实核对结果才更新 EMA（drafted<=0 视为未启用，不计入）。
   void observe({required int drafted, required int accepted}) {
     if (drafted <= 0) return;
     _rounds++;
@@ -110,7 +83,6 @@ class SpeculativeTracker {
     _ema = _rounds == 1 ? ratio : (_ema * 0.7 + ratio * 0.3);
   }
 
-  /// 起草长度：接受率高就多起草，接受率低就退回主模型（0）。
   int draftLength({int cap = 6}) {
     if (_rounds < 2) return math.min(2, cap);
     if (_ema >= 0.75) return math.min(cap, 6);
@@ -127,7 +99,6 @@ class SpeculativeTracker {
       };
 }
 
-/// 规划器：把上述策略组合成一份可直接执行、可测试的生成计划。
 class DeepInferPlanner {
   DeepInferPlanner({
     this.contextSize = 2048,
@@ -148,7 +119,6 @@ class DeepInferPlanner {
   int _totalLatencyMs = 0;
   Map<String, dynamic>? _lastRequest;
 
-  /// 原生引擎线程数：尽量留一核给 UI/网络，上限 8；显式配置允许单核。
   static int defaultThreads({int? availableCores}) {
     final int cores = availableCores ?? _cores();
     return math.max(1, math.min(8, cores <= 2 ? cores : cores - 1));
@@ -159,12 +129,11 @@ class DeepInferPlanner {
       final int n = Platform.numberOfProcessors;
       if (n > 0) return n;
     } on Object {
-      // 读不到就按 4 核保守估计。
+
     }
     return 4;
   }
 
-  /// 估算 token 数：CJK 每字 1 个，拉丁单词约 1.3 个，其余符号 1 个。
   static int estimateTokens(String text) {
     if (text.isEmpty) return 0;
     int cjk = 0;
@@ -188,12 +157,10 @@ class DeepInferPlanner {
       }
     }
     final int base = cjk + (latinWords * 1.3).ceil() + symbols;
-    // 中英混排多一次脚本切换切分，预算按此保守计（与 Python 端同口径）。
+
     return (cjk > 0 && latinWords > 0) ? base + 1 : base;
   }
 
-  /// 分块预填充：首块 128，之后翻倍，直到覆盖 prompt（上限 1024/块）。
-  /// 首块小 → 首字延迟低；后续块大 → 吞吐高。
   static List<int> prefillChunks(int promptTokens) {
     if (promptTokens <= 0) return const <int>[];
     final List<int> out = <int>[];
@@ -208,8 +175,6 @@ class DeepInferPlanner {
     return out;
   }
 
-  /// 生成计划。`maxTokens` 会被 `context - prompt - 64` 约束，预留 64 token
-  /// 给对话模板/结束符，避免生成阶段被硬截断。
   GenerationPlan plan({
     required String system,
     required String user,
@@ -230,7 +195,6 @@ class DeepInferPlanner {
     );
   }
 
-  /// 一次生成结束后的真实记账。
   void record({
     required int promptTokens,
     required int completionTokens,

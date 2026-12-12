@@ -1,26 +1,9 @@
-/// Pages —— Agent 生成的可版本化看板 / 文档。
-///
-/// 纯 Dart 仓储层，不依赖 Flutter / path_provider，便于独立回归测试。
-/// 移植自 Rakazo `packages/core` + `apps/api/src/content/pages.ts` 的产品语义：
-/// 一个 Page 有标题、当前版本、置顶、私有 / 链接可见三种状态，每次保存都
-/// 追加一个新版本而不是覆盖历史。TGA 是端侧运行时，没有 Rakazo 的公网
-/// 服务，因此「链接可见」页面的真实分享由 `PagesHttpServer` 在本机回环
-/// 地址（127.0.0.1 临时端口）上提供一个真实可打开的 URL，绝不伪造公网地址；
-/// 不开服务时仍可走导出 HTML 文件 + 系统分享面板。
-///
-/// 真实性约束：
-///  * 版本文件真实落盘到 `pages/<id>/v<n>.html`，临时文件 + 原子改名；
-///  * 索引写 `pages.json`，与版本文件在同一事务锁内更新；
-///  * 标题、HTML 大小、版本号都做边界校验，失败返回结构化错误。
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-/// 页面可见性。`link` 表示允许持有分享令牌的人查看；端侧没有公网服务，
-/// 该状态由 `PagesHttpServer` 在本机回环地址上兑现为真实可打开的 URL，
-/// 绝不伪造公网地址；未开服务时只影响 UI 提示与后续同步。
 enum PageVisibility { private, link }
 
 class TgaPageRecord {
@@ -46,11 +29,8 @@ class TgaPageRecord {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  /// 审批钉选的版本号：用户批准的版本才钉选；未批准时为 null。
-  /// 分享链接与默认读取都给钉选版本，而不是最新版。
   final int? pinnedVersion;
 
-  /// 钉选时间（用户批准时记下）。
   final DateTime? pinnedAt;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -77,7 +57,7 @@ class TgaPageRecord {
     final DateTime? created = DateTime.tryParse('${raw['created_at']}');
     final DateTime? updated = DateTime.tryParse('${raw['updated_at']}');
     if (created == null || updated == null) return null;
-    // 旧记录没有钉选字段时按空处理，不影响读写。
+
     final int? pinnedVersion = raw['pinned_version'] is int
         ? raw['pinned_version'] as int
         : int.tryParse('${raw['pinned_version'] ?? ''}');
@@ -113,7 +93,6 @@ class PagesRepository {
 
   Future<void> _tail = Future<void>.value();
 
-  /// 所有写操作串行执行，避免并发保存把 current_version 写乱。
   Future<T> _guard<T>(Future<T> Function() work) {
     final Completer<T> done = Completer<T>();
     _tail = _tail.then((_) async {
@@ -143,7 +122,7 @@ class PagesRepository {
         return decoded['pages'] as List<dynamic>;
       }
     } on Object {
-      // 损坏的索引不冒充数据；下次写入会重建。
+
     }
     return <dynamic>[];
   }
@@ -216,7 +195,6 @@ class PagesRepository {
     return f.readAsString();
   }
 
-  /// 版本号从新到旧。
   Future<List<int>> versions(String id) async {
     final Directory dir = Directory('${_root.path}/$id');
     if (!await dir.exists()) return <int>[];
@@ -287,7 +265,7 @@ class PagesRepository {
     final int index = pages.indexWhere((TgaPageRecord p) => p.id == id);
     if (index < 0) return <String, dynamic>{'ok': false, 'error': '页面不存在'};
     final TgaPageRecord page = pages[index];
-    // 未指定版本时默认给钉选版本（用户批准过的），未钉选时给最新版。
+
     final int v = version ?? page.pinnedVersion ?? page.currentVersion;
     if (v < 1 || v > page.currentVersion) {
       return <String, dynamic>{'ok': false, 'error': '版本不存在：$v'};
@@ -379,11 +357,6 @@ class PagesRepository {
     });
   }
 
-  /// 审批钉选：把指定版本钉选为分享与默认读取的版本。
-  /// 只有用户明确批准的版本才能钉选；新保存不改动钉选版本。
-  /// 批准只钉选版本，不动页面置顶（`pinned`）；列表置顶是独立开关。
-  /// （round20 语义锁定：`pinned` 与 `pinnedVersion` 是两个正交标志；
-  /// 若用户另有产品意图——批准同时置顶列表——那是产品决策，留待他定夺。）
   Future<Map<String, dynamic>> approve(String id, int version) {
     return _guard(() async {
       final List<TgaPageRecord> pages = await _readIndex();
@@ -415,8 +388,6 @@ class PagesRepository {
     });
   }
 
-  /// 逐行 diff 两个版本：返回新增 / 删除行数与逐行结果。
-  /// 行数超过 5000 行的版本暂不支持 diff（避免 O(n·m) 内存爆炸）。
   Future<Map<String, dynamic>> diff(String id, int fromVersion, int toVersion) async {
     final List<TgaPageRecord> pages = await _readIndex();
     final int index = pages.indexWhere((TgaPageRecord p) => p.id == id);
@@ -442,7 +413,7 @@ class PagesRepository {
       if (l['t'] == '+') added++;
       if (l['t'] == '-') removed++;
     }
-    // 输出上限 1000 行：超长 diff 只给前后各 500 行并注明截断。
+
     final List<Map<String, dynamic>> shown = lines.length > 1000
         ? <Map<String, dynamic>>[
             ...lines.take(500),
@@ -464,8 +435,6 @@ class PagesRepository {
     };
   }
 
-  /// 逐行 diff：公共前缀 / 后缀先裁掉，中间段用 LCS（单元数上限 100 万，
-  /// 超了按整段替换处理，不谎称逐行精确）。
   static List<Map<String, dynamic>> _lineDiff(
     List<String> a,
     List<String> b,
@@ -489,7 +458,7 @@ class PagesRepository {
     final List<String> aMid = a.sublist(prefix, a.length - suffix);
     final List<String> bMid = b.sublist(prefix, b.length - suffix);
     if (aMid.isEmpty && bMid.isEmpty) {
-      // 全相同。
+
     } else if ((aMid.length + 1) * (bMid.length + 1) > 1000000) {
       for (final String l in aMid) {
         out.add(<String, dynamic>{'t': '-', 'text': l});
@@ -498,7 +467,7 @@ class PagesRepository {
         out.add(<String, dynamic>{'t': '+', 'text': l});
       }
     } else {
-      // LCS 动态规划（扁平表）。
+
       final int n = aMid.length;
       final int m = bMid.length;
       final List<int> dp = List<int>.filled((n + 1) * (m + 1), 0);
@@ -541,7 +510,6 @@ class PagesRepository {
     return out;
   }
 
-  /// 回滚：以旧版本内容追加一个新版本，历史不改写；钉选版本不动。
   Future<Map<String, dynamic>> rollback(String id, int version) {
     return _guard(() async {
       final List<TgaPageRecord> pages = await _readIndex();
@@ -596,7 +564,6 @@ class PagesRepository {
     });
   }
 
-  /// 导出某个版本为独立 HTML 文件，返回真实路径，供系统分享 / 浏览器打开。
   Future<Map<String, dynamic>> export(String id, {int? version}) async {
     final Map<String, dynamic> detail = await get(id, version: version);
     if (detail['ok'] != true) return detail;

@@ -1,10 +1,7 @@
 import 'dart:io';
 
-/// 设备文件访问授权状态（平台无关）。
-/// Android 的「所有文件访问」、iOS 的文件 App 授权、桌面直接可用，统一映射到这里。
 enum DeviceFileAccess { unknown, granted, denied, needsSystemSettings }
 
-/// 一条可访问根目录。授权前通常只有 App 私有目录；授权后扩展到设备共享存储。
 class DeviceRoot {
   const DeviceRoot(this.path, this.label, {this.writable = true});
 
@@ -22,20 +19,12 @@ class DeviceRoot {
   String toString() => 'DeviceRoot($label, $path, writable=$writable)';
 }
 
-/// 权限网关：平台差异的唯一注入点。
-///
-/// 核心文件能力（本文件）不 import 任何 Android/iOS 原生包，因此可在全部
-/// Flutter 平台编译；各平台只需提供本接口的实现：
-///   - Android：MethodChannel 检查/申请 MANAGE_EXTERNAL_STORAGE + 共享存储根
-///   - iOS：文件 App / 文档选择器授权目录
-///   - 桌面（Linux/Windows/macOS）：直接 granted，传用户目录为根
 abstract class DeviceFileGateway {
   Future<DeviceFileAccess> check();
   Future<DeviceFileAccess> request();
   List<DeviceRoot> roots();
 }
 
-/// 无需系统授权模型的平台（桌面 / 已获私有目录）直接放行。
 class LocalDeviceFileGateway implements DeviceFileGateway {
   LocalDeviceFileGateway(this._roots,
       {DeviceFileAccess state = DeviceFileAccess.granted})
@@ -54,7 +43,6 @@ class LocalDeviceFileGateway implements DeviceFileGateway {
   List<DeviceRoot> roots() => List<DeviceRoot>.unmodifiable(_roots);
 }
 
-/// 目录/文件条目。
 class FileEntry {
   const FileEntry({
     required this.name,
@@ -79,7 +67,6 @@ class FileEntry {
       };
 }
 
-/// 一次文件操作的结果。未授权时 needsPermission=true 且绝不触碰磁盘。
 class FileOpResult {
   const FileOpResult._(
       this.ok, this.op, this.data, this.error, this.needsPermission);
@@ -118,14 +105,6 @@ class DeviceFileException implements Exception {
   String toString() => 'DeviceFileException: $message';
 }
 
-/// 跨平台真实文件服务。
-///
-/// 安全约定（与 README 四道沙箱门一致）：
-///   1. 每次操作先过授权门控，未授权返回 needsPermission，不落盘。
-///   2. 所有路径必须落在已授权的 roots 内；字面 ..、绝对路径越界、
-///      符号链接逃逸一律拒绝。
-///   3. 删除不物理 unlink，统一移入隔离区（quarantine）。
-///   4. 读取有字节上限，防止把超大文件读进内存。
 class DeviceFileService {
   DeviceFileService({
     required DeviceFileGateway gateway,
@@ -148,8 +127,6 @@ class DeviceFileService {
   Future<DeviceFileAccess> accessState() => _gateway.check();
   Future<DeviceFileAccess> requestAccess() => _gateway.request();
 
-  /// 把路径规范化为可比较的绝对形式（折叠 . 与 ..，兼容 Windows 盘符）。
-  /// 仅用于安全检查；真正落盘用调用方传入的原路径，由 dart:io 自行解析。
   static String normalize(String path) {
     final raw = path.replaceAll('\\', '/');
     final drive = RegExp(r'^[A-Za-z]:').firstMatch(raw)?.group(0) ?? '';
@@ -171,11 +148,6 @@ class DeviceFileService {
   static bool _hasTraversal(String raw) =>
       raw.replaceAll('\\', '/').split('/').contains('..');
 
-  /// 取绝对真实路径（符号链接也解析），用于越界判定。
-  ///
-  /// 真实路径越权拦截：目标不存在时，逐级向上找到最近存在的祖先目录并解析
-  /// 其真实路径后再拼回尾部，防止用「不存在的路径 + 符号链接祖先」逃逸出
-  /// 授权根。与内置沙箱 sandbox.py 的 _is_within_roots 判定保持一致。
   String _absolute(String path) {
     final FileSystemEntityType type =
         FileSystemEntity.typeSync(path, followLinks: false);
@@ -212,7 +184,6 @@ class DeviceFileService {
   List<String> _rootPaths() =>
       _gateway.roots().map((DeviceRoot r) => normalize(r.path)).toList();
 
-  /// 校验目标路径是否落在任一授权根内，返回规范化的真实绝对路径。
   String _guardPath(String path, {bool requireWritable = false}) {
     if (_hasTraversal(path)) {
       throw DeviceFileException('路径穿越被拒绝：$path');
@@ -241,7 +212,6 @@ class DeviceFileService {
     return FileOpResult.ok(op, null);
   }
 
-  /// 列出目录内容（真实 dart:io）。
   Future<FileOpResult> list(String dirPath) async {
     final g = await _guard('list');
     if (g.needsPermission) return g;
@@ -275,7 +245,6 @@ class DeviceFileService {
     }
   }
 
-  /// 读取文本（有字节上限，真实 dart:io）。
   Future<FileOpResult> read(String filePath) async {
     final g = await _guard('read');
     if (g.needsPermission) return g;
@@ -302,7 +271,6 @@ class DeviceFileService {
     }
   }
 
-  /// 写入文本（真实 dart:io；父目录自动创建）。
   Future<FileOpResult> write(String filePath, String content) async {
     final g = await _guard('write');
     if (g.needsPermission) return g;
@@ -386,7 +354,6 @@ class DeviceFileService {
     }
   }
 
-  /// 删除：移入隔离区，绝不物理 unlink（与后端 sandbox.check_file_delete 一致）。
   Future<FileOpResult> delete(String path) async {
     final g = await _guard('delete');
     if (g.needsPermission) return g;
@@ -431,7 +398,6 @@ class DeviceFileService {
     }
   }
 
-  /// 按文件名关键字递归搜索（真实 dart:io，有深度与结果上限）。
   Future<FileOpResult> search(String rootPath, String keyword) async {
     final g = await _guard('search');
     if (g.needsPermission) return g;
@@ -467,7 +433,6 @@ class DeviceFileService {
     }
   }
 
-  /// 列出目录下最大的 N 个文件（DSH 示例能力：「列出下载目录最大的 5 个文件」）。
   Future<FileOpResult> largestFiles(String rootPath, int n) async {
     final listed = await list(rootPath);
     if (!listed.ok) return listed;
@@ -483,7 +448,6 @@ class DeviceFileService {
     );
   }
 
-  /// 统一 JSON-RPC 分发入口（供桥协议 device_file 域调用）。
   Future<FileOpResult> dispatch(
       String action, Map<String, dynamic> args) async {
     switch (action) {
@@ -523,7 +487,6 @@ class DeviceFileService {
     }
   }
 
-  /// 供测试/演示：静态安全校验，不触碰磁盘。
   static bool isPathSafe(String path, List<String> authorizedRoots) {
     if (_hasTraversal(path)) return false;
     final abs = normalize(File(path).absolute.path);
