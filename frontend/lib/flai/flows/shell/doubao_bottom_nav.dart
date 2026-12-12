@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../design/dsh_motion.dart';
 import '../../../design/dsh_tokens.dart';
 import '../../../design/muse_ia.dart';
 import '../../../design/tga_glass.dart';
@@ -56,20 +57,49 @@ class TgaDoubaoNav extends StatelessWidget {
             : TgaGlass.panelOpacityLight,
         borderColor: isDark ? null : c.borderL2,
         padding: const EdgeInsets.symmetric(horizontal: DshSpace.x8),
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: <Widget>[
-              for (final MuseTab tab in kMuseTabs)
-                Expanded(
-                  child: _NavIcon(
-                    tab: tab,
-                    selected: selectedKey == tab.key,
-                    onTap: () => onSelect(tab.key),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final int count = kMuseTabs.length;
+            final int index = kMuseTabs.indexWhere(
+              (MuseTab t) => t.key == selectedKey,
+            );
+            final double slot = constraints.maxWidth / count;
+            // 玻璃跟随指示器：选中态是一枚随 Tab 滑动的玻璃胶囊，
+            // 与顶栏/卡片同款发丝边 + 内高光，切换时平滑跟随（开源玻璃底栏观感）。
+            return SizedBox(
+              height: 64,
+              child: Stack(
+                children: <Widget>[
+                  if (index >= 0)
+                    AnimatedPositioned(
+                      duration: DshMotion.reduced(context)
+                          ? Duration.zero
+                          : DshMotion.normal,
+                      curve: DshMotion.standard,
+                      left: index * slot + 4,
+                      top: 6,
+                      bottom: 6,
+                      width: slot - 8,
+                      child: DecoratedBox(
+                        decoration: TgaGlass.panel(context, radius: 22),
+                      ),
+                    ),
+                  Row(
+                    children: <Widget>[
+                      for (final MuseTab tab in kMuseTabs)
+                        Expanded(
+                          child: _NavIcon(
+                            tab: tab,
+                            selected: selectedKey == tab.key,
+                            onTap: () => onSelect(tab.key),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-            ],
-          ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );

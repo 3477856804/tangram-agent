@@ -514,8 +514,8 @@ const double dshHairline = 0.5;
 class DshComposerSpec {
   const DshComposerSpec._();
 
-  /// 容器圆角（设计稿 2026-11-13：更柔和的大圆角卡片）。
-  static const double radius = 28;
+  /// 容器圆角（对齐 Muse/竞品：大圆角输入胶囊，精细不压画面）。
+  static const double radius = 26;
 
   /// 描边宽度（= dshHairline）。
   static const double borderWidth = dshHairline;
@@ -523,8 +523,8 @@ class DshComposerSpec {
   /// 整体下移，制造悬浮底栏的轻微抬升感。
   static const double translateY = 0;
 
-  /// 编辑器最小高度。
-  static const double editorMinHeight = 44;
+  /// 编辑器最小高度（压缩：更精细的输入条）。
+  static const double editorMinHeight = 38;
 
   /// 极淡投影参数（蓝灰底上白卡需要更明显的抬升）。
   static const double shadowBlur = 18;

@@ -8,12 +8,14 @@ import 'package:provider/provider.dart';
 import '../../design/dsh_tokens.dart';
 import '../../design/dsh_widgets.dart';
 import '../../design/muse_ia.dart';
+import '../../design/tga_anchor_menu.dart';
 import '../../design/tga_glass.dart';
 import '../../services/persona_store.dart';
 import '../../services/pet_store.dart';
 import '../../services/presence_store.dart';
 import '../../ui/i18n/tga_strings.dart';
 import '../../ui/pages/tga_calls_page.dart';
+import '../../ui/pages/tga_persona_page.dart';
 import '../../ui/pages/tga_profile_page.dart';
 import '../../ui/pages/tga_settings_page.dart';
 import '../../ui/panels/presence_sheet.dart';
@@ -91,6 +93,10 @@ class FlaiHomeScreen extends StatefulWidget {
 
 class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  // 顶栏「更多」锚点：菜单从该按钮处展开并原路收回（#2 全局动画统一）。
+  final GlobalKey _moreKey = GlobalKey();
+  // 静音开关状态：从顶栏右侧按钮收进「更多」菜单（#2）。
+  bool _muted = false;
   FlaiVoiceController? _voiceController;
 
   /// Muse 固定 Tab 选中态：'chat' 或 sidebar.* key。
@@ -173,91 +179,67 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
     }
   }
 
-  /// Muse 式顶栏右侧「更多」：把原来的电话 / 搜索 / 在场 / 新会话收进一个菜单，
-  /// 顶栏只保留一个圆形按钮，位置与参考客户端一致。
+  /// Muse 式顶栏右侧「更多」：从「···」按钮处锚点展开、原路收回（#2），
+  /// 顶栏只保留一个圆形按钮（静音已收进本菜单），位置与参考客户端一致。
   Future<void> _openTopMenu() async {
-    final DshPalette c = DshPalette.of(context);
+    if (!mounted) return;
     final PresenceMode? mode = widget.presenceMode;
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext ctx) {
-        final bool dark = Theme.of(ctx).brightness == Brightness.dark;
-        return SafeArea(
-          top: false,
-          child: Container(
-            margin: const EdgeInsets.all(DshSpace.x12),
-            padding: const EdgeInsets.symmetric(vertical: DshSpace.x8),
-            decoration: BoxDecoration(
-              color: c.bgLayer1,
-              borderRadius: BorderRadius.circular(DshR.panel),
-              border: Border.all(color: c.borderL2, width: 0.8),
-              boxShadow: dark
-                  ? null
-                  : dshLayeredShadow(c, blur: 24, lift: 6, alpha: 0.12),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                _TopMenuRow(
-                  icon: Icons.search_rounded,
-                  label: '搜索与命令',
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    _openCommandPalette();
-                  },
-                ),
-                if (widget.onNewChat != null)
-                  _TopMenuRow(
-                    icon: Icons.add_comment_outlined,
-                    label: context.t('sidebar.newChat', zh: '新会话'),
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      widget.onNewChat!();
-                    },
-                  ),
-                _TopMenuRow(
-                  icon: Icons.call_outlined,
-                  label: '打电话',
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    _openCallPage();
-                  },
-                ),
-                if (widget.onPresenceTap != null)
-                  _TopMenuRow(
-                    icon: presenceModeIcon(mode ?? PresenceMode.chat),
-                    label: context.t('presence.open', zh: '在场状态'),
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      widget.onPresenceTap!();
-                    },
-                  ),
-                _TopMenuRow(
-                  icon: Icons.person_outline,
-                  label: '个人资料',
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (BuildContext _) => const TgaProfilePage(),
-                      ),
-                    );
-                  },
-                ),
-                _TopMenuRow(
-                  icon: Icons.settings_outlined,
-                  label: context.t('sidebar.settings', zh: '设置'),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    _openSettings(context);
-                  },
-                ),
-              ],
-            ),
+    final List<TgaAnchorMenuItem> items = <TgaAnchorMenuItem>[
+      TgaAnchorMenuItem(
+        icon: _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+        label: _muted ? '取消静音' : '静音',
+        trailing: SizedBox(
+          width: 40,
+          child: Switch(
+            value: _muted,
+            onChanged: (bool v) => setState(() => _muted = v),
           ),
-        );
-      },
+        ),
+        onTap: () => setState(() => _muted = !_muted),
+      ),
+      TgaAnchorMenuItem(
+        icon: Icons.search_rounded,
+        label: '搜索与命令',
+        onTap: _openCommandPalette,
+      ),
+      if (widget.onNewChat != null)
+        TgaAnchorMenuItem(
+          icon: Icons.add_comment_outlined,
+          label: context.t('sidebar.newChat', zh: '新会话'),
+          onTap: () => widget.onNewChat!(),
+        ),
+      TgaAnchorMenuItem(
+        icon: Icons.call_outlined,
+        label: '打电话',
+        onTap: _openCallPage,
+      ),
+      if (widget.onPresenceTap != null)
+        TgaAnchorMenuItem(
+          icon: presenceModeIcon(mode ?? PresenceMode.chat),
+          label: context.t('presence.open', zh: '在场状态'),
+          onTap: () => widget.onPresenceTap!(),
+        ),
+      TgaAnchorMenuItem(
+        icon: Icons.person_outline,
+        label: '个人资料',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (BuildContext _) => const TgaProfilePage(),
+            ),
+          );
+        },
+      ),
+      TgaAnchorMenuItem(
+        icon: Icons.settings_outlined,
+        label: context.t('sidebar.settings', zh: '设置'),
+        onTap: () => _openSettings(context),
+      ),
+    ];
+    await showTgaAnchorMenu<void>(
+      context: context,
+      anchorKey: _moreKey,
+      items: items,
     );
   }
 
@@ -486,7 +468,14 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
                       avatarPath: _avatarPath(),
                       onMenu: () => _scaffoldKey.currentState?.openDrawer(),
                       onMore: _openTopMenu,
-                      trailing: effectiveConfig.topNavActions,
+                      moreKey: _moreKey,
+                      onAvatarTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (BuildContext _) => const TgaPersonaPage(),
+                          ),
+                        );
+                      },
                     ),
                     if (hasActiveChat) ...<Widget>[
                       Expanded(child: widget.chatContent!),
@@ -537,14 +526,16 @@ class _MuseHeader extends StatelessWidget {
     required this.avatarPath,
     required this.onMenu,
     required this.onMore,
-    this.trailing = const <Widget>[],
+    required this.moreKey,
+    required this.onAvatarTap,
   });
 
   final String name;
   final String? avatarPath;
   final VoidCallback onMenu;
   final VoidCallback onMore;
-  final List<Widget> trailing;
+  final GlobalKey moreKey;
+  final VoidCallback onAvatarTap;
 
   @override
   Widget build(BuildContext context) {
@@ -566,38 +557,42 @@ class _MuseHeader extends StatelessWidget {
               onTap: onMenu,
             ),
             Expanded(
-              child: Semantics(
-                header: true,
-                label: name,
-                child: Stack(
-                  alignment: Alignment.topCenter,
-                  children: <Widget>[
-                    _AgentAvatar(size: 52, avatarPath: avatarPath),
-                    Positioned(
-                      bottom: 0,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: DshSpace.x10,
-                          vertical: 3,
-                        ),
-                        decoration: TgaGlass.panel(context, radius: 999),
-                        child: Text(
-                          name,
-                          style: DshType.xxs12m.copyWith(
-                            fontSize: 12.5,
-                            color: c.labelPrimary,
+              child: GestureDetector(
+                onTap: onAvatarTap,
+                child: Semantics(
+                  header: true,
+                  button: true,
+                  label: '$name，点击更换形象',
+                  child: Stack(
+                    alignment: Alignment.topCenter,
+                    children: <Widget>[
+                      _AgentAvatar(size: 52, avatarPath: avatarPath),
+                      Positioned(
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: DshSpace.x10,
+                            vertical: 3,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          decoration: TgaGlass.panel(context, radius: 999),
+                          child: Text(
+                            name,
+                            style: DshType.xxs12m.copyWith(
+                              fontSize: 12.5,
+                              color: c.labelPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-            ...trailing,
             _HeaderCircle(
+              key: moreKey,
               icon: Icons.more_horiz_rounded,
               tooltip: '更多',
               onTap: onMore,
@@ -657,7 +652,12 @@ class _AgentAvatar extends StatelessWidget {
 
 /// 顶栏 40dp 圆形按钮：深色用 #1C1C1E，浅色白底 + 发丝描边。
 class _HeaderCircle extends StatelessWidget {
-  const _HeaderCircle({required this.icon, required this.onTap, this.tooltip});
+  const _HeaderCircle({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    this.tooltip,
+  });
 
   final IconData icon;
   final VoidCallback onTap;
@@ -682,43 +682,6 @@ class _HeaderCircle extends StatelessWidget {
             decoration: TgaGlass.panel(context, radius: 20),
             alignment: Alignment.center,
             child: Icon(icon, size: 20, color: c.labelPrimary),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 顶栏「更多」菜单的一行。
-class _TopMenuRow extends StatelessWidget {
-  const _TopMenuRow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final DshPalette c = DshPalette.of(context);
-    return InkWell(
-      onTap: onTap,
-      child: SizedBox(
-        height: 52,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: DshSpace.x20),
-          child: Row(
-            children: <Widget>[
-              Icon(icon, size: 20, color: c.labelSecondary),
-              const SizedBox(width: DshSpace.x12),
-              Text(
-                label,
-                style: DshType.body15.copyWith(color: c.labelPrimary),
-              ),
-            ],
           ),
         ),
       ),

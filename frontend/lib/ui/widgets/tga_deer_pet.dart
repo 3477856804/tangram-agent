@@ -28,9 +28,11 @@ class TgaDeerPet extends StatefulWidget {
 }
 
 class _TgaDeerPetState extends State<TgaDeerPet>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   bool _menuOpen = false;
   late final AnimationController _bounce;
+  // 待机呼吸：循环正弦微动，参考开源桌宠的 idle breathing（常驻、非逐帧重绘）。
+  late final AnimationController _idle;
   String _tip = '';
   bool _bubbleVisible = false;
   int _bubbleSeq = 0;
@@ -47,12 +49,18 @@ class _TgaDeerPetState extends State<TgaDeerPet>
       vsync: this,
       duration: const Duration(milliseconds: 520),
     );
+    _idle = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2600),
+    );
+    if (!DshMotion.reduced(context)) _idle.repeat();
   }
 
   @override
   void dispose() {
     _bubbleTimer?.cancel();
     _bounce.dispose();
+    _idle.dispose();
     super.dispose();
   }
 
@@ -188,15 +196,20 @@ class _TgaDeerPetState extends State<TgaDeerPet>
 
     final bool reduce = DshMotion.reduced(context);
     final Widget pet = AnimatedBuilder(
-      animation: _bounce,
+      animation: Listenable.merge(<Listenable>[_bounce, _idle]),
       builder: (BuildContext context, Widget? child) {
         final double hop = reduce ? 0 : math.sin(math.pi * _bounce.value);
+        // 待机呼吸：±2.5% 缩放 + 2px 上下浮动，睡眠时幅度收敛但不完全静止。
+        final double breath = reduce ? 0 : math.sin(_idle.value * math.pi * 2);
+        final double amp = store.sleeping ? 0.4 : 1.0;
         return Transform.translate(
-          offset: Offset(0, -9 * hop),
+          offset: Offset(0, -9 * hop - 2 * breath * amp),
           child: Transform.rotate(
-            angle: 0.07 * hop,
+            angle: 0.07 * hop + 0.012 * breath * amp,
             child: Transform.scale(
-              scale: store.sleeping ? 0.94 : 1 + 0.06 * hop,
+              scale: (store.sleeping ? 0.94 : 1) +
+                  0.06 * hop +
+                  0.025 * breath * amp,
               child: child,
             ),
           ),
@@ -229,7 +242,7 @@ class _TgaDeerPetState extends State<TgaDeerPet>
               ),
             ),
             Image.asset(
-              'assets/brand/tga_mascot_avatar.webp',
+              'assets/brand/tga_mascot_fullbody.webp',
               width: size,
               height: size,
               fit: BoxFit.contain,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tangram/app_version.dart';
 
-import '../design/dsh_tokens.dart';
 import 'app_config.dart';
 import 'flows/sidebar/settings_config.dart';
 import 'flows/chat/chat_experience_config.dart';
@@ -18,44 +17,6 @@ import 'providers/voice_provider.dart';
 import 'providers/voice_provider_registry.dart';
 import '../services/secret_vault.dart';
 import 'widgets/tangram_surfaces.dart';
-
-/// 主页顶栏「静音」开关（设计稿 2026-11-13：白底圆形按钮，与顶栏其他按钮同构）。
-/// 仅本地 UI 态，切换图标；不谎称已关闭系统音量。
-class _MuteAction extends StatefulWidget {
-  const _MuteAction();
-  @override
-  State<_MuteAction> createState() => _MuteActionState();
-}
-
-class _MuteActionState extends State<_MuteAction> {
-  bool _muted = false;
-  @override
-  Widget build(BuildContext context) {
-    final DshPalette c = DshPalette.of(context);
-    return Tooltip(
-      message: _muted ? '取消静音' : '静音',
-      child: InkWell(
-        onTap: () => setState(() => _muted = !_muted),
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: c.inputMajor,
-            shape: BoxShape.circle,
-            boxShadow: dshSoftShadow(blur: 10, lift: 2, alpha: 0.05),
-          ),
-          alignment: Alignment.center,
-          child: Icon(
-            _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-            size: 18,
-            color: c.labelPrimary,
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 AppScaffoldConfig buildTangramConfig({
   required AiProvider aiProvider,
@@ -144,7 +105,8 @@ AppScaffoldConfig buildTangramConfig({
     enableSearch: true,
     // 设计稿 2026-11-12 主页顶栏：菜单 · 静音 · 新对话加号。
     // 菜单与新对话由 HomeScreen 自身渲染，这里补「静音」开关。
-    topNavActions: <Widget>[_MuteAction()],
+    // 静音已收进顶栏「更多」锚点菜单，顶栏右侧只保留一个「···」按钮（左右平衡）。
+    topNavActions: const <Widget>[],
   ),
 );
 

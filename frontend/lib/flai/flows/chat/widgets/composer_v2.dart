@@ -531,7 +531,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                     ),
                 ],
               ),
-              padding: const EdgeInsets.fromLTRB(6, 6, 6, 3),
+              padding: const EdgeInsets.fromLTRB(6, 4, 6, 2),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
@@ -548,7 +548,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                     _buildRecordingRow(c)
                   else ...<Widget>[
                     _buildEditorRow(c),
-                    const SizedBox(height: 2),
                     _buildFeatureRow(c),
                   ],
                 ],
@@ -661,7 +660,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                       curve: DshMotion.standard,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
-                        vertical: 10,
+                        vertical: 6,
                       ),
                       decoration: const BoxDecoration(
                         color: Colors.transparent,
