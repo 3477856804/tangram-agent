@@ -72,13 +72,20 @@ jobs:
           # AGP 9 的 enableV1Signing 是 no-op，build 出的包只有 v2/v3；国产 ROM /
           # Edge 侧载安装器只认 META-INF 的 v1(JAR) 证书，缺 v1 报「没有签名文件」。
           # 用同一把发布密钥显式三签重签，证书指纹不变，OTA 同签名前提保持。
+          # 坑：apksigner 按 minSdkVersion 决定是否写/认 v1，本包 minSdk=24 默认跳过，
+          # 必须显式降到 23：sign 才写入 META-INF 证书，verify 才报告 v1=true。
           "$BT"apksigner sign \
             --ks "$KS" --ks-key-alias tangram \
             --ks-pass "env:STORE_PASSWORD" --key-pass "env:KEY_PASSWORD" \
+            --min-sdk-version 23 \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             --out "$APK.signed" "$APK"
           mv -f "$APK.signed" "$APK"
-          "$BT"apksigner verify --verbose --print-certs "$APK" | tee /tmp/sig.txt
+          # v1 硬证据：侧载安装器读的是 META-INF 下的 JAR 证书，不依赖 apksigner 的 minSdk 判定。
+          unzip -l "$APK" > /tmp/apk_entries.txt
+          grep -qE 'META-INF/[^ ]+\.(SF|RSA|DSA)' /tmp/apk_entries.txt || { echo "缺少 v1(JAR) 证书文件"; exit 1; }
+          "$BT"apksigner verify --verbose --print-certs --min-sdk-version 23 "$APK" > /tmp/sig.txt
+          cat /tmp/sig.txt
           grep -qF "v1 scheme (JAR signing): true" /tmp/sig.txt
           grep -qF "v2 scheme (APK Signature Scheme v2): true" /tmp/sig.txt
           grep -qF "v3 scheme (APK Signature Scheme v3): true" /tmp/sig.txt

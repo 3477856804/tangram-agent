@@ -162,9 +162,9 @@ configure<ApplicationExtension> {
                 storePassword = ksStorePassword
                 keyAlias = ksKeyAlias
                 keyPassword = ksKeyPassword
-                // v2 + v3 由 AGP 产出；v1(JAR) 在本 AGP 9 + minSdk>=24 下为 no-op，
+                // v2 + v3 由 AGP 产出；v1(JAR) 在 minSdk>=24 时被 apksigner 判为多余而跳过，
                 // 不能依赖 enableV1Signing。侧载安装器需要的 v1 由 CI 交付环节用
-                // apksigner 显式三签重签补齐（同密钥，证书指纹不变）。
+                // apksigner sign --min-sdk-version 23 三签补齐（同密钥，证书指纹不变）。
                 enableV2Signing = true
                 enableV3Signing = true
             }

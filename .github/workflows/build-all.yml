@@ -162,14 +162,23 @@ jobs:
           # 国产 ROM / Edge 浏览器侧载安装器解析时只认 META-INF 下的 v1(JAR) 证书，
           # 缺 v1 就报「安装包没有签名文件」。交付前用【同一把发布密钥】显式三签重签：
           # 证书指纹不变（OTA 覆盖安装的同签名前提保持），仅补回 v1 兼容层。
+          #
+          # 坑：apksigner 按 minSdkVersion 决定是否写/认 v1。本包 minSdk=24，
+          # 默认会跳过 v1（即使 --v1-signing-enabled true），verify 也默认报 false。
+          # 必须显式降到 23：sign 才会写入 META-INF 证书，verify 才会报告 v1=true。
           "$BT"apksigner sign \
             --ks "$KS" --ks-key-alias tangram \
             --ks-pass "env:STORE_PASSWORD" --key-pass "env:KEY_PASSWORD" \
+            --min-sdk-version 23 \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             --out "$APK.signed" "$APK"
           mv -f "$APK.signed" "$APK"
+          # v1 硬证据：侧载安装器读的是 META-INF 下的 JAR 证书，不依赖 apksigner 的 minSdk 判定。
+          # 先落盘再 grep：grep -q 命中即退会让 unzip 收到 SIGPIPE，pipefail 下会误杀构建。
+          unzip -l "$APK" > /tmp/apk_entries.txt
+          grep -qE 'META-INF/[^ ]+\.(SF|RSA|DSA)' /tmp/apk_entries.txt || { echo "缺少 v1(JAR) 证书文件"; exit 1; }
           # 先落盘再截断：避免 pipefail 下 head 关闭管道引发 SIGPIPE(141) 误杀构建
-          "$BT"apksigner verify --verbose --print-certs "$APK" > /tmp/sig.txt
+          "$BT"apksigner verify --verbose --print-certs --min-sdk-version 23 "$APK" > /tmp/sig.txt
           head -12 /tmp/sig.txt
           # 三签缺一不可：v1 供侧载安装器解析，v2/v3 供现代 Android 校验。
           grep -qF "v1 scheme (JAR signing): true" /tmp/sig.txt
