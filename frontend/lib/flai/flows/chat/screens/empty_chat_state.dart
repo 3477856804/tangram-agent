@@ -178,13 +178,8 @@ class _QuickPromptChip extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: Ink(
-          // 轻量玻璃：多个快捷卡片同屏，用纯 paint 避免多层 BackdropFilter。
-          decoration: TgaGlass.surface(
-            context: context,
-            radius: 999,
-            opacity: c.isDark ? 0.08 : 0.32,
-            borderColor: c.isDark ? null : c.borderL2,
-          ),
+          // 全局统一玻璃配方：与顶栏圆按钮同款，纯 paint 避免多实例掉帧。
+          decoration: TgaGlass.panel(context, radius: 999),
           child: InkWell(
             onTap: () {
               HapticFeedback.selectionClick();

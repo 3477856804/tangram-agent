@@ -461,7 +461,8 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     // TextField）一起重建。
     context.watch<PersonaStore>();
     final background = context.watch<BackgroundStore?>();
-    final glass = (background?.enabled ?? true) && !MediaQuery.highContrastOf(context);
+    final glass =
+        (background?.enabled ?? true) && !MediaQuery.highContrastOf(context);
     // 设计稿 2026-11-13：编辑器行在上（浅灰输入框 + 发送键），功能行在下
     // （加号 / 深度思考 / 智能搜索 / TGA 引擎）。模型切换只保留底部
     // 「TGA 引擎」这一个下拉入口，不再在输入行重复渲染模型 chip。
@@ -496,14 +497,19 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                     ? Colors.white.withValues(
                         alpha: c.isDark
                             ? 0.03 + 0.10 * (background?.darkness ?? 0.42)
-                            : 0.34 + 0.50 * (background?.darkness ?? 0.42),
+                            : TgaGlass.panelOpacityLight +
+                                  0.30 * (background?.darkness ?? 0.42),
                       )
                     : (c.isDark ? c.bgLayer1 : c.bgBase),
                 borderRadius: BorderRadius.circular(DshComposerSpec.radius),
                 border: Border.all(
+                  // 全局统一描边语言：未聚焦用可见发丝灰（白色描边在近白
+                  // 画布上隐形=发扁），聚焦用品牌蓝，与顶栏/卡片/底栏同款。
                   color: _focused
                       ? c.brandPrimary
-                      : Colors.white.withValues(alpha: c.isDark ? 0.16 : 0.75),
+                      : (c.isDark
+                            ? Colors.white.withValues(alpha: 0.16)
+                            : c.borderL2),
                   width: _focused ? 1.2 : 1,
                 ),
                 // 内高光 + 接触阴影，模拟厚玻璃倒角。

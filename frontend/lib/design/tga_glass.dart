@@ -119,6 +119,36 @@ class TgaGlass {
     );
   }
 
+  /// ===== 全局统一玻璃配方 =====
+  ///
+  /// 主界面所有可见玻璃面（顶栏圆按钮 / 名字胶囊 / 快捷卡 / 输入框 /
+  /// 底栏 / Muse 卡片与内容行）统一走 [panel]，杜绝各处 opacity 漂移
+  /// 与「白色描边在近白画布上隐形」导致的发扁、观感不一致。
+  /// 取顶栏圆按钮的实测观感为唯一基准：发丝灰描边 + 内高光 + 双层投影。
+  static const double panelOpacityLight = 0.40;
+  static const double panelOpacityDark = 0.10;
+
+  /// 标准玻璃面板装饰。调用方只传圆角，其余观感参数集中在此单一数据源。
+  /// 浅色底强制用可见发丝灰描边（白色描边在 #FCFCFC 画布上等于隐形）；
+  /// 深色底沿用默认白色高光描边。[borderColor]/[tint]/[opacity] 供个别
+  /// 需要强调的场景覆盖，不覆盖时全局完全一致。
+  static BoxDecoration panel(
+    BuildContext context, {
+    required double radius,
+    Color? borderColor,
+    Color? tint,
+    double? opacity,
+  }) {
+    final DshPalette c = DshPalette.of(context);
+    return surface(
+      context: context,
+      radius: radius,
+      opacity: opacity ?? (c.isDark ? panelOpacityDark : panelOpacityLight),
+      tint: tint,
+      borderColor: borderColor ?? (c.isDark ? null : c.borderL2),
+    );
+  }
+
   /// 内部镜面高光渐变：斜向掠过的柔和光带（specular），纯 Dart 实现。
   static LinearGradient specularGradient({
     bool isDark = false,

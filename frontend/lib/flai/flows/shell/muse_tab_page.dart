@@ -82,7 +82,9 @@ class MuseTabPage extends StatelessWidget {
             ),
             if (items.isEmpty)
               SliverFillRemaining(
-                  hasScrollBody: false, child: _EmptyHint(tab: tab))
+                hasScrollBody: false,
+                child: _EmptyHint(tab: tab),
+              )
             else if (grid)
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(
@@ -101,7 +103,8 @@ class MuseTabPage extends StatelessWidget {
                   delegate: SliverChildBuilderDelegate(
                     (BuildContext context, int index) => _FeatureCard(
                       key: ValueKey<String>(
-                          'muse-feature-${items[index].labelKey}'),
+                        'muse-feature-${items[index].labelKey}',
+                      ),
                       item: items[index],
                       onTap: () => onOpen(items[index]),
                     ),
@@ -123,7 +126,8 @@ class MuseTabPage extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: DshSpace.x10),
                       child: _FeatureRow(
                         key: ValueKey<String>(
-                            'muse-feature-${items[index].labelKey}'),
+                          'muse-feature-${items[index].labelKey}',
+                        ),
                         item: items[index],
                         onTap: () => onOpen(items[index]),
                       ),
@@ -173,12 +177,7 @@ class _PageHeader extends StatelessWidget {
                 child: Container(
                   width: 40,
                   height: 40,
-                  decoration: TgaGlass.surface(
-                    context: context,
-                    radius: 20,
-                    opacity: c.isDark ? 0.10 : 0.45,
-                    borderColor: c.isDark ? null : c.borderL2,
-                  ),
+                  decoration: TgaGlass.panel(context, radius: 20),
                   alignment: Alignment.center,
                   child: Icon(
                     Icons.menu_rounded,
@@ -232,12 +231,7 @@ class _FeatureCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(DshR.auraCard),
         child: Container(
-          decoration: TgaGlass.surface(
-            context: context,
-            radius: DshR.auraCard,
-            opacity: c.isDark ? 0.10 : 0.50,
-            borderColor: c.isDark ? null : c.borderL2,
-          ),
+          decoration: TgaGlass.panel(context, radius: DshR.auraCard),
           padding: const EdgeInsets.all(DshSpace.x14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,12 +285,7 @@ class _FeatureRow extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(DshR.auraCard),
         child: Container(
-          decoration: TgaGlass.surface(
-            context: context,
-            radius: DshR.auraCard,
-            opacity: c.isDark ? 0.10 : 0.50,
-            borderColor: c.isDark ? null : c.borderL2,
-          ),
+          decoration: TgaGlass.panel(context, radius: DshR.auraCard),
           padding: const EdgeInsets.symmetric(
             horizontal: DshSpace.x14,
             vertical: DshSpace.x12,

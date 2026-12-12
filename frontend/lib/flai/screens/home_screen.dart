@@ -433,9 +433,8 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
       navItems: <NavItem>[
         ...config.navItems,
         ...config.commandItems.where(
-          (NavItem item) => !config.navItems.any(
-            (NavItem n) => n.labelKey == item.labelKey,
-          ),
+          (NavItem item) =>
+              !config.navItems.any((NavItem n) => n.labelKey == item.labelKey),
         ),
       ],
       onOpen: _openNavItem,
@@ -581,12 +580,7 @@ class _MuseHeader extends StatelessWidget {
                           horizontal: DshSpace.x10,
                           vertical: 3,
                         ),
-                        decoration: TgaGlass.surface(
-                          context: context,
-                          radius: 999,
-                          opacity: c.isDark ? 0.10 : 0.40,
-                          borderColor: c.isDark ? null : c.borderL2,
-                        ),
+                        decoration: TgaGlass.panel(context, radius: 999),
                         child: Text(
                           name,
                           style: DshType.xxs12m.copyWith(
@@ -683,15 +677,9 @@ class _HeaderCircle extends StatelessWidget {
           child: Container(
             width: 40,
             height: 40,
-            // 轻量玻璃：半透明 + 内高光 + 发丝描边，无 BackdropFilter。
-            // 顶栏按钮全屏有多个实例，避免多层模糊叠加造成掉帧。
-            decoration: TgaGlass.surface(
-              context: context,
-              radius: 20,
-              opacity: c.isDark ? 0.10 : 0.38,
-              // 浅色底上白色描边会隐形，改用可见发丝灰保留轮廓。
-              borderColor: c.isDark ? null : c.borderL2,
-            ),
+            // 全局统一玻璃配方（TgaGlass.panel）：半透明 + 内高光 +
+            // 发丝描边 + 双层投影，纯 paint 无 BackdropFilter，避免多实例掉帧。
+            decoration: TgaGlass.panel(context, radius: 20),
             alignment: Alignment.center,
             child: Icon(icon, size: 20, color: c.labelPrimary),
           ),
