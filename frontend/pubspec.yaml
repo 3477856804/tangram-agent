@@ -23,6 +23,7 @@ dependencies:
   flutter_map: ^8.0.0
   flutter_markdown: ^0.7.0
   flutter_secure_storage: ^9.2.4
+  glbview: ^0.3.3
   go_router: ^14.8.1
   google_sign_in: ^6.2.1
   http: ^1.2.2
@@ -52,7 +53,6 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   flutter_test:
     sdk: flutter
-  test: ^1.25.0
 
 flutter:
   uses-material-design: true

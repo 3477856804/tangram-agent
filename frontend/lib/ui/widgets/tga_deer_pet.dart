@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:glbview/glbview.dart';
 import 'package:provider/provider.dart';
 
 import '../../design/dsh_motion.dart';
@@ -232,17 +233,20 @@ class _TgaDeerPetState extends State<TgaDeerPet>
                 ),
               ),
             ),
-            Image.asset(
-              'assets/brand/tga_mascot_fullbody.webp',
+            GlbView.asset(
+              'assets/brand/tga_mascot_3d.glb',
               width: size,
               height: size,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.medium,
-
-              errorBuilder: (_, __, ___) => Icon(
-                Icons.pets_rounded,
-                size: size * 0.7,
-                color: const Color(0xFF4D6BFE),
+              autoRotate: !store.sleeping,
+              autoRotateDegreesPerSecond: 16,
+              gestures: GlbGesture.none,
+              glossy: true,
+              placeholder: const SizedBox.shrink(),
+              errorBuilder: (_, __) => Image.asset(
+                'assets/brand/tga_mascot_fullbody.webp',
+                width: size,
+                height: size,
+                fit: BoxFit.contain,
               ),
             ),
             if (store.sleeping)
