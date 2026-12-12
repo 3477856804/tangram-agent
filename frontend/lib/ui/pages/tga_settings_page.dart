@@ -832,7 +832,7 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
         ),
         const SizedBox(height: 8),
         Text(
-          '${UpdateService.formatSize(_received)} / '
+          '${_received > 0 ? UpdateService.formatSize(_received) : '0 B'} / '
           '${_total > 0 ? UpdateService.formatSize(_total) : '大小未知'}$_speed',
           style: Tga.caption,
         ),

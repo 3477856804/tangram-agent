@@ -679,20 +679,34 @@ class UpdateService {
     return winner.future;
   }
 
+  /// 吞吐探测：下载一小段样本，谁先传完谁胜出。旧实现用 bytes=0-0 只测
+  /// 首字节，而 GitHub 直连在国内常「首字节快、吞吐慢」，竞速反而选中
+  /// 最慢的直连——这是 OTA 慢的主因。改为下载 512KB 样本，最快传完者胜出。
   Future<bool> _probeMirror(Uri u) async {
+    const int probeBytes = 512 * 1024;
     final HttpClient c = HttpClient()
       ..connectionTimeout = const Duration(seconds: 6);
     try {
       final HttpClientRequest req = await c.openUrl('GET', u);
-      req.headers.set('Range', 'bytes=0-0');
+      req.headers.set('Range', 'bytes=0-${probeBytes - 1}');
       if (githubToken.isNotEmpty) {
         req.headers.set('Authorization', 'Bearer $githubToken');
       }
       final HttpClientResponse resp =
           await req.close().timeout(const Duration(seconds: 8));
-      await resp.drain<void>();
-      return resp.statusCode == HttpStatus.partialContent ||
-          resp.statusCode == HttpStatus.ok;
+      if (resp.statusCode != HttpStatus.partialContent &&
+          resp.statusCode != HttpStatus.ok) {
+        await resp.drain<void>();
+        return false;
+      }
+      int got = 0;
+      await for (final List<int> chunk
+          in resp.timeout(const Duration(seconds: 8))) {
+        got += chunk.length;
+        // 拿到足够样本即胜出（不必等满 512KB，容忍短流代理）。
+        if (got >= probeBytes ~/ 2) return true;
+      }
+      return false; // 样本不足视为通道不可用
     } on Object {
       return false;
     } finally {
@@ -769,17 +783,20 @@ class UpdateService {
       final String base = file.uri.pathSegments.last;
       final List<Future<void>> jobs = <Future<void>>[];
       final List<File> parts = <File>[];
-      int done = 0; // 已落盘总字节（跨分片累计）
-      void report() => onProgress?.call(math.min(done, total), total);
+      // 每个分片只累加自己的增量字节，不再逐 chunk 对所有分片做
+      // parts.fold(lengthSync())——那是同步磁盘 I/O，高频回调会拖住 UI。
+      final List<int> received = <int>[];
+      void report() => onProgress?.call(
+          math.min(received.fold<int>(0, (int s, int n) => s + n), total), total);
       for (int i = 0; i < kChunks; i++) {
         final int start = i * chunkSize;
         if (start >= total) break;
         final int end = math.min(start + chunkSize - 1, total - 1);
         final File part = File('${dir.path}/$base.part$i');
         parts.add(part);
-        jobs.add(_fetchRange(client, url, part, start, end, () {
-          done = parts.fold<int>(
-              0, (int s, File p) => s + (p.existsSync() ? p.lengthSync() : 0));
+        received.add(part.existsSync() ? part.lengthSync() : 0);
+        jobs.add(_fetchRange(client, url, part, start, end, (int n) {
+          received[i] += n;
           report();
         }));
       }
@@ -812,8 +829,9 @@ class UpdateService {
   }
 
   /// 单分片下载：写入 .partN（已存在则从断点续传），30s 空闲超时重试 3 次。
+  /// [onBytes] 回传每个数据块的字节数，调用方增量累加，避免逐块同步读盘。
   Future<void> _fetchRange(HttpClient client, Uri url, File part, int start,
-      int end, void Function() onBytes) async {
+      int end, void Function(int n) onBytes) async {
     Object? lastError;
     for (int attempt = 0; attempt < 3; attempt++) {
       try {
@@ -838,7 +856,7 @@ class UpdateService {
               .timeout(const Duration(seconds: 30))
               .map((List<int> chunk) {
             sink.add(chunk);
-            onBytes();
+            onBytes(chunk.length);
             return chunk;
           }).drain<void>();
           await sink.flush();
