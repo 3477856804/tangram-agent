@@ -522,7 +522,7 @@ class DshMuse {
   static const double switchThumb = 24;
   static const double switchTrack = 39;
 
-  static const double navGlyph = 24;
+  static const double navGlyph = 20;
   static const double navSlotWidth = 64;
   static const double navRailWidth = 56;
   static const double navSlotHeight = 52;

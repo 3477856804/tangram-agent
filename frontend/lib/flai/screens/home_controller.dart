@@ -48,8 +48,8 @@ class HomeController extends ChangeNotifier {
   final StringBuffer _streamingText = StringBuffer();
   final StringBuffer _streamingThinking = StringBuffer();
 
-  static const Duration _kStreamRepaintInterval = Duration(milliseconds: 48);
-  static const int _kStreamRepaintChars = 24;
+  static const Duration _kStreamRepaintInterval = Duration(milliseconds: 28);
+  static const int _kStreamRepaintChars = 16;
   DateTime _lastStreamRepaint = DateTime.fromMillisecondsSinceEpoch(0);
   int _lastRepaintedLength = 0;
   final Map<String, ToolCall> _pendingToolCalls = {};
