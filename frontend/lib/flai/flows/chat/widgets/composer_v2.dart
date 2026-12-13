@@ -481,7 +481,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                     ),
                 ],
               ),
-              padding: const EdgeInsets.fromLTRB(6, 4, 6, 2),
+              padding: const EdgeInsets.fromLTRB(6, 2, 6, 0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
@@ -570,8 +570,8 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
           onTap: onTap,
           customBorder: const CircleBorder(),
           child: Container(
-            width: 36,
-            height: 36,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
               color: active ? c.businessTertiary : Colors.transparent,
               shape: BoxShape.circle,
@@ -583,7 +583,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
             alignment: Alignment.center,
             child: Icon(
               icon,
-              size: 20,
+              size: 18,
               color: active ? c.business : c.labelPrimary,
             ),
           ),
@@ -606,8 +606,8 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
           onTap: _handleMicTap,
           customBorder: const CircleBorder(),
           child: Container(
-            width: 36,
-            height: 36,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
               color: widget.isRecording
                   ? c.businessTertiary
@@ -621,7 +621,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
             alignment: Alignment.center,
             child: Icon(
               widget.isRecording ? Icons.graphic_eq_rounded : Icons.mic_rounded,
-              size: 19,
+              size: 17,
               color: widget.isRecording ? c.business : c.labelPrimary,
             ),
           ),
@@ -660,7 +660,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                       curve: DshMotion.standard,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
-                        vertical: 6,
+                        vertical: 3,
                       ),
                       decoration: const BoxDecoration(
                         color: Colors.transparent,
@@ -753,10 +753,10 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
             ),
             const SizedBox(width: DshSpace.x6),
             SizedBox(
-              width: 36,
-              height: 36,
+              width: 32,
+              height: 32,
               child: (canSend || (widget.isStreaming && widget.onStop != null))
-                  ? _sendButton(context, enabled: canSend, size: 36)
+                  ? _sendButton(context, enabled: canSend, size: 32)
                   : (widget.config.enableVoice
                         ? _roundMicButton(c)
                         : const SizedBox.shrink()),
@@ -812,7 +812,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                 ? Duration.zero
                 : DshMotion.fast,
             curve: DshMotion.standard,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: active ? c.businessTertiary : Colors.transparent,
               borderRadius: BorderRadius.circular(999),
@@ -844,7 +844,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
       child: Row(
         children: <Widget>[
           pill(
@@ -894,7 +894,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: DshSpace.x4,
-                  vertical: DshSpace.x4,
+                  vertical: DshSpace.x2,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

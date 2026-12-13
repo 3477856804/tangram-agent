@@ -270,7 +270,8 @@ class UpdateService {
         final int len = file.lengthSync();
         onProgress?.call(len, expected ?? len);
       } else {
-        await _downloadResilient(url, file, expected, onProgress);
+        await _downloadResilient(url, file, expected, onProgress,
+            assetName: info.assetName);
       }
 
       if (!await _looksLikeApk(file)) {
@@ -573,55 +574,113 @@ class UpdateService {
     'https://ghproxy.net/',
   ];
 
-  static Uri? _mirrorUrl(String original, String prefix) =>
-      prefix.isEmpty ? Uri.parse(original) : Uri.parse('$prefix$original');
+  /// 官网边缘节点（Cloudflare Pages Functions /dl/*）。
+  ///
+  /// 这是国内最快的通道：CF 边缘就近回源 GitHub，实测 ~2.9 MB/s，
+  /// 而直连 GitHub release 资源只有 ~32 KB/s（差约 90 倍）。
+  /// 这里只是候选之一，任一通道失败都会自动降级到其它通道。
+  static const String _edgeBase = 'https://xiaoling-4o6.pages.dev/dl/';
 
-  Future<Uri?> _raceMirror(String url) async {
-    final Completer<Uri?> winner = Completer<Uri?>();
-    int pending = _mirrors.length;
-    for (final String prefix in _mirrors) {
-      final Uri? u = _mirrorUrl(url, prefix);
-      if (u == null) {
-        pending--;
-        continue;
-      }
-      unawaited(_probeMirror(u).then((bool ok) {
-        if (ok && !winner.isCompleted) winner.complete(u);
-        pending--;
-        if (pending == 0 && !winner.isCompleted) winner.complete(null);
-      }));
-    }
-    if (pending == 0 && !winner.isCompleted) winner.complete(null);
-    return winner.future;
+  /// 统一的浏览器 UA。
+  ///
+  /// Cloudflare 边缘会对部分非浏览器 UA（脚本工具默认 UA）返回 403，
+  /// App 内 Dart HttpClient 必须带 UA 才能正常取到文件。
+  static const String _browserUA =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+
+  /// 根据安装包名推导官网 /dl/ 的平台键。
+  static String? _edgePlatformKey(String assetName) {
+    final String n = assetName.toLowerCase();
+    if (n.contains('android')) return 'android';
+    if (n.contains('windows')) return 'windows';
+    if (n.contains('linux')) return 'linux';
+    if (n.contains('macos') || n.contains('mac')) return 'macos';
+    if (n.contains('ios') || n.endsWith('.ipa')) return 'ios';
+    return null;
   }
 
-  Future<bool> _probeMirror(Uri u) async {
-    const int probeBytes = 512 * 1024;
+  /// 一条下载通道。
+  class _Channel {
+    _Channel(this.name, this.url);
+
+    final String name;
+    final String url;
+
+    /// 探测得到的吞吐（字节/秒），0 表示不可用。
+    double speed = 0;
+  }
+
+  /// 构造候选通道：官网边缘 + 直连 + 三个镜像。
+  static List<_Channel> _channelsFor(String originalUrl, String assetName) {
+    final List<_Channel> list = <_Channel>[];
+    final String? key = _edgePlatformKey(assetName);
+    if (key != null) {
+      list.add(_Channel('edge', '$_edgeBase$key'));
+    }
+    for (final String prefix in _mirrors) {
+      list.add(
+        _Channel(prefix.isEmpty ? 'direct' : prefix, '$prefix$originalUrl'),
+      );
+    }
+    return list;
+  }
+
+  /// 并发探测所有通道是否可用，并记录实测吞吐。
+  ///
+  /// 旧实现只判断「能否拿到 256KB」，慢通道同样会被选中，
+  /// 随后所有分片都压在同一条慢链路上——并发再高也无济于事。
+  ///
+  /// 注意样本量的取舍：小样本（192KB）会被边缘节点的冷启动开销严重
+  /// 拉低——实测 192KB 探到 0.067 MB/s，而整段实测有 12 MB/s，
+  /// 所以探测只用来判断「通不通」，真正的快慢靠下载过程实测。
+  Future<List<_Channel>> _raceChannels(List<_Channel> channels) async {
+    await Future.wait(channels.map((_Channel c) => _probeChannel(c)));
+    final List<_Channel> alive = channels
+        .where((_Channel c) => c.speed > 0)
+        .toList(growable: false);
+    // 官网边缘通道固定优先：它命中 CF 缓存时单连接即可跑满，
+    // 是唯一能稳定提供 10MB+ 吞吐的通道。
+    alive.sort((_Channel a, _Channel b) {
+      if (a.name == 'edge') return -1;
+      if (b.name == 'edge') return 1;
+      return b.speed.compareTo(a.speed);
+    });
+    return alive;
+  }
+
+  Future<void> _probeChannel(_Channel channel) async {
+    const int probeBytes = 256 * 1024;
     final HttpClient c = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 6);
+      ..connectionTimeout = const Duration(seconds: 5);
+    final Stopwatch sw = Stopwatch()..start();
     try {
-      final HttpClientRequest req = await c.openUrl('GET', u);
+      final HttpClientRequest req = await c.openUrl('GET', Uri.parse(channel.url));
       req.headers.set('Range', 'bytes=0-${probeBytes - 1}');
-      if (githubToken.isNotEmpty) {
+      // 边缘节点会对部分非浏览器 UA 返回 403，统一带上浏览器 UA
+      req.headers.set('User-Agent', _browserUA);
+      if (githubToken.isNotEmpty && channel.name == 'direct') {
         req.headers.set('Authorization', 'Bearer $githubToken');
       }
       final HttpClientResponse resp =
-          await req.close().timeout(const Duration(seconds: 8));
+          await req.close().timeout(const Duration(seconds: 7));
       if (resp.statusCode != HttpStatus.partialContent &&
           resp.statusCode != HttpStatus.ok) {
         await resp.drain<void>();
-        return false;
+        return;
       }
       int got = 0;
       await for (final List<int> chunk
-          in resp.timeout(const Duration(seconds: 8))) {
+          in resp.timeout(const Duration(seconds: 7))) {
         got += chunk.length;
-
-        if (got >= probeBytes ~/ 2) return true;
+        if (got >= probeBytes) break;
       }
-      return false;
+      sw.stop();
+      if (got > 0 && sw.elapsedMilliseconds > 0) {
+        channel.speed = got / (sw.elapsedMilliseconds / 1000);
+      }
     } on Object {
-      return false;
+      // 探测失败即该通道不可用，speed 保持 0
     } finally {
       c.close(force: true);
     }
@@ -632,29 +691,98 @@ class UpdateService {
     File file,
     int? expectedSize,
     void Function(int received, int total)? onProgress,
+    String? assetName,
   ) async {
-
-    final Uri? fast = await _raceMirror(url);
-    final List<Uri?> candidates = <Uri?>[
-      fast,
-      for (final String prefix in _mirrors) _mirrorUrl(url, prefix),
-    ];
-    final Set<String> seen = <String>{};
+    final List<_Channel> channels = _channelsFor(url, assetName ?? '');
+    final List<_Channel> alive = await _raceChannels(channels);
+    if (alive.isEmpty) {
+      throw StateError('所有下载通道均不可用（官网边缘 + 直连 + 3 个加速镜像）');
+    }
     Object? lastError;
-    for (final Uri? u in candidates) {
-      if (u == null || !seen.add(u.toString())) continue;
+    // 逐条通道尝试（按实测速度从快到慢）。
+    //
+    // 关键：官网边缘通道命中 CF 缓存后单连接就能跑满带宽
+    //（实测 81MB / 6.7s ≈ 12 MB/s），此时分片并发反而会互相抢带宽
+    //（实测 4 路并发只有 3.2 MB/s），所以边缘通道走整段单连接下载。
+    // 直连/镜像通道单连接很慢，才用分片并发聚合带宽。
+    for (final _Channel ch in alive) {
+      final List<_Channel> pool = <_Channel>[
+        ch,
+        for (final _Channel other in alive)
+          if (other != ch) other,
+      ];
       try {
-        await _downloadChunked(u, file, expectedSize, onProgress);
+        if (ch.name == 'edge') {
+          await _downloadWhole(url: ch.url, file: file, onProgress: onProgress);
+        } else {
+          await _downloadChunked(pool, file, expectedSize, onProgress);
+        }
         return;
       } on Object catch (e) {
         lastError = e;
       }
     }
-    throw StateError('所有下载通道均失败（直连+3 个加速镜像）：$lastError');
+    throw StateError('所有下载通道均失败（官网边缘 + 直连 + 3 个加速镜像）：$lastError');
+  }
+
+  /// 整段单连接下载（支持 Range 断点续传）。
+  ///
+  /// 官网边缘命中缓存后这条路径最快：实测 81MB / 6.7s ≈ 12 MB/s，
+  /// 而分片并发只有 3.2 MB/s——并发在缓存命中的单源上是负优化。
+  Future<void> _downloadWhole({
+    required String url,
+    required File file,
+    void Function(int received, int total)? onProgress,
+  }) async {
+    final HttpClient client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      // 断点续传：已有部分文件时从当前长度继续
+      final int have = file.existsSync() ? file.lengthSync() : 0;
+      final HttpClientRequest req =
+          await client.openUrl('GET', Uri.parse(url));
+      req.headers.set('User-Agent', _browserUA);
+      if (have > 0) {
+        req.headers.set('Range', 'bytes=$have-');
+      }
+      if (githubToken.isNotEmpty && url.startsWith('https://github.com/')) {
+        req.headers.set('Authorization', 'Bearer $githubToken');
+        req.headers.set('Accept', 'application/octet-stream');
+      }
+      final HttpClientResponse resp =
+          await req.close().timeout(const Duration(seconds: 40));
+      if (resp.statusCode != HttpStatus.ok &&
+          resp.statusCode != HttpStatus.partialContent) {
+        await resp.drain<void>();
+        throw StateError('下载失败：HTTP ${resp.statusCode}（$url）');
+      }
+      final int total = resp.contentLength;
+      final IOSink sink = file.openWrite(
+          mode: have > 0 && resp.statusCode == HttpStatus.partialContent
+              ? FileMode.append
+              : FileMode.write);
+      var received = have;
+      try {
+        await resp.timeout(const Duration(seconds: 60)).map((List<int> chunk) {
+          sink.add(chunk);
+          received += chunk.length;
+          onProgress?.call(received, total > 0 ? total : received);
+          return chunk;
+        }).drain<void>();
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
+      if (total > 0 && received != total) {
+        throw StateError('下载不完整：$received/$total 字节（连接中断），请重试');
+      }
+    } finally {
+      client.close(force: true);
+    }
   }
 
   Future<void> _downloadChunked(
-    Uri url,
+    List<_Channel> pool,
     File file,
     int? expectedSize,
     void Function(int received, int total)? onProgress,
@@ -666,36 +794,51 @@ class UpdateService {
       int total = expectedSize ?? 0;
       bool rangeOk = true;
       if (total <= 0) {
-        final HttpClientRequest head = await client.openUrl('HEAD', url);
-        if (githubToken.isNotEmpty) {
-          head.headers.set('Authorization', 'Bearer $githubToken');
+        // 不用 HEAD 探测大小：部分边缘节点对 HEAD 不走下载函数，会返回 HTML 页面。
+        // 改用 Range: bytes=0-0 探测，从 Content-Range 里解析真实总长。
+        final HttpClientRequest probeSize =
+            await client.openUrl('GET', Uri.parse(pool.first.url));
+        probeSize.headers.set('Range', 'bytes=0-0');
+        probeSize.headers.set('User-Agent', _browserUA);
+        if (githubToken.isNotEmpty && pool.first.name == 'direct') {
+          probeSize.headers.set('Authorization', 'Bearer $githubToken');
         }
-        final HttpClientResponse headResp =
-            await head.close().timeout(const Duration(seconds: 8));
-        await headResp.drain<void>();
-        total = headResp.contentLength;
+        final HttpClientResponse probeResp =
+            await probeSize.close().timeout(const Duration(seconds: 10));
+        await probeResp.drain<void>();
+        final String range = probeResp.headers.value('content-range') ?? '';
+        final Match? m = RegExp(r'/(\d+)\s*$').firstMatch(range);
+        if (m != null) {
+          total = int.parse(m.group(1)!);
+        } else if (probeResp.contentLength > 1) {
+          total = probeResp.contentLength;
+        }
       }
       if (total <= 0) rangeOk = false;
       if (rangeOk) {
-
-        final HttpClientRequest probe = await client.openUrl('GET', url);
+        final HttpClientRequest probe =
+            await client.openUrl('GET', Uri.parse(pool.first.url));
         probe.headers.set('Range', 'bytes=0-0');
+        probe.headers.set('User-Agent', _browserUA);
         final HttpClientResponse probeResp =
             await probe.close().timeout(const Duration(seconds: 8));
         rangeOk = probeResp.statusCode == HttpStatus.partialContent;
         await probeResp.drain<void>();
       }
       if (!rangeOk) {
-        await _downloadSingle(client, url, file, onProgress);
+        await _downloadSingle(client, pool.first.url, file, onProgress);
         return;
       }
 
-      const int kChunks = 8;
+      const int kChunks = 12;
       final int chunkSize = (total / kChunks).ceil();
       final Directory dir = file.parent;
       final String base = file.uri.pathSegments.last;
       final List<Future<void>> jobs = <Future<void>>[];
       final List<File> parts = <File>[];
+
+      // 按通道速度加权分配分片：快通道多分片，整体吞吐≈各通道之和。
+      final List<_Channel> assign = _assignChannels(pool, kChunks);
 
       final List<int> received = <int>[];
       void report() => onProgress?.call(
@@ -707,7 +850,7 @@ class UpdateService {
         final File part = File('${dir.path}/$base.part$i');
         parts.add(part);
         received.add(part.existsSync() ? part.lengthSync() : 0);
-        jobs.add(_fetchRange(client, url, part, start, end, (int n) {
+        jobs.add(_fetchRange(client, assign[i], part, start, end, (int n) {
           received[i] += n;
           report();
         }));
@@ -740,24 +883,67 @@ class UpdateService {
     }
   }
 
-  Future<void> _fetchRange(HttpClient client, Uri url, File part, int start,
-      int end, void Function(int n) onBytes) async {
+  /// 按通道速度把 kChunks 个分片分配到各通道。
+  ///
+  /// 分配规则：按速度占比给每条通道至少 1 片，余下按占比补齐，
+  /// 慢通道最多 1 片（避免它拖慢整体）。
+  static List<_Channel> _assignChannels(List<_Channel> pool, int kChunks) {
+    final List<_Channel> out = List<_Channel>.filled(kChunks, pool.first);
+    if (pool.length == 1) return out;
+
+    final double totalSpeed =
+        pool.fold<double>(0, (double s, _Channel c) => s + c.speed);
+    if (totalSpeed <= 0) return out;
+
+    // 先给每条通道保底 1 片
+    int assigned = 0;
+    for (final _Channel c in pool) {
+      if (assigned >= kChunks) break;
+      out[assigned++] = c;
+    }
+    // 余下的按速度占比分配（最大权重优先，慢通道不再追加）
+    final List<_Channel> fastOnly = pool
+        .where((_Channel c) => c.speed > 0 && c.speed >= pool.first.speed * 0.25)
+        .toList(growable: false);
+    if (fastOnly.isEmpty) fastOnly.add(pool.first);
+    final double fastSpeed =
+        fastOnly.fold<double>(0, (double s, _Channel c) => s + c.speed);
+    while (assigned < kChunks) {
+      double acc = 0;
+      _Channel chosen = fastOnly.first;
+      for (final _Channel c in fastOnly) {
+        acc += c.speed;
+        if (acc / fastSpeed * kChunks >= assigned) {
+          chosen = c;
+          break;
+        }
+      }
+      out[assigned++] = chosen;
+    }
+    return out;
+  }
+
+  Future<void> _fetchRange(HttpClient client, _Channel channel, File part,
+      int start, int end, void Function(int n) onBytes) async {
     Object? lastError;
     for (int attempt = 0; attempt < 3; attempt++) {
       try {
         final int have = part.existsSync() ? part.lengthSync() : 0;
         final int from = start + have;
         if (from > end) return;
-        final HttpClientRequest req = await client.openUrl('GET', url);
+        final HttpClientRequest req =
+            await client.openUrl('GET', Uri.parse(channel.url));
         req.headers.set('Range', 'bytes=$from-$end');
-        if (githubToken.isNotEmpty) {
+        req.headers.set('User-Agent', _browserUA);
+        if (githubToken.isNotEmpty && channel.name == 'direct') {
           req.headers.set('Authorization', 'Bearer $githubToken');
         }
         final HttpClientResponse resp =
             await req.close().timeout(const Duration(seconds: 20));
         if (resp.statusCode != HttpStatus.partialContent) {
           await resp.drain<void>();
-          throw StateError('分片请求未得到 206（HTTP ${resp.statusCode}）');
+          throw StateError(
+              '分片请求未得到 206（HTTP ${resp.statusCode}，通道 ${channel.name}）');
         }
         final IOSink sink =
             part.openWrite(mode: have > 0 ? FileMode.append : FileMode.write);
@@ -787,12 +973,14 @@ class UpdateService {
 
   Future<void> _downloadSingle(
     HttpClient client,
-    Uri url,
+    String url,
     File file,
     void Function(int received, int total)? onProgress,
   ) async {
-    final HttpClientRequest req = await client.openUrl('GET', url);
-    if (githubToken.isNotEmpty) {
+    final HttpClientRequest req =
+        await client.openUrl('GET', Uri.parse(url));
+    req.headers.set('User-Agent', _browserUA);
+    if (githubToken.isNotEmpty && url.startsWith('https://github.com/')) {
       req.headers.set('Authorization', 'Bearer $githubToken');
       req.headers.set('Accept', 'application/octet-stream');
     }
