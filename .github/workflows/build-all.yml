@@ -86,16 +86,21 @@ jobs:
           # bump 反而算出更小的版本号 → APK versionCode 回退 → Android
           # 拒绝覆盖安装（「已安装更高版本」）。取全量 max 从根上单增。
           python3 - <<'EOF' | tee /tmp/bump.txt
-          import json, urllib.request
+          import json, urllib.request, os
+          TOKEN = os.environ.get("RELEASE_PAT", "")
+          BASELINE = (0, 0, 92)  # 最低保证版本；发版后同步上调，API 异常时兜底不回退
           def all_versions():
               out = []
               for page in (1, 2, 3):
                   try:
-                      r = urllib.request.urlopen(
+                      req = urllib.request.Request(
                           "https://api.github.com/repos/3477856804/tangram-agent-releases/releases?per_page=100&page=%d" % page,
-                          timeout=20)
-                      data = json.load(r)
-                  except Exception:
+                          headers={"Authorization": "Bearer " + TOKEN,
+                                   "Accept": "application/vnd.github+json",
+                                   "User-Agent": "tga-version-bump"})
+                      data = json.load(urllib.request.urlopen(req, timeout=20))
+                  except Exception as e:
+                      print("WARN: releases API page %d failed: %s" % (page, e))
                       break
                   if not isinstance(data, list) or not data:
                       break
@@ -107,25 +112,23 @@ jobs:
                               out.append(tuple(int(x) for x in parts))
                           except ValueError:
                               pass
+                  if len(data) < 100:
+                      break
               return out
           def vcode(ma, mi, pa):
               return ma * 10_000_000 + mi * 100_000 + pa * 1_000
           tags = all_versions()
-          if tags:
-              # 以 versionCode 口径取最大，保证与 Android 安装比较一致。
-              major, minor, patch = max(tags, key=lambda t: vcode(*t))
-          else:
-              major, minor, patch = 0, 0, 0
+          if not tags:
+              print("WARN: releases API returned no versions, fallback to BASELINE")
+          # 取全量 max 并与 BASELINE 取大：严格单调，杜绝匿名限流导致回退到 0.0.0。
+          major, minor, patch = max(tags + [BASELINE], key=lambda t: vcode(*t))
           patch += 1
           if patch > 99:
               minor += 1; patch = 0
               if minor > 99:
                   major += 1; minor = 0
-          # 与 scripts/build_frontend.sh 的进位格式一致，避免桌面/iOS
-          # 版本与 Release 标签在 x.y.z 上出现 0x 补零差异。
           name = f"{major}.{minor}.{patch}"
-          # build 位恒为 0：APK 的 versionCode 完全由版本号三者决定，
-          # 杜绝历史上 build 位残留把 versionName/Code 拉错位的隐患。
+          # build 位恒为 0：APK 的 versionCode 完全由版本号三者决定。
           code = vcode(major, minor, patch)
           open("version.properties", "w").write(
               f"major={major}\nminor={minor}\npatch={patch}\nbuild=0\n")
@@ -135,6 +138,7 @@ jobs:
           echo "TGA_VER=$(grep versionName /tmp/bump.txt | cut -d= -f2)" >> "$GITHUB_ENV"
           echo "TGA_CODE=$(grep versionCode /tmp/bump.txt | cut -d= -f2)" >> "$GITHUB_ENV"
         env:
+          RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       - name: Build APK (release)
         run: bash scripts/build_frontend.sh android --extra "--release" --extra "--target-platform" --extra "android-arm64"

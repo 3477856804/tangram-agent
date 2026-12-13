@@ -2,7 +2,7 @@
 
 个人专属 AI Agent 全平台运行时：手机/桌面 App + 本地 Dart 后端 + 隔离沙箱，
 可接云端 API 或本地 GGUF 模型，支持在微信/QQ/飞书对话，带工作轨迹、知识库、
-蒸馏管理、定时任务与桌面吉祥物。版本唯一真源为根 `VERSION`。
+蒸馏管理、定时任务与桌面吉祥物。版本由 CI 从已发布 Release 自动递增。
 
 ## 组成
 
@@ -39,7 +39,6 @@ bash ../scripts/build_frontend.sh android    # 出 APK
 
 无头对话：`bash scripts/run_headless.sh --data ~/.tangram`
 本地模型：`TANGRAM_MODEL=/path/model.gguf python3 backend/main.py --chat`
-回归测试：`python3 -m pytest tests -q`
 推送 `main` 自动触发全平台构建，产物汇总到一个 Release。
 
 ## 隐私与许可
@@ -48,4 +47,4 @@ API Key、凭据、人格仅本机加密存储；对话与轨迹落在 App 私�
 Copyright © 2026 檀阁瑞木 / COSMOn — 闭源专有软件，保留所有权利，见 `LICENSE`。
 第三方归属见 `third_party/`（Rakazo、build123d 等，许可证文件完整保留）。
 
-最后更新：2026-12-13 — 吉祥物真 3D 桌宠 + GLB 93MB→5MB；清理全部测试与死代码；全仓仅保留本 README。
+最后更新：2026-12-13 — 真 3D 桌宠（GLB 93MB→5MB）、底栏/输入栏精修、语音实时转文字；清理测试与死代码；全仓仅保留本 README。CI 版本递增已带鉴权+基线兜底，修复误回退到 0.0.1。
