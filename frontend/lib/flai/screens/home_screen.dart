@@ -353,6 +353,10 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
       onNewChat: widget.onNewChat ?? widget.sidebarConfig.onNewChat,
       onConversationTap:
           widget.onConversationTap ?? widget.sidebarConfig.onConversationTap,
+      groupSessions: widget.sidebarConfig.groupSessions,
+      onNewGroupChat: widget.sidebarConfig.onNewGroupChat,
+      onGroupChatTap: widget.sidebarConfig.onGroupChatTap,
+      onGroupChatDelete: widget.sidebarConfig.onGroupChatDelete,
       onConversationStar: widget.sidebarConfig.onConversationStar,
       onConversationRename: widget.sidebarConfig.onConversationRename,
       onConversationShare: widget.sidebarConfig.onConversationShare,

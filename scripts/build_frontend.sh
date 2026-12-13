@@ -115,6 +115,39 @@ else
   echo "         需要完整校验请先安装：python3 -m pip install pillow"
 fi
 
+# 扩散库（stable-diffusion.cpp）：生成图片在内置沙箱/本地 FFI 中完成。
+# 该库以 git submodule 固定源码，需 NDK/CMake 真实编译后随 APK/桌面包分发。
+# BUILD_SDCPP=1 显式开启；未开启或缺少前置条件时给出清晰 SKIP，不伪造产物。
+build_sdcpp() {
+  local sd_src="${REPO_ROOT}/third_party/stable-diffusion.cpp/CMakeLists.txt"
+  if [[ ! -f "${sd_src}" ]]; then
+    echo "  [SKIP] 扩散库子模块未初始化；如需内置生图请执行："
+    echo "         git submodule update --init --recursive third_party/stable-diffusion.cpp"
+    return 0
+  fi
+  if [[ "${PLATFORM}" == "android" ]]; then
+    if [[ -z "${ANDROID_NDK_HOME:-}" ]]; then
+      echo "  [SKIP] 未设置 ANDROID_NDK_HOME；Android 扩散库未编译，生图 FFI 不可用。"
+      return 0
+    fi
+    echo "==> 编译 Android 扩散库并写入 jniLibs"
+    ( cd "${FRONTEND_DIR}" && ANDROID_NDK_HOME="${ANDROID_NDK_HOME}" \
+        bash scripts/build_sdcpp_android.sh )
+  else
+    if ! command -v cmake >/dev/null 2>&1; then
+      echo "  [SKIP] 未找到 cmake；桌面扩散库未编译。"
+      return 0
+    fi
+    echo "==> 编译桌面扩散库"
+    ( cd "${FRONTEND_DIR}" && bash scripts/build_sdcpp_desktop.sh )
+  fi
+}
+if [[ "${BUILD_SDCPP:-0}" == "1" ]]; then
+  build_sdcpp
+else
+  echo "  [SKIP] 扩散库默认不随包编译（BUILD_SDCPP=0）。设置 BUILD_SDCPP=1 开启内置生图。"
+fi
+
 if [[ "${PLATFORM}" == "android" ]]; then
   python3 "${FRONTEND_DIR}/android/scripts/bump_version.py" --set "${TGA_VERSION}"
   # Flutter 增量构建会复用旧的 Dart kernel 与 asset bundle，出现过「源码已改、

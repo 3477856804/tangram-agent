@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../services/group_chat_store.dart';
 import 'settings_config.dart';
 
 class NavItem {
@@ -101,6 +102,18 @@ class SidebarConfig {
 
   final void Function(ConversationItem)? onConversationTap;
 
+  /// 群聊会话列表（独立于普通会话，见 GroupChatStore）。
+  final List<GroupChatSession> groupSessions;
+
+  /// 新建群聊：创建会话并打开群聊页。
+  final void Function(GroupChatSession)? onNewGroupChat;
+
+  /// 打开一个已有群聊会话。
+  final void Function(GroupChatSession)? onGroupChatTap;
+
+  /// 删除一个群聊会话。
+  final void Function(GroupChatSession)? onGroupChatDelete;
+
   final void Function(ConversationItem)? onConversationStar;
 
   final void Function(ConversationItem)? onConversationRename;
@@ -120,6 +133,10 @@ class SidebarConfig {
     this.settingsConfig,
     this.onNewChat,
     this.onConversationTap,
+    this.groupSessions = const <GroupChatSession>[],
+    this.onNewGroupChat,
+    this.onGroupChatTap,
+    this.onGroupChatDelete,
     this.onConversationStar,
     this.onConversationRename,
     this.onConversationShare,

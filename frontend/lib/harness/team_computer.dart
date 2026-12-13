@@ -8,9 +8,18 @@ import 'package:crypto/crypto.dart';
 
 import 'browser_session.dart';
 
+/// 电脑内命令执行的回调签名；由宿主注入，实际在内置沙箱中运行。
+typedef ComputerShell = Future<Map<String, dynamic>> Function(
+  String command,
+  String cwd,
+);
+
 class TeamComputerService {
-  TeamComputerService(Directory root)
+  TeamComputerService(Directory root, {this.shell})
       : _base = Directory('${root.path}/computer');
+
+  /// 注入的沙箱 shell。为 null 时 shell 动作如实报告未连接，绝不伪造输出。
+  final ComputerShell? shell;
 
   final Directory _base;
   final Map<String, BrowserSession> _sessions = <String, BrowserSession>{};
@@ -76,6 +85,8 @@ class TeamComputerService {
         return _activity(p);
       case 'navigate':
         return _navigate(p);
+      case 'shell':
+        return _shell(p);
       case 'snapshot':
       case 'state':
         return _snapshot(p);
@@ -232,6 +243,7 @@ class TeamComputerService {
     return <String, dynamic>{
       'ok': true,
       'computers': out,
+      'sandbox_connected': shell != null,
       'storage': _base.path,
       'js': false,
       'sync': false,
@@ -927,6 +939,39 @@ class TeamComputerService {
     if (uri.host.isEmpty) return raw;
     final String path = uri.path.length > 120 ? '${uri.path.substring(0, 120)}…' : uri.path;
     return '${uri.scheme}://${uri.host}$path';
+  }
+
+  /// 在内置沙箱中执行真实命令（cwd 默认该电脑的 shared 目录）。
+  /// 未注入 shell 时如实返回，不伪造任何输出。
+  Future<Map<String, dynamic>> _shell(Map<String, dynamic> p) async {
+    final ComputerShell? runner = shell;
+    if (runner == null) {
+      return <String, dynamic>{
+        'ok': false,
+        'error': '内置电脑尚未连接到沙箱 shell（宿主未注入执行回调）',
+      };
+    }
+    final Map<String, dynamic> handle =
+        await _sessionFor((p['bot_id'] ?? '').toString());
+    final Map<String, dynamic> computer =
+        (handle['ok'] == true ? handle['computer'] : await _defaultComputer())
+            as Map<String, dynamic>;
+    final String cwd = (p['cwd'] ?? '').toString().isEmpty
+        ? '${_home(computer).path}/shared'
+        : p['cwd'].toString();
+    final String command = (p['command'] ?? '').toString();
+    if (command.trim().isEmpty) {
+      return <String, dynamic>{'ok': false, 'error': '命令为空'};
+    }
+    final Map<String, dynamic> result = await runner(command, cwd);
+    await _log(
+      '${computer['id']}',
+      '${(handle['ok'] == true ? handle['bot'] : <String, dynamic>{})['id'] ?? ''}',
+      'shell',
+      target: command.length > 200 ? command.substring(0, 200) : command,
+      ok: result['ok'] == true,
+    );
+    return result;
   }
 
   Future<Map<String, dynamic>> _navigate(Map<String, dynamic> p) async {

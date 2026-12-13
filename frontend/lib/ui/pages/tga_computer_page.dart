@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
@@ -253,6 +254,8 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
   bool _scopeAll = true;
   bool _loading = true;
   Map<String, dynamic>? _browser;
+  WebViewController? _syncWeb;
+  bool _syncWebReady = false;
 
   @override
   void initState() {
@@ -489,6 +492,20 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
     final String finalUrl = '${r['url'] ?? ''}';
     if (finalUrl.isNotEmpty) _url.text = finalUrl;
     await _loadActivity();
+    if (finalUrl.startsWith('http://') || finalUrl.startsWith('https://')) {
+      await _loadSyncPreview(finalUrl);
+    }
+  }
+
+  /// 同步画面：在网址下方渲染页面的可视画面，与 HTTP 文本快照并排呈现。
+  /// WebView 只做可视化，交互/自动化仍走上方沙箱浏览器会话（真实 Cookie）。
+  Future<void> _loadSyncPreview(String url) async {
+    _syncWeb ??= WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.disabled)
+      ..setBackgroundColor(Tga.card);
+    await _syncWeb!.loadRequest(Uri.parse(url));
+    if (!mounted) return;
+    setState(() => _syncWebReady = true);
   }
 
   Future<void> _act(String action, {String ref = '', String value = ''}) async {
@@ -1033,6 +1050,31 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
             ],
           ),
         ),
+        if (_syncWebReady && _syncWeb != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: TgaCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(Icons.slideshow_outlined, size: 15, color: Tga.primary),
+                      const SizedBox(width: 6),
+                      Text('同步画面', style: Tga.h2),
+                      const Spacer(),
+                      Text('可视化预览 · 交互走沙箱会话', style: Tga.caption),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 300,
+                    child: WebViewWidget(controller: _syncWeb!),
+                  ),
+                ],
+              ),
+            ),
+          ),
         if (display.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 10),

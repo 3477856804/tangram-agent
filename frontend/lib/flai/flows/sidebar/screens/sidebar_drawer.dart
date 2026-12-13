@@ -6,6 +6,7 @@ import '../../../../design/dsh_widgets.dart';
 import '../../../../design/muse_ia.dart';
 import '../../../../design/tga_glass.dart';
 import '../../../../harness/ui_customization.dart';
+import '../../../../services/group_chat_store.dart';
 import '../../../../services/persona_store.dart';
 import '../../../../ui/i18n/tga_strings.dart';
 import '../../../../ui/pages/tga_profile_page.dart';
@@ -307,6 +308,19 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
               ),
             ),
 
+            if (widget.config.onNewGroupChat != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: DshSpace.x12),
+                child: _DrawerButton(
+                  icon: Icons.group_add_outlined,
+                  label: context.t('sidebar.newGroupChat', zh: '新建群聊'),
+                  onTap: () {
+                    widget.config.onNewGroupChat?.call();
+                    Scaffold.maybeOf(context)?.closeDrawer();
+                  },
+                ),
+              ),
+
             if (widget.config.onOpenCommandPalette != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -470,6 +484,24 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                   bottom: DshSpace.x8,
                 ),
                 children: <Widget>[
+                  if (widget.config.groupSessions.isNotEmpty) ...<Widget>[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        DshSpace.x10,
+                        DshSpace.x6,
+                        DshSpace.x10,
+                        DshSpace.x2,
+                      ),
+                      child: Text(
+                        context.t('sidebar.groupChat', zh: '群聊'),
+                        style: DshType.xxxs11m.copyWith(color: c.labelTertiary),
+                      ),
+                    ),
+                    ...widget.config.groupSessions.map(
+                      (GroupChatSession s) => _groupItem(s, c),
+                    ),
+                    const SizedBox(height: DshSpace.x6),
+                  ],
                   if (starred.isNotEmpty) ...<Widget>[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
@@ -486,7 +518,9 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                     ...starred.map((ConversationItem item) => _item(item)),
                   ],
                   ...recents.map((ConversationItem item) => _item(item)),
-                  if (starred.isEmpty && recents.isEmpty)
+                  if (starred.isEmpty &&
+                      recents.isEmpty &&
+                      widget.config.groupSessions.isEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
                         DshSpace.x16,
@@ -600,6 +634,56 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
             ),
           ),
         ),
+    );
+  }
+
+  Widget _groupItem(GroupChatSession session, DshPalette c) {
+    final String subtitle = session.preview.isNotEmpty
+        ? session.preview
+        : (session.modelNames.isEmpty
+            ? context.t('sidebar.groupChatEmpty', zh: '多模型讨论 · 尚无记录')
+            : session.modelNames.join(' · '));
+    return InkWell(
+      borderRadius: BorderRadius.circular(DshR.sm),
+      onTap: () {
+        widget.config.onGroupChatTap?.call(session);
+        Scaffold.maybeOf(context)?.closeDrawer();
+      },
+      onLongPress: widget.config.onGroupChatDelete == null
+          ? null
+          : () => widget.config.onGroupChatDelete?.call(session),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: DshSpace.x10,
+          vertical: DshSpace.x6,
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.forum_outlined, size: 18, color: c.labelSecondary),
+            const SizedBox(width: DshSpace.x10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    session.title,
+                    style: DshType.xs13.copyWith(color: c.labelPrimary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: DshType.xxxs11.copyWith(color: c.labelCaption),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

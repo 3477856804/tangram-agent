@@ -254,7 +254,11 @@ class EmbeddedBackend implements QqShellRunner {
 
   late final TeamSpaceService team = TeamSpaceService(store);
 
-  late final TeamComputerService computer = TeamComputerService(store.root);
+  late final TeamComputerService computer = TeamComputerService(
+    store.root,
+    shell: (String command, String cwd) =>
+        _shellExec(<String, dynamic>{'command': command, 'cwd': cwd}),
+  );
 
   late final IntegrationRegistry integrations = IntegrationRegistry(
     store.root,
@@ -2787,7 +2791,16 @@ class EmbeddedBackend implements QqShellRunner {
         reply = local.text;
         engine = 'local-cancelled';
       } else if (local.ok) {
-        reply = local.text;
+        // 本地模型同样支持通过 tga-shell 代码块调用沙箱工具：
+        // 首次补全里若含工具调用块，执行并把真实输出回灌本地模型继续推理，
+        // 与云端 _resolveShellLoops 对齐（工具审计走同一 tools.run）。
+        reply = await _resolveLocalShellLoops(
+          first: local.text,
+          localPath: localPath,
+          localSystem: localSystem,
+          wantThinking: wantThinking,
+          imagePaths: _imagePathsFrom(text),
+        );
         engine = 'llama.cpp[${local.modelPath.split('/').last}]$modeSuffix';
       } else {
         reply =
@@ -3067,6 +3080,66 @@ class EmbeddedBackend implements QqShellRunner {
     r'```tga-shell\s*\n([\s\S]*?)```',
     caseSensitive: false,
   );
+
+  /// 本地模型版工具循环：解析首次补全里的 tga-shell 代码块，真实执行后
+  /// 把 stdout/stderr 回灌本地模型继续推理，直到无工具块或到达轮次上限。
+  /// 工具执行与审计复用全局 [tools]，与云端/内置引擎完全一致。
+  Future<String> _resolveLocalShellLoops({
+    required String first,
+    required String localPath,
+    required String localSystem,
+    required bool wantThinking,
+    required List<String> imagePaths,
+  }) async {
+    final StringBuffer transcript = StringBuffer(first);
+    String pending = first;
+    for (int round = 0; round < 3; round++) {
+      final List<RegExpMatch> calls =
+          _shellCallBlock.allMatches(pending).toList();
+      if (calls.isEmpty) break;
+      final StringBuffer observations = StringBuffer();
+      for (final RegExpMatch m in calls) {
+        final String cmd = (m.group(1) ?? '').trim();
+        if (cmd.isEmpty) continue;
+        _emit('chat_status', <String, dynamic>{
+          'phase': 'shell',
+          'command': cmd.length > 200 ? cmd.substring(0, 200) : cmd,
+        });
+        final ToolResult r = await tools.run('shell', <String, dynamic>{
+          'command': cmd,
+        });
+        final String out = r.ok ? r.content : '执行失败：${r.error}';
+        observations.writeln('命令 `$cmd` 的真实输出：\n$out');
+      }
+      if (observations.isEmpty) break;
+      final String observationText =
+          '\n\n【沙箱执行结果（真实）】\n$observations\n';
+      transcript.write(observationText);
+      _emit('stream_token', <String, dynamic>{'token': observationText});
+
+      final String followSystem = '$localSystem'
+          '\n\n【本轮助手上一条回答】\n$pending'
+          '\n\n【沙箱真实输出】\n$observations'
+          '\n以上命令输出是在沙箱里真实执行的结果。请据此继续完成任务并给出最终回答，'
+          '不得编造输出；如无必要不要重复执行相同命令，也不要再输出 tga-shell 代码块。';
+      const String toolMsg = '请根据上面的沙箱真实输出继续完成未竟任务并给出最终回答。';
+      final LocalInferenceResult follow =
+          await LocalInference.instance.generate(
+        localPath,
+        wantThinking ? '请深入思考后回答：$toolMsg' : toolMsg,
+        system: followSystem,
+        imagePaths: imagePaths,
+        onDelta: (String delta) {
+          _streamedLocalTokens++;
+          _emit('stream_token', <String, dynamic>{'token': delta});
+        },
+      );
+      if (!follow.ok || follow.cancelled) break;
+      transcript.write(follow.text);
+      pending = follow.text;
+    }
+    return transcript.toString();
+  }
 
   Future<String> _resolveShellLoops({
     required String first,
@@ -5152,6 +5225,10 @@ class EmbeddedBackend implements QqShellRunner {
               'speed': bytesPerSec,
             }),
       );
+    }
+
+    if (action == 'ensure_video' || action == 'provision_video') {
+      return await proot.ensureVideo();
     }
 
     if (action == 'env_report') return _envReport();

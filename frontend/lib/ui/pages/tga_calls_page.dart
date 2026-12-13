@@ -8,7 +8,11 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../flai/core/models/chat_event.dart';
+import '../../flai/core/models/chat_request.dart';
+import '../../flai/core/models/message.dart';
 import '../../flai/providers/speech_voice_provider.dart';
+import '../../flai/providers/tangram_ai_provider.dart';
 import '../../flai/providers/voice_provider.dart';
 import '../../services/agents_store.dart';
 import '../../services/persona_store.dart';
@@ -311,6 +315,8 @@ class _CallSheetState extends State<_CallSheet> {
   bool _muted = false;
   double _amplitude = 0;
   bool _ended = false;
+  Future<void> _ttsTail = Future<void>.value();
+  int _botEntryIndex = -1;
 
   @override
   void initState() {
@@ -385,6 +391,8 @@ class _CallSheetState extends State<_CallSheet> {
     await _voice.stopConversation();
   }
 
+  /// 实时通话：LLM 逐 token 流式上屏，并按句切分做串行 TTS，
+  /// 使「说话→听到回复」不再等整段生成完毕（原实现为一次性请求/响应）。
   Future<void> _send(String text) async {
     final String value = text.trim();
     if (value.isEmpty || _thinking || _ended) return;
@@ -395,47 +403,89 @@ class _CallSheetState extends State<_CallSheet> {
         'text': value,
         'ts': now,
       });
-      _thinking = true;
-      _speaking = false;
-      _status = '思考中…';
-      _amplitude = 0;
-    });
-    String reply = '';
-    try {
-      final BackendClient backend = context.read<BackendClient>();
-      final envelope = await backend.sendControl('chat', <String, dynamic>{
-        'text': value,
-        'session_id': 'call:${widget.botName}',
-      });
-      final dynamic payload = envelope.payload;
-      if (payload is Map) {
-        reply = '${payload['reply'] ?? payload['text'] ?? ''}'.trim();
-        if (payload['ok'] != true && reply.isEmpty) {
-          reply = '（后端未返回内容：${payload['error'] ?? 'ok=false'}）';
-        }
-      }
-    } on Object catch (e) {
-      reply = '（通话请求失败：$e）';
-    }
-    if (!mounted || _ended) return;
-    setState(() {
+      // 先插入一条空的 bot 条目，随后逐 token 追加，屏幕上实时成文。
       _entries.add(<String, dynamic>{
         'speaker': 'bot',
-        'text': reply.isEmpty ? '（没有回复）' : reply,
+        'text': '',
         'ts': DateTime.now().toIso8601String(),
       });
+      _botEntryIndex = _entries.length - 1;
+      _thinking = true;
+      _speaking = false;
+      _status = '正在回应…';
+      _amplitude = 0;
+    });
+
+    final StringBuffer reply = StringBuffer();
+    final StringBuffer spoken = StringBuffer();
+    // 按句边界切分：遇到句末标点就把已完成的一句送 TTS，边生成边朗读。
+    void flushSentence({bool force = false}) {
+      final String pending = reply.toString().substring(spoken.length);
+      if (pending.trim().isEmpty) return;
+      final int boundary = _lastSentenceBoundary(pending);
+      if (boundary < 0 && !force) return;
+      final int end = boundary < 0 ? pending.length : boundary + 1;
+      final String sentence = pending.substring(0, end).trim();
+      spoken.write(pending.substring(0, end));
+      if (sentence.isNotEmpty && !_muted) {
+        _ttsTail = _ttsTail.then((_) => _speak(sentence)).catchError((Object _) {});
+      }
+    }
+
+    try {
+      final TangramAiProvider ai = context.read<TangramAiProvider>();
+      final ChatRequest request = ChatRequest(
+        messages: <Message>[
+          Message(
+            id: 'call-u-${DateTime.now().microsecondsSinceEpoch}',
+            role: MessageRole.user,
+            content: value,
+            timestamp: DateTime.now(),
+          ),
+        ],
+        stream: true,
+        metadata: <String, dynamic>{'session_id': 'call:${widget.botName}'},
+      );
+      await for (final ChatEvent event in ai.streamChat(request)) {
+        if (!mounted || _ended) break;
+        if (event is TextDelta) {
+          reply.write(event.text);
+          setState(() {
+            _entries[_botEntryIndex]['text'] = reply.toString();
+          });
+          flushSentence();
+        } else if (event is ChatError) {
+          reply.write('（通话生成失败：${event.error}）');
+        }
+      }
+      flushSentence(force: true);
+    } on Object catch (e) {
+      reply.write('（通话请求失败：$e）');
+    }
+
+    if (!mounted || _ended) return;
+    final String finalText = reply.toString().trim();
+    setState(() {
+      _entries[_botEntryIndex]['text'] =
+          finalText.isEmpty ? '（没有回复）' : finalText;
       _thinking = false;
-      _speaking = true;
       _status = '正在朗读…';
     });
-    if (reply.trim().isNotEmpty && !_muted) {
-      await _speak(reply);
-    }
+    await _ttsTail;
     if (!mounted || _ended) return;
     setState(() {
       _speaking = false;
       _status = '已就绪，点麦克风继续';
     });
+  }
+
+  /// 返回字符串中最靠后的句末标点下标（. 。! ！? ？；;），没有返回 -1。
+  static int _lastSentenceBoundary(String s) {
+    const String marks = '。！？!?；;';
+    for (int i = s.length - 1; i >= 0; i--) {
+      if (marks.contains(s[i])) return i;
+    }
+    return -1;
   }
 
   Future<void> _speak(String text) async {
@@ -447,7 +497,22 @@ class _CallSheetState extends State<_CallSheet> {
       );
       if (!mounted || _ended) return;
       await _player.stop();
-      await _player.play(BytesSource(bytes));
+      // 等待本句真正播完再返回，供流式 TTS 队列串行播放，避免后句切掉前句。
+      final Completer<void> done = Completer<void>();
+      late final StreamSubscription<void> completeSub;
+      completeSub = _player.onPlayerComplete.listen((_) {
+        completeSub.cancel();
+        if (!done.isCompleted) done.complete();
+      });
+      try {
+        await _player.play(BytesSource(bytes));
+        await done.future.timeout(
+          const Duration(seconds: 30),
+          onTimeout: () {},
+        );
+      } finally {
+        await completeSub.cancel();
+      }
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {

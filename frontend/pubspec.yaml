@@ -63,6 +63,9 @@ flutter:
     - assets/backgrounds/
     # TGA 自有吉祥物品牌资产（白底 / 透明底 / 头像 / 全身）
     - assets/brand/
+    # 开箱即用沙箱运行时（proot + libtalloc + rootfs）。由
+    # scripts/fetch_sandbox_assets.sh 预置；目录缺省为空时沙箱回退联网下载。
+    - assets/sandbox/
 
 # Dart native-assets 构建钩子：把 llama.cpp 运行时（预置在 tool/native/llamadart，
 # 官方 v0.9.0 release，SHA256 已校验）真实打进 APK，实现端侧 GGUF 推理。

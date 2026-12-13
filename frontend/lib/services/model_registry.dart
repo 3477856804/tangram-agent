@@ -90,6 +90,11 @@ final ModelEntry kBuiltinEngine = const ModelEntry(
   builtin: true,
 );
 
+// 内置免费模型取自 Kilo 网关 /api/gateway/models 中实际存在的 :free 条目。
+// 2026-12-13 实测：以下 ID 均为 HTTP 200 且支持匿名调用（:free 免费路由，
+// 每 IP 200 次/小时）；此前列表中的 liquid/lfm-3-1.7b、baidu/ernie-5.5、
+// cohere/north-mini-code、particle-ai/particle-1 均已被网关返回 model_not_found。
+// 免费模型会随网关动态调整，失效时以 models 端点为准更新此处。
 final List<ModelEntry> kBuiltinFreeModels = <ModelEntry>[
   const ModelEntry(
     id: 'kilo-free:kilo-auto/free',
@@ -101,38 +106,29 @@ final List<ModelEntry> kBuiltinFreeModels = <ModelEntry>[
     free: true,
   ),
   const ModelEntry(
-    id: 'kilo-free:liquid/lfm-3-1.7b:free',
-    name: 'Liquid LFM3 1.7B',
+    id: 'kilo-free:meta/muse-ember-1.1:free',
+    name: 'Muse Ember 1.1',
     kind: ModelKind.cloud,
     apiBase: 'https://api.kilo.ai/api/gateway',
-    modelId: 'liquid/lfm-3-1.7b:free',
+    modelId: 'meta/muse-ember-1.1:free',
     builtin: true,
     free: true,
   ),
   const ModelEntry(
-    id: 'kilo-free:baidu/ernie-5.5-flash-preview:free',
-    name: '文心 ERNIE 5.5 Flash',
+    id: 'kilo-free:recursive/flint-v1.1:free',
+    name: 'Recursive Flint v1.1',
     kind: ModelKind.cloud,
     apiBase: 'https://api.kilo.ai/api/gateway',
-    modelId: 'baidu/ernie-5.5-flash-preview:free',
+    modelId: 'recursive/flint-v1.1:free',
     builtin: true,
     free: true,
   ),
   const ModelEntry(
-    id: 'kilo-free:cohere/north-mini-code:free',
-    name: 'Cohere North Mini Code',
+    id: 'kilo-free:nvidia/nemotron-3.5-lightning:free',
+    name: 'NVIDIA Nemotron 3.5 Lightning',
     kind: ModelKind.cloud,
     apiBase: 'https://api.kilo.ai/api/gateway',
-    modelId: 'cohere/north-mini-code:free',
-    builtin: true,
-    free: true,
-  ),
-  const ModelEntry(
-    id: 'kilo-free:particle-ai/particle-1:free',
-    name: 'Particle AI 1',
-    kind: ModelKind.cloud,
-    apiBase: 'https://api.kilo.ai/api/gateway',
-    modelId: 'particle-ai/particle-1:free',
+    modelId: 'nvidia/nemotron-3.5-lightning:free',
     builtin: true,
     free: true,
   ),

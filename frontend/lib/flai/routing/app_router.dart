@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 
 import 'package:provider/provider.dart';
 
+import '../../services/group_chat_store.dart';
 import '../../services/presence_store.dart';
+import '../../ui/pages/tga_group_chat_page.dart';
 import '../../ui/panels/presence_sheet.dart';
 import '../app_config.dart';
 import '../providers/auth_provider.dart';
@@ -380,6 +382,22 @@ class _WiredHomePageState extends State<_WiredHomePage> {
       presence = null;
     }
 
+    GroupChatStore? groupChatStore;
+    try {
+      groupChatStore = context.watch<GroupChatStore>();
+    } on Object {
+      groupChatStore = null;
+    }
+
+    Future<void> openGroupChat(GroupChatSession session) async {
+      if (!context.mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (BuildContext _) => TgaGroupChatPage(sessionId: session.id),
+        ),
+      );
+    }
+
     return FlaiHomeScreen(
       sidebarConfig: SidebarConfig(
         appName: baseSidebar.appName,
@@ -392,6 +410,21 @@ class _WiredHomePageState extends State<_WiredHomePage> {
         settingsConfig: baseSidebar.settingsConfig,
         onNewChat: baseSidebar.onNewChat,
         onConversationTap: baseSidebar.onConversationTap,
+        groupSessions: groupChatStore?.sessions ?? const <GroupChatSession>[],
+        onNewGroupChat: groupChatStore == null
+            ? null
+            : () async {
+                final GroupChatSession created = await groupChatStore!.create(
+                  title: '新群聊',
+                );
+                await openGroupChat(created);
+              },
+        onGroupChatTap: groupChatStore == null
+            ? null
+            : (GroupChatSession session) => openGroupChat(session),
+        onGroupChatDelete: groupChatStore == null
+            ? null
+            : (GroupChatSession session) => groupChatStore!.remove(session.id),
         onConversationStar: baseSidebar.onConversationStar ?? (item) => ctrl.starConversation(item),
         onConversationRename: baseSidebar.onConversationRename ?? (item) async {
           final ctx = context;

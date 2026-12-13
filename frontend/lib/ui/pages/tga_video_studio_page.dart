@@ -34,6 +34,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
   bool _loading = true;
   bool _busy = false;
   String _error = '';
+  String _videoProvision = '';
 
   @override
   void initState() {
@@ -77,7 +78,26 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
             : <String, dynamic>{'ok': false, 'exit_code': 1, 'error': '返回格式异常'});
   }
 
+  /// 开箱即用：进入页面即在内置沙箱准备 ffmpeg/ffprobe/python3。
+  /// 沙箱尚未安装时不阻塞页面，best-effort 后台执行。
+  Future<void> _provisionVideo() async {
+    try {
+      final BackendClient backend = context.read<BackendClient>();
+      final dynamic env = await backend.sendControl('code_task', <String, dynamic>{
+        'action': 'ensure_video',
+      });
+      final Object? payload = env.payload;
+      final bool ok = payload is Map && payload['ok'] == true;
+      if (mounted) {
+        setState(() => _videoProvision = ok ? '视频工具已就绪' : '');
+      }
+    } on Object catch (_) {
+      // 沙箱不可用时保持静默，用户仍可查看任务与命令预览。
+    }
+  }
+
   Future<void> _init() async {
+    unawaited(_provisionVideo());
     try {
       final VideoStudio studio = widget.studio ??
           VideoStudio(
@@ -229,6 +249,18 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                   TgaCard(
                     child:
                         Text(_error, style: Tga.sub.copyWith(color: Tga.red)),
+                  ),
+                if (_videoProvision.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.check_circle_outline_rounded,
+                            size: 15, color: Tga.green),
+                        const SizedBox(width: 6),
+                        Text(_videoProvision, style: Tga.caption),
+                      ],
+                    ),
                   ),
                 TgaCard(
                   child: Column(

@@ -3,10 +3,14 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../services/group_chat_store.dart';
 import '../../services/model_registry.dart';
 
 class TgaGroupChatPage extends StatefulWidget {
-  const TgaGroupChatPage({super.key});
+  /// 传入后从 GroupChatStore 恢复参与模型，并把最近一次提问写回会话。
+  final String? sessionId;
+
+  const TgaGroupChatPage({super.key, this.sessionId});
 
   @override
   State<TgaGroupChatPage> createState() => _TgaGroupChatPageState();
@@ -17,6 +21,62 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
   final Set<String> _selected = <String>{};
   bool _running = false;
   Map<String, dynamic>? _result;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.sessionId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _restoreSession();
+      });
+    }
+  }
+
+  void _restoreSession() {
+    GroupChatStore? store;
+    try {
+      store = context.read<GroupChatStore>();
+    } on Object {
+      return;
+    }
+    final GroupChatSession? session = store.find(widget.sessionId!);
+    if (session == null) return;
+    _selected
+      ..clear()
+      ..addAll(session.modelIds);
+    if (session.preview.isNotEmpty) {
+      _prompt.text = session.preview;
+    }
+  }
+
+  Future<void> _persistSession(String question) async {
+    final String? id = widget.sessionId;
+    if (id == null) return;
+    GroupChatStore? store;
+    try {
+      store = context.read<GroupChatStore>();
+    } on Object {
+      return;
+    }
+    final GroupChatSession? session = store.find(id);
+    if (session == null) return;
+    final ModelRegistry registry = context.read<ModelRegistry>();
+    final List<String> names = _selected
+        .map((String mid) {
+          for (final ModelEntry e in registry.entries) {
+            if (e.id == mid) return e.displayName;
+          }
+          return mid;
+        })
+        .toList();
+    await store.updateSession(
+      session,
+      title: session.title,
+      modelIds: _selected.toList(),
+      modelNames: names,
+      preview: question.length > 60 ? question.substring(0, 60) : question,
+    );
+  }
 
   @override
   void dispose() {
@@ -72,6 +132,7 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
             : <String, dynamic>{'ok': false, 'error': '返回格式异常'};
         _running = false;
       });
+      await _persistSession(text);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {

@@ -153,6 +153,8 @@ class TgaStrings {
     'sidebar.pages': {'cn': '页面', 'tw': '頁面', 'en': 'Pages'},
     'sidebar.snapshot': {'cn': '快照', 'tw': '快照', 'en': 'Snapshots'},
     'sidebar.groupChat': {'cn': '群聊', 'tw': '群聊', 'en': 'Group Chat'},
+    'sidebar.newGroupChat': {'cn': '新建群聊', 'tw': '新建群聊', 'en': 'New Group Chat'},
+    'sidebar.groupChatEmpty': {'cn': '多模型讨论 · 尚无记录', 'tw': '多模型討論 · 尚無記錄', 'en': 'Multi-model discussion · No records yet'},
     'sidebar.appMarket': {'cn': '应用', 'tw': '應用', 'en': 'App Market'},
     'sidebar.team': {'cn': '团队', 'tw': '團隊', 'en': 'Team'},
     'sidebar.computer': {'cn': '电脑', 'tw': '電腦', 'en': 'Computer'},

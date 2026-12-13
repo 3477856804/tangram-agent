@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:tangram/harness/downloader.dart';
 import 'package:tangram/harness/local_trainer.dart';
@@ -457,16 +458,27 @@ class ProotSandbox {
       final int rootfsBytes = rootfsBytesFor(profile);
       final File rootfsTmp =
           File('${extDir.path}/${rootfsArchiveFor(profile)}');
-      await _downloadStream(
-          client, kProotMirrors, prootBin, kTallocBytes + rootfsBytes,
-          label: 'proot', expectedSha256: kProotSha256);
-      await _downloadStream(client, kTallocMirrors, tallocLib, rootfsBytes,
-          label: 'libtalloc', expectedSha256: kTallocSha256);
-      await _downloadStream(
-          client, rootfsMirrorsFor(profile), rootfsTmp, 0,
-          label: '${distroLabelFor(profile)} rootfs',
-          expectedSha256:
-              profile == 'alpine' ? kRootfsSha256 : kUbuntuRootfsSha256);
+
+      // 开箱即用优先：随 App 内置的沙箱资源免联网直接落地（SHA256 校验）。
+      // 仅当内置资源缺失或校验失败时才回退到镜像下载。
+      final bool bundled = await _loadBundledSandboxAssets(
+        profile: profile,
+        rootfsTmp: rootfsTmp,
+      );
+      if (!bundled) {
+        await _downloadStream(
+            client, kProotMirrors, prootBin, kTallocBytes + rootfsBytes,
+            label: 'proot', expectedSha256: kProotSha256);
+        await _downloadStream(client, kTallocMirrors, tallocLib, rootfsBytes,
+            label: 'libtalloc', expectedSha256: kTallocSha256);
+        await _downloadStream(
+            client, rootfsMirrorsFor(profile), rootfsTmp, 0,
+            label: '${distroLabelFor(profile)} rootfs',
+            expectedSha256:
+                profile == 'alpine' ? kRootfsSha256 : kUbuntuRootfsSha256);
+      } else {
+        _report('bundled', _total, _total, 0);
+      }
 
       _step = 'extracting';
       _report('extract', _received, _total, 0);
@@ -507,6 +519,7 @@ class ProotSandbox {
       }
 
       final Map<String, dynamic> js = await provisionJs(profile: profile);
+      final Map<String, dynamic> video = await provisionVideo(profile: profile);
 
       await readyFile.writeAsString(jsonEncode(<String, dynamic>{
         'installed_at': DateTime.now().toIso8601String(),
@@ -517,6 +530,7 @@ class ProotSandbox {
         'talloc_bytes': tallocLib.lengthSync(),
         'rootfs_bytes': rootfsActual,
         'js': js,
+        'video': video,
       }), flush: true);
       _step = 'ready';
     } on Object catch (e) {
@@ -531,6 +545,64 @@ class ProotSandbox {
       _workspaceDirsPrepared = false;
       _workspaceBindCache = null;
       _workspaceBindSignature = '';
+    }
+  }
+
+  /// 尝试从随 App 打进来的 assets/sandbox/ 资源落地沙箱运行时，全程离线。
+  /// 三者（proot / libtalloc / rootfs）齐全且 SHA256 全部匹配才返回 true；
+  /// 任一缺失或不匹配则返回 false，由调用方回退镜像下载。
+  Future<bool> _loadBundledSandboxAssets({
+    required String profile,
+    required File rootfsTmp,
+  }) async {
+    final String rootfsAsset = profile == 'alpine'
+        ? 'assets/sandbox/alpine-minirootfs.tar.gz'
+        : 'assets/sandbox/ubuntu-base-rootfs.tar.gz';
+    final List<({String asset, File target, String sha})> items =
+        <({String asset, File target, String sha})>[
+      (
+        asset: 'assets/sandbox/proot',
+        target: prootBin,
+        sha: kProotSha256,
+      ),
+      (
+        asset: 'assets/sandbox/libtalloc.so.2',
+        target: tallocLib,
+        sha: kTallocSha256,
+      ),
+      (
+        asset: rootfsAsset,
+        target: rootfsTmp,
+        sha: profile == 'alpine' ? kRootfsSha256 : kUbuntuRootfsSha256,
+      ),
+    ];
+    try {
+      final List<List<int>> payloads = <List<int>>[];
+      for (final item in items) {
+        final ByteData data = await rootBundle.load(item.asset);
+        payloads.add(data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        ));
+      }
+      int done = 0;
+      for (int i = 0; i < items.length; i++) {
+        final item = items[i];
+        final Uint8List bytes = Uint8List.fromList(payloads[i]);
+        final String actual = crypto.sha256.convert(bytes).toString();
+        if (actual != item.sha.toLowerCase()) {
+          return false;
+        }
+        await item.target.writeAsBytes(bytes, flush: true);
+        done += bytes.length;
+        _received += bytes.length;
+        _doneBytes += bytes.length;
+        _report('bundled', done, _total, 0);
+      }
+      return true;
+    } on Object {
+      // 内置资源不存在（未随包分发）或读取失败：回退网络下载。
+      return false;
     }
   }
 
@@ -1167,6 +1239,74 @@ APT::Sandbox::User "root";
       timeout: const Duration(minutes: 10),
     );
     return _jsResult(r);
+  }
+
+  /// 视频工作室开箱即用：在沙箱内安装 ffmpeg/ffprobe/python3。
+  /// 与 JS 运行时一样在 bootstrap 阶段预置，命令真实在 proot 内执行。
+  Future<Map<String, dynamic>> provisionVideo({String? profile}) async {
+    final String p = normalizeProfile(profile ?? this.profile);
+    const String marker = 'video-ready';
+    final String check =
+        'command -v ffmpeg >/dev/null 2>&1 && '
+        'command -v ffprobe >/dev/null 2>&1 && '
+        'command -v python3 >/dev/null 2>&1';
+    String installCmd;
+    if (p == 'ubuntu') {
+      installCmd =
+          'export DEBIAN_FRONTEND=noninteractive; '
+          'apt-get update 2>&1 && '
+          'apt-get install -y ffmpeg python3 python3-pip 2>&1';
+    } else {
+      installCmd = 'apk add --no-cache ffmpeg python3 py3-pip 2>&1';
+    }
+    final Map<String, dynamic>? r = await run(
+      'if $check; then echo "$marker: \$(ffmpeg -version 2>&1 | head -n 1)"; '
+      'exit 0; fi; '
+      '$installCmd; '
+      'if $check; then echo "$marker: \$(ffmpeg -version 2>&1 | head -n 1)"; '
+      'else echo "video-missing"; exit 1; fi',
+      '.',
+      requireInstalled: false,
+      timeout: const Duration(minutes: 12),
+    );
+    return _provisionVideoResult(r);
+  }
+
+  Map<String, dynamic> _provisionVideoResult(Map<String, dynamic>? r) {
+    if (r == null) {
+      return <String, dynamic>{
+        'ok': false,
+        'error': 'proot 用户态无法启动，视频工具未安装',
+      };
+    }
+    final String out = (r['stdout'] ?? '').toString();
+    final bool ok = r['ok'] == true &&
+        out.contains('video-ready:') &&
+        !out.contains('video-missing');
+    return <String, dynamic>{
+      'ok': ok,
+      'detail': out.trim(),
+      if (!ok) 'error': out.trim().isEmpty ? (r['error'] ?? '未知错误') : out.trim(),
+    };
+  }
+
+  /// 确保视频工具就绪：已装则直接返回，未装则现场安装。
+  Future<Map<String, dynamic>> ensureVideo() async {
+    if (!installed) {
+      return <String, dynamic>{
+        'ok': false,
+        'error': 'Linux 沙箱尚未就绪，无法准备视频工具',
+      };
+    }
+    final Map<String, dynamic>? probe = await run(
+      'command -v ffmpeg && command -v ffprobe && command -v python3', '.',
+    );
+    if (probe != null &&
+        probe['ok'] == true &&
+        (probe['stdout'] ?? '').toString().trim().isNotEmpty) {
+      return <String, dynamic>{'ok': true, 'detail': 'ffmpeg/ffprobe/python3 已就绪'};
+    }
+    return provisionVideo();
   }
 
   Map<String, dynamic> _jsResult(Map<String, dynamic>? r) {

@@ -15,6 +15,7 @@ import 'harness/store.dart';
 import 'harness/ui_customization.dart';
 import 'services/background_store.dart';
 import 'services/backend_port.dart';
+import 'services/group_chat_store.dart';
 import 'services/model_registry.dart';
 import 'services/model_state.dart';
 import 'services/persona_store.dart';
@@ -60,6 +61,7 @@ class _TangramServicesState extends State<TangramServices> {
   TaskScheduler? _scheduler;
 
   ModelRegistry? _registry;
+  GroupChatStore? _groupChatStore;
 
   UiCustomizationStore? _uiCustomization;
 
@@ -107,6 +109,14 @@ class _TangramServicesState extends State<TangramServices> {
     final ModelRegistry registry = await ModelRegistry.load();
     _registry = registry;
     _ai.registry = registry;
+
+    try {
+      final HarnessStore groupChatHarness = await HarnessStore.instance();
+      _groupChatStore = await GroupChatStore.load(groupChatHarness);
+    } on Object {
+      HarnessStore.overrideForTest(Directory.systemTemp);
+      _groupChatStore = GroupChatStore(await HarnessStore.instance());
+    }
 
     final UiCustomizationStore ui = await uiFuture;
     if (mounted) {
@@ -218,6 +228,7 @@ class _TangramServicesState extends State<TangramServices> {
         ChangeNotifierProvider<SandboxView>.value(value: _sandbox),
         ChangeNotifierProvider<PersonaStore>.value(value: _persona!),
         ChangeNotifierProvider<ModelRegistry>.value(value: _registry!),
+        ChangeNotifierProvider<GroupChatStore>.value(value: _groupChatStore!),
         ChangeNotifierProvider<UiCustomizationStore>.value(
           value: _uiCustomization!,
         ),
