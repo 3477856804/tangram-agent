@@ -270,8 +270,8 @@ class UpdateService {
         final int len = file.lengthSync();
         onProgress?.call(len, expected ?? len);
       } else {
-        await _downloadResilient(url, file, expected, onProgress,
-            assetName: info.assetName);
+        await _downloadResilient(
+            url, file, expected, onProgress, info.assetName);
       }
 
       if (!await _looksLikeApk(file)) {
@@ -598,17 +598,6 @@ class UpdateService {
     if (n.contains('macos') || n.contains('mac')) return 'macos';
     if (n.contains('ios') || n.endsWith('.ipa')) return 'ios';
     return null;
-  }
-
-  /// 一条下载通道。
-  class _Channel {
-    _Channel(this.name, this.url);
-
-    final String name;
-    final String url;
-
-    /// 探测得到的吞吐（字节/秒），0 表示不可用。
-    double speed = 0;
   }
 
   /// 构造候选通道：官网边缘 + 直连 + 三个镜像。
@@ -1008,4 +997,15 @@ class UpdateService {
       throw StateError('下载不完整：$received/$total 字节（连接中断），请重试');
     }
   }
+}
+
+/// 一条下载通道（顶层类，供 UpdateService 内部各下载方法共享）。
+class _Channel {
+  _Channel(this.name, this.url);
+
+  final String name;
+  final String url;
+
+  /// 探测得到的吞吐（字节/秒），0 表示不可用。
+  double speed = 0;
 }

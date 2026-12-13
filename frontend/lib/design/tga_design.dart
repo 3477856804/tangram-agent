@@ -4,6 +4,7 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 
 import 'dsh_motion.dart';
+import 'tga_glass.dart';
 
 class TgaTokens {
   const TgaTokens({
@@ -47,10 +48,11 @@ class TgaTokens {
   });
 
   static const TgaTokens light = TgaTokens(
-    bg: Color(0xFFFFFFFF),
-    bgSoft: Color(0xFFF2F2F7),
-    card: Color(0xFFFFFFFF),
-    cardAlt: Color(0xFFF9F9FB),
+    // 玻璃化：顶层背景与卡片改为半透明，透出 TgaBackgroundLayer 光晕
+    bg: Color(0xA6FFFFFF),
+    bgSoft: Color(0x8AF2F2F7),
+    card: Color(0xA6FFFFFF),
+    cardAlt: Color(0x99F9F9FB),
     primary: Color(0xFF0064E0),
     primaryDeep: Color(0xFF0040DC),
     groupTitle: Color(0xFF111111),
@@ -93,10 +95,11 @@ class TgaTokens {
   );
 
   static const TgaTokens dark = TgaTokens(
-    bg: Color(0xFF000000),
-    bgSoft: Color(0xFF000000),
-    card: Color(0xFF1C1C1E),
-    cardAlt: Color(0xFF2C2C2E),
+    // 玻璃化：深色令牌同样半透明，透出光晕背景层；保持高不透明度确保白字可读
+    bg: Color(0xD9000000),
+    bgSoft: Color(0xD9000000),
+    card: Color(0xD91C1C1E),
+    cardAlt: Color(0xD92C2C2E),
     primary: Color(0xFF0082FB),
     primaryDeep: Color(0xFF6E9BFF),
     groupTitle: Color(0xFFFFFFFF),
@@ -308,16 +311,26 @@ class TgaPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Tga.syncFrom(context);
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
 
       backgroundColor: Colors.transparent,
       appBar: AppBar(
 
-        backgroundColor: Tga.bg,
+        // 玻璃顶栏：半透明 + 背景模糊，透出全局光晕背景层
+        backgroundColor: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : Colors.white.withValues(alpha: 0.52),
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: 20,
+        flexibleSpace: ClipRect(
+          child: BackdropFilter(
+            filter: TgaGlass.blurFilter(18),
+            child: const SizedBox.expand(),
+          ),
+        ),
         title: Text(
           title,
           style: TextStyle(
@@ -386,24 +399,12 @@ class TgaCard extends StatelessWidget {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final BorderRadius radius = BorderRadius.circular(Tga.rCard);
 
-    final Widget inner = Container(
-      width: double.infinity,
+    // 玻璃卡片：半透明面板 + 背景模糊 + 高光描边，透出全局光晕
+    final Widget inner = TgaLiquidGlass(
+      radius: Tga.rCard,
       padding: padding ?? const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Tga.card,
-        borderRadius: radius,
-        border: Border.all(color: Tga.divider, width: 0.6),
-        boxShadow: isDark
-            ? const <BoxShadow>[]
-            : <BoxShadow>[
-                BoxShadow(
-                  color: Tga.tokens.shadowBase.withValues(alpha: 0.05),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
-      child: child,
+      opacity: isDark ? 0.07 : TgaGlass.panelOpacityLight,
+      child: SizedBox(width: double.infinity, child: child),
     );
     if (onTap == null) return inner;
     return DshPressable(

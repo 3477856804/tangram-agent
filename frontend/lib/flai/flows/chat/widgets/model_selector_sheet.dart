@@ -8,113 +8,169 @@ import 'package:tangram/ui/pages/tga_training_page.dart';
 import '../../../core/theme/flai_theme.dart';
 import '../chat_experience_config.dart';
 
+/// 从模型入口按钮附近弹出的紧凑选择窗（而非全屏底部 sheet）。
+///
+/// [anchor] 是触发按钮在屏幕中的矩形；弹窗右边缘对齐按钮、在其上方弹出，
+/// 上方空间不足时改为向下。为空时回退到底部偏右，兼容快捷键等无点击位置场景。
 Future<ModelOption?> showModelSelector({
   required BuildContext context,
   required List<ModelOption> models,
   String? currentModelId,
+  Rect? anchor,
 }) {
-  return showModalBottomSheet<ModelOption>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.28),
-    builder: (_) => _ModelSelectorSheet(
-      models: models,
-      currentModelId: currentModelId,
+  final MediaQueryData media = MediaQuery.of(context);
+  final NavigatorState navigator = Navigator.of(context);
+
+  // 横向压缩：固定上限宽度，比全屏窄
+  const double maxPanelWidth = 352.0;
+  final double width = (media.size.width - 24).clamp(240.0, maxPanelWidth);
+
+  double right = 12;
+  double? top;
+  double? bottom = 88;
+
+  if (anchor != null) {
+    // 右边缘对齐触发按钮，但不越出屏幕左右边距
+    final double rightEdge = anchor.right.clamp(
+      width + 12.0,
+      media.size.width - 12.0,
+    );
+    right = media.size.width - rightEdge;
+    // 优先在按钮上方弹出（上方需留出至少 210 的高度）
+    final double above = anchor.top - media.padding.top - 16;
+    if (above >= 210) {
+      top = null;
+      bottom = media.size.height - anchor.top + 8;
+    } else {
+      top = anchor.bottom + 8;
+      bottom = null;
+    }
+  }
+
+  final double maxHeight =
+      media.size.height - media.padding.top - media.padding.bottom - 28;
+
+  return navigator.push<ModelOption>(
+    PageRouteBuilder<ModelOption>(
+      opaque: false,
+      barrierDismissible: true,
+      barrierColor: Colors.black.withValues(alpha: 0.22),
+      transitionDuration: const Duration(milliseconds: 190),
+      reverseTransitionDuration: const Duration(milliseconds: 140),
+      pageBuilder: (_, __, ___) => _ModelSelectorPopup(
+        models: models,
+        currentModelId: currentModelId,
+        width: width,
+        right: right,
+        top: top,
+        bottom: bottom,
+        maxHeight: maxHeight,
+      ),
+      transitionsBuilder: (BuildContext context, Animation<double> anim,
+          Animation<double> secondary, Widget child) {
+        final CurvedAnimation curved =
+            CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1).animate(curved),
+            alignment: Alignment.bottomRight,
+            child: child,
+          ),
+        );
+      },
     ),
   );
 }
 
-class _ModelSelectorSheet extends StatelessWidget {
+class _ModelSelectorPopup extends StatelessWidget {
   final List<ModelOption> models;
   final String? currentModelId;
+  final double width;
+  final double right;
+  final double? top;
+  final double? bottom;
+  final double maxHeight;
 
-  const _ModelSelectorSheet({
+  const _ModelSelectorPopup({
     required this.models,
     this.currentModelId,
+    required this.width,
+    required this.right,
+    this.top,
+    this.bottom,
+    required this.maxHeight,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = FlaiTheme.of(context);
+    return Stack(
+      children: <Widget>[
+        Positioned(
+          right: right,
+          top: top,
+          bottom: bottom,
+          width: width,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: _buildPanel(context),
+          ),
+        ),
+      ],
+    );
+  }
 
+  Widget _buildPanel(BuildContext context) {
+    final FlaiThemeData theme = FlaiTheme.of(context);
     final bool onlyBuiltin = models.every((ModelOption m) => m.group == '内置');
 
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(theme.spacing.sm, 0, theme.spacing.sm, theme.spacing.sm),
-        child: TgaLiquidGlass(
-          radius: 26,
-          padding: EdgeInsets.zero,
-          opacity: DshPalette.of(context).isDark ? 0.16 : 0.22,
-          child: SingleChildScrollView(
+    return TgaLiquidGlass(
+      radius: 18,
+      padding: EdgeInsets.zero,
+      opacity: DshPalette.of(context).isDark ? 0.2 : 0.26,
+      child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            // 标题（纵向压缩：去掉拖拽条，收紧上下留白）
             Padding(
-              padding: EdgeInsets.only(top: theme.spacing.sm),
-              child: Center(
-                child: Container(
-                  width: 32,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: theme.colors.muted,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                theme.spacing.md,
-                theme.spacing.md,
-                theme.spacing.md,
-                0,
-              ),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
               child: Text(
                 '选择模型',
-                style: theme.typography.lg.copyWith(
+                style: theme.typography.base.copyWith(
                   fontWeight: FontWeight.w600,
                   color: theme.colors.foreground,
                 ),
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                theme.spacing.md,
-                2,
-                theme.spacing.md,
-                theme.spacing.sm,
-              ),
+              padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
               child: Text(
-                '只显示你已添加的模型 ·（云端）走 API ·（本地）用权重',
+                '只显示已添加的模型 · 云端走 API · 本地用权重',
                 style: theme.typography.sm.copyWith(
                   color: theme.colors.mutedForeground,
-                  height: 1.4,
+                  height: 1.3,
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
             if (onlyBuiltin)
               Padding(
-                padding: EdgeInsets.fromLTRB(
-                  theme.spacing.md,
-                  4,
-                  theme.spacing.md,
-                  theme.spacing.md,
-                ),
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
                 child: Container(
-                  padding: EdgeInsets.all(theme.spacing.md),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: theme.colors.muted.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: RichText(
                     textAlign: TextAlign.center,
                     text: TextSpan(
                       style: theme.typography.sm.copyWith(
                         color: theme.colors.mutedForeground,
-                        height: 1.6,
+                        height: 1.5,
                       ),
                       children: <InlineSpan>[
                         const TextSpan(text: '暂未有模型，是否前往'),
@@ -124,7 +180,6 @@ class _ModelSelectorSheet extends StatelessWidget {
                             color: theme.colors.primary,
                             fontWeight: FontWeight.w600,
                           ),
-
                           recognizer: TapGestureRecognizer()
                             ..onTap = () {
                               Navigator.of(context).push(
@@ -141,28 +196,21 @@ class _ModelSelectorSheet extends StatelessWidget {
                 ),
               ),
             ..._buildGroups(theme, context),
-            SizedBox(height: theme.spacing.md),
+            const SizedBox(height: 6),
           ],
-        ),
-          ),
         ),
       ),
     );
   }
 
   List<Widget> _buildGroups(FlaiThemeData theme, BuildContext context) {
-    final out = <Widget>[];
+    final List<Widget> out = <Widget>[];
     String? lastGroup;
-    for (final model in models) {
-      final g = model.group;
+    for (final ModelOption model in models) {
+      final String? g = model.group;
       if (g != null && g != lastGroup) {
         out.add(Padding(
-          padding: EdgeInsets.fromLTRB(
-            theme.spacing.md,
-            theme.spacing.sm,
-            theme.spacing.md,
-            2,
-          ),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 3),
           child: Text(
             g,
             style: theme.typography.sm.copyWith(
@@ -174,49 +222,68 @@ class _ModelSelectorSheet extends StatelessWidget {
         ));
         lastGroup = g;
       }
-      final isSelected = model.id == currentModelId;
+      final bool isSelected = model.id == currentModelId;
       out.add(Padding(
-        padding: EdgeInsets.symmetric(horizontal: theme.spacing.sm, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(15),
+            borderRadius: BorderRadius.circular(11),
             onTap: () => Navigator.of(context).pop(model),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
+              duration: const Duration(milliseconds: 160),
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: TgaGlass.surface(
                 context: context,
-                radius: 15,
-                opacity: isSelected ? 0.16 : 0.055,
-                borderColor: isSelected ? theme.colors.primary.withValues(alpha: 0.28) : null,
+                radius: 11,
+                opacity: isSelected ? 0.16 : 0.05,
+                borderColor: isSelected
+                    ? theme.colors.primary.withValues(alpha: 0.3)
+                    : null,
               ),
-              child: ListTile(
-                dense: true,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                leading: model.icon != null
-                    ? Icon(model.icon, size: 20, color: theme.colors.foreground)
-                    : null,
-                title: Text(
-                  model.name,
-                  style: theme.typography.base.copyWith(
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                    color: theme.colors.foreground,
-                  ),
-                ),
-                subtitle: model.description != null
-                    ? Text(
-                        model.description!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.sm.copyWith(
-                          color: theme.colors.mutedForeground,
+              child: Row(
+                children: <Widget>[
+                  if (model.icon != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 9),
+                      child: Icon(model.icon,
+                          size: 17, color: theme.colors.foreground),
+                    ),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          model.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: DshType.xs13m.copyWith(
+                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                            color: theme.colors.foreground,
+                          ),
                         ),
-                      )
-                    : null,
-                trailing: isSelected
-                    ? Icon(Icons.check_circle_rounded,
-                        size: 20, color: theme.colors.primary)
-                    : null,
+                        if (model.description != null)
+                          Text(
+                            model.description!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.sm.copyWith(
+                              color: theme.colors.mutedForeground,
+                              fontSize: 11,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (isSelected)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Icon(Icons.check_circle_rounded,
+                          size: 17, color: theme.colors.primary),
+                    ),
+                ],
               ),
             ),
           ),

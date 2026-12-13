@@ -90,6 +90,9 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   final FocusNode _focusNode = FocusNode();
   bool _focused = false;
 
+  // 模型入口按钮的锚点：让选择器从按钮附近弹出，而非全屏底部 sheet
+  final GlobalKey _modelEntryKey = GlobalKey();
+
   bool _voiceCancelArmed = false;
 
   bool _holdVoiceActive = false;
@@ -352,10 +355,21 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
 
     await registry.refresh();
     if (!mounted) return;
+
+    // 取模型入口按钮在屏幕中的位置作为弹窗锚点
+    Rect? anchor;
+    final RenderBox? box = _modelEntryKey.currentContext?.findRenderObject()
+        as RenderBox?;
+    if (box != null && box.hasSize) {
+      final Offset topLeft = box.localToGlobal(Offset.zero);
+      anchor = topLeft & box.size;
+    }
+
     final ModelOption? model = await showModelSelector(
       context: context,
       models: _optionsOf(context, registry),
       currentModelId: registry.selectedId,
+      anchor: anchor,
     );
     if (model == null || !mounted) return;
 
@@ -889,6 +903,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
           child: Tooltip(
             message: context.t('home.switchModelTooltip', zh: '切换模型（Ctrl + M）'),
             child: InkWell(
+              key: _modelEntryKey,
               onTap: _openModelSelector,
               borderRadius: BorderRadius.circular(DshR.sm),
               child: Padding(
