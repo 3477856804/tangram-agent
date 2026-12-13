@@ -62,11 +62,11 @@ class TgaDoubaoNav extends StatelessWidget {
                           : DshMotion.normal,
                       curve: DshMotion.standard,
                       left: index * slot + 4,
-                      top: 6,
-                      bottom: 6,
+                      top: 16,
+                      bottom: 16,
                       width: slot - 8,
                       child: DecoratedBox(
-                        decoration: TgaGlass.panel(context, radius: 22),
+                        decoration: TgaGlass.panel(context, radius: 16),
                       ),
                     ),
                   Row(

@@ -46,6 +46,7 @@ class FlaiVoiceController extends ChangeNotifier {
 
     _isRecording = true;
     _discardNextTranscript = false;
+    _liveTranscript = null;
     amplitude.value = 0.0;
     notifyListeners();
 
@@ -81,6 +82,7 @@ class FlaiVoiceController extends ChangeNotifier {
     _isRecording = false;
 
     _discardNextTranscript = true;
+    _liveTranscript = null;
     amplitude.value = 0.0;
     notifyListeners();
 
@@ -89,16 +91,27 @@ class FlaiVoiceController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  String? _liveTranscript;
+  String? get liveTranscript => _liveTranscript;
+
   void _onVoiceEvent(VoiceEvent event) {
     switch (event) {
-      case VoiceTranscript(:final text):
+      case VoiceTranscript(:final text, :final partial):
         if (_discardNextTranscript) {
-          _discardNextTranscript = false;
-          _isTranscribing = false;
+          if (!partial) {
+            _discardNextTranscript = false;
+            _isTranscribing = false;
+          }
+          notifyListeners();
+          break;
+        }
+        if (partial) {
+          _liveTranscript = text.trim();
           notifyListeners();
           break;
         }
         if (text.trim().isNotEmpty) {
+          _liveTranscript = null;
           _lastTranscript = text.trim();
           _transcriptSeq++;
           _isTranscribing = false;

@@ -448,7 +448,7 @@ class DshComposerSpec {
 
   static const double translateY = 0;
 
-  static const double editorMinHeight = 38;
+  static const double editorMinHeight = 32;
 
   static const double shadowBlur = 18;
   static const double shadowLift = 4;

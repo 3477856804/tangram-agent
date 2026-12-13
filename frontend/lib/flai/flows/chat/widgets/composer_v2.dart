@@ -51,6 +51,8 @@ class FlaiComposerV2 extends StatefulWidget {
 
   final String? voiceTranscript;
 
+  final String? liveTranscript;
+
   final int voiceTranscriptSeq;
 
   final ValueListenable<double>? amplitude;
@@ -70,6 +72,7 @@ class FlaiComposerV2 extends StatefulWidget {
     this.isRecording = false,
     this.isTranscribing = false,
     this.voiceTranscript,
+    this.liveTranscript,
     this.voiceTranscriptSeq = 0,
     this.amplitude,
   });
@@ -551,42 +554,97 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     );
   }
 
+  Widget _roundGlyphButton(
+    DshPalette c, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool active = false,
+  }) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: active ? c.businessTertiary : Colors.transparent,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: active ? c.business : c.borderL2,
+                width: dshHairline,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              icon,
+              size: 20,
+              color: active ? c.business : c.labelPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _roundMicButton(DshPalette c) {
+    return Semantics(
+      button: true,
+      label: widget.isRecording
+          ? context.t('home.stopRecording', zh: '停止录音')
+          : context.t('home.voiceInput', zh: '按住说话'),
+      child: GestureDetector(
+        onLongPressStart: _handleMicLongPressStart,
+        onLongPressEnd: _handleMicLongPressEnd,
+        behavior: HitTestBehavior.opaque,
+        child: InkWell(
+          onTap: _handleMicTap,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: widget.isRecording
+                  ? c.businessTertiary
+                  : Colors.transparent,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: widget.isRecording ? c.business : c.borderL2,
+                width: dshHairline,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              widget.isRecording ? Icons.graphic_eq_rounded : Icons.mic_rounded,
+              size: 19,
+              color: widget.isRecording ? c.business : c.labelPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildEditorRow(DshPalette c) {
     return ValueListenableBuilder<bool>(
       valueListenable: _hasText,
       builder: (BuildContext context, bool hasText, Widget? _) {
         final bool canSend = hasText || _pendingAttachments.isNotEmpty;
         return Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-
-            Semantics(
-              button: true,
+            _roundGlyphButton(
+              c,
+              icon: Icons.add_rounded,
               label: context.t('home.attach', zh: '添加附件'),
-              child: Tooltip(
-                message: context.t('home.attach', zh: '添加附件'),
-                child: InkWell(
-                  onTap: _openAttachmentMenu,
-                  customBorder: const CircleBorder(),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    margin: const EdgeInsets.only(bottom: 5),
-                    decoration: BoxDecoration(
-                      color: c.bgLayer3,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.add_rounded,
-                      size: 21,
-                      color: c.labelPrimary,
-                    ),
-                  ),
-                ),
-              ),
+              onTap: _openAttachmentMenu,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: DshSpace.x6),
             Expanded(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
@@ -693,33 +751,16 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                 ),
               ),
             ),
-            if (widget.config.enableVoice) ...<Widget>[
-              const SizedBox(width: DshSpace.x6),
-              Semantics(
-                button: true,
-                label: widget.isRecording
-                    ? context.t('home.stopRecording', zh: '停止录音')
-                    : context.t('home.voiceInput', zh: '按住说话'),
-                child: GestureDetector(
-
-                  onLongPressStart: _handleMicLongPressStart,
-                  onLongPressEnd: _handleMicLongPressEnd,
-                  behavior: HitTestBehavior.opaque,
-                  child: DshIconButton(
-                    icon: widget.isRecording
-                        ? Icons.graphic_eq_rounded
-                        : Icons.mic_none_rounded,
-                    iconSize: 19,
-                    size: 30,
-                    tint: widget.isRecording ? c.link : c.labelSecondary,
-                    onTap: _handleMicTap,
-                    tooltip: context.t('home.voiceInput', zh: '按住说话'),
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(width: DshSpace.x8),
-            _sendButton(context, enabled: canSend, size: 40),
+            const SizedBox(width: DshSpace.x6),
+            SizedBox(
+              width: 36,
+              height: 36,
+              child: (canSend || (widget.isStreaming && widget.onStop != null))
+                  ? _sendButton(context, enabled: canSend, size: 36)
+                  : (widget.config.enableVoice
+                        ? _roundMicButton(c)
+                        : const SizedBox.shrink()),
+            ),
           ],
         );
       },
@@ -910,14 +951,28 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        _InlineWaveform(
-                          color: c.labelPrimary,
-                          dim: c.labelCaption,
-                          amplitude: widget.amplitude,
-                        ),
+                        if (widget.liveTranscript != null &&
+                            widget.liveTranscript!.trim().isNotEmpty)
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 72),
+                            child: SingleChildScrollView(
+                              child: Text(
+                                widget.liveTranscript!.trim(),
+                                style: DshType.body15.copyWith(
+                                  color: c.chatText,
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          _InlineWaveform(
+                            color: c.labelPrimary,
+                            dim: c.labelCaption,
+                            amplitude: widget.amplitude,
+                          ),
                         const SizedBox(height: 2),
                         Text(
-                          widget.isTranscribing ? '正在识别…' : '松开结束',
+                          '松开结束',
                           style: DshType.xxxs11m.copyWith(
                             color: c.labelTertiary,
                           ),

@@ -358,6 +358,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
               isRecording: vc?.isRecording ?? false,
               isTranscribing: vc?.isTranscribing ?? false,
               voiceTranscript: vc?.lastTranscript,
+              liveTranscript: vc?.liveTranscript,
               voiceTranscriptSeq: vc?.transcriptSeq ?? 0,
               amplitude: vc?.amplitude,
               onVoiceStart: vc != null ? () => vc.startRecording() : null,

@@ -117,11 +117,9 @@ class SpeechToTextVoiceProvider implements VoiceProvider {
   }
 
   void _onSpeechResult(SpeechRecognitionResult result) {
-
-    if (!result.finalResult) return;
     final String text = result.recognizedWords.trim();
     if (text.isEmpty) return;
-    _events.add(VoiceTranscript(text));
+    _events.add(VoiceTranscript(text, partial: !result.finalResult));
   }
 
   void _onSpeechStatus(String status) {

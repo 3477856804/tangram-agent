@@ -5,8 +5,9 @@ sealed class VoiceEvent {
 }
 
 class VoiceTranscript extends VoiceEvent {
-  const VoiceTranscript(this.text);
+  const VoiceTranscript(this.text, {this.partial = false});
   final String text;
+  final bool partial;
 }
 
 class VoiceAudio extends VoiceEvent {
