@@ -310,7 +310,13 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
 
             if (widget.config.onNewGroupChat != null)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: DshSpace.x12),
+                // 与上方「新旁聊」留出间隙，避免两个黑色按钮紧贴成一块
+                padding: const EdgeInsets.fromLTRB(
+                  DshSpace.x12,
+                  DshSpace.x8,
+                  DshSpace.x12,
+                  0,
+                ),
                 child: _DrawerButton(
                   icon: Icons.group_add_outlined,
                   label: context.t('sidebar.newGroupChat', zh: '新建群聊'),
