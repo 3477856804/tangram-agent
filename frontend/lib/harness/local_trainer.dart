@@ -1,8 +1,9 @@
-
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:tangram/harness/gguf_probe.dart';
 import 'package:tangram/harness/proot_sandbox.dart';
 import 'package:tangram/harness/store.dart';
@@ -22,14 +23,36 @@ class LocalTrainer {
       '2ed8d0971bdc7b488dd58d21fd6ce1a0dc2b5737';
 
   static const String toolchainRevision = 'cpu-dispatch-r1';
+  static const String tokenCountCacheVersion = 'token-count-v1';
+  static const int tokenCountCacheMaxEntries = 32;
 
   static String _q(String value) => "'${value.replaceAll("'", "'\\''")}'";
+
+  static String fileSignature(FileStat stat) =>
+      '${stat.size}:${stat.modified.microsecondsSinceEpoch}';
+
+  static String tokenCountCacheKey({
+    required String corpusSha256,
+    required String modelSignature,
+    required String tokenizerSignature,
+  }) {
+    final String canonical = jsonEncode(<String, String>{
+      'cache': tokenCountCacheVersion,
+      'corpus_sha256': corpusSha256,
+      'model': modelSignature,
+      'tokenizer': tokenizerSignature,
+      'toolchain': '$llamaCppCommit/$toolchainRevision',
+    });
+    return sha256.convert(utf8.encode(canonical)).toString();
+  }
+
+  static bool tokenCountCacheEnabled(Map<String, String> env) =>
+      env['TANGRAM_TRAIN_TOKEN_CACHE']?.trim() != '0';
 
   static String buildInstallCommand({int jobs = 1}) {
     const String archive =
         'https://github.com/ggml-org/llama.cpp/archive/$llamaCppCommit.tar.gz';
     final List<String> urls = <String>[
-
       'https://codeload.github.com/ggml-org/llama.cpp/tar.gz/$llamaCppCommit',
       archive,
       'https://ghproxy.net/$archive',
@@ -293,25 +316,99 @@ echo TGA_TRAINER_READY
         1;
     final int effectiveContext = contextSize.clamp(64, 2048);
     final int effectiveBatch = batchSize.clamp(1, 128);
-    if (File(
+    int tokenCountMs = 0;
+    int? tokenCount;
+    bool tokenCountCacheHit = false;
+    String tokenCountSource = 'tokenizer_unavailable';
+    String? corpusSha256;
+    final File tokenizer = File(
       '${store.sub('sandbox').path}/tools/llama-tokenize',
-    ).existsSync()) {
-      final Map<String, dynamic>? countResult = await sandbox.run(
-        tokenizerCommand(model: guestModel, corpus: guestCorpus),
-        '.',
-        timeout: const Duration(seconds: 120),
-        extraBinds: <String>['$dataRoot:$dataMount'],
-      );
-      final String countText =
-          '${countResult?['stdout'] ?? ''}\n${countResult?['stderr'] ?? ''}';
-      final int? tokens = parseTokenCount(countText);
+    );
+    if (tokenizer.existsSync()) {
+      final Stopwatch countWatch = Stopwatch()..start();
+      final String modelSignature;
+      try {
+        modelSignature = '${model.path}:${fileSignature(model.statSync())}';
+      } on FileSystemException catch (e) {
+        return _failure('无法读取基底模型：$e');
+      }
+      int? tokens;
+      bool countSucceeded = false;
+      String? cacheKey;
+      if (tokenCountCacheEnabled(Platform.environment)) {
+        tokenCountSource = 'tokenizer';
+        try {
+          corpusSha256 = (await sha256.bind(corpus.openRead()).first)
+              .toString();
+          cacheKey = tokenCountCacheKey(
+            corpusSha256: corpusSha256,
+            modelSignature: modelSignature,
+            tokenizerSignature: fileSignature(tokenizer.statSync()),
+          );
+        } on Object {
+          cacheKey = null;
+          corpusSha256 = null;
+        }
+        if (cacheKey != null) {
+          try {
+            final Map<String, dynamic> cached = await store.readJson(
+              'training/token-counts/$cacheKey.json',
+            );
+            final dynamic cachedTokens = cached['tokens'];
+            if (cached['cache_version'] == tokenCountCacheVersion &&
+                cached['key'] == cacheKey &&
+                cached['corpus_sha256'] == corpusSha256 &&
+                cached['model_signature'] == modelSignature &&
+                cachedTokens is int &&
+                cachedTokens > 0) {
+              tokens = cachedTokens;
+              tokenCountCacheHit = true;
+              tokenCountSource = 'content_cache';
+            }
+          } on Object {
+            // 损坏/不可读索引只触发真实计数，cacheKey 仍用于成功后修复。
+            tokens = null;
+          }
+        }
+      } else {
+        tokenCountSource = 'tokenizer_disabled';
+      }
+
+      String countText = '';
+      int? countExitCode;
+      if (tokens == null) {
+        final Map<String, dynamic>? countResult = await sandbox.run(
+          tokenizerCommand(model: guestModel, corpus: guestCorpus),
+          '.',
+          timeout: const Duration(seconds: 120),
+          extraBinds: <String>['$dataRoot:$dataMount'],
+        );
+        countText =
+            '${countResult?['stdout'] ?? ''}\n${countResult?['stderr'] ?? ''}';
+        countExitCode = countResult?['exit_code'] as int?;
+        tokens = parseTokenCount(countText);
+        countSucceeded =
+            countResult != null && countExitCode == 0 && tokens != null;
+        if (countSucceeded && cacheKey != null && corpusSha256 != null) {
+          await _writeTokenCountCache(
+            key: cacheKey,
+            tokens: tokens,
+            corpusSha256: corpusSha256,
+            modelSignature: modelSignature,
+          );
+        }
+      }
+      countWatch.stop();
+      tokenCountMs = countWatch.elapsedMilliseconds;
+      tokenCount = tokens;
       final int minimum = minimumTokenCount(effectiveContext);
-      if (countResult == null ||
-          countResult['exit_code'] != 0 ||
-          tokens == null) {
+      if (tokens == null || (!tokenCountCacheHit && !countSucceeded)) {
         return <String, dynamic>{
           ..._failure('训练语料 token 计数失败，未启动训练'),
+          if (countExitCode != null) 'tokenizer_exit_code': countExitCode,
           'stderr': _tail(countText),
+          'token_count_ms': tokenCountMs,
+          'token_count_source': tokenCountSource,
         };
       }
       if (tokens < minimum) {
@@ -322,6 +419,9 @@ echo TGA_TRAINER_READY
           ),
           'tokens': tokens,
           'minimum_tokens': minimum,
+          'token_count_ms': tokenCountMs,
+          'token_count_source': tokenCountSource,
+          'token_count_cache_hit': tokenCountCacheHit,
         };
       }
     }
@@ -359,7 +459,8 @@ echo TGA_TRAINER_READY
     final Map<String, dynamic>? resources = result['resources'] is Map
         ? Map<String, dynamic>.from(result['resources'] as Map)
         : null;
-    final int? sampledRss = resources?['peak_rss_kib'] is int &&
+    final int? sampledRss =
+        resources?['peak_rss_kib'] is int &&
             (resources!['peak_rss_kib'] as int) > 0
         ? resources['peak_rss_kib'] as int
         : null;
@@ -372,9 +473,7 @@ echo TGA_TRAINER_READY
       if (output.existsSync()) {
         try {
           await output.delete();
-        } on Object {
-
-        }
+        } on Object {}
       }
       return <String, dynamic>{
         'ok': false,
@@ -384,6 +483,11 @@ echo TGA_TRAINER_READY
         'stdout': _tail(stdout),
         'stderr': _tail(stderr),
         'elapsed_ms': watch.elapsedMilliseconds,
+        'token_count_ms': tokenCountMs,
+        'token_count_source': tokenCountSource,
+        'token_count_cache_hit': tokenCountCacheHit,
+        if (tokenCount != null) 'tokens': tokenCount,
+        if (corpusSha256 != null) 'corpus_sha256': corpusSha256,
         if (sampledRss != null) 'sampled_peak_rss_kib': sampledRss,
         'timed_out': result['timed_out'] == true,
         ...parsed,
@@ -406,6 +510,11 @@ echo TGA_TRAINER_READY
       'threads': threads,
       'elapsed_ms': watch.elapsedMilliseconds,
       'install_elapsed_ms': installMs,
+      'token_count_ms': tokenCountMs,
+      'token_count_source': tokenCountSource,
+      'token_count_cache_hit': tokenCountCacheHit,
+      if (tokenCount != null) 'tokens': tokenCount,
+      if (corpusSha256 != null) 'corpus_sha256': corpusSha256,
       'output_bytes': await output.length(),
       'activated': false,
       if (sampledRss != null) 'sampled_peak_rss_kib': sampledRss,
@@ -420,15 +529,61 @@ echo TGA_TRAINER_READY
       'stderr': _tail(stderr),
     });
     if (activate) {
-
       report['activate_requested'] = true;
     }
     return report;
   }
 
-  Future<bool> markActivated({required String modelPath, required String selectedId}) async {
+  Future<void> _writeTokenCountCache({
+    required String key,
+    required int tokens,
+    required String corpusSha256,
+    required String modelSignature,
+  }) async {
+    try {
+      final Directory dir = store.sub('training/token-counts');
+      if (!await dir.exists()) await dir.create(recursive: true);
+      await store
+          .writeJson('training/token-counts/$key.json', <String, dynamic>{
+            'cache_version': tokenCountCacheVersion,
+            'key': key,
+            'tokens': tokens,
+            'corpus_sha256': corpusSha256,
+            'model_signature': modelSignature,
+            'created_at': DateTime.now().toUtc().toIso8601String(),
+          });
+      final List<File> entries = dir
+          .listSync(followLinks: false)
+          .whereType<File>()
+          .where((File f) => f.path.endsWith('.json'))
+          .toList();
+      if (entries.length <= tokenCountCacheMaxEntries) return;
+      entries.sort((File a, File b) {
+        final int cmp = a.statSync().modified.compareTo(b.statSync().modified);
+        return cmp != 0 ? cmp : a.path.compareTo(b.path);
+      });
+      for (final File entry in entries.take(
+        entries.length - tokenCountCacheMaxEntries,
+      )) {
+        try {
+          await entry.delete();
+        } on Object {
+          // 淘汰失败只留下旧缓存，不影响本次训练或后续正确性。
+        }
+      }
+    } on Object {
+      // 缓存是加速层；磁盘满或只读时继续真实 tokenizer/训练流程。
+    }
+  }
+
+  Future<bool> markActivated({
+    required String modelPath,
+    required String selectedId,
+  }) async {
     if (!await store.file('training/last_run.json').exists()) return false;
-    final Map<String, dynamic> report = await store.readJson('training/last_run.json');
+    final Map<String, dynamic> report = await store.readJson(
+      'training/last_run.json',
+    );
     if (report['ok'] != true || report['model_path'] != modelPath) return false;
     await store.writeJson('training/last_run.json', <String, dynamic>{
       ...report,

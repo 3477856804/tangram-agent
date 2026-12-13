@@ -115,9 +115,10 @@ class _NavIcon extends StatelessWidget {
       button: true,
       selected: selected,
       label: tab.label,
-      child: InkWell(
+      child: DshPressable(
         onTap: onTap,
-        customBorder: const CircleBorder(),
+        haptic: true,
+        borderRadius: BorderRadius.circular(24),
         child: Center(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 160),

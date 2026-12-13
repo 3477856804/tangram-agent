@@ -31,11 +31,7 @@ def save(major, minor, patch, build):
 
 
 def version_name(major, minor, patch):
-    if patch == 0:
-        return f"{major}.{minor}.0"
-    if minor == 0:
-        return f"{major}.{minor}.{patch}"
-    return f"{major}.{minor}.{patch:02d}"
+    return f"{major}.{minor}.{patch}"
 
 
 def version_code(major, minor, patch, build):
@@ -47,7 +43,22 @@ def version_code(major, minor, patch, build):
 def main():
     major, minor, patch, build = load()
 
-    if "--retry" in sys.argv[1:]:
+    if "--set" in sys.argv[1:]:
+        args = sys.argv[1:]
+        index = args.index("--set")
+        if index + 1 >= len(args):
+            raise SystemExit("--set 需要 X.Y.Z 参数")
+        parts = args[index + 1].strip().split(".")
+        if len(parts) != 3:
+            raise SystemExit("--set 版本必须为 X.Y.Z")
+        try:
+            major, minor, patch = (int(part) for part in parts)
+        except ValueError:
+            raise SystemExit("--set 版本必须为数字 X.Y.Z")
+        if not (0 <= major <= 99 and 0 <= minor <= 99 and 0 <= patch <= 99):
+            raise SystemExit("major/minor/patch 必须在 0-99")
+        build = 0
+    elif "--retry" in sys.argv[1:]:
         build += 1
         if build > 999:
             raise SystemExit("build 超过 999，请改用正式 bump")

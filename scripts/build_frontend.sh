@@ -116,6 +116,7 @@ else
 fi
 
 if [[ "${PLATFORM}" == "android" ]]; then
+  python3 "${FRONTEND_DIR}/android/scripts/bump_version.py" --set "${TGA_VERSION}"
   # Flutter 增量构建会复用旧的 Dart kernel 与 asset bundle，出现过「源码已改、
   # 装到手机上仍是旧界面（旧方块 logo）」的情况。Android 打包一律先清缓存，
   # 保证 kernel_blob.bin / flutter_assets 全部按当前源码重新生成。

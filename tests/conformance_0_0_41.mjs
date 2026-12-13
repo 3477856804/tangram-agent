@@ -14,7 +14,6 @@ const guard = read('frontend/lib/harness/kernel_guard.dart');
 const tier = read('frontend/lib/harness/plugin_tier.dart');
 const creator = read('frontend/lib/harness/creator_runtime.dart');
 const backend = read('frontend/lib/harness/embedded_backend.dart');
-const wasm = read('frontend/lib/harness/wasm_module.dart');
 const runtimePy = read(
   ['backend', 'app', 'runtime', 'plugin' + '_runtime.py'].join('/'),
 );
@@ -53,9 +52,11 @@ check('handle 暴露 snapshot/rollback', /case 'snapshot'/.test(kernel) && /case
 check('回退先卸载多余插件', /keep\.contains\(pid\)/.test(kernel));
 check('装插件前自动快照已接线', /onBeforeMount:/.test(backend) && /snapshots\.handle\('create'/.test(backend));
 
-console.log('G6 WASM 类型化拒绝');
-check('WasmUnavailable 存在', /class WasmUnavailable/.test(wasm));
-check('load 抛类型化拒绝', /throw WasmUnavailable\(/.test(wasm));
+console.log('G6 本地训练真实执行与产物校验');
+const trainer = read('frontend/lib/harness/local_trainer.dart');
+check('训练器调用真实 llama.cpp', /llamaFinetuneBinary/.test(trainer) || /llama-finetune/.test(trainer));
+check('训练产物必须通过 GGUF 魔数校验', /checkGgufMagicFile\(output\)/.test(trainer));
+check('token 计数失败会阻断训练', /token 计数失败，未启动训练/.test(trainer));
 
 console.log('G7 mosaic 约定加载');
 check('面板契约存在', /class MosaicPanel/.test(read('frontend/lib/mosaic/panel.dart')));
@@ -67,7 +68,7 @@ for (const f of [
   'frontend/lib/harness/plugin_kernel.dart',
   'frontend/lib/harness/kernel_guard.dart',
   'frontend/lib/harness/plugin_tier.dart',
-  'frontend/lib/harness/wasm_module.dart',
+  'frontend/lib/harness/local_trainer.dart',
   'frontend/lib/harness/creator_runtime.dart',
   'frontend/lib/mosaic/panel.dart',
   'frontend/lib/mosaic/registry.dart',
