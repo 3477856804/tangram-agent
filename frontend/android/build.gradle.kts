@@ -29,13 +29,14 @@ gradle.beforeProject(org.gradle.api.Action<org.gradle.api.Project> {
 
 allprojects {
     repositories {
-        // tangram:build-mirrors (generated, 官方源优先,国内镜像兜底)
+        // tangram:build-mirrors (generated, 国内镜像优先,官方源兜底)
+        // 国内构建环境 maven.google.com 不可达，镜像前置避免依赖解析等待超时。
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
         google()
         mavenCentral()
         gradlePluginPortal()
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
-        maven { url = uri("https://maven.aliyun.com/repository/public") }
-        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
 }
 }
 
