@@ -105,8 +105,8 @@ class SidebarConfig {
   /// 群聊会话列表（独立于普通会话，见 GroupChatStore）。
   final List<GroupChatSession> groupSessions;
 
-  /// 新建群聊：创建会话并打开群聊页。
-  final void Function(GroupChatSession)? onNewGroupChat;
+  /// 新建群聊：创建会话并打开群聊页（无参，异步创建会话）。
+  final Future<void> Function()? onNewGroupChat;
 
   /// 打开一个已有群聊会话。
   final void Function(GroupChatSession)? onGroupChatTap;
