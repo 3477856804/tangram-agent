@@ -16,6 +16,9 @@ class DshMotion {
 
   static const Curve gentle = Curves.easeInOutCubic;
 
+  /// 衔接动画弹性曲线：轻微超调回弹，与底栏滑块手感一致。
+  static const Curve spring = Curves.easeOutBack;
+
   static const double pressScale = 0.965;
 
   static bool reduced(BuildContext context) =>
@@ -29,7 +32,8 @@ class DshFadeSlideIn extends StatelessWidget {
     this.delay = Duration.zero,
     this.duration = DshMotion.entrance,
     this.offsetY = 12,
-    this.beginScale = 0.985,
+    this.beginScale = 0.97,
+    this.curve = DshMotion.spring,
   });
 
   final Widget child;
@@ -37,6 +41,7 @@ class DshFadeSlideIn extends StatelessWidget {
   final Duration duration;
   final double offsetY;
   final double beginScale;
+  final Curve curve;
 
   @override
   Widget build(BuildContext context) {
@@ -48,11 +53,12 @@ class DshFadeSlideIn extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),
       duration: total,
-      curve: Interval(start, 1.0, curve: DshMotion.standard),
+      curve: Interval(start, 1.0, curve: curve),
       child: child,
       builder: (BuildContext context, double t, Widget? cached) {
+        // 弹性曲线会超调到 >1，Opacity 必须钳制在 [0,1]，否则运行时断言报错。
         return Opacity(
-          opacity: t,
+          opacity: t.clamp(0.0, 1.0),
           child: Transform.translate(
             offset: Offset(0, offsetY * (1 - t)),
             child: Transform.scale(

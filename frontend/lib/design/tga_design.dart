@@ -4,6 +4,7 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 
 import 'dsh_motion.dart';
+import 'dsh_tokens.dart';
 import 'tga_glass.dart';
 
 class TgaTokens {
@@ -311,26 +312,18 @@ class TgaPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Tga.syncFrom(context);
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final DshPalette c = DshPalette.of(context);
     return Scaffold(
-
-      backgroundColor: Colors.transparent,
+      // 二级页面使用实色底，盖住下层页面，避免 push 时透出侧边栏/主界面
+      // 造成多重叠加闪白；同时去掉全屏 BackdropFilter 避免卡顿。
+      backgroundColor: c.bgBase,
       appBar: AppBar(
-
-        // 玻璃顶栏：半透明 + 背景模糊，透出全局光晕背景层
-        backgroundColor: isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.white.withValues(alpha: 0.52),
+        // 顶栏改为不透明实色，去掉 BackdropFilter（页面已有实色底，模糊无内容可透）。
+        backgroundColor: c.bgBase,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: 20,
-        flexibleSpace: ClipRect(
-          child: BackdropFilter(
-            filter: TgaGlass.blurFilter(18),
-            child: const SizedBox.expand(),
-          ),
-        ),
         title: Text(
           title,
           style: TextStyle(
@@ -399,11 +392,18 @@ class TgaCard extends StatelessWidget {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final BorderRadius radius = BorderRadius.circular(Tga.rCard);
 
-    // 玻璃卡片：半透明面板 + 背景模糊 + 高光描边，透出全局光晕
-    final Widget inner = TgaLiquidGlass(
-      radius: Tga.rCard,
+    // 轻量玻璃卡片：半透明实色 + 高光描边 + 阴影，不使用 BackdropFilter。
+    // 二级页面已有实色底，几十张卡片若各自做全屏模糊会造成严重卡顿/闪白。
+    final DshPalette c = DshPalette.of(context);
+    final Widget inner = Container(
+      width: double.infinity,
       padding: padding ?? const EdgeInsets.all(16),
-      opacity: isDark ? 0.07 : TgaGlass.panelOpacityLight,
+      decoration: TgaGlass.surface(
+        context: context,
+        radius: Tga.rCard,
+        opacity: isDark ? 0.06 : 0.55,
+        borderColor: isDark ? null : c.borderL2,
+      ),
       child: SizedBox(width: double.infinity, child: child),
     );
     if (onTap == null) return inner;

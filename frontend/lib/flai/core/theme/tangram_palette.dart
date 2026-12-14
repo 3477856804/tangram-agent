@@ -307,7 +307,11 @@ class TangramTheme {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
-          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          TargetPlatform.android: DshElasticPageTransitions(),
+          TargetPlatform.iOS: DshElasticPageTransitions(),
+          TargetPlatform.macOS: DshElasticPageTransitions(),
+          TargetPlatform.windows: DshElasticPageTransitions(),
+          TargetPlatform.linux: DshElasticPageTransitions(),
         },
       ),
       dividerTheme: const DividerThemeData(
@@ -424,7 +428,11 @@ class TangramTheme {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
-          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          TargetPlatform.android: DshElasticPageTransitions(),
+          TargetPlatform.iOS: DshElasticPageTransitions(),
+          TargetPlatform.macOS: DshElasticPageTransitions(),
+          TargetPlatform.windows: DshElasticPageTransitions(),
+          TargetPlatform.linux: DshElasticPageTransitions(),
         },
       ),
       dividerTheme: const DividerThemeData(
@@ -505,4 +513,52 @@ class TangramTheme {
           xxl: TangramSpacing.xxl,
         ),
       );
+}
+
+/// 页面转场：新页弹性淡入 + 轻微右滑/缩放，旧页仅淡出。
+/// 相比 ZoomPageTransitionsBuilder 的整页缩放暗遮罩，避免转场闪白与重绘卡顿。
+class DshElasticPageTransitions extends PageTransitionsBuilder {
+  const DshElasticPageTransitions();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) return child;
+
+    final Animation<double> curve = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    // 旧页只做轻微淡出/位移，不缩放——消除整页缩放触发的重绘与闪白。
+    final Animation<double> outCurve = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Curves.easeOutCubic,
+    );
+    return FadeTransition(
+      opacity: outCurve.drive(Tween<double>(begin: 1, end: 0.97)),
+      child: SlideTransition(
+        position: outCurve.drive(
+          Tween<Offset>(begin: Offset.zero, end: const Offset(-0.012, 0)),
+        ),
+        child: FadeTransition(
+          opacity: curve,
+          child: SlideTransition(
+            position: curve.drive(
+              Tween<Offset>(begin: const Offset(0.035, 0), end: Offset.zero),
+            ),
+            child: ScaleTransition(
+              scale: curve.drive(Tween<double>(begin: 0.96, end: 1)),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

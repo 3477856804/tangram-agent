@@ -47,9 +47,10 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
     _pos = _indexOf(widget.selectedKey).toDouble();
     _from = _pos;
     _to = _pos;
-    _ctrl = AnimationController(vsync: this, duration: DshMotion.normal)
+    _ctrl = AnimationController(vsync: this, duration: DshMotion.fast)
       ..addListener(() {
-        final double eased = Curves.ease.transform(_ctrl.value);
+        // easeOutBack 的轻微回弹让滑块经过选项时灵动跟手（超调幅度可控）。
+        final double eased = Curves.easeOutBack.transform(_ctrl.value);
         final double next = _from + (_to - _from) * eased;
         if (next != _pos) setState(() => _pos = next);
       });
@@ -99,39 +100,46 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final int count = kMuseTabs.length;
-            final double slot = constraints.maxWidth / count;
-
-            // 玻璃滑块横向跨出一格，随 _pos 连续滑动；首尾由 clamp 收进玻璃圆角内。
-            const double bleed = 4;
+            // 滑块比单格左右各多 bleed；Row 同步内缩 bleed，保证滑块在首尾时
+            // 图标恰好居中（图二/图三的边缘错位问题）。
+            const double bleed = 6;
+            final double innerW = constraints.maxWidth - bleed * 2;
+            final double slot = innerW / count;
             final double indicatorW = slot + bleed * 2;
+            // left=i*slot 时滑块中心 = bleed+(i+0.5)*slot，与内缩后的图标中心
+            // 完全重合；首尾滑块恰贴玻璃边缘。clamp 仅防回弹超调。
             final double left =
-                (_pos * slot - bleed).clamp(0.0, constraints.maxWidth - indicatorW);
+                (_pos * slot).clamp(0.0, constraints.maxWidth - indicatorW);
 
+            // 滑块纵向加高：top/bottom 由 13 收到 8。
             return SizedBox(
               height: 56,
               child: Stack(
                 children: <Widget>[
                   Positioned(
                     left: left,
-                    top: 13,
-                    bottom: 13,
+                    top: 8,
+                    bottom: 8,
                     width: indicatorW,
                     child: DecoratedBox(
-                      decoration: TgaGlass.panel(context, radius: 14),
+                      decoration: TgaGlass.panel(context, radius: 16),
                     ),
                   ),
-                  Row(
-                    children: <Widget>[
-                      for (int i = 0; i < count; i++)
-                        Expanded(
-                          child: _NavIcon(
-                            tab: kMuseTabs[i],
-                            selected: widget.selectedKey == kMuseTabs[i].key,
-                            distance: i - _pos,
-                            onTap: () => widget.onSelect(kMuseTabs[i].key),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: bleed),
+                    child: Row(
+                      children: <Widget>[
+                        for (int i = 0; i < count; i++)
+                          Expanded(
+                            child: _NavIcon(
+                              tab: kMuseTabs[i],
+                              selected: widget.selectedKey == kMuseTabs[i].key,
+                              distance: i - _pos,
+                              onTap: () => widget.onSelect(kMuseTabs[i].key),
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -163,10 +171,10 @@ class _NavIcon extends StatelessWidget {
     final DshPalette c = DshPalette.of(context);
     final double d = distance.abs();
 
-    // 越靠近滑块越大：选中处约 1.26 倍，相邻按距离迅速衰减。
-    final double scale = 1 + 0.26 * math.exp(-d * d / 0.5);
-    // 横向拉扯：滑块附近的图标被轻轻带向滑块方向，经过时形成跟手的灵动感。
-    final double dx = distance.clamp(-1.0, 1.0) * 6.0 * math.exp(-d * d / 1.2);
+    // 图标已缩小，放大倍数加大到 ~1.45 倍形成灵动对比，相邻快速衰减。
+    final double scale = 1 + 0.45 * math.exp(-d * d / 0.5);
+    // 横向拉扯：滑块附近的图标被带向滑块方向，经过时灵动跟手。
+    final double dx = distance.clamp(-1.0, 1.0) * 7.0 * math.exp(-d * d / 1.2);
 
     final IconData icon = selected ? tab.filledIcon : tab.outlineIcon;
     final Color color = selected
