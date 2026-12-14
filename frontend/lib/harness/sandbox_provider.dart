@@ -12,6 +12,30 @@ enum SandboxProviderKind {
   local,
 }
 
+abstract final class SandboxPackageCommands {
+  static const String apkCacheDir = '/workspace/cache/apk';
+
+  static String apkInstall(
+    List<String> packages, {
+    String cacheDir = apkCacheDir,
+  }) {
+    final String args = packages
+        .where((String p) => p.trim().isNotEmpty)
+        .map(_shellQuote)
+        .join(' ');
+    final String cache = _shellQuote(cacheDir);
+    return 'mkdir -p $cache && '
+        'if apk add --cache-dir $cache $args 2>&1; then :; else '
+        'apk update --cache-dir $cache 2>&1 && '
+        'apk add --cache-dir $cache $args 2>&1; fi';
+  }
+
+  static String nodePackages() => apkInstall(<String>['nodejs', 'npm']);
+
+  static String _shellQuote(String value) =>
+      "'${value.replaceAll("'", r"'\''")}'";
+}
+
 class SandboxExecResult {
   const SandboxExecResult({
     required this.ok,

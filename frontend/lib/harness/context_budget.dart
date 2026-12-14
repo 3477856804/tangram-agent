@@ -66,14 +66,13 @@ abstract final class ContextBudget {
       normalized.add(<String, dynamic>{'role': role, 'content': content});
     }
 
-    int totalChars = 0;
-    for (final Map<String, dynamic> message in normalized) {
-      totalChars += (message['content'] as String).length;
-    }
-
     int start = normalized.length > keep ? normalized.length - keep : 0;
-    while (start > 0 && totalChars > maxHistoryChars) {
-      totalChars -= (normalized[start]['content'] as String).length;
+    int recentChars = 0;
+    for (int i = start; i < normalized.length; i++) {
+      recentChars += (normalized[i]['content'] as String).length;
+    }
+    while (start < normalized.length - 1 && recentChars > maxHistoryChars) {
+      recentChars -= (normalized[start]['content'] as String).length;
       start++;
     }
     final List<Map<String, dynamic>> recent = normalized.sublist(start);

@@ -88,7 +88,7 @@ jobs:
           python3 - <<'EOF' | tee /tmp/bump.txt
           import json, urllib.request, os
           TOKEN = os.environ.get("RELEASE_PAT", "")
-          BASELINE = (0, 0, 93)  # 最低保证版本；发版后同步上调，API 异常时兜底不回退
+          BASELINE = (0, 1, 0)  # 最低保证版本；发版后同步上调，API 异常时兜底不回退
           def all_versions():
               out = []
               for page in (1, 2, 3):

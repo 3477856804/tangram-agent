@@ -1218,7 +1218,7 @@ APT::Sandbox::User "root";
     final Map<String, dynamic>? r = await run(
       'if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then '
       'echo "already: \$(node --version) / \$(npm --version)"; exit 0; fi; '
-      'apk add --no-cache nodejs npm 2>&1; '
+      '${SandboxPackageCommands.nodePackages()}; '
       'if command -v node >/dev/null 2>&1; then echo "js-ready: \$(node --version)"; '
       'else echo "js-missing"; exit 1; fi',
       '.',
@@ -1259,7 +1259,11 @@ APT::Sandbox::User "root";
           'apt-get update 2>&1 && '
           'apt-get install -y ffmpeg python3 python3-pip 2>&1';
     } else {
-      installCmd = 'apk add --no-cache ffmpeg python3 py3-pip 2>&1';
+      installCmd = SandboxPackageCommands.apkInstall(<String>[
+        'ffmpeg',
+        'python3',
+        'py3-pip',
+      ]);
     }
     final Map<String, dynamic>? r = await run(
       'if $check; then echo "$marker: \$(ffmpeg -version 2>&1 | head -n 1)"; '

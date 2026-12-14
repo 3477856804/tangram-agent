@@ -2,6 +2,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'sandbox_provider.dart';
+
 abstract class QqShellRunner {
 
   Future<Map<String, dynamic>> runOnce(String command, {String cwd = '.'});
@@ -58,8 +60,10 @@ class QqSandboxController {
     if (!nodeOk) {
       onLog?.call('[qq-sandbox] 沙箱未检测到 Node.js，尝试就地安装…');
       await runner.runOnce(
-        'command -v apk >/dev/null 2>&1 && apk add --no-cache nodejs npm '
-        '|| (command -v apt-get >/dev/null 2>&1 && apt-get install -y nodejs npm)',
+        'if command -v apk >/dev/null 2>&1; then '
+        '${SandboxPackageCommands.nodePackages()}; '
+        'elif command -v apt-get >/dev/null 2>&1; then '
+        'apt-get install -y nodejs npm; fi',
         cwd: '.',
       );
       final re = await runner.runOnce('node --version', cwd: '.');

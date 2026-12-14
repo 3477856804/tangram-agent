@@ -26,6 +26,41 @@ void main() {
     expect(result.toJson()['saved_tokens'], greaterThan(0));
   });
 
+  test('旧消息再长也不挤占未超预算的近期原文', () {
+    final history = <Map<String, dynamic>>[
+      for (var i = 0; i < 4; i++)
+        <String, dynamic>{'role': 'user', 'content': '旧$i ${'x' * 1300}'},
+      for (var i = 0; i < 8; i++)
+        <String, dynamic>{
+          'role': i.isEven ? 'user' : 'assistant',
+          'content': '近期消息 $i ${'y' * 180}',
+        },
+    ];
+    final result = ContextBudget.compactHistory(history, query: '近期');
+    expect(result.history.length, 8);
+    expect(result.droppedMessages, 4);
+    expect(result.history.first['content'], startsWith('近期消息 0'));
+    expect(result.history.last['content'], startsWith('近期消息 7'));
+  });
+
+  test('不足 keep 条但字符超预算时仍裁剪最旧消息', () {
+    final history = <Map<String, dynamic>>[
+      for (var i = 0; i < 7; i++)
+        <String, dynamic>{'role': 'user', 'content': '消息 $i ${'z' * 1900}'},
+    ];
+    final result = ContextBudget.compactHistory(history, query: '消息');
+    expect(result.history.length, lessThan(7));
+    expect(result.history.last['content'], startsWith('消息 6'));
+    expect(
+      result.history.fold<int>(
+        0,
+        (int sum, Map<String, dynamic> m) =>
+            sum + (m['content'] as String).length,
+      ),
+      lessThanOrEqualTo(ContextBudget.maxHistoryChars),
+    );
+  });
+
   test('关闭学习后不注入会话摘要，工具输出保留头尾', () {
     final result = ContextBudget.compactHistory(
       List<Map<String, dynamic>>.generate(

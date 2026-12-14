@@ -108,8 +108,10 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
             final double indicatorW = slot + bleed * 2;
             // left=i*slot 时滑块中心 = bleed+(i+0.5)*slot，与内缩后的图标中心
             // 完全重合；首尾滑块恰贴玻璃边缘。clamp 仅防回弹超调。
-            final double left =
-                (_pos * slot).clamp(0.0, constraints.maxWidth - indicatorW);
+            final double left = (_pos * slot).clamp(
+              0.0,
+              constraints.maxWidth - indicatorW,
+            );
 
             // 滑块纵向加高：top/bottom 由 13 收到 8。
             return SizedBox(
@@ -151,7 +153,7 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
   }
 }
 
-class _NavIcon extends StatelessWidget {
+class _NavIcon extends StatefulWidget {
   const _NavIcon({
     required this.tab,
     required this.selected,
@@ -167,7 +169,22 @@ class _NavIcon extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_NavIcon> createState() => _NavIconState();
+}
+
+class _NavIconState extends State<_NavIcon> {
+  bool _focused = false;
+
+  void _activate() {
+    HapticFeedback.selectionClick();
+    widget.onTap();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final MuseTab tab = widget.tab;
+    final bool selected = widget.selected;
+    final double distance = widget.distance;
     final DshPalette c = DshPalette.of(context);
     final double d = distance.abs();
 
@@ -187,27 +204,60 @@ class _NavIcon extends StatelessWidget {
       button: true,
       selected: selected,
       label: tab.label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
+      child: FocusableActionDetector(
+        onShowFocusHighlight: (bool visible) {
+          if (_focused != visible) setState(() => _focused = visible);
         },
-        child: Center(
-          child: Transform.translate(
-            offset: Offset(dx, 0),
-            child: Transform.scale(
-              scale: scale,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 160),
-                switchInCurve: Curves.easeOutCubic,
-                transitionBuilder: (Widget child, Animation<double> a) =>
-                    ScaleTransition(scale: a, child: child),
-                child: Icon(
-                  icon,
-                  key: ValueKey<bool>(selected),
-                  size: DshMuse.navGlyph,
-                  color: color,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              _activate();
+              return null;
+            },
+          ),
+          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+            onInvoke: (_) {
+              _activate();
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _activate,
+          child: Center(
+            child: AnimatedContainer(
+              key: ValueKey<String>('bottom-nav-focus-${tab.key}'),
+              width: 44,
+              height: 38,
+              duration: const Duration(milliseconds: 140),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                color: _focused
+                    ? c.brandPrimary.withValues(alpha: 0.08)
+                    : Colors.transparent,
+                border: Border.all(
+                  color: _focused
+                      ? c.brandPrimary.withValues(alpha: 0.55)
+                      : Colors.transparent,
+                ),
+              ),
+              child: Transform.translate(
+                offset: Offset(dx, 0),
+                child: Transform.scale(
+                  scale: scale,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 160),
+                    switchInCurve: Curves.easeOutCubic,
+                    transitionBuilder: (Widget child, Animation<double> a) =>
+                        ScaleTransition(scale: a, child: child),
+                    child: Icon(
+                      icon,
+                      key: ValueKey<bool>(selected),
+                      size: DshMuse.navGlyph,
+                      color: color,
+                    ),
+                  ),
                 ),
               ),
             ),
