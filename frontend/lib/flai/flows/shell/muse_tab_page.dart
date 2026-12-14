@@ -147,29 +147,9 @@ class _PageHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
 
-          Material(
-            color: Colors.transparent,
-            child: Semantics(
-              button: true,
-              label: '打开侧栏',
-              child: InkWell(
-                key: const ValueKey<String>('muse-open-sidebar'),
-                onTap: onMenu,
-                borderRadius: BorderRadius.circular(DshR.lg),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: TgaGlass.panel(context, radius: 20),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    Icons.menu_rounded,
-                    size: 20,
-                    color: c.labelPrimary,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          // 侧栏开关已提升为固定在窗口左上角的浮层，此处保留等宽占位，
+          // 让标题与浮层开关共用同一条左对齐线，展开/收起时点击区域不移动。
+          const SizedBox(width: DshDs.s40, height: DshDs.s40),
           const SizedBox(height: DshSpace.x12),
           Text(
             tab.label,

@@ -34,11 +34,28 @@ class AuthTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = FlaiTheme.of(context);
     final hasError = errorText != null;
+    final errorStyle = theme.typography.sm.copyWith(
+      color: theme.colors.destructive,
+    );
+    // 预留一行错误位（随字号放大），避免错误出现时下方内容跳动。
+    final reservedErrorHeight = (errorStyle.fontSize ?? 13) * 1.5;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        // 名称在上：label 作为输入框上方的独立一行。
+        if (label != null)
+          Padding(
+            padding: EdgeInsets.only(bottom: theme.spacing.sm),
+            child: Text(
+              label!,
+              style: theme.typography.sm.copyWith(
+                color: theme.colors.mutedForeground,
+              ),
+            ),
+          ),
+        // 输入区全宽，最小高度 48（≥44pt）。
         Container(
           decoration: BoxDecoration(
             border: Border.all(
@@ -46,60 +63,46 @@ class AuthTextField extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(theme.radius.md),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (label != null)
-                Padding(
-                  padding: EdgeInsets.only(
-                    left: theme.spacing.md,
-                    top: theme.spacing.sm,
-                  ),
-                  child: Text(
-                    label!,
-                    style: theme.typography.sm.copyWith(
-                      color: theme.colors.mutedForeground,
-                    ),
-                  ),
-                ),
-              TextField(
-                controller: controller,
-                obscureText: obscureText,
-                readOnly: readOnly,
-                keyboardType: keyboardType,
-                textInputAction: textInputAction,
-                autofocus: autofocus,
-                onSubmitted: onSubmitted,
-                style: theme.typography.base.copyWith(
-                  color: theme.colors.foreground,
-                ),
-                decoration: InputDecoration(
-                  hintText: hintText,
-                  hintStyle: theme.typography.base.copyWith(
-                    color: theme.colors.mutedForeground,
-                  ),
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: theme.spacing.md,
-                    vertical: label != null ? theme.spacing.xs : theme.spacing.sm,
-                  ),
-                  suffixIcon: suffix,
-                  isDense: label != null,
-                ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: TextField(
+              controller: controller,
+              obscureText: obscureText,
+              readOnly: readOnly,
+              keyboardType: keyboardType,
+              textInputAction: textInputAction,
+              autofocus: autofocus,
+              onSubmitted: onSubmitted,
+              style: theme.typography.base.copyWith(
+                color: theme.colors.foreground,
               ),
-            ],
-          ),
-        ),
-        if (hasError)
-          Padding(
-            padding: EdgeInsets.only(top: theme.spacing.xs, left: theme.spacing.sm),
-            child: Text(
-              errorText!,
-              style: theme.typography.sm.copyWith(
-                color: theme.colors.destructive,
+              decoration: InputDecoration(
+                hintText: hintText,
+                hintStyle: theme.typography.base.copyWith(
+                  color: theme.colors.mutedForeground,
+                ),
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: theme.spacing.md,
+                  vertical: theme.spacing.sm,
+                ),
+                suffixIcon: suffix,
               ),
             ),
           ),
+        ),
+        // 错误提示：top=8 与输入框分隔，预留固定最小高度、不设 maxLines，
+        // 允许长文本换行，出现/消失时布局不跳动。
+        Padding(
+          padding: EdgeInsets.only(top: theme.spacing.sm),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: reservedErrorHeight),
+            child: Text(
+              errorText ?? '',
+              style: errorStyle,
+            ),
+          ),
+        ),
       ],
     );
   }

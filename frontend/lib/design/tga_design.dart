@@ -428,6 +428,8 @@ class TgaIconTile extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.showArrow = true,
+    this.titleColor,
+    this.subtitleStyle,
   });
 
   final IconData icon;
@@ -438,6 +440,8 @@ class TgaIconTile extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool showArrow;
+  final Color? titleColor;
+  final TextStyle? subtitleStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -472,10 +476,16 @@ class TgaIconTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(title, style: Tga.body.copyWith(fontSize: 13)),
+                  Text(
+                    title,
+                    style: Tga.body.copyWith(fontSize: 13, color: titleColor),
+                  ),
                   if (subtitle != null) ...<Widget>[
                     const SizedBox(height: 2),
-                    Text(subtitle!, style: Tga.sub.copyWith(fontSize: 11)),
+                    Text(
+                      subtitle!,
+                      style: subtitleStyle ?? Tga.sub.copyWith(fontSize: 11),
+                    ),
                   ],
                 ],
               ),
@@ -507,6 +517,7 @@ class TgaSegmented<T> extends StatelessWidget {
     required this.value,
     required this.labelOf,
     required this.onChanged,
+    this.compact = false,
   });
 
   final List<T> items;
@@ -514,20 +525,25 @@ class TgaSegmented<T> extends StatelessWidget {
   final String Function(T) labelOf;
   final ValueChanged<T> onChanged;
 
+  /// 紧凑档：用于设置项右侧行内布局，pill 高度收敛到 40 档位。
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     Tga.syncFrom(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           for (final T item in items) ...<Widget>[
             Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: EdgeInsets.only(right: compact ? DshDs.gap4 : DshDs.gap8),
               child: _SegPill<T>(
                 label: labelOf(item),
                 selected: item == value,
                 onTap: () => onChanged(item),
+                compact: compact,
               ),
             ),
           ],
@@ -542,10 +558,12 @@ class _SegPill<T> extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.compact = false,
   });
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -558,7 +576,9 @@ class _SegPill<T> extends StatelessWidget {
       child: AnimatedContainer(
         duration: DshMotion.fast,
         curve: DshMotion.standard,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: compact
+            ? const EdgeInsets.symmetric(horizontal: DshDs.gap12, vertical: DshDs.gap8)
+            : const EdgeInsets.symmetric(horizontal: DshDs.gap16, vertical: DshDs.gap8),
         decoration: BoxDecoration(
           color: selected ? Tga.primary : Tga.card,
           borderRadius: BorderRadius.circular(Tga.rChip),

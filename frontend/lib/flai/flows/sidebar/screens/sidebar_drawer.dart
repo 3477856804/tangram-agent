@@ -277,10 +277,12 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Padding(
+                    // 左侧留出开关浮层的宽度 + 间距，标题与浮层不重叠；
+                    // 侧栏收起按钮已统一为窗口左上角的固定开关，此处不再重复。
                     padding: const EdgeInsets.fromLTRB(
-                      DshSpace.x16,
+                      DshDs.s40 + DshDs.gap16,
                       DshSpace.x12,
-                      DshSpace.x6,
+                      DshSpace.x16,
                       DshSpace.x8,
                     ),
                     child: Row(
@@ -292,12 +294,6 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                             suffix: 'TANGRAM',
                             titleSize: 17,
                           ),
-                        ),
-                        TgaGlassIconButton(
-                          icon: Icons.vertical_split_rounded,
-                          iconSize: 18,
-                          tooltip: context.t('sidebar.collapse', zh: '收起'),
-                          onTap: () => Scaffold.maybeOf(context)?.closeDrawer(),
                         ),
                       ],
                     ),
@@ -789,21 +785,21 @@ class _DrawerButton extends StatelessWidget {
       button: true,
       label: label,
       child: TgaGlassControlSurface(
-        radius: 14,
+        radius: DshR.md,
         padding: EdgeInsets.zero,
         stateLayer: c.labelPrimary.withValues(alpha: TgaGlass.stateExpanded),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(DshR.md),
             child: SizedBox(
-              height: 44,
+              height: DshDs.minTap,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  Icon(icon, size: 16, color: c.labelPrimary),
-                  const SizedBox(width: DshSpace.x6),
+                  Icon(icon, size: DshDs.iconGlyph, color: c.labelPrimary),
+                  const SizedBox(width: DshDs.gap8),
                   Text(
                     label,
                     style: DshType.s14m.copyWith(color: c.labelPrimary),
@@ -835,15 +831,16 @@ class _NavRow extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(DshR.md),
           child: Container(
-            height: 42,
-            margin: const EdgeInsets.symmetric(horizontal: DshSpace.x6),
-            padding: const EdgeInsets.symmetric(horizontal: DshSpace.x10),
+            // ≥44pt 点击区；图标 16 略小于正文 14 的视觉块，图文间距统一 12。
+            height: DshDs.minTap,
+            margin: const EdgeInsets.symmetric(horizontal: DshDs.gap8),
+            padding: const EdgeInsets.symmetric(horizontal: DshDs.gap12),
             child: Row(
               children: <Widget>[
-                Icon(icon, size: 18, color: c.labelSecondary),
-                const SizedBox(width: DshSpace.x10),
+                Icon(icon, size: DshDs.iconGlyph, color: c.labelSecondary),
+                const SizedBox(width: DshDs.gap12),
                 Expanded(
                   child: Text(
                     label,

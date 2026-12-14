@@ -10,6 +10,7 @@ import '../../services/presence_store.dart';
 import '../../ui/pages/tga_group_chat_page.dart';
 import '../../ui/panels/presence_sheet.dart';
 import '../app_config.dart';
+import 'route_observer.dart';
 import '../providers/auth_provider.dart';
 import '../flows/auth/auth_flow.dart';
 import '../flows/chat/chat_experience_config.dart';
@@ -47,6 +48,7 @@ GoRouter createAppRouter({required AppScaffoldConfig config}) {
     initialLocation:
         config.showSplash ? AppPaths.splash : AppPaths.auth,
     refreshListenable: _AuthStateNotifier(config.authProvider),
+    observers: <NavigatorObserver>[appRouteObserver],
     redirect: (context, state) {
       final user = config.authProvider.currentUser;
       final location = state.matchedLocation;

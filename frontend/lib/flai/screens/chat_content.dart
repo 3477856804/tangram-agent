@@ -229,7 +229,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
                         ? _previousUsers[index]
                         : null;
                     return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(vertical: 40),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -276,7 +276,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
 
                   if (msg.isStreaming && widget.streamingStatus.isNotEmpty) {
                     return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(vertical: 40),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -291,7 +291,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
                     );
                   }
                   return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.symmetric(vertical: 40),
                     child: bubble,
                   );
                 },

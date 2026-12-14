@@ -157,15 +157,18 @@ class _FlaiPasswordEntryState extends State<FlaiPasswordEntry> {
 
                   if (!isSignUp) ...[
                     SizedBox(height: theme.spacing.md),
-                    TgaGlassButton(
-                      kind: TgaGlassButtonKind.text,
-                      onPressed: () => widget.controller.goTo(
-                        AuthScreen.forgotPassword,
-                      ),
-                      child: Text(
-                        'Forgot password?',
-                        style: theme.typography.base.copyWith(
-                          color: theme.colors.foreground,
+                    SizedBox(
+                      height: 48,
+                      child: TgaGlassButton(
+                        kind: TgaGlassButtonKind.text,
+                        onPressed: () => widget.controller.goTo(
+                          AuthScreen.forgotPassword,
+                        ),
+                        child: Text(
+                          'Forgot password?',
+                          style: theme.typography.base.copyWith(
+                            color: theme.colors.foreground,
+                          ),
                         ),
                       ),
                     ),

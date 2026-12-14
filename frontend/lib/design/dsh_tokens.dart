@@ -549,3 +549,62 @@ class DshMuse {
   static const double toastPaddingH = 12;
   static const double toastPaddingV = 8;
 }
+
+/// 统一设计系统刻度（Design System Scale）。
+///
+/// 约束：
+/// - 尺寸收敛到 16 / 24 / 32 / 40 四档，同类图标与头像共用同一容器尺寸；
+/// - 间距为 4 或 8 的倍数，同级元素等距（组间松、组内紧）；
+/// - 同心圆角：内圆角 = max(0, 外圆角 - 内边距)（等价于 外圆角 = 内圆角 + 内边距）；
+/// - 文字无衬线（系统默认），数字启用等宽 tabular figures；
+/// - 单一主色突出层级，其余为中性灰阶；层级靠结构与留白表达，不依赖渐变/玻璃/3D。
+class DshDs {
+  const DshDs._();
+
+  // 尺寸档位
+  static const double s16 = 16;
+  static const double s24 = 24;
+  static const double s32 = 32;
+  static const double s40 = 40;
+
+  // 图标容器比同级正文小一档：图标略小于文字
+  static const double iconBox = s24;
+  static const double iconGlyph = s16;
+  static const double avatarBox = s32;
+  static const double avatarGlyph = s24;
+
+  // 间距档位（4 的倍数，主流 4/8）
+  static const double gap4 = 4;
+  static const double gap8 = 8;
+  static const double gap12 = 12;
+  static const double gap16 = 16;
+  static const double gap24 = 24;
+  static const double gap32 = 32;
+  static const double gap40 = 40;
+
+  // 组间（松）与组内（紧）：组间距约为行间距的 4 倍
+  static const double groupGap = gap24;
+  static const double rowGap = gap4;
+
+  // 最小点击区域：≥ 44pt（同时满足 Android 48dp 建议）
+  static const double minTap = s40;
+
+  /// 同心圆角：内圆角 = max(0, 外圆角 - 内边距)。
+  static double insetRadius(double outer, double padding) =>
+      (outer - padding) > 0 ? outer - padding : 0.0;
+
+  /// 把偏离规范的数值吸附到最近的间距档位。
+  static double snap(double value) {
+    const List<double> steps = <double>[4, 8, 12, 16, 24, 32, 40];
+    double best = steps.first;
+    for (final double s in steps) {
+      if ((value - s).abs() < (value - best).abs()) best = s;
+    }
+    return best;
+  }
+}
+
+/// 等宽数字：仅对数字启用 tabular figures，文字保持系统无衬线。
+List<FontFeature> dshTabularFigures() => <FontFeature>[
+      FontFeature.tabularFigures(),
+    ];

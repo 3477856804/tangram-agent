@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../design/dsh_tokens.dart';
 import '../../design/tga_design.dart';
 import '../../services/background_store.dart';
 import '../../services/cache_cleaner.dart';
@@ -87,290 +88,255 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
     final PersonaStore store = context.watch<PersonaStore>();
     final BackgroundStore bg = context.watch<BackgroundStore>();
     final PetStore pet = _petOf(context);
+
+    // 设置项平铺成一行：左侧名称、右侧控件；组间松、组内用细分隔线收紧。
+    // 不使用外层卡片框，页面直接铺在实色底上。
+    Widget row({
+      required IconData icon,
+      required String title,
+      String? subtitle,
+      Color? iconBg,
+      Color? iconColor,
+      Widget? trailing,
+      bool showArrow = true,
+      VoidCallback? onTap,
+      Color? titleColor,
+      TextStyle? subtitleStyle,
+    }) {
+      return TgaIconTile(
+        icon: icon,
+        title: title,
+        subtitle: subtitle,
+        iconBg: iconBg,
+        iconColor: iconColor,
+        trailing: trailing,
+        showArrow: showArrow,
+        onTap: onTap,
+        titleColor: titleColor,
+        subtitleStyle: subtitleStyle,
+      );
+    }
+
+    final TextStyle versionStyle = Tga.sub.copyWith(
+      fontSize: 12,
+      fontFeatures: dshTabularFigures(),
+    );
+
     return TgaPage(
       title: context.t('settings.title'),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+        padding: const EdgeInsets.fromLTRB(
+          Tga.pagePad,
+          DshDs.gap8,
+          Tga.pagePad,
+          DshDs.gap40,
+        ),
         children: <Widget>[
-
+          // ── 常规 ─────────────────────────────────────────────
           TgaGroupTitle(context.t('settings.general')),
-          TgaCard(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              children: <Widget>[
-                TgaIconTile(
-                  icon: Icons.notifications_none_rounded,
-                  title: context.t('settings.notifications'),
-                  subtitle: context.t('settings.notificationsSub'),
-                  trailing: TgaSwitch(
-                    value: store.permissionNotifications,
-                    onChanged: (bool v) => store.setPermissionNotifications(v),
-                  ),
-                  showArrow: false,
-                ),
-                const TgaTileDivider(),
-                TgaIconTile(
-                  icon: Icons.language_rounded,
-                  iconBg: Tga.iconPurpleBg,
-                  iconColor: Tga.iconPurple,
-                  title: context.t('settings.language'),
-                  subtitle: store.language,
-                  onTap: () => _pickLanguage(context, store),
-                ),
-                const TgaTileDivider(),
-                TgaIconTile(
-                  icon: Icons.volume_up_outlined,
-                  iconBg: Tga.iconCyanBg,
-                  iconColor: Tga.iconCyan,
-                  title: context.t('settings.voice'),
-                  subtitle: store.voiceName.isEmpty
-                      ? '晓伊（微软 neural）'
-                      : store.voiceName,
-                  onTap: () => showTgaVoiceSheet(context),
-                ),
-              ],
+          row(
+            icon: Icons.notifications_none_rounded,
+            title: context.t('settings.notifications'),
+            subtitle: context.t('settings.notificationsSub'),
+            trailing: TgaSwitch(
+              value: store.permissionNotifications,
+              onChanged: (bool v) => store.setPermissionNotifications(v),
+            ),
+            showArrow: false,
+          ),
+          const TgaTileDivider(),
+          row(
+            icon: Icons.language_rounded,
+            iconBg: Tga.iconPurpleBg,
+            iconColor: Tga.iconPurple,
+            title: context.t('settings.language'),
+            subtitle: store.language,
+            onTap: () => _pickLanguage(context, store),
+          ),
+          const TgaTileDivider(),
+          row(
+            icon: Icons.volume_up_outlined,
+            iconBg: Tga.iconCyanBg,
+            iconColor: Tga.iconCyan,
+            title: context.t('settings.voice'),
+            subtitle: store.voiceName.isEmpty
+                ? '晓伊（微软 neural）'
+                : store.voiceName,
+            onTap: () => showTgaVoiceSheet(context),
+          ),
+          const TgaTileDivider(),
+          row(
+            icon: Icons.palette_outlined,
+            iconBg: Tga.iconBlueBg,
+            iconColor: Tga.iconBlue,
+            title: context.t('settings.theme'),
+            showArrow: false,
+            trailing: TgaSegmented<String>(
+              compact: true,
+              items: const <String>['跟随系统', '浅色', '深色'],
+              value: store.themeMode,
+              labelOf: (String s) => switch (s) {
+                '跟随系统' => context.t('settings.themeSystem'),
+                '浅色' => context.t('settings.themeLight'),
+                _ => context.t('settings.themeDark'),
+              },
+              onChanged: (String v) => store.setThemeMode(v),
             ),
           ),
 
-          const SizedBox(height: 12),
-          TgaCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: Tga.iconBlueBg,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.palette_outlined,
-                        size: 18,
-                        color: Tga.iconBlue,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(context.t('settings.theme'), style: Tga.body),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TgaSegmented<String>(
-                  items: const <String>['跟随系统', '浅色', '深色'],
-                  value: store.themeMode,
-                  labelOf: (String s) => switch (s) {
-                    '跟随系统' => context.t('settings.themeSystem'),
-                    '浅色' => context.t('settings.themeLight'),
-                    _ => context.t('settings.themeDark'),
-                  },
-                  onChanged: (String v) => store.setThemeMode(v),
-                ),
-              ],
+          // ── 外观 ─────────────────────────────────────────────
+          TgaGroupTitle(context.t('settings.appearance', zh: '外观')),
+          row(
+            icon: Icons.wallpaper_rounded,
+            iconBg: Tga.iconCyanBg,
+            iconColor: Tga.iconCyan,
+            title: '液态玻璃背景',
+            subtitle: bg.enabled
+                ? '纯色底 · 玻璃强度 ${bg.intensityLabel}'
+                : '已关闭（使用主题纯色）',
+            trailing: TgaSwitch(
+              value: bg.enabled,
+              onChanged: (bool v) => bg.setEnabled(v),
+            ),
+            showArrow: false,
+          ),
+          const TgaTileDivider(),
+          row(
+            icon: Icons.blur_on_rounded,
+            iconBg: Tga.iconCyanBg,
+            iconColor: Tga.iconCyan,
+            title: '玻璃强度',
+            subtitle: '柔和更实 · 强烈透出更多',
+            showArrow: false,
+            trailing: TgaSegmented<int>(
+              compact: true,
+              items: const <int>[0, 1, 2],
+              value: bg.intensity,
+              labelOf: (int i) => BackgroundStore.intensityLabels[i],
+              onChanged: (int i) => bg.setIntensity(i),
             ),
           ),
-
-          const SizedBox(height: 12),
-          TgaCard(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                TgaIconTile(
-                  icon: Icons.wallpaper_rounded,
-                  iconBg: Tga.iconCyanBg,
-                  iconColor: Tga.iconCyan,
-                  title: '液态玻璃背景',
-                  subtitle: bg.enabled
-                      ? '纯色底 · 玻璃强度 ${bg.intensityLabel}'
-                      : '已关闭（使用主题纯色）',
-                  trailing: TgaSwitch(
-                    value: bg.enabled,
-                    onChanged: (bool v) => bg.setEnabled(v),
-                  ),
-                  showArrow: false,
-                ),
-                const TgaTileDivider(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
-                  child: Row(
-                    children: <Widget>[
-                      Icon(
-                        Icons.blur_on_rounded,
-                        size: 18,
-                        color: Tga.iconCyan,
-                      ),
-                      const SizedBox(width: 12),
-                      Text('玻璃强度', style: Tga.body),
-                      const Spacer(),
-                      Text(bg.intensityLabel, style: Tga.sub),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: TgaSegmented<int>(
-                    items: const <int>[0, 1, 2],
-                    value: bg.intensity,
-                    labelOf: (int i) => BackgroundStore.intensityLabels[i],
-                    onChanged: (int i) => bg.setIntensity(i),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-                  child: Text(
-                    '柔和档让输入框底色更实，强烈档让背景透出更多。关闭后使用纯色。',
-                    style: Tga.caption,
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
+          const TgaTileDivider(),
+          row(
+            icon: Icons.pets_rounded,
+            iconBg: Tga.iconGoldBg,
+            iconColor: Tga.iconGold,
+            title: '鹿灵桌宠',
+            subtitle: pet.enabled
+                ? (pet.sleeping ? '已启用 · 正在睡觉' : '已启用 · 可拖动互动')
+                : '已隐藏（不影响对话与沙箱）',
+            trailing: TgaSwitch(
+              value: pet.enabled,
+              onChanged: (bool v) => pet.setEnabled(v),
             ),
+            showArrow: false,
           ),
-
-          const SizedBox(height: 12),
-          TgaCard(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              children: <Widget>[
-                TgaIconTile(
-                  icon: Icons.pets_rounded,
-                  iconBg: Tga.iconGoldBg,
-                  iconColor: Tga.iconGold,
-                  title: '鹿灵桌宠',
-                  subtitle: pet.enabled
-                      ? (pet.sleeping ? '已启用 · 正在睡觉' : '已启用 · 可拖动互动')
-                      : '已隐藏（不影响对话与沙箱）',
-                  trailing: TgaSwitch(
-                    value: pet.enabled,
-                    onChanged: (bool v) => pet.setEnabled(v),
-                  ),
-                  showArrow: false,
-                ),
-                if (pet.enabled) ...<Widget>[
-                  const TgaTileDivider(),
-                  TgaIconTile(
-                    icon: Icons.my_location_rounded,
-                    iconBg: Tga.iconCyanBg,
-                    iconColor: Tga.iconCyan,
-                    title: '唤回默认位置',
-                    subtitle: '同时唤醒鹿灵并恢复右下角停靠',
-                    onTap: () => pet.resetPosition(),
-                  ),
-                ],
-              ],
+          if (pet.enabled) ...<Widget>[
+            const TgaTileDivider(),
+            row(
+              icon: Icons.my_location_rounded,
+              iconBg: Tga.iconCyanBg,
+              iconColor: Tga.iconCyan,
+              title: '唤回默认位置',
+              subtitle: '同时唤醒鹿灵并恢复右下角停靠',
+              onTap: () => pet.resetPosition(),
             ),
-          ),
+          ],
 
+          // ── 模型服务 ─────────────────────────────────────────
           TgaGroupTitle(context.t('settings.modelService')),
-          TgaCard(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              children: <Widget>[
-                TgaIconTile(
-                  icon: Icons.hub_outlined,
-                  iconBg: Tga.iconPurpleBg,
-                  iconColor: Tga.iconPurple,
-                  title: context.t('settings.defaultModel'),
-                  subtitle: 'agent = model + harness',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (BuildContext _) => const TgaModelsPage(),
-                    ),
-                  ),
-                ),
-                const TgaTileDivider(),
-                TgaIconTile(
-                  icon: Icons.api_outlined,
-                  title: context.t('settings.apiService'),
-                  subtitle: '本地加密存储，不落盘明文',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (BuildContext _) => const TgaTrainingPage(),
-                    ),
-                  ),
-                ),
-                const TgaTileDivider(),
-                TgaIconTile(
-                  icon: Icons.memory_outlined,
-                  iconBg: Tga.iconCyanBg,
-                  iconColor: Tga.iconCyan,
-                  title: context.t('settings.onDevice'),
-                  subtitle: 'GGUF · llamadart',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (BuildContext _) => const TgaModelsPage(),
-                    ),
-                  ),
-                ),
-              ],
+          row(
+            icon: Icons.hub_outlined,
+            iconBg: Tga.iconPurpleBg,
+            iconColor: Tga.iconPurple,
+            title: context.t('settings.defaultModel'),
+            subtitle: 'agent = model + harness',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (BuildContext _) => const TgaModelsPage(),
+              ),
+            ),
+          ),
+          const TgaTileDivider(),
+          row(
+            icon: Icons.api_outlined,
+            title: context.t('settings.apiService'),
+            subtitle: '本地加密存储，不落盘明文',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (BuildContext _) => const TgaTrainingPage(),
+              ),
+            ),
+          ),
+          const TgaTileDivider(),
+          row(
+            icon: Icons.memory_outlined,
+            iconBg: Tga.iconCyanBg,
+            iconColor: Tga.iconCyan,
+            title: context.t('settings.onDevice'),
+            subtitle: 'GGUF · llamadart',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (BuildContext _) => const TgaModelsPage(),
+              ),
             ),
           ),
 
+          // ── 数据 ─────────────────────────────────────────────
           TgaGroupTitle(context.t('settings.data')),
-          TgaCard(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              children: <Widget>[
-                TgaIconTile(
-                  icon: Icons.storage_outlined,
-                  iconBg: Tga.iconGoldBg,
-                  iconColor: Tga.iconGold,
-                  title: context.t('settings.localData'),
-                  subtitle: '记忆 / 图谱 / 日记存于本机',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (BuildContext _) => const TgaSphereGraphPage(),
-                    ),
-                  ),
-                ),
-                const TgaTileDivider(),
-                TgaIconTile(
-                  icon: Icons.system_update_outlined,
-                  title: context.t('settings.checkUpdate'),
-                  subtitle: '更新源 GitHub Releases · 启动时自动检查一次',
-                  onTap: _checkUpdate,
-                ),
-                const TgaTileDivider(),
-                TgaIconTile(
-                  icon: Icons.cleaning_services_outlined,
-                  iconBg: Tga.iconPinkBg,
-                  iconColor: Tga.iconPink,
-                  title: context.t('settings.clearCache'),
-                  subtitle: '清理临时文件，不动用户数据',
-                  onTap: _clearCache,
-                ),
-              ],
+          row(
+            icon: Icons.storage_outlined,
+            iconBg: Tga.iconGoldBg,
+            iconColor: Tga.iconGold,
+            title: context.t('settings.localData'),
+            subtitle: '记忆 / 图谱 / 日记存于本机',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (BuildContext _) => const TgaSphereGraphPage(),
+              ),
             ),
+          ),
+          const TgaTileDivider(),
+          row(
+            icon: Icons.system_update_outlined,
+            title: context.t('settings.checkUpdate'),
+            subtitle: '更新源 GitHub Releases · 启动时自动检查一次',
+            onTap: _checkUpdate,
           ),
 
-          TgaGroupTitle(context.t('settings.about')),
-          TgaCard(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              children: <Widget>[
-                TgaIconTile(
-                  icon: Icons.tag_rounded,
-                  iconBg: Tga.iconCyanBg,
-                  iconColor: Tga.iconCyan,
-                  title: context.t('settings.version'),
-                  subtitle: 'v$_version',
-                  onTap: _showAboutCard,
-                ),
-                const TgaTileDivider(),
-                TgaIconTile(
-                  icon: Icons.favorite_rounded,
-                  iconBg: Tga.iconPinkBg,
-                  iconColor: Tga.iconPink,
-                  title: context.t('settings.sponsor'),
-                  subtitle: '赞助 TGA，让鹿跑得更快',
-                  onTap: _showSponsorSheet,
-                ),
-              ],
-            ),
+          // ── 维护（删除类操作单独成组） ─────────────────────────
+          TgaGroupTitle(context.t('settings.maintenance', zh: '维护')),
+          row(
+            icon: Icons.cleaning_services_outlined,
+            iconBg: Tga.iconRedBg,
+            iconColor: Tga.iconRed,
+            title: context.t('settings.clearCache'),
+            titleColor: Tga.red,
+            subtitle: '清理临时文件，不动用户数据',
+            onTap: _clearCache,
           ),
-          const SizedBox(height: 20),
+
+          // ── 关于 ─────────────────────────────────────────────
+          TgaGroupTitle(context.t('settings.about')),
+          row(
+            icon: Icons.tag_rounded,
+            iconBg: Tga.iconCyanBg,
+            iconColor: Tga.iconCyan,
+            title: context.t('settings.version'),
+            subtitle: 'v$_version',
+            subtitleStyle: versionStyle,
+            onTap: _showAboutCard,
+          ),
+          const TgaTileDivider(),
+          row(
+            icon: Icons.favorite_rounded,
+            iconBg: Tga.iconPinkBg,
+            iconColor: Tga.iconPink,
+            title: context.t('settings.sponsor'),
+            subtitle: '赞助 TGA，让鹿跑得更快',
+            onTap: _showSponsorSheet,
+          ),
+          const SizedBox(height: DshDs.gap24),
           Center(
             child: Text(context.t('settings.tagline'), style: Tga.caption),
           ),

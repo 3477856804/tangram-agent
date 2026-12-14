@@ -105,12 +105,12 @@ class _ChatLayout extends StatelessWidget {
                     content: message.thinkingContent!,
                     theme: theme,
                   ),
-                  SizedBox(height: theme.spacing.xs),
+                  const SizedBox(height: 8),
                 ],
 
                 if (!isUser && message.hasToolCalls) ...[
                   _ToolCallChips(toolCalls: message.toolCalls!, theme: theme),
-                  SizedBox(height: theme.spacing.xs),
+                  const SizedBox(height: 6),
                 ],
 
                 if (isError) ...[
@@ -147,7 +147,7 @@ class _ChatLayout extends StatelessWidget {
                         ),
 
                         if (message.hasCitations) ...[
-                          SizedBox(height: theme.spacing.sm),
+                          const SizedBox(height: 14),
                           ...message.citations!.map(
                             (c) => _CitationCard(
                               citation: c,
@@ -165,30 +165,33 @@ class _ChatLayout extends StatelessWidget {
 
                 if (!message.isStreaming &&
                     message.content.trim().isNotEmpty) ...[
-                  SizedBox(height: theme.spacing.xs),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _BubbleAction(
-                        icon: Icons.copy_rounded,
-                        label: '复制',
-                        theme: theme,
-                        onTap: () => _copy(context),
-                      ),
-                      if (isError && onRetry != null) ...[
-                        SizedBox(width: theme.spacing.xs),
+                  const SizedBox(height: 6),
+                  Transform.translate(
+                    offset: const Offset(-8, 0),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         _BubbleAction(
-                          icon: Icons.refresh_rounded,
-                          label: '重试',
+                          icon: Icons.copy_rounded,
+                          label: '复制',
                           theme: theme,
-                          tone: errorFg,
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            onRetry!(message);
-                          },
+                          onTap: () => _copy(context),
                         ),
+                        if (isError && onRetry != null) ...[
+                          SizedBox(width: theme.spacing.xs),
+                          _BubbleAction(
+                            icon: Icons.refresh_rounded,
+                            label: '重试',
+                            theme: theme,
+                            tone: errorFg,
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              onRetry!(message);
+                            },
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ],
               ],

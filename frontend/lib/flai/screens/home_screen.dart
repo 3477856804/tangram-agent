@@ -11,6 +11,7 @@ import '../../design/muse_ia.dart';
 import '../../design/tga_anchor_menu.dart';
 import '../../design/tga_glass.dart';
 import '../../design/tga_glass_controls.dart';
+import '../../design/tga_sidebar_toggle.dart';
 import '../../services/persona_store.dart';
 import '../../services/pet_store.dart';
 import '../../services/presence_store.dart';
@@ -30,6 +31,7 @@ import '../flows/sidebar/settings_config.dart';
 import '../flows/sidebar/sidebar_config.dart';
 import '../flows/shell/doubao_bottom_nav.dart';
 import '../flows/shell/muse_tab_page.dart';
+import '../routing/route_observer.dart';
 import '../providers.dart';
 
 class FlaiHomeScreen extends StatefulWidget {
@@ -88,7 +90,7 @@ class FlaiHomeScreen extends StatefulWidget {
   State<FlaiHomeScreen> createState() => _FlaiHomeScreenState();
 }
 
-class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
+class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   final GlobalKey _moreKey = GlobalKey();
@@ -99,10 +101,64 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
 
   String _selectedTabKey = 'chat';
 
+  // ── 固定在左上角的侧栏开关浮层 ──────────────────────────────
+  final ValueNotifier<bool> _drawerOpenNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _toggleVisibleNotifier = ValueNotifier<bool>(true);
+  OverlayEntry? _sidebarToggleEntry;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _initVoiceController();
+    final ModalRoute<dynamic>? route = ModalRoute.of(context);
+    if (route is ModalRoute<void>) {
+      // didChangeDependencies 可能多次触发，先退订避免重复订阅。
+      appRouteObserver.unsubscribe(this);
+      appRouteObserver.subscribe(this, route);
+    }
+    _installSidebarToggle();
+  }
+
+  // RouteAware：被二级页面覆盖时隐藏开关，返回主页时恢复。
+  @override
+  void didPushNext() {
+    if (!mounted) return;
+    _toggleVisibleNotifier.value = false;
+  }
+
+  @override
+  void didPopNext() {
+    if (!mounted) return;
+    _toggleVisibleNotifier.value = true;
+  }
+
+  void _installSidebarToggle() {
+    if (_sidebarToggleEntry != null) return;
+    final OverlayState overlay = Overlay.of(context, rootOverlay: true);
+    _sidebarToggleEntry = OverlayEntry(
+      builder: (BuildContext ctx) => AnimatedBuilder(
+        animation: Listenable.merge(<Listenable>[
+          _drawerOpenNotifier,
+          _toggleVisibleNotifier,
+        ]),
+        builder: (BuildContext _, Widget? __) => TgaSidebarToggleOverlay(
+          drawerOpen: _drawerOpenNotifier.value,
+          visible: _toggleVisibleNotifier.value,
+          onToggle: _toggleDrawer,
+        ),
+      ),
+    );
+    overlay.insert(_sidebarToggleEntry!);
+  }
+
+  void _toggleDrawer() {
+    final ScaffoldState? scaffold = _scaffoldKey.currentState;
+    if (scaffold == null) return;
+    if (scaffold.isDrawerOpen) {
+      scaffold.closeDrawer();
+    } else {
+      scaffold.openDrawer();
+    }
   }
 
   void _initVoiceController() {
@@ -338,6 +394,11 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
 
   @override
   void dispose() {
+    appRouteObserver.unsubscribe(this);
+    _sidebarToggleEntry?.remove();
+    _sidebarToggleEntry = null;
+    _drawerOpenNotifier.dispose();
+    _toggleVisibleNotifier.dispose();
     HardwareKeyboard.instance.removeHandler(_onGlobalKey);
     _voiceController?.removeListener(_onVoiceStateChanged);
     _voiceController?.dispose();
@@ -427,6 +488,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
       key: _scaffoldKey,
       backgroundColor: Colors.transparent,
       drawerScrimColor: c.scrim,
+      onDrawerChanged: (bool isOpen) => _drawerOpenNotifier.value = isOpen,
       bottomNavigationBar: TgaDoubaoNav(
         selectedKey: _selectedTabKey,
         onSelect: _onBottomNav,
@@ -532,11 +594,9 @@ class _MuseHeader extends StatelessWidget {
         height: 84,
         child: Row(
           children: <Widget>[
-            TgaGlassIconButton(
-              icon: Icons.menu_rounded,
-              tooltip: '打开侧边栏',
-              onTap: onMenu,
-            ),
+            // 侧栏开关已提升为固定在窗口左上角的浮层，此处保留等宽占位，
+            // 避免头像胶囊与「更多」按钮的整体布局因移除按钮而偏移。
+            const SizedBox(width: DshDs.minTap),
             Expanded(
               child: GestureDetector(
                 onTap: onAvatarTap,

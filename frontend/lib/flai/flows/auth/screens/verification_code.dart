@@ -160,15 +160,18 @@ class _FlaiVerificationCodeState extends State<FlaiVerificationCode> {
 
                   SizedBox(height: theme.spacing.md),
 
-                  TgaGlassButton(
-                    kind: TgaGlassButtonKind.text,
-                    onPressed: widget.controller.isLoading
-                        ? null
-                        : widget.controller.resendCode,
-                    child: Text(
-                      '重新获取本机验证码',
-                      style: theme.typography.base.copyWith(
-                        color: theme.colors.foreground,
+                  SizedBox(
+                    height: 48,
+                    child: TgaGlassButton(
+                      kind: TgaGlassButtonKind.text,
+                      onPressed: widget.controller.isLoading
+                          ? null
+                          : widget.controller.resendCode,
+                      child: Text(
+                        '重新获取本机验证码',
+                        style: theme.typography.base.copyWith(
+                          color: theme.colors.foreground,
+                        ),
                       ),
                     ),
                   ),
