@@ -450,12 +450,12 @@ class TgaIconTile extends StatelessWidget {
       haptic: true,
       splashColor: fg.withValues(alpha: 0.08),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         child: Row(
           children: <Widget>[
             Container(
-              width: 38,
-              height: 38,
+              width: 30,
+              height: 30,
               decoration: BoxDecoration(
                 color: bg,
                 shape: BoxShape.circle,
@@ -464,18 +464,18 @@ class TgaIconTile extends StatelessWidget {
                   width: 0.6,
                 ),
               ),
-              child: Icon(icon, size: 19, color: fg),
+              child: Icon(icon, size: 16, color: fg),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(title, style: Tga.body),
+                  Text(title, style: Tga.body.copyWith(fontSize: 13)),
                   if (subtitle != null) ...<Widget>[
-                    const SizedBox(height: 3),
-                    Text(subtitle!, style: Tga.sub),
+                    const SizedBox(height: 2),
+                    Text(subtitle!, style: Tga.sub.copyWith(fontSize: 11)),
                   ],
                 ],
               ),

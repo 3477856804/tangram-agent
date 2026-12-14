@@ -97,6 +97,9 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
 
   bool _holdVoiceActive = false;
 
+  /// 语音输入模式：点击麦克风后输入栏切换为"按住说话"按钮。
+  bool _voiceMode = false;
+
   int _appliedTranscriptSeq = 0;
 
   final AudioTranscribeService _asr = AudioTranscribeService();
@@ -179,6 +182,8 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
         offset: _textController.text.length,
       );
       _hasText.value = true;
+      // 转写结果已回填，退出语音模式回到文本输入，让用户看到/编辑文字。
+      if (_voiceMode) setState(() => _voiceMode = false);
     }
   }
 
@@ -382,11 +387,17 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   }
 
   void _handleMicTap() {
-    if (widget.isRecording) {
-      widget.onVoiceStop?.call();
-    } else {
-      widget.onVoiceStart?.call();
-    }
+    // 点击麦克风：切换到"按住说话"模式（而非点一下就开始录音）。
+    // 进入时收起键盘、清空焦点，让长按手势能稳定接管整个输入栏。
+    HapticFeedback.selectionClick();
+    _focusNode.unfocus();
+    setState(() => _voiceMode = true);
+  }
+
+  void _exitVoiceMode() {
+    if (!_voiceMode) return;
+    setState(() => _voiceMode = false);
+    _focusNode.requestFocus();
   }
 
   void _handleMicLongPressStart(LongPressStartDetails _) {
@@ -507,7 +518,9 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                       },
                     ),
                   if (_audioNotice != null) _buildAudioNotice(c),
-                  if ((widget.isRecording && !_holdVoiceActive) ||
+                  if (_voiceMode)
+                    _buildHoldToTalkRow(c)
+                  else if ((widget.isRecording && !_holdVoiceActive) ||
                       widget.isTranscribing)
                     _buildRecordingRow(c)
                   else ...<Widget>[
@@ -640,6 +653,88 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// 语音输入模式下的"按住说话"整条按钮：长按显示声纹并开始录音，
+  /// 松手结束（上滑取消），左侧键盘图标切回文本输入。
+  Widget _buildHoldToTalkRow(DshPalette c) {
+    final bool active = _holdVoiceActive;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
+      child: Row(
+        children: <Widget>[
+          _roundGlyphButton(
+            c,
+            icon: Icons.keyboard_rounded,
+            label: context.t('home.keyboard', zh: '切换键盘'),
+            onTap: _exitVoiceMode,
+          ),
+          const SizedBox(width: DshSpace.x6),
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: context.t('home.holdToTalk', zh: '按住说话'),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onLongPressStart: _holdStart,
+                onLongPressMoveUpdate: _holdMove,
+                onLongPressEnd: _holdEnd,
+                onTap: () {
+                  // 短按给出提示：请长按说话。
+                  HapticFeedback.selectionClick();
+                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        context.t('home.holdToTalkHint', zh: '请按住说话，松开发送'),
+                      ),
+                      duration: const Duration(milliseconds: 1200),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+                child: AnimatedContainer(
+                  duration: DshMotion.reduced(context)
+                      ? Duration.zero
+                      : DshMotion.fast,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: active ? c.businessTertiary : c.selector,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: active
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: _InlineWaveform(
+                            color: c.business,
+                            dim: c.labelCaption,
+                            amplitude: widget.amplitude,
+                          ),
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              Icons.mic_rounded,
+                              size: 16,
+                              color: c.labelPrimary,
+                            ),
+                            const SizedBox(width: DshSpace.x8),
+                            Text(
+                              context.t('home.holdToTalk', zh: '按住 说话'),
+                              style: DshType.body15.copyWith(
+                                color: c.labelPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

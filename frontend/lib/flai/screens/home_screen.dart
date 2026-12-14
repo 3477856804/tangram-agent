@@ -529,7 +529,7 @@ class _MuseHeader extends StatelessWidget {
         DshSpace.x4,
       ),
       child: SizedBox(
-        height: 76,
+        height: 84,
         child: Row(
           children: <Widget>[
             TgaGlassIconButton(
@@ -547,19 +547,19 @@ class _MuseHeader extends StatelessWidget {
                   child: Stack(
                     alignment: Alignment.topCenter,
                     children: <Widget>[
-                      _AgentAvatar(size: 52, avatarPath: avatarPath),
+                      // 名字胶囊先绘制（在底层），上移让头像盖住其上半部分。
                       Positioned(
-                        bottom: 0,
+                        top: 52,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: DshSpace.x10,
-                            vertical: 3,
+                            horizontal: DshSpace.x12,
+                            vertical: 5,
                           ),
                           decoration: TgaGlass.panel(context, radius: 999),
                           child: Text(
                             name,
                             style: DshType.xxs12m.copyWith(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               color: c.labelPrimary,
                             ),
                             maxLines: 1,
@@ -567,6 +567,8 @@ class _MuseHeader extends StatelessWidget {
                           ),
                         ),
                       ),
+                      // 头像后绘制（在上层），盖住胶囊上半部分——对齐豆包样式。
+                      _AgentAvatar(size: 58, avatarPath: avatarPath),
                     ],
                   ),
                 ),

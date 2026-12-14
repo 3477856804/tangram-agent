@@ -89,61 +89,75 @@ class _TangramServicesState extends State<TangramServices> {
   }
 
   Future<void> _init() async {
+    // 启动提速：以下 store 的加载彼此独立，改为并行发起，避免串行 await
+    // 累加磁盘 IO 延迟（Windows 上尤为明显）。
+    unawaited(_background.load());
+    unawaited(_pet.load());
 
     final Future<UiCustomizationStore> uiFuture = _loadUiCustomization();
     final Future<PresenceStore> presenceFuture = _loadPresence();
+    final Future<PersonaStore> personaFuture = PersonaStore.load();
+    final Future<ModelRegistry> registryFuture = ModelRegistry.load();
+    final Future<GroupChatStore> groupChatFuture = () async {
+      try {
+        final HarnessStore harness = await HarnessStore.instance();
+        return await GroupChatStore.load(harness);
+      } on Object {
+        HarnessStore.overrideForTest(Directory.systemTemp);
+        return GroupChatStore(await HarnessStore.instance());
+      }
+    }();
 
-    unawaited(_background.load());
+    // 后端端口启动与 store 加载并行，不互相依赖。
+    final Future<void> portFuture = () async {
+      try {
+        await _port.start();
+        _chat.init();
+        _audio.init();
+        await _modelState.load(_backend);
+        await _sandbox.load(_backend);
+      } catch (_) {
+        _chat.init();
+      }
+    }();
 
-    unawaited(_pet.load());
-    final PersonaStore persona = await PersonaStore.load();
+    // 等待首帧渲染所需的 store（persona/registry/ui）先就绪。
+    final PersonaStore persona = await personaFuture;
+    final ModelRegistry registry = await registryFuture;
+    final UiCustomizationStore ui = await uiFuture;
+
     final SandboxRuntime runtime = SandboxRuntime(
       backend: _backend,
       persona: persona,
     );
-
     _persona = persona;
     _sandboxRuntime = runtime;
     _ai.persona = persona;
-
-    final ModelRegistry registry = await ModelRegistry.load();
     _registry = registry;
     _ai.registry = registry;
 
-    try {
-      final HarnessStore groupChatHarness = await HarnessStore.instance();
-      _groupChatStore = await GroupChatStore.load(groupChatHarness);
-    } on Object {
-      HarnessStore.overrideForTest(Directory.systemTemp);
-      _groupChatStore = GroupChatStore(await HarnessStore.instance());
-    }
-
-    final UiCustomizationStore ui = await uiFuture;
     if (mounted) {
       _uiCustomization = ui;
     } else {
       ui.dispose();
     }
+
     final PresenceStore presence = await presenceFuture;
     _presence = presence;
     _ai.presence = presence;
-    try {
-      await _port.start();
-      _chat.init();
-      _audio.init();
-      await _modelState.load(_backend);
-      await _sandbox.load(_backend);
-    } catch (_) {
-      _chat.init();
-    }
-    unawaited(runtime.probe());
+    _groupChatStore = await groupChatFuture;
 
+    // 等待后端端口就绪后再放行首帧，避免用户过早操作读到未加载状态。
+    await portFuture;
+    unawaited(runtime.probe());
     final TaskScheduler scheduler = TaskScheduler(
       backend: _backend,
       persona: persona,
     );
     _scheduler = scheduler;
     scheduler.start();
+
+    // 此时 build 所需的全部 store 均已就绪，再放行首帧（避免空断言崩溃）。
     if (mounted) setState(() => _ready = true);
   }
 

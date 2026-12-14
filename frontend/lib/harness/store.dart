@@ -7,11 +7,25 @@ class HarnessStore {
   HarnessStore._(this.root);
 
   static HarnessStore? _instance;
+  static Future<HarnessStore>? _initializing;
   final Directory root;
 
   static Future<HarnessStore> instance() async {
     final existing = _instance;
     if (existing != null) return existing;
+    // 并发调用共享同一次初始化，避免启动期竞态重复建目录。
+    final Future<HarnessStore>? pending = _initializing;
+    if (pending != null) return pending;
+    final Future<HarnessStore> init = _createInstance();
+    _initializing = init;
+    try {
+      return await init;
+    } finally {
+      _initializing = null;
+    }
+  }
+
+  static Future<HarnessStore> _createInstance() async {
     Directory base;
     try {
       base = await getApplicationDocumentsDirectory();
@@ -36,6 +50,7 @@ class HarnessStore {
   }
 
   static void overrideForTest(Directory dir) {
+    _initializing = null;
     _instance = HarnessStore._(dir);
   }
 
