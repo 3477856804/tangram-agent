@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/flai_theme.dart';
 import '../auth_flow_config.dart';
+import '../../../../design/tga_glass_controls.dart';
 
 class SocialAuthButton extends StatelessWidget {
   const SocialAuthButton({
@@ -43,7 +44,8 @@ class SocialAuthButton extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       height: 48,
-      child: TextButton(
+      child: TgaGlassButton(
+        kind: TgaGlassButtonKind.text,
         onPressed: isLoading ? null : onTap,
         style: TextButton.styleFrom(
           backgroundColor: isPrimary ? theme.colors.foreground : Colors.transparent,

@@ -4,6 +4,7 @@ import '../../../core/theme/flai_theme.dart';
 import '../auth_controller.dart';
 import '../widgets/social_auth_button.dart';
 import '../widgets/typing_tagline.dart';
+import '../../../../design/tga_glass_controls.dart';
 
 class FlaiLoginLanding extends StatelessWidget {
   const FlaiLoginLanding({
@@ -70,7 +71,8 @@ class FlaiLoginLanding extends StatelessWidget {
                             child: SizedBox(
                               width: double.infinity,
                               height: 48,
-                              child: TextButton(
+                              child: TgaGlassButton(
+                                kind: TgaGlassButtonKind.text,
                                 onPressed: () {
                                   controller.goToEmailEntry(isSignUp: true);
                                 },
@@ -98,7 +100,8 @@ class FlaiLoginLanding extends StatelessWidget {
                           SizedBox(
                             width: double.infinity,
                             height: 48,
-                            child: TextButton(
+                            child: TgaGlassButton(
+                              kind: TgaGlassButtonKind.text,
                               onPressed: () {
                                 controller.goToEmailEntry(isSignUp: false);
                               },

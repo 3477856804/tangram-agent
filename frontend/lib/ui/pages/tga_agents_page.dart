@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../design/tga_design.dart';
 import '../../services/agents_store.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaAgentsPage extends StatefulWidget {
   const TgaAgentsPage({super.key});
@@ -35,7 +36,7 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
   void _snack(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(message)));
   }
 
   Future<void> _openForm({TgaAgent? existing}) async {
@@ -49,9 +50,9 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
   Future<void> _delete(TgaAgent agent) async {
     final AgentsStore? store = _store;
     if (store == null) return;
-    final bool ok = await showDialog<bool>(
+    final bool ok = await showTgaGlassDialog<bool>(
           context: context,
-          builder: (BuildContext ctx) => AlertDialog(
+          builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
             title: Text('删除智能体「${agent.name}」？', style: Tga.h2),
             content: Text(
@@ -59,10 +60,12 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
                 '其独立记忆文件 agent_memory/${agent.id}.json 不会被自动删除。',
                 style: Tga.body),
             actions: <Widget>[
-              TextButton(
+              TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: () => Navigator.of(ctx).pop(false),
                   child: Text('取消', style: TextStyle(color: Tga.textSub))),
-              TextButton(
+              TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: () => Navigator.of(ctx).pop(true),
                   child: Text('删除', style: TextStyle(color: Tga.red))),
             ],
@@ -80,11 +83,11 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
     final String json = store.exportJson();
     final TextEditingController ctrl =
         TextEditingController(text: json);
-    await showDialog<void>(
+    await showTgaGlassDialog<void>(
       context: context,
       builder: (BuildContext ctx) {
         Tga.syncFrom(ctx);
-        return AlertDialog(
+        return TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('导出全部智能体', style: Tga.h2),
           content: SizedBox(
@@ -110,7 +113,8 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
             ),
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: json));
                 Navigator.pop(ctx);
@@ -118,7 +122,8 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
               },
               child: const Text('复制'),
             ),
-            TextButton(
+            TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: () => Navigator.pop(ctx), child: const Text('关闭')),
           ],
         );
@@ -131,11 +136,11 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
     final AgentsStore? store = _store;
     if (store == null) return;
     final TextEditingController ctrl = TextEditingController();
-    final String? text = await showDialog<String>(
+    final String? text = await showTgaGlassDialog<String>(
       context: context,
       builder: (BuildContext ctx) {
         Tga.syncFrom(ctx);
-        return AlertDialog(
+        return TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('导入智能体 JSON', style: Tga.h2),
           content: SizedBox(
@@ -161,9 +166,11 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
             ),
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-            FilledButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.pop(ctx, ctrl.text),
               child: const Text('导入'),
             ),
@@ -450,7 +457,7 @@ class _AgentFormPageState extends State<_AgentFormPage> {
   void _snack(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(message)));
   }
 
   Future<void> _save() async {

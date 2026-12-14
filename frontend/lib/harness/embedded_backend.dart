@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -30,6 +29,8 @@ import 'package:tangram/harness/audit_log.dart';
 import 'package:tangram/harness/builtin_plugins.dart';
 import 'package:tangram/harness/call_service.dart';
 import 'package:tangram/harness/cloud_error.dart';
+import 'package:tangram/harness/completion_evidence.dart';
+import 'package:tangram/harness/context_budget.dart';
 import 'package:tangram/harness/core.dart';
 import 'package:tangram/harness/downloader.dart';
 import 'package:tangram/harness/explanation_level.dart';
@@ -41,6 +42,7 @@ import 'package:tangram/services/device_file_platform.dart';
 import 'package:tangram/harness/workspace_mode.dart';
 import 'package:tangram/harness/account_ops.dart';
 import 'package:tangram/harness/creator_runtime.dart';
+import 'package:tangram/harness/deep_infer.dart';
 import 'package:tangram/harness/hardware_scheduler.dart';
 import 'package:tangram/harness/im_service.dart';
 import 'package:tangram/harness/integration_registry.dart';
@@ -54,6 +56,7 @@ import 'package:tangram/harness/mcp_client.dart';
 import 'package:tangram/harness/memory_store.dart';
 import 'package:tangram/harness/model3d.dart';
 import 'package:tangram/harness/plugin_kernel.dart';
+import 'package:tangram/harness/preference_capture.dart';
 import 'package:tangram/harness/prompt_kit.dart';
 import 'package:tangram/harness/proot_sandbox.dart';
 import 'package:tangram/harness/qq_sandbox.dart';
@@ -70,6 +73,7 @@ import 'package:tangram/harness/store.dart';
 import 'package:tangram/harness/super_agent.dart';
 import 'package:tangram/harness/team_computer.dart';
 import 'package:tangram/harness/team_space.dart';
+import 'package:tangram/harness/token_ledger.dart';
 import 'package:tangram/harness/video_studio.dart';
 import 'package:tangram/harness/web_search.dart';
 import 'package:tangram/harness/workflow.dart';
@@ -88,18 +92,20 @@ class BackendReply {
   final List<Map<String, dynamic>> events;
 }
 
-typedef SandboxAskCheck =
-    Future<String?> Function(String cube, String expression);
+typedef SandboxAskCheck = Future<String?> Function(
+    String cube, String expression);
 
-typedef SandboxAskApproval =
-    Future<bool> Function(String cube, String expression);
+typedef SandboxAskApproval = Future<bool> Function(
+    String cube, String expression);
 
 class EmbeddedBackend implements QqShellRunner {
-
   static http.Client Function() httpClientFactory = http.Client.new;
 
-  EmbeddedBackend._(this.store, this.downloads, {Future<void> Function()? modelReleaser})
-      : _modelReleaser = modelReleaser ?? LocalInference.instance.dispose {
+  EmbeddedBackend._(
+    this.store,
+    this.downloads, {
+    Future<void> Function()? modelReleaser,
+  }) : _modelReleaser = modelReleaser ?? LocalInference.instance.dispose {
     _registerTools();
 
     tools.policyProvider = _ensurePolicy;
@@ -128,22 +134,20 @@ class EmbeddedBackend implements QqShellRunner {
 
     cube_shell.SandboxedShell.instance.denyCheck =
         (String cube, String expression) async {
-          final PermissionPolicy policy = await _ensurePolicy();
-          if (policy.evaluate(tool: 'cube', args: expression) !=
-              PolicyDecision.deny) {
-            return null;
-          }
-          return policy.matchedRuleId(tool: 'cube', args: expression);
-        };
+      final PermissionPolicy policy = await _ensurePolicy();
+      if (policy.evaluate(tool: 'cube', args: expression) !=
+          PolicyDecision.deny) {
+        return null;
+      }
+      return policy.matchedRuleId(tool: 'cube', args: expression);
+    };
     cube_shell.SandboxedShell.instance.onAudit =
         (cube_shell.SandboxAuditEvent event) {
-          unawaited(_auditCubeEvent(event));
-        };
+      unawaited(_auditCubeEvent(event));
+    };
 
-    cube_shell
-        .SandboxedShell
-        .instance
-        .askCheck = (String cube, String expression) async {
+    cube_shell.SandboxedShell.instance.askCheck =
+        (String cube, String expression) async {
       final PermissionPolicy policy = await _ensurePolicy();
       if (policy.evaluate(tool: 'cube', args: expression) != PolicyDecision.ask)
         return null;
@@ -213,14 +217,12 @@ class EmbeddedBackend implements QqShellRunner {
   final Future<void> Function() _modelReleaser;
 
   late final WorkspaceModeStore _workspaceModeStore = WorkspaceModeStore(store);
-  WorkspaceMode _workspaceMode = Platform.isAndroid
-      ? WorkspaceMode.sandbox
-      : WorkspaceMode.localComputer;
+  WorkspaceMode _workspaceMode =
+      Platform.isAndroid ? WorkspaceMode.sandbox : WorkspaceMode.localComputer;
   bool _workspaceModeLoaded = false;
 
   static String get hostHome {
-    final String home =
-        Platform.environment['HOME'] ??
+    final String home = Platform.environment['HOME'] ??
         Platform.environment['USERPROFILE'] ??
         '';
     return home.isEmpty ? Directory.current.path : home;
@@ -269,6 +271,8 @@ class EmbeddedBackend implements QqShellRunner {
 
   late final LocalSearchService search = LocalSearchService(store.root);
 
+  late final TokenLedger tokenLedger = TokenLedger(store);
+
   late final MemoryStore memory = MemoryStore(
     store.root,
     botId: 'tangram',
@@ -295,10 +299,10 @@ class EmbeddedBackend implements QqShellRunner {
   ExperienceLibrary experienceLibrary() => ExperienceLibrary(store);
   AccountOps accountOps() => AccountOps(store, send: accountOpsSend);
   VideoStudio videoStudio() => VideoStudio(
-    store,
-    shell: (String command, String cwd) =>
-        _shellExec(<String, dynamic>{'command': command, 'cwd': cwd}),
-  );
+        store,
+        shell: (String command, String cwd) =>
+            _shellExec(<String, dynamic>{'command': command, 'cwd': cwd}),
+      );
 
   Future<CreatorRuntime> createCreatorRuntime() async {
     await _ensureKernel();
@@ -410,11 +414,12 @@ class EmbeddedBackend implements QqShellRunner {
   static EmbeddedBackend forTest(
     HarnessStore store, {
     Future<void> Function()? modelReleaser,
-  }) => EmbeddedBackend._(
-    store,
-    DownloadManager(store),
-    modelReleaser: modelReleaser,
-  );
+  }) =>
+      EmbeddedBackend._(
+        store,
+        DownloadManager(store),
+        modelReleaser: modelReleaser,
+      );
 
   static const String version = kAppVersion;
 
@@ -499,7 +504,6 @@ class EmbeddedBackend implements QqShellRunner {
     final Future<void>? ongoing = _kernelBoot;
     if (ongoing != null) return ongoing;
     final Future<void> f = _bootKernel().catchError((Object e) {
-
       debugPrint('TGA_KERNEL_BOOT_FAIL: $e');
       _kernelBoot = null;
     });
@@ -508,45 +512,43 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   KernelHost _kernelHost() => KernelHost(
-    tools: tools,
-    chat: (Map<String, dynamic> p) => _chat(p),
-    shell: (String command, String cwd) =>
-        _shellExec(<String, dynamic>{'command': command, 'cwd': cwd}),
-    cube: (String cube, Map<String, dynamic> args) async {
-      final r = await cube_shell.SandboxedShell.instance.exec(cube, args);
-      return r.toJson();
-    },
-    skills: () async =>
-        store.scanFiles('skills', extensions: <String>{'.md', '.json'}),
-    mcpSync: () => _mcpSync(),
-    imStatus: () => <String, dynamic>{
-      'ok': true,
-      'adapters': im.adapters().map((a) => a.toJson()).toList(),
-    },
-    records: (String key) => store.readRecords(key),
-    insertRecord: (String key, Map<String, dynamic> record) =>
-        store.insert(key, record),
-    readJson: (String file) => store.readJson(file),
-    writeJson: (String file, Object? value) => store.writeJson(file, value),
-    writable: () => store.writable,
-    dataDir: () => store.root.path,
-
-    sandboxWrite: (String g, String c) => registry.writeFile(g, c),
-    sandboxDir: () => store.sub('sandbox').path,
-
-    uiPages: () => const <String>[
-      'training',
-      'persona',
-      'sandbox',
-      'store',
-      'workspace',
-      'model3d',
-      'channels',
-      'models',
-      'graph',
-    ],
-    sandboxEnvironment: () => _sandboxEnvironment(),
-  );
+        tools: tools,
+        chat: (Map<String, dynamic> p) => _chat(p),
+        shell: (String command, String cwd) =>
+            _shellExec(<String, dynamic>{'command': command, 'cwd': cwd}),
+        cube: (String cube, Map<String, dynamic> args) async {
+          final r = await cube_shell.SandboxedShell.instance.exec(cube, args);
+          return r.toJson();
+        },
+        skills: () async =>
+            store.scanFiles('skills', extensions: <String>{'.md', '.json'}),
+        mcpSync: () => _mcpSync(),
+        imStatus: () => <String, dynamic>{
+          'ok': true,
+          'adapters': im.adapters().map((a) => a.toJson()).toList(),
+        },
+        records: (String key) => store.readRecords(key),
+        insertRecord: (String key, Map<String, dynamic> record) =>
+            store.insert(key, record),
+        readJson: (String file) => store.readJson(file),
+        writeJson: (String file, Object? value) => store.writeJson(file, value),
+        writable: () => store.writable,
+        dataDir: () => store.root.path,
+        sandboxWrite: (String g, String c) => registry.writeFile(g, c),
+        sandboxDir: () => store.sub('sandbox').path,
+        uiPages: () => const <String>[
+          'training',
+          'persona',
+          'sandbox',
+          'store',
+          'workspace',
+          'model3d',
+          'channels',
+          'models',
+          'graph',
+        ],
+        sandboxEnvironment: () => _sandboxEnvironment(),
+      );
 
   Future<void> _bootKernel() async {
     final Directory kernelDir = store.sub('kernel');
@@ -555,7 +557,6 @@ class EmbeddedBackend implements QqShellRunner {
     final PluginKernel kernel = PluginKernel(
       persistence: FileKernelPersistence(kernelDir),
       toolRegistry: tools,
-
       onBeforeMount: (String pluginId, Map<String, dynamic> info) async {
         final PluginKernel? k = holder;
         if (k == null) return;
@@ -573,57 +574,50 @@ class EmbeddedBackend implements QqShellRunner {
     );
     holder = kernel;
 
-    kernel.invokeGuard =
-        (
-          String seam,
-          String method,
-          Map<String, dynamic> args,
-          String caller,
-        ) async {
-          if (caller == kUntrustedCaller) {
-            try {
-              await _audit.append(
-                category: 'invoke_guard',
-                action: 'deny',
-                decision: 'denied',
-                actor: caller,
-                detail: '未表明身份的调用方：$seam.$method',
-              );
-            } on Object {
+    kernel.invokeGuard = (
+      String seam,
+      String method,
+      Map<String, dynamic> args,
+      String caller,
+    ) async {
+      if (caller == kUntrustedCaller) {
+        try {
+          await _audit.append(
+            category: 'invoke_guard',
+            action: 'deny',
+            decision: 'denied',
+            actor: caller,
+            detail: '未表明身份的调用方：$seam.$method',
+          );
+        } on Object {}
+        return false;
+      }
 
-            }
-            return false;
-          }
-
-          if (caller != kRootCaller && kernel.pluginOf(caller) == null) {
-            try {
-              await _audit.append(
-                category: 'invoke_guard',
-                action: 'deny',
-                decision: 'denied',
-                actor: caller,
-                detail: '未知调用方：$seam.$method',
-              );
-            } on Object {
-
-            }
-            return false;
-          }
-          if (caller != kRootCaller) {
-            try {
-              await _audit.append(
-                category: 'invoke_guard',
-                action: 'invoke',
-                decision: 'allowed',
-                actor: caller,
-                detail: '$seam.$method',
-              );
-            } on Object {
-
-            }
-          }
-          return true;
-        };
+      if (caller != kRootCaller && kernel.pluginOf(caller) == null) {
+        try {
+          await _audit.append(
+            category: 'invoke_guard',
+            action: 'deny',
+            decision: 'denied',
+            actor: caller,
+            detail: '未知调用方：$seam.$method',
+          );
+        } on Object {}
+        return false;
+      }
+      if (caller != kRootCaller) {
+        try {
+          await _audit.append(
+            category: 'invoke_guard',
+            action: 'invoke',
+            decision: 'allowed',
+            actor: caller,
+            detail: '$seam.$method',
+          );
+        } on Object {}
+      }
+      return true;
+    };
     for (final MapEntry<RunMode, Set<String>?> e
         in BuiltinPlugins.modePlugins().entries) {
       kernel.defineModePlugins(e.key, e.value);
@@ -641,19 +635,19 @@ class EmbeddedBackend implements QqShellRunner {
     _agentManager = AgentManager(
       registry: AgentRegistry(superAgentId: 'super'),
       gate: _agentApprovalGate,
-      audit:
-          ({
-            required String action,
-            required String decision,
-            required String actor,
-            required String detail,
-          }) => _audit.append(
-            category: 'agent_manager',
-            action: action,
-            decision: decision,
-            actor: actor,
-            detail: detail,
-          ),
+      audit: ({
+        required String action,
+        required String decision,
+        required String actor,
+        required String detail,
+      }) =>
+          _audit.append(
+        category: 'agent_manager',
+        action: action,
+        decision: decision,
+        actor: actor,
+        detail: detail,
+      ),
       scheduler: _RoutineSchedulerAdapter(routines),
       superAgentId: 'super',
     );
@@ -836,8 +830,8 @@ class EmbeddedBackend implements QqShellRunner {
 
   Future<Map<String, dynamic>> _memoryControl(Map<String, dynamic> p) async {
     final String action = _action(p, 'status');
-    final String session = (p['session'] ?? p['session_id'] ?? 'default')
-        .toString();
+    final String session =
+        (p['session'] ?? p['session_id'] ?? 'default').toString();
     switch (action) {
       case 'status':
         return _ok(await memory.stats());
@@ -908,44 +902,42 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   static String _memoryReason(String reason) => switch (reason) {
-    'empty' => '内容为空',
-    'too-long' => '超过单条长度上限',
-    'secret-rejected' => '检测到凭据/密钥内容，已拒绝保存',
-    'remember-off' => '长期记忆已关闭',
-    'fact-store-full' => '事实库已满',
-    _ => reason,
-  };
+        'empty' => '内容为空',
+        'too-long' => '超过单条长度上限',
+        'secret-rejected' => '检测到凭据/密钥内容，已拒绝保存',
+        'remember-off' => '长期记忆已关闭',
+        'write-failed' => '无法写入本机记忆文件，请检查存储空间和目录权限',
+        'fact-store-full' => '事实库已满',
+        _ => reason,
+      };
 
   Future<String> _layeredMemoryBlock(String query, String session) async {
     try {
-      final bool learn = memory.learn;
-      final bool remember = memory.remember;
-      final List<String> points = learn
-          ? await memory.sessionSummary(session)
-          : <String>[];
-      final List<MemoryFact> facts = remember
-          ? await memory.searchFacts(query)
-          : <MemoryFact>[];
-      if (points.isEmpty && facts.isEmpty) return '';
-      final StringBuffer buf = StringBuffer('\n\n【分层记忆（本机真实保存）】');
-      if (facts.isNotEmpty) {
-        buf.writeln('\n长期事实：');
-        for (final MemoryFact f in facts.take(8)) {
-          buf.writeln(
-            '- ${f.text}${f.scope == MemoryScope.shared ? '（shared）' : ''}',
-          );
-        }
+      if (!memory.remember) return '';
+      // 显式偏好优先；相关事实补足。总量最多 4 条，避免每轮倾倒整个记忆库。
+      final List<MemoryFact> preferencePool = await memory.listFacts(
+        tags: const <String>['preference'],
+      );
+      final List<MemoryFact> preferences =
+          preferencePool.reversed.take(2).toList();
+      final List<MemoryFact> related = await memory.searchFacts(
+        query,
+        limit: 4,
+      );
+      final List<MemoryFact> selected = <MemoryFact>[];
+      final Set<String> seen = <String>{};
+      for (final MemoryFact f in <MemoryFact>[...preferences, ...related]) {
+        if (!seen.add(f.id) || selected.length >= 4) continue;
+        selected.add(f);
       }
-      if (points.isNotEmpty) {
-        buf.writeln('\n本会话要点：');
-        final List<String> recent = points.length > 8
-            ? points.sublist(points.length - 8)
-            : points;
-        for (final String point in recent) {
-          buf.writeln('- $point');
-        }
+      if (selected.isEmpty) return '';
+      final StringBuffer buf = StringBuffer('\n\n【关于这个用户（本机长期记忆，仅在相关时沿用）】\n');
+      for (final MemoryFact f in selected) {
+        final String body =
+            f.text.length > 280 ? '${f.text.substring(0, 280)}…' : f.text;
+        buf.writeln('- $body');
       }
-      buf.writeln('以上内容来自本机记忆，引用时无需编造额外细节。');
+      buf.write('直接沿用其中明确偏好；与本轮新要求冲突时以本轮为准。');
       return buf.toString();
     } on Object {
       return '';
@@ -979,8 +971,8 @@ class EmbeddedBackend implements QqShellRunner {
           visibility: p['visibility'] == null
               ? null
               : ('${p['visibility']}' == 'link'
-                    ? PageVisibility.link
-                    : PageVisibility.private),
+                  ? PageVisibility.link
+                  : PageVisibility.private),
         );
       case 'update':
         return pages.updateMeta(
@@ -990,8 +982,8 @@ class EmbeddedBackend implements QqShellRunner {
           visibility: p['visibility'] == null
               ? null
               : ('${p['visibility']}' == 'link'
-                    ? PageVisibility.link
-                    : PageVisibility.private),
+                  ? PageVisibility.link
+                  : PageVisibility.private),
         );
       case 'delete':
         return pages.delete((p['id'] ?? '').toString());
@@ -1001,7 +993,6 @@ class EmbeddedBackend implements QqShellRunner {
           version: p['version'] is int ? p['version'] as int : null,
         );
       case 'approve':
-
         return pages.approve(
           (p['id'] ?? '').toString(),
           p['version'] is int ? p['version'] as int : -1,
@@ -1013,13 +1004,11 @@ class EmbeddedBackend implements QqShellRunner {
           p['to'] is int ? p['to'] as int : -1,
         );
       case 'rollback':
-
         return pages.rollback(
           (p['id'] ?? '').toString(),
           p['version'] is int ? p['version'] as int : -1,
         );
       case 'serve':
-
         _pagesServer ??= PagesHttpServer(pages);
         final Map<String, dynamic> started = await _pagesServer!.start();
         if (started['ok'] != true) return started;
@@ -1172,12 +1161,11 @@ class EmbeddedBackend implements QqShellRunner {
       };
     }
     if (scheduled) {
-
       final Map<String, dynamic> due = await routines.due(now: now);
       final List<dynamic> items = (due['due'] as List?) ?? const <dynamic>[];
       final bool isDue = items.whereType<Map>().any(
-        (Map r) => '${r['id']}' == id,
-      );
+            (Map r) => '${r['id']}' == id,
+          );
       if (!isDue) {
         return <String, dynamic>{
           'ok': true,
@@ -1353,8 +1341,7 @@ class EmbeddedBackend implements QqShellRunner {
       'change_detect' => '变化检测例程',
       _ => '定时例程',
     };
-    final String text =
-        '【$label · $name】\n$prompt\n'
+    final String text = '【$label · $name】\n$prompt\n'
         '${triggerNote == null ? '' : '$triggerNote\n'}'
         '\n请执行这项例程，并把结果如实汇报。';
     String reply = '';
@@ -1402,9 +1389,8 @@ class EmbeddedBackend implements QqShellRunner {
       if (records.isEmpty) return;
       bool migratedAny = false;
       for (final Map<String, dynamic> record in records) {
-        final String name = (record['title'] ?? record['name'] ?? '')
-            .toString()
-            .trim();
+        final String name =
+            (record['title'] ?? record['name'] ?? '').toString().trim();
         final String prompt = (record['prompt'] ?? '').toString().trim();
         final String? cron = _legacyCron('${record['cron'] ?? ''}');
         if (name.isEmpty || prompt.isEmpty || cron == null) continue;
@@ -1422,9 +1408,7 @@ class EmbeddedBackend implements QqShellRunner {
           await old.rename('${old.path}.migrated');
         }
       }
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   static String? _legacyCron(String raw) {
@@ -1517,28 +1501,31 @@ class EmbeddedBackend implements QqShellRunner {
         'super_agent' => await _onSuperAgent(payload),
         'agent_manager' => await _onAgentManager(payload),
         'knowledge_base' => await knowledge.handle(
-          _action(payload, 'list'),
-          payload,
-        ),
+            _action(payload, 'list'),
+            payload,
+          ),
         'workflow' => await workflows.handle(_action(payload, 'list'), payload),
         'snapshot' => await snapshots.handle(_action(payload, 'list'), payload),
         'pages' => await _pages(payload),
         'routine' => await _routine(payload),
         'model_group' => await _modelGroup(payload),
         'app_market' => await appPackages.handle(
-          _action(payload, 'list'),
-          payload,
-        ),
+            _action(payload, 'list'),
+            payload,
+          ),
         'team_space' => await team.handle(_action(payload, 'list'), payload),
         'computer' => await computer.handle(_action(payload, 'list'), payload),
         'integration' => await integrations.handle(
-          _action(payload, 'list'),
-          payload,
-        ),
+            _action(payload, 'list'),
+            payload,
+          ),
         'call' => await calls.handle(_action(payload, 'list'), payload),
         'search' => await search.handle(_action(payload, 'query'), payload),
         'artifact' => await artifacts.handle(_action(payload, 'list'), payload),
         'memory' => await _memoryControl(payload),
+        'token_usage' => payload['action'] == 'clear'
+            ? _err('账本只追加，不支持通过 RPC 删除')
+            : _ok(await tokenLedger.summary()),
         'compute' => await _onCompute(payload),
         'workspace_mapping' => await _workspaceMapping(payload),
         'workspace' => await _workspaceControl(payload),
@@ -1565,14 +1552,14 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   Map<String, dynamic> _ok([Map<String, dynamic>? extra]) => <String, dynamic>{
-    'ok': true,
-    ...?extra,
-  };
+        'ok': true,
+        ...?extra,
+      };
 
   Map<String, dynamic> _err(String message) => <String, dynamic>{
-    'ok': false,
-    'error': message,
-  };
+        'ok': false,
+        'error': message,
+      };
 
   String _action(Map<String, dynamic> p, [String fallback = '']) =>
       (p['action'] ?? fallback).toString();
@@ -1592,185 +1579,186 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   Map<String, dynamic> _capabilities() => <String, dynamic>{
-    'ok': true,
-    'name': 'tangram-in-process-harness',
-    'version': version,
-    'transport': 'in-process-dart',
-    'runtime': 'Dart ${Platform.version.split(' ').first}',
-    'backend': 'pure-dart',
-    'python': 'not-used',
-    'control_domains': controlDomains,
-    'hot_path_topics': hotPathTopics,
-    'multimodal_channels': <String>['text'],
-    'realtime_categories': <String>['chat', 'tool', 'trajectory'],
-    'ready': true,
-    'tools': tools.names,
-    'streaming': true,
-    'local_inference': true,
-    'data_dir': store.root.path,
-
-    'plugin_kernel': <String, dynamic>{
-      'architecture': 'everything-is-a-plugin (Cordis-style)',
-      'booted': _kernel?.booted ?? false,
-      'mounted': _kernel?.mountedCount ?? 0,
-      'seams': _kernel?.seamCount ?? 0,
-      'run_modes': RunMode.values.map((RunMode m) => m.label).toList(),
-    },
-    'super_agent': <String, dynamic>{
-      'architecture': 'router-worker + triggers + two-stage-filter + watchdog',
-      'initialized': _superAgent?.initialized ?? false,
-      'observe_default': true,
-    },
-    'knowledge_base': <String, dynamic>{
-      'architecture': 'multi-library + local-bm25 + citation + snapshot',
-      'storage': 'app-private-json',
-      'cloud_upload': false,
-    },
-    'workflow': <String, dynamic>{
-      'architecture':
-          'sequential prompt/shell/knowledge steps + batch + daily trigger',
-      'storage': 'app-private-json',
-    },
-    'snapshot': <String, dynamic>{
-      'architecture':
-          'local file copies + sha256 manifest + auto pre-restore backup',
-      'cloud_enabled': false,
-    },
-    'pages': <String, dynamic>{
-      'architecture': 'versioned html pages + pin/search + export/share file',
-      'storage': 'app-private-json+html',
-      'public_link_enabled': false,
-      'max_html_bytes': PagesRepository.maxHtmlBytes,
-    },
-    'routine': <String, dynamic>{
-      'architecture':
-          'multi-cron + timezone + one-shot + run history + in-app scheduler'
-          ' + webhook trigger + change-detect trigger',
-      'storage': 'app-private-json',
-      'max_crons': 12,
-      'history_limit': RoutineStore.maxRuns,
-      'one_shot': true,
-      'background': false,
-      'note':
-          'App 进程存活期间由内置调度器按时间表触发；'
-          'webhook 由外部投递触发（须开启且未暂停，同一 delivery_id 只执行一次）；'
-          '变化检测由调用方喂文本快照触发（仓储只比对 sha256，不做网络轮询）',
-    },
-    'model_group': <String, dynamic>{
-      'architecture': 'parallel members + cross-compare + moderator synthesis',
-      'max_members': 6,
-      'key_isolation': true,
-    },
-    'app_market': <String, dynamic>{
-      'architecture':
-          'persona + workflows + knowledge + permission preset bundle',
-      'payment_enabled': false,
-    },
-    'team_space': <String, dynamic>{
-      'architecture': 'local shared dir + roles + append-only audit log',
-      'cross_device_sync': false,
-    },
-    'computer': <String, dynamic>{
-      'architecture':
-          'shared workspace + per-bot browser profile + checkpoints + activity',
-      'storage': 'app-private-dir',
-      'browser': 'http',
-      'js': false,
-      'gui_desktop': false,
-      'vm': false,
-      'cross_device_sync': false,
-      'checkpoint_limit_bytes': TeamComputerService.maxCheckpointBytes,
-      'note': '浏览器为 HTTP 模式（不执行 JavaScript）；无虚拟机/图形桌面。',
-    },
-    'integration': <String, dynamic>{
-      'architecture':
-          'mcp + openapi + graphql clients + per-record secrets + append-only log',
-      'kinds': <String>['mcp', 'openapi', 'graphql'],
-      'auth': <String>['none', 'bearer', 'header', 'query', 'oauth'],
-      'secret_storage': 'platform-secure-storage',
-      'stdio_supported': false,
-      'stdio_default': 'disabled',
-      'oauth_supported': false,
-      'oauth_refresh_supported': true,
-      'mcp_hardening': <String, dynamic>{
-        'request_timeout_s': 20,
-        'max_tools': 250,
-        'max_pages': 20,
-        'backoff_initial_s': 30,
-        'backoff_max_s': 300,
-      },
-      'note':
-          '凭据只存系统安全存储，不进入模型上下文；OAuth 登录流程未实现，'
-          '仅提供已有 refresh_token 的自动刷新入口，失败标记需重绑定。',
-    },
-    'call': <String, dynamic>{
-      'architecture':
-          'device STT -> chat -> Edge TTS, transcript persisted per call',
-      'storage': 'app-private-json',
-      'history_limit': CallStore.maxCalls,
-      'entries_limit': CallStore.maxEntries,
-      'bot_initiated': false,
-      'note': '通话由用户在通话页发起；真实转写落盘，未实现的自动外呼不伪装。',
-    },
-    'search': <String, dynamic>{
-      'architecture':
-          'local keyword scan over chats/pages/knowledge/calls/routines/workflows/integrations',
-      'network': false,
-      'sources': <String>[
-        'chat',
-        'page',
-        'knowledge',
-        'call',
-        'routine',
-        'workflow',
-        'integration',
-      ],
-    },
-    'artifact': <String, dynamic>{
-      'architecture': 'real files under work/, pages/ and computer/homes/',
-      'sources': <String>['work', 'page', 'computer'],
-      'read_limit_bytes': ArtifactService.maxReadBytes,
-      'upload': false,
-    },
-    'memory': <String, dynamic>{
-      'architecture':
-          'session points + explicit fact store + shared scope, injected into chat system',
-      'storage': 'app-private-json',
-      'learn': true,
-      'remember': true,
-      'secret_rejected': true,
-      'note': '只有显式保存才进事实库；凭据类内容会被拒绝。',
-    },
-    'creator': <String, dynamic>{
-      'architecture':
-          'declarative manifest + validate + hot activate into kernel',
-      'actions': <String>['prompt', 'http', 'shell'],
-    },
-    'experience': <String, dynamic>{
-      'architecture': 'local BM25 patterns + heuristic/model adaptation',
-    },
-    'account_ops': <String, dynamic>{
-      'architecture':
-          'credential-ref only + human approval + audit + real IM send',
-    },
-    'video_studio': <String, dynamic>{
-      'architecture':
-          'ffmpeg command builder + injected sandbox shell + job records',
-    },
-    'ui_customization': <String, dynamic>{
-      'architecture':
-          'theme/layout presets + import/export + global/project scope',
-    },
-    'compute': <String, dynamic>{
-      'architecture':
-          'hardware probe + quant/backend/route recommendation + queues',
-      'executes_models': false,
-    },
-    'workspace_mapping': <String, dynamic>{
-      'architecture': 'host dir <-> sandbox file sync with sensitive-path deny',
-      'bind_mount': false,
-    },
-  };
+        'ok': true,
+        'name': 'tangram-in-process-harness',
+        'version': version,
+        'transport': 'in-process-dart',
+        'runtime': 'Dart ${Platform.version.split(' ').first}',
+        'backend': 'pure-dart',
+        'python': 'not-used',
+        'control_domains': controlDomains,
+        'hot_path_topics': hotPathTopics,
+        'multimodal_channels': <String>['text'],
+        'realtime_categories': <String>['chat', 'tool', 'trajectory'],
+        'ready': true,
+        'tools': tools.names,
+        'streaming': true,
+        'local_inference': true,
+        'data_dir': store.root.path,
+        'plugin_kernel': <String, dynamic>{
+          'architecture': 'everything-is-a-plugin (Cordis-style)',
+          'booted': _kernel?.booted ?? false,
+          'mounted': _kernel?.mountedCount ?? 0,
+          'seams': _kernel?.seamCount ?? 0,
+          'run_modes': RunMode.values.map((RunMode m) => m.label).toList(),
+        },
+        'super_agent': <String, dynamic>{
+          'architecture':
+              'router-worker + triggers + two-stage-filter + watchdog',
+          'initialized': _superAgent?.initialized ?? false,
+          'observe_default': true,
+        },
+        'knowledge_base': <String, dynamic>{
+          'architecture': 'multi-library + local-bm25 + citation + snapshot',
+          'storage': 'app-private-json',
+          'cloud_upload': false,
+        },
+        'workflow': <String, dynamic>{
+          'architecture':
+              'sequential prompt/shell/knowledge steps + batch + daily trigger',
+          'storage': 'app-private-json',
+        },
+        'snapshot': <String, dynamic>{
+          'architecture':
+              'local file copies + sha256 manifest + auto pre-restore backup',
+          'cloud_enabled': false,
+        },
+        'pages': <String, dynamic>{
+          'architecture':
+              'versioned html pages + pin/search + export/share file',
+          'storage': 'app-private-json+html',
+          'public_link_enabled': false,
+          'max_html_bytes': PagesRepository.maxHtmlBytes,
+        },
+        'routine': <String, dynamic>{
+          'architecture':
+              'multi-cron + timezone + one-shot + run history + in-app scheduler'
+                  ' + webhook trigger + change-detect trigger',
+          'storage': 'app-private-json',
+          'max_crons': 12,
+          'history_limit': RoutineStore.maxRuns,
+          'one_shot': true,
+          'background': false,
+          'note': 'App 进程存活期间由内置调度器按时间表触发；'
+              'webhook 由外部投递触发（须开启且未暂停，同一 delivery_id 只执行一次）；'
+              '变化检测由调用方喂文本快照触发（仓储只比对 sha256，不做网络轮询）',
+        },
+        'model_group': <String, dynamic>{
+          'architecture':
+              'parallel members + cross-compare + moderator synthesis',
+          'max_members': 6,
+          'key_isolation': true,
+        },
+        'app_market': <String, dynamic>{
+          'architecture':
+              'persona + workflows + knowledge + permission preset bundle',
+          'payment_enabled': false,
+        },
+        'team_space': <String, dynamic>{
+          'architecture': 'local shared dir + roles + append-only audit log',
+          'cross_device_sync': false,
+        },
+        'computer': <String, dynamic>{
+          'architecture':
+              'shared workspace + per-bot browser profile + checkpoints + activity',
+          'storage': 'app-private-dir',
+          'browser': 'http',
+          'js': false,
+          'gui_desktop': false,
+          'vm': false,
+          'cross_device_sync': false,
+          'checkpoint_limit_bytes': TeamComputerService.maxCheckpointBytes,
+          'note': '浏览器为 HTTP 模式（不执行 JavaScript）；无虚拟机/图形桌面。',
+        },
+        'integration': <String, dynamic>{
+          'architecture':
+              'mcp + openapi + graphql clients + per-record secrets + append-only log',
+          'kinds': <String>['mcp', 'openapi', 'graphql'],
+          'auth': <String>['none', 'bearer', 'header', 'query', 'oauth'],
+          'secret_storage': 'platform-secure-storage',
+          'stdio_supported': false,
+          'stdio_default': 'disabled',
+          'oauth_supported': false,
+          'oauth_refresh_supported': true,
+          'mcp_hardening': <String, dynamic>{
+            'request_timeout_s': 20,
+            'max_tools': 250,
+            'max_pages': 20,
+            'backoff_initial_s': 30,
+            'backoff_max_s': 300,
+          },
+          'note': '凭据只存系统安全存储，不进入模型上下文；OAuth 登录流程未实现，'
+              '仅提供已有 refresh_token 的自动刷新入口，失败标记需重绑定。',
+        },
+        'call': <String, dynamic>{
+          'architecture':
+              'device STT -> chat -> Edge TTS, transcript persisted per call',
+          'storage': 'app-private-json',
+          'history_limit': CallStore.maxCalls,
+          'entries_limit': CallStore.maxEntries,
+          'bot_initiated': false,
+          'note': '通话由用户在通话页发起；真实转写落盘，未实现的自动外呼不伪装。',
+        },
+        'search': <String, dynamic>{
+          'architecture':
+              'local keyword scan over chats/pages/knowledge/calls/routines/workflows/integrations',
+          'network': false,
+          'sources': <String>[
+            'chat',
+            'page',
+            'knowledge',
+            'call',
+            'routine',
+            'workflow',
+            'integration',
+          ],
+        },
+        'artifact': <String, dynamic>{
+          'architecture': 'real files under work/, pages/ and computer/homes/',
+          'sources': <String>['work', 'page', 'computer'],
+          'read_limit_bytes': ArtifactService.maxReadBytes,
+          'upload': false,
+        },
+        'memory': <String, dynamic>{
+          'architecture':
+              'session points + explicit fact store + shared scope, injected into chat system',
+          'storage': 'app-private-json',
+          'learn': true,
+          'remember': true,
+          'secret_rejected': true,
+          'note': '只有显式保存才进事实库；凭据类内容会被拒绝。',
+        },
+        'creator': <String, dynamic>{
+          'architecture':
+              'declarative manifest + validate + hot activate into kernel',
+          'actions': <String>['prompt', 'http', 'shell'],
+        },
+        'experience': <String, dynamic>{
+          'architecture': 'local BM25 patterns + heuristic/model adaptation',
+        },
+        'account_ops': <String, dynamic>{
+          'architecture':
+              'credential-ref only + human approval + audit + real IM send',
+        },
+        'video_studio': <String, dynamic>{
+          'architecture':
+              'ffmpeg command builder + injected sandbox shell + job records',
+        },
+        'ui_customization': <String, dynamic>{
+          'architecture':
+              'theme/layout presets + import/export + global/project scope',
+        },
+        'compute': <String, dynamic>{
+          'architecture':
+              'hardware probe + quant/backend/route recommendation + queues',
+          'executes_models': false,
+        },
+        'workspace_mapping': <String, dynamic>{
+          'architecture':
+              'host dir <-> sandbox file sync with sensitive-path deny',
+          'bind_mount': false,
+        },
+      };
 
   Future<Map<String, dynamic>> _rpc(Map<String, dynamic> p) async {
     final action = _action(p);
@@ -1786,8 +1774,8 @@ class EmbeddedBackend implements QqShellRunner {
         final bool allowed = kind == 'module'
             ? !denied.contains(value.toLowerCase())
             : kind == 'url'
-            ? Uri.tryParse(value)?.hasScheme == true
-            : !value.contains('..');
+                ? Uri.tryParse(value)?.hasScheme == true
+                : !value.contains('..');
         return _ok(<String, dynamic>{
           'allowed': allowed,
           'reason': allowed ? '命中内置策略白名单' : '命中内置策略拒绝规则',
@@ -2014,9 +2002,7 @@ class EmbeddedBackend implements QqShellRunner {
           if (q.containsKey(k.toString())) q[k.toString()] = saved[k];
         }
       }
-    } on Object {
-
-    }
+    } on Object {}
     return q;
   }
 
@@ -2025,9 +2011,7 @@ class EmbeddedBackend implements QqShellRunner {
       final raw = await store.readJson('sandbox_policy.json');
       final String env = (raw['environment'] ?? '').toString();
       if (env.contains('SSH')) return env;
-    } on Object {
-
-    }
+    } on Object {}
     await _ensureWorkspaceMode();
     return _workspaceMode == WorkspaceMode.localComputer ? '本机电脑' : '内置沙箱';
   }
@@ -2041,7 +2025,6 @@ class EmbeddedBackend implements QqShellRunner {
       'environment': await _sandboxEnvironment(),
       'workspace_mode': _workspaceMode.wire,
       'workspace_label': _workspaceMode.label,
-
       'sandbox_provider': <String, dynamic>{
         'current_kind': registry.currentKind.name,
         'available_kinds': registry.availableKinds,
@@ -2100,15 +2083,14 @@ class EmbeddedBackend implements QqShellRunner {
 
     final SandboxProviderKind expected =
         (Platform.isAndroid || mode == WorkspaceMode.sandbox)
-        ? SandboxProviderKind.proot
-        : SandboxProviderKind.local;
+            ? SandboxProviderKind.proot
+            : SandboxProviderKind.local;
     Map<String, dynamic> switched = <String, dynamic>{'ok': true};
     if (Platform.isAndroid) {
       switched = await registry.switchTo(SandboxProviderKind.proot);
     } else if (mode == WorkspaceMode.localComputer) {
       switched = await registry.switchTo(SandboxProviderKind.local);
     } else {
-
       switched = await registry.switchTo(SandboxProviderKind.proot);
     }
     if (switched['ok'] != true) {
@@ -2138,7 +2120,6 @@ class EmbeddedBackend implements QqShellRunner {
     await _ensureWorkspaceMode();
     final String action = (p['action'] ?? 'status').toString();
     if (action == 'set') {
-
       late final WorkspaceMode mode;
       try {
         mode = WorkspaceMode.parse((p['mode'] ?? '').toString());
@@ -2172,9 +2153,7 @@ class EmbeddedBackend implements QqShellRunner {
     Map<String, dynamic> mappings = <String, dynamic>{'ok': false};
     try {
       mappings = await workspaceMappings.handle('list', <String, dynamic>{});
-    } on Object {
-
-    }
+    } on Object {}
     final List<dynamic> items =
         (mappings['mappings'] as List?) ?? const <dynamic>[];
     return <String, dynamic>{
@@ -2204,11 +2183,11 @@ class EmbeddedBackend implements QqShellRunner {
       await Directory(outDir).create(recursive: true);
       final Map<String, dynamic> r =
           await Forma3DService.call(<String, dynamic>{
-            'tool': 'forma3d_generate',
-            'prompt': prompt,
-            'out_dir': outDir,
-            if ((p['name'] ?? '').toString().isNotEmpty) 'name': p['name'],
-          });
+        'tool': 'forma3d_generate',
+        'prompt': prompt,
+        'out_dir': outDir,
+        if ((p['name'] ?? '').toString().isNotEmpty) 'name': p['name'],
+      });
       if (r['ok'] != true) return r;
       return _ok(<String, dynamic>{
         ...r,
@@ -2255,8 +2234,8 @@ class EmbeddedBackend implements QqShellRunner {
         p['timeout_seconds'],
         cur['timeout_seconds'] as int,
       ),
-      'action_on_exceed': (p['action_on_exceed'] ?? cur['action_on_exceed'])
-          .toString(),
+      'action_on_exceed':
+          (p['action_on_exceed'] ?? cur['action_on_exceed']).toString(),
     };
     if (q['cpu_percent'] < 1 || q['cpu_percent'] > 100) {
       return _err('CPU 上限需在 1~100 之间');
@@ -2269,7 +2248,6 @@ class EmbeddedBackend implements QqShellRunner {
     }
     final String requestedMode = (p['workspace_mode'] ?? '').toString();
     if (requestedMode.isNotEmpty) {
-
       late final WorkspaceMode quotaMode;
       try {
         quotaMode = WorkspaceMode.parse(requestedMode);
@@ -2302,11 +2280,8 @@ class EmbeddedBackend implements QqShellRunner {
     final wordRe = RegExp(r'[\u4e00-\u9fa5]{2,}|[A-Za-z]{3,}');
     for (final t in turns) {
       final text = (t['text'] ?? '').toString();
-      final words = wordRe
-          .allMatches(text)
-          .map((m) => m.group(0)!)
-          .toSet()
-          .toList();
+      final words =
+          wordRe.allMatches(text).map((m) => m.group(0)!).toSet().toList();
       for (final w in words) {
         degree[w] = (degree[w] ?? 0) + 1;
       }
@@ -2318,11 +2293,10 @@ class EmbeddedBackend implements QqShellRunner {
         });
       }
     }
-    final nodes =
-        degree.entries
-            .map((e) => <String, dynamic>{'name': e.key, 'degree': e.value})
-            .toList()
-          ..sort((a, b) => (b['degree'] as int).compareTo(a['degree'] as int));
+    final nodes = degree.entries
+        .map((e) => <String, dynamic>{'name': e.key, 'degree': e.value})
+        .toList()
+      ..sort((a, b) => (b['degree'] as int).compareTo(a['degree'] as int));
 
     return _ok(<String, dynamic>{
       'nodes': nodes.take(_kGraphMaxNodes).toList(),
@@ -2331,20 +2305,17 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   Future<Map<String, dynamic>> _selfTestAsync() async {
-
     await cube_shell.SandboxedShell.instance.ensureLoaded();
     return _selfTest();
   }
 
   Map<String, dynamic> _selfTest() {
-
     final checks = <String, dynamic>{
       'dart_sandbox': cube_shell.SandboxedShell.instance.cubeNames.isNotEmpty,
       'store_writable': store.writable,
       'safe_expression': SafeExpression.eval('2 + 3 * 4') == 14,
       'tool_registry': tools.length > 0,
-      'trajectory':
-          TrajectorySnapshot(
+      'trajectory': TrajectorySnapshot(
             'probe',
           ).append(TrajectoryCellKind.message, 'ok').length ==
           1,
@@ -2457,9 +2428,7 @@ class EmbeddedBackend implements QqShellRunner {
         final int bytes = int.tryParse('${r.stdout}'.trim()) ?? 0;
         if (r.exitCode == 0 && bytes > 0) return bytes / 1024 / 1024 / 1024;
       }
-    } on Object {
-
-    }
+    } on Object {}
     return null;
   }
 
@@ -2474,7 +2443,9 @@ class EmbeddedBackend implements QqShellRunner {
   Future<Map<String, dynamic>> _activeModel() async {
     final active = await store.readJson('active.json');
     final files = _localWeightFiles();
-    final Map<String, dynamic> registry = await store.readJson('model_registry.json');
+    final Map<String, dynamic> registry = await store.readJson(
+      'model_registry.json',
+    );
     final String selectedId = (registry['selected_id'] ?? '').toString();
     return <String, dynamic>{
       'ok': true,
@@ -2489,9 +2460,8 @@ class EmbeddedBackend implements QqShellRunner {
         ...LocalInference.instance.metrics,
       },
       'models': files,
-      'quantization': files.isEmpty
-          ? ''
-          : _quantization(files.first['path'] as String),
+      'quantization':
+          files.isEmpty ? '' : _quantization(files.first['path'] as String),
       'source': 'local-files',
     };
   }
@@ -2526,21 +2496,51 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   Future<Map<String, dynamic>> _chat(Map<String, dynamic> p) async {
-    final text = (p['text'] ?? p['message'] ?? p['prompt'] ?? '')
-        .toString()
-        .trim();
+    final text =
+        (p['text'] ?? p['message'] ?? p['prompt'] ?? '').toString().trim();
 
     final dynamic meta = p['metadata'];
-    final String session =
-        (p['session_id'] ??
-                (meta is Map ? meta['conversationId'] : null) ??
-                'default')
-            .toString();
+    final String session = (p['session_id'] ??
+            p['session'] ??
+            (meta is Map ? meta['conversationId'] : null) ??
+            'default')
+        .toString();
     if (text.isEmpty) return _err('消息为空');
 
     _streamedRemoteTokens = 0;
     _streamedLocalTokens = 0;
     Map<String, dynamic>? lastLocalMetrics;
+    final TokenUsageAccumulator usage = TokenUsageAccumulator();
+    ContextBudgetResult? contextBudget;
+    int successfulToolEvidence = 0;
+    bool completionClaimCorrected = false;
+    MemorySaveResult? preferenceSave;
+    final bool rememberEnabled = memory.remember;
+    final bool learnEnabled = memory.learn;
+    final String? explicitPreference = PreferenceCapture.extract(text);
+    final bool secretMemoryRequest =
+        MemorySecretRedactor.containsSecret(text) &&
+            RegExp(r'记住|记一下|保存|记忆|remember', caseSensitive: false)
+                .hasMatch(text);
+    if (explicitPreference != null || secretMemoryRequest) {
+      if (MemorySecretRedactor.containsSecret(text)) {
+        preferenceSave = const MemorySaveResult(
+          ok: false,
+          reason: 'secret-rejected',
+        );
+      } else if (!rememberEnabled) {
+        preferenceSave = const MemorySaveResult(
+          ok: false,
+          reason: 'remember-off',
+        );
+      } else {
+        preferenceSave = await memory.saveFact(
+          explicitPreference!,
+          source: 'explicit-preference',
+          tags: const <String>['preference'],
+        );
+      }
+    }
 
     final List<Map<String, dynamic>> history = _historyFrom(p);
 
@@ -2569,25 +2569,21 @@ class EmbeddedBackend implements QqShellRunner {
     final bool freeApi = p['free'] == true;
 
     String effectiveSystem;
-    final bool freehandMode =
-        p['freehand'] != false &&
+    final bool freehandMode = p['freehand'] != false &&
         apiBase.isNotEmpty &&
         model.isNotEmpty &&
         (apiKey.isNotEmpty || freeApi);
     if (freehandMode) {
-
       effectiveSystem = system.trim().isEmpty
           ? kFreehandSystemPrompt
           : '$kFreehandSystemPrompt\n\nUser persona / extra instructions:\n'
-                '${system.trim()}';
+              '${system.trim()}';
     } else {
-      effectiveSystem = system.trim().isEmpty
-          ? PromptKit.defaultSystem
-          : system;
+      effectiveSystem =
+          system.trim().isEmpty ? PromptKit.defaultSystem : system;
     }
     String modeSuffix = '';
     if (wantSearch) {
-
       _emit('chat_status', <String, dynamic>{
         'phase': 'searching',
         'query': text,
@@ -2606,14 +2602,12 @@ class EmbeddedBackend implements QqShellRunner {
     }
     if (wantThinking) modeSuffix += '+deep-think';
     if (freehandMode) {
-
       final String summary = await _loadFreehandContext(session);
       if (summary.isNotEmpty) {
         effectiveSystem +=
             '\n\nEarlier conversation summary you wrote:\n$summary';
       }
-      effectiveSystem +=
-          '\n\nWorkspace: ${await _sandboxEnvironment()} on '
+      effectiveSystem += '\n\nWorkspace: ${await _sandboxEnvironment()} on '
           '${Platform.operatingSystem}.';
       if (WorkspacePlatform.isDesktop &&
           _workspaceMode == WorkspaceMode.localComputer) {
@@ -2623,32 +2617,28 @@ class EmbeddedBackend implements QqShellRunner {
             'the background and do not steal mouse focus.';
         final String? forma = Forma3DService.resolveScript();
         if (forma != null) {
-          effectiveSystem +=
-              '\n3D: node "$forma" --request '
+          effectiveSystem += '\n3D: node "$forma" --request '
               "'{\"tool\":\"forma3d_generate\",\"prompt\":...,\"out_dir\":...}' "
               'returns mesh + OBJ/STL + four PNG previews + self_check.';
         }
       }
     } else {
+      final bool needsLocalTools = _needsLocalToolContext(text);
+      if (needsLocalTools) {
+        final skillPool = await _enabledSkillPool();
+        if (skillPool.isNotEmpty) {
+          effectiveSystem += '\n\n【本地技能池（已启用，可在回答中运用）】\n$skillPool';
+        }
 
-      final skillPool = await _enabledSkillPool();
-      if (skillPool.isNotEmpty) {
-        effectiveSystem += '\n\n【本地技能池（已启用，可在回答中运用）】\n$skillPool';
+        final workspaceTree = _workspaceTreeBlock();
+        if (workspaceTree.isNotEmpty) {
+          effectiveSystem += '\n\n【用户工作区文件（真实枚举）】\n$workspaceTree\n'
+              '当用户问"工作区里有什么/能不能看见文件"时，依据此列表如实回答；'
+              '可用 read_file 工具读取其中文件。';
+        }
+
+        effectiveSystem += await _linuxCapabilityBlock();
       }
-
-      final workspaceTree = _workspaceTreeBlock();
-      if (workspaceTree.isNotEmpty) {
-        effectiveSystem +=
-            '\n\n【用户工作区文件（真实枚举）】\n$workspaceTree\n'
-            '当用户问"工作区里有什么/能不能看见文件"时，依据此列表如实回答；'
-            '可用 read_file 工具读取其中文件。';
-      }
-
-      effectiveSystem += await _linuxCapabilityBlock();
-
-      effectiveSystem += await _persistentMemoryBlock(text, session, history);
-
-      effectiveSystem += await _layeredMemoryBlock(text, session);
 
       try {
         final String kbBlock = await knowledge.contextBlock(
@@ -2656,9 +2646,7 @@ class EmbeddedBackend implements QqShellRunner {
           personaId: (p['persona_id'] ?? '').toString(),
         );
         if (kbBlock.isNotEmpty) effectiveSystem += '\n\n$kbBlock';
-      } on Object {
-
-      }
+      } on Object {}
 
       AudienceLevel audience = AudienceLevel.auto;
       try {
@@ -2670,39 +2658,79 @@ class EmbeddedBackend implements QqShellRunner {
       effectiveSystem += '\n\n${ExplanationStyle.hint(audience)}';
     }
 
+    // 所有模型路径共用：近期原文 + 少量相关旧片段 + 明确长期偏好。
+    List<String> sessionPoints = const <String>[];
+    if (learnEnabled) {
+      sessionPoints = await memory.sessionSummary(session);
+    }
+    contextBudget = ContextBudget.compactHistory(
+      history,
+      query: text,
+      sessionPoints: sessionPoints,
+      learn: learnEnabled,
+    );
+    history
+      ..clear()
+      ..addAll(contextBudget.history);
+    if (contextBudget.recall.isNotEmpty) {
+      effectiveSystem += '\n\n${contextBudget.recall}';
+    }
+    if (rememberEnabled) {
+      effectiveSystem += await _layeredMemoryBlock(text, session);
+    }
+    if (preferenceSave != null) {
+      final String feedback = preferenceSave.ok
+          ? (preferenceSave.reason == 'duplicate'
+              ? '这条偏好此前已真实保存，无需重复写入。'
+              : '这条偏好已写入本机磁盘，后续新会话也可召回。')
+          : '这条偏好未能保存：${_memoryReason(preferenceSave.reason)}。'
+              '不要声称已经记住。';
+      effectiveSystem += '\n\n【本轮偏好保存结果】$feedback';
+    }
+
     String reply;
     String engine;
-    if (apiBase.isNotEmpty &&
+    if (secretMemoryRequest) {
+      // 凭据不进入长期记忆，也不转发给外部模型。
+      reply = '这属于密钥或凭据，我不会写进长期记忆，也不会把它发到对话模型。';
+      engine = 'secret-memory-guard';
+    } else if (preferenceSave != null) {
+      // 保存结果已经确定，无需再让模型猜测“是否记住”，也不消耗输出 token。
+      reply = switch (preferenceSave.reason) {
+        'remember-off' => '长期记忆现在关着，所以我没有保存。需要的话，先在记忆设置里打开。',
+        'write-failed' => '这次没能写入本机记忆文件，请检查存储空间或目录权限；我不会假装已经记住。',
+        'duplicate' => '这条偏好之前已经保存过了，之后我会直接沿用。',
+        _ => '记住了，已经写入本机记忆。之后的新会话也能用上。',
+      };
+      engine = 'memory-confirmation';
+    } else if (apiBase.isNotEmpty &&
         model.isNotEmpty &&
         (apiKey.isNotEmpty || freeApi)) {
-
       String query = text;
       if (wantThinking) {
-
         final plan = await _remoteChat(
           apiBase: apiBase,
           apiKey: apiKey,
           model: model,
-          text:
-              '请把下面问题拆解为分步推理要点，只输出要点列表，'
+          text: '请把下面问题拆解为分步推理要点，只输出要点列表，'
               '不要给出最终答案：\n$text',
           system: '你是严谨的推理规划器。',
           temperature: 0.3,
           maxTokens: maxTokens,
           topP: topP,
           history: history,
+          onUsage: (Map<String, dynamic> u) =>
+              usage.addRemote(u, stage: 'planning'),
         );
         if (plan.ok) {
-          query =
-              '参考以下推理要点，深入分析后作答：\n${plan.content}\n\n'
+          query = '参考以下推理要点，深入分析后作答：\n${plan.content}\n\n'
               '问题：$text';
 
           final Runes planRunes = plan.content.runes;
           const int chunk = 24;
           for (int i = 0; i < planRunes.length; i += chunk) {
-            final int end = (i + chunk < planRunes.length)
-                ? i + chunk
-                : planRunes.length;
+            final int end =
+                (i + chunk < planRunes.length) ? i + chunk : planRunes.length;
             _emit('stream_token', <String, dynamic>{
               'token': String.fromCharCodes(planRunes.skip(i).take(end - i)),
               'thinking': true,
@@ -2724,7 +2752,7 @@ class EmbeddedBackend implements QqShellRunner {
         text: query,
         system: wantThinking
             ? '请先在思考中拆解问题、检验假设、验证结论，再给出最终答案。'
-                  '$effectiveSystem'
+                '$effectiveSystem'
             : effectiveSystem,
         temperature: temperature,
         maxTokens: maxTokens,
@@ -2732,10 +2760,11 @@ class EmbeddedBackend implements QqShellRunner {
         history: history,
         onDelta: (String d) =>
             _emit('stream_token', <String, dynamic>{'token': d}),
+        onUsage: (Map<String, dynamic> u) =>
+            usage.addRemote(u, stage: 'answer'),
       );
       if (remote.ok) {
-
-        reply = await _resolveShellLoops(
+        final (String answer, int evidence) = await _resolveShellLoops(
           first: remote.content,
           text: query,
           apiBase: apiBase,
@@ -2746,17 +2775,18 @@ class EmbeddedBackend implements QqShellRunner {
           maxTokens: maxTokens,
           topP: topP,
           history: history,
+          onUsage: (Map<String, dynamic> u) =>
+              usage.addRemote(u, stage: 'tool-followup'),
         );
+        reply = answer;
+        successfulToolEvidence += evidence;
         engine = 'openai-compatible:$model$modeSuffix';
       } else {
-
-        reply =
-            '外部推理调用失败：${friendlyCloudError(remote.error)}\n\n'
+        reply = '外部推理调用失败：${friendlyCloudError(remote.error)}\n\n'
             '（已如实记录，未编造回答。可在模型选择器里切回内置引擎。）';
         engine = 'remote-failed';
       }
     } else if (localSelected) {
-
       String localSystem = effectiveSystem.trim().isEmpty
           ? PromptKit.defaultSystem
           : effectiveSystem;
@@ -2771,9 +2801,8 @@ class EmbeddedBackend implements QqShellRunner {
         }
         localSystem += past.toString();
       }
-      final String localText = text
-          .replaceAll(RegExp(r'^\[图片\].*$', multiLine: true), '')
-          .trim();
+      final String localText =
+          text.replaceAll(RegExp(r'^\[图片\].*$', multiLine: true), '').trim();
       final local = await LocalInference.instance.generate(
         localPath,
         wantThinking
@@ -2794,31 +2823,48 @@ class EmbeddedBackend implements QqShellRunner {
         // 本地模型同样支持通过 tga-shell 代码块调用沙箱工具：
         // 首次补全里若含工具调用块，执行并把真实输出回灌本地模型继续推理，
         // 与云端 _resolveShellLoops 对齐（工具审计走同一 tools.run）。
-        reply = await _resolveLocalShellLoops(
+        final (String answer, int evidence) = await _resolveLocalShellLoops(
           first: local.text,
           localPath: localPath,
           localSystem: localSystem,
           wantThinking: wantThinking,
           imagePaths: _imagePathsFrom(text),
+          usage: usage,
         );
+        reply = answer;
+        successfulToolEvidence += evidence;
+        usage.addLocal(local.metrics, stage: 'answer');
         engine = 'llama.cpp[${local.modelPath.split('/').last}]$modeSuffix';
       } else {
-        reply =
-            '端侧模型推理失败：${local.error}\n\n'
+        reply = '端侧模型推理失败：${local.error}\n\n'
             '（已如实记录，未编造回答。请到「模型」页确认权重已下载完整，'
             '或在训练设置里配置 OpenAI 兼容 API。）';
         engine = 'local-inference-failed';
       }
+    } else if (preferenceSave != null) {
+      reply = switch (preferenceSave.reason) {
+        'secret-rejected' => '这属于密钥或凭据，我不会写进长期记忆。你可以把它放在系统的密钥保险库里。',
+        'remember-off' => '长期记忆现在关着，所以我没有保存。需要的话，先在记忆设置里打开。',
+        'write-failed' => '这次没能写入本机记忆文件，请检查存储空间或目录权限；我不会假装已经记住。',
+        'duplicate' => '这条偏好之前已经保存过了，之后我会直接沿用。',
+        _ => '记住了，已经写入本机记忆。之后的新会话也能用上。',
+      };
+      engine = 'memory-confirmation';
     } else {
-
       reply = await _agentLoop(text, session, p);
       engine = 'builtin-agent-loop$modeSuffix';
+    }
+
+    if (successfulToolEvidence == 0 &&
+        engine != 'local-cancelled' &&
+        CompletionEvidence.claimsCompleted(reply)) {
+      reply = CompletionEvidence.honestCorrection(text);
+      completionClaimCorrected = true;
     }
 
     if (freehandMode) {
       final String summary = freehandContextFrom(reply);
       if (summary.isNotEmpty) {
-
         await _saveFreehandContext(session, summary);
       }
       reply = stripFreehandContextBlocks(reply);
@@ -2838,9 +2884,7 @@ class EmbeddedBackend implements QqShellRunner {
       try {
         await memory.learnTurn(session, 'user', text);
         await memory.learnTurn(session, 'assistant', reply);
-      } on Object {
-
-      }
+      } on Object {}
     }
     await _appendTrace(<String, dynamic>{
       'kind': 'chat',
@@ -2849,6 +2893,17 @@ class EmbeddedBackend implements QqShellRunner {
       'engine': engine,
       'ts': _now(),
     });
+
+    final Map<String, dynamic> tokenUsage = await _recordTokenUsage(
+      session: session,
+      engine: engine,
+      system: effectiveSystem,
+      history: history,
+      userText: text,
+      reply: reply,
+      usage: usage,
+      context: contextBudget,
+    );
 
     final bool failedEngine =
         engine == 'local-inference-failed' || engine == 'remote-failed';
@@ -2866,7 +2921,14 @@ class EmbeddedBackend implements QqShellRunner {
       'text': reply,
       'cancelled': generationCancelled,
       'engine': engine,
+      'completion_claim_corrected': completionClaimCorrected,
       if (lastLocalMetrics != null) 'local_metrics': lastLocalMetrics,
+      'token_usage': tokenUsage,
+      if (preferenceSave != null)
+        'preference_save': <String, dynamic>{
+          'ok': preferenceSave.ok,
+          'reason': preferenceSave.reason,
+        },
       'recorded': true,
       'turn_id': turnId,
       'session_id': session,
@@ -2893,6 +2955,16 @@ class EmbeddedBackend implements QqShellRunner {
       }
     }
     return out;
+  }
+
+  static bool _needsLocalToolContext(String text) {
+    return RegExp(
+      r'文件|文件夹|目录|代码|脚本|命令|终端|运行|执行|测试|构建|编译|安装|沙箱|'
+      r'读取|写入|保存到|修改|删除|日志|报错|异常|接口|数据库|训练|模型|'
+      r'\b(?:file|folder|directory|code|shell|command|run|exec|test|build|'
+      r'install|read|write|edit|delete|log|error|train)\b',
+      caseSensitive: false,
+    ).hasMatch(text);
   }
 
   String _workspaceTreeBlock() {
@@ -2944,7 +3016,7 @@ class EmbeddedBackend implements QqShellRunner {
 
   List<Map<String, dynamic>> _historyFrom(Map<String, dynamic> p) {
     _streamedRemoteTokens = 0;
-    final dynamic raw = p['messages'];
+    final dynamic raw = p['messages'] ?? p['history'];
     if (raw is! List) return <Map<String, dynamic>>[];
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
     for (final dynamic m in raw) {
@@ -2955,9 +3027,8 @@ class EmbeddedBackend implements QqShellRunner {
       if (content.isEmpty) continue;
       out.add(<String, dynamic>{'role': role, 'content': content});
     }
-    final String text = (p['text'] ?? p['message'] ?? p['prompt'] ?? '')
-        .toString()
-        .trim();
+    final String text =
+        (p['text'] ?? p['message'] ?? p['prompt'] ?? '').toString().trim();
     if (out.isNotEmpty &&
         out.last['role'] == 'user' &&
         out.last['content'] == text) {
@@ -2992,59 +3063,7 @@ class EmbeddedBackend implements QqShellRunner {
       final File f = _freehandContextFile(session);
       await f.parent.create(recursive: true);
       await f.writeAsString(text);
-    } on Object {
-
-    }
-  }
-
-  Future<String> _persistentMemoryBlock(
-    String text,
-    String session,
-    List<Map<String, dynamic>> history,
-  ) async {
-    try {
-      final turns = await store.readRecords('turns');
-      if (turns.isEmpty) return '';
-      final Set<String> inHistory = history
-          .map((Map<String, dynamic> m) => m['content'].toString())
-          .toSet();
-      final List<String> terms = <String>{
-        ...text
-            .toLowerCase()
-            .split(RegExp(r'[\s,，。？?！!、]+'))
-            .where((String s) => s.length >= 2),
-      }.toList();
-      int score(Map<String, dynamic> t) {
-        final String body = (t['text'] ?? '').toString().toLowerCase();
-        int s = 0;
-        for (final String term in terms) {
-          if (body.contains(term)) s += 2;
-        }
-        return s;
-      }
-
-      final List<Map<String, dynamic>> pool = turns.reversed.take(120).toList();
-      pool.sort(
-        (Map<String, dynamic> a, Map<String, dynamic> b) =>
-            score(b).compareTo(score(a)),
-      );
-      final List<String> lines = <String>[];
-      for (final Map<String, dynamic> t in pool) {
-        if (lines.length >= 8) break;
-        final String role = (t['role'] ?? '').toString();
-        if (role != 'user' && role != 'assistant') continue;
-        final String body = (t['text'] ?? '').toString().trim();
-        if (body.isEmpty || body == text || inHistory.contains(body)) continue;
-        if (body.length > 240) continue;
-        lines.add('- [$role] $body');
-      }
-      if (lines.isEmpty) return '';
-      return '\n\n【长期记忆（本机真实对话记录，跨会话召回）】\n'
-          '${lines.join('\n')}\n'
-          '以上是既往事实，回答时可直接引用；当前会话以本轮 messages 为准。';
-    } on Object {
-      return '';
-    }
+    } on Object {}
   }
 
   Future<String> _linuxCapabilityBlock() async {
@@ -3056,14 +3075,14 @@ class EmbeddedBackend implements QqShellRunner {
         : 'apt/dpkg 原生可用（pkg 是 apt-get 的封装）、python3 / pip 可用';
     final String mode = android
         ? (proot.installed
-              ? '内置沙箱（安卓上唯一一套 Linux 用户态：proot + ${proot.distroLabel}；'
-                    '$pkgHint，App 沙箱目录在 Linux 内是 /workspace）'
-              : '内置沙箱（安卓上唯一一套 Linux 用户态，当前尚未完成初始化；'
-                    '首次执行命令会自动真实下载 proot + ${proot.distroLabel}，'
-                    '装好前会如实返回进度）')
+            ? '内置沙箱（安卓上唯一一套 Linux 用户态：proot + ${proot.distroLabel}；'
+                '$pkgHint，App 沙箱目录在 Linux 内是 /workspace）'
+            : '内置沙箱（安卓上唯一一套 Linux 用户态，当前尚未完成初始化；'
+                '首次执行命令会自动真实下载 proot + ${proot.distroLabel}，'
+                '装好前会如实返回进度）')
         : (env.contains('SSH')
-              ? '远端沙箱（SSH）：命令在远端 Linux 真实执行'
-              : '$env（系统真实 shell）');
+            ? '远端沙箱（SSH）：命令在远端 Linux 真实执行'
+            : '$env（系统真实 shell）');
     return '\n\n【你的 Linux 环境】$mode'
         '可以安装依赖、编译运行代码、读写文件、调用命令行工具。'
         '需要执行命令时，在回答中输出一个 tga-shell 代码块，格式严格为：\n'
@@ -3084,15 +3103,17 @@ class EmbeddedBackend implements QqShellRunner {
   /// 本地模型版工具循环：解析首次补全里的 tga-shell 代码块，真实执行后
   /// 把 stdout/stderr 回灌本地模型继续推理，直到无工具块或到达轮次上限。
   /// 工具执行与审计复用全局 [tools]，与云端/内置引擎完全一致。
-  Future<String> _resolveLocalShellLoops({
+  Future<(String, int)> _resolveLocalShellLoops({
     required String first,
     required String localPath,
     required String localSystem,
     required bool wantThinking,
     required List<String> imagePaths,
+    TokenUsageAccumulator? usage,
   }) async {
     final StringBuffer transcript = StringBuffer(first);
     String pending = first;
+    int successfulEvidence = 0;
     for (int round = 0; round < 3; round++) {
       final List<RegExpMatch> calls =
           _shellCallBlock.allMatches(pending).toList();
@@ -3108,12 +3129,14 @@ class EmbeddedBackend implements QqShellRunner {
         final ToolResult r = await tools.run('shell', <String, dynamic>{
           'command': cmd,
         });
-        final String out = r.ok ? r.content : '执行失败：${r.error}';
+        if (r.ok) successfulEvidence++;
+        final String out = ContextBudget.toolOutput(
+          r.ok ? r.content : '执行失败：${r.error}',
+        );
         observations.writeln('命令 `$cmd` 的真实输出：\n$out');
       }
       if (observations.isEmpty) break;
-      final String observationText =
-          '\n\n【沙箱执行结果（真实）】\n$observations\n';
+      final String observationText = '\n\n【沙箱执行结果（真实）】\n$observations\n';
       transcript.write(observationText);
       _emit('stream_token', <String, dynamic>{'token': observationText});
 
@@ -3134,14 +3157,15 @@ class EmbeddedBackend implements QqShellRunner {
           _emit('stream_token', <String, dynamic>{'token': delta});
         },
       );
+      usage?.addLocal(follow.metrics, stage: 'tool-followup');
       if (!follow.ok || follow.cancelled) break;
       transcript.write(follow.text);
       pending = follow.text;
     }
-    return transcript.toString();
+    return (transcript.toString(), successfulEvidence);
   }
 
-  Future<String> _resolveShellLoops({
+  Future<(String, int)> _resolveShellLoops({
     required String first,
     required String text,
     required String apiBase,
@@ -3152,6 +3176,7 @@ class EmbeddedBackend implements QqShellRunner {
     required int maxTokens,
     required double topP,
     required List<Map<String, dynamic>> history,
+    void Function(Map<String, dynamic> usage)? onUsage,
   }) async {
     final StringBuffer transcript = StringBuffer(first);
     final List<Map<String, dynamic>> loopHistory = <Map<String, dynamic>>[
@@ -3159,10 +3184,10 @@ class EmbeddedBackend implements QqShellRunner {
       <String, dynamic>{'role': 'user', 'content': text},
     ];
     String pending = first;
+    int successfulEvidence = 0;
     for (int round = 0; round < 3; round++) {
-      final List<RegExpMatch> calls = _shellCallBlock
-          .allMatches(pending)
-          .toList();
+      final List<RegExpMatch> calls =
+          _shellCallBlock.allMatches(pending).toList();
       if (calls.isEmpty) break;
       final StringBuffer observations = StringBuffer();
       for (final RegExpMatch m in calls) {
@@ -3175,7 +3200,10 @@ class EmbeddedBackend implements QqShellRunner {
         final ToolResult r = await tools.run('shell', <String, dynamic>{
           'command': cmd,
         });
-        final String out = r.ok ? r.content : '执行失败：${r.error}';
+        if (r.ok) successfulEvidence++;
+        final String out = ContextBudget.toolOutput(
+          r.ok ? r.content : '执行失败：${r.error}',
+        );
         observations.writeln('命令 `$cmd` 的真实输出：\n$out');
       }
       if (observations.isEmpty) break;
@@ -3192,8 +3220,7 @@ class EmbeddedBackend implements QqShellRunner {
         'role': 'user',
         'content': observationText,
       });
-      const String toolMsg =
-          '以上是你刚才在沙箱里执行命令的真实输出。'
+      const String toolMsg = '以上是你刚才在沙箱里执行命令的真实输出。'
           '请据此继续完成任务并给出最终回答；如无必要，不要重复执行相同命令，'
           '也不要再输出 tga-shell 代码块。';
       final follow = await _remoteChat(
@@ -3208,16 +3235,15 @@ class EmbeddedBackend implements QqShellRunner {
         history: List<Map<String, dynamic>>.of(loopHistory),
         onDelta: (String d) =>
             _emit('stream_token', <String, dynamic>{'token': d}),
+        onUsage: onUsage,
       );
       loopHistory.add(<String, dynamic>{'role': 'user', 'content': toolMsg});
-      final String answer = follow.ok
-          ? follow.content
-          : '（工具结果回灌后推理失败：${follow.error}）';
+      final String answer =
+          follow.ok ? follow.content : '（工具结果回灌后推理失败：${follow.error}）';
       transcript.write(answer);
       pending = answer;
       final String summary = freehandContextFrom(answer);
       if (summary.isNotEmpty) {
-
         loopHistory
           ..clear()
           ..add(<String, dynamic>{
@@ -3227,11 +3253,10 @@ class EmbeddedBackend implements QqShellRunner {
       }
       if (!follow.ok) break;
     }
-    return transcript.toString();
+    return (transcript.toString(), successfulEvidence);
   }
 
   Iterable<String> _chunks(String s, int size) sync* {
-
     final List<int> runes = s.runes.toList();
     for (var i = 0; i < runes.length; i += size) {
       final end = i + size > runes.length ? runes.length : i + size;
@@ -3263,8 +3288,7 @@ class EmbeddedBackend implements QqShellRunner {
         .whereType<Map>()
         .map((Map e) => Map<String, dynamic>.from(e))
         .toList();
-    final String groupSystem =
-        '你是多模型群聊中的一员。独立回答用户问题，'
+    final String groupSystem = '你是多模型群聊中的一员。独立回答用户问题，'
         '先给结论再给依据；不确定的内容明确标注，不要编造事实。';
     final List<Map<String, dynamic>> replies = await Future.wait(
       members.map((Map<String, dynamic> m) async {
@@ -3409,6 +3433,7 @@ class EmbeddedBackend implements QqShellRunner {
     required double topP,
     List<Map<String, dynamic>> history = const <Map<String, dynamic>>[],
     void Function(String delta)? onDelta,
+    void Function(Map<String, dynamic> usage)? onUsage,
     int rateLimitRetry = 0,
   }) async {
     final uri = Uri.parse(
@@ -3416,7 +3441,6 @@ class EmbeddedBackend implements QqShellRunner {
     );
     final Map<String, String> headers = <String, String>{
       'Content-Type': 'application/json',
-
       if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
     };
     final Map<String, dynamic> body = <String, dynamic>{
@@ -3431,17 +3455,16 @@ class EmbeddedBackend implements QqShellRunner {
       'max_tokens': maxTokens,
       'top_p': topP,
       'stream': true,
+      'stream_options': <String, dynamic>{'include_usage': true},
     };
     try {
-
       final http.Client client = httpClientFactory();
       try {
         final http.Request req = http.Request('POST', uri)
           ..headers.addAll(headers)
           ..body = jsonEncode(body);
-        final http.StreamedResponse resp = await client
-            .send(req)
-            .timeout(const Duration(seconds: 90));
+        final http.StreamedResponse resp =
+            await client.send(req).timeout(const Duration(seconds: 90));
         if (resp.statusCode != 200) {
           final String raw = await utf8.decoder.bind(resp.stream).join();
 
@@ -3462,6 +3485,7 @@ class EmbeddedBackend implements QqShellRunner {
               topP: topP,
               history: history,
               onDelta: onDelta,
+              onUsage: onUsage,
               rateLimitRetry: rateLimitRetry + 1,
             );
           }
@@ -3488,15 +3512,21 @@ class EmbeddedBackend implements QqShellRunner {
           try {
             decoded = jsonDecode(data);
           } on FormatException {
-
             return;
           }
           if (decoded is! Map) return;
+          final dynamic rawUsage = decoded['usage'];
+          if (rawUsage is Map &&
+              rawUsage['prompt_tokens'] != null &&
+              rawUsage['completion_tokens'] != null) {
+            onUsage?.call(
+              rawUsage.map((Object? k, Object? v) => MapEntry('$k', v)),
+            );
+          }
           final dynamic error = decoded['error'];
           if (error != null) {
-            streamError = error is Map
-                ? '${error['message'] ?? error}'
-                : '$error';
+            streamError =
+                error is Map ? '${error['message'] ?? error}' : '$error';
             return;
           }
           final dynamic choices = decoded['choices'];
@@ -3517,7 +3547,6 @@ class EmbeddedBackend implements QqShellRunner {
             }
           }
           if (piece.isEmpty) {
-
             final dynamic legacy = first['text'];
             if (legacy != null) piece = legacy.toString();
           }
@@ -3546,7 +3575,6 @@ class EmbeddedBackend implements QqShellRunner {
         if (streamError.isNotEmpty) {
           return (ok: false, content: '', error: streamError);
         }
-
       } finally {
         client.close();
       }
@@ -3587,6 +3615,14 @@ class EmbeddedBackend implements QqShellRunner {
       }
       final dynamic decoded = jsonDecode(utf8.decode(plain.bodyBytes));
       if (decoded is Map) {
+        final dynamic rawUsage = decoded['usage'];
+        if (rawUsage is Map &&
+            rawUsage['prompt_tokens'] != null &&
+            rawUsage['completion_tokens'] != null) {
+          onUsage?.call(
+            rawUsage.map((Object? k, Object? v) => MapEntry('$k', v)),
+          );
+        }
         final dynamic choices = decoded['choices'];
         if (choices is List && choices.isNotEmpty) {
           final dynamic msg = (choices.first as Map)['message'];
@@ -3602,6 +3638,72 @@ class EmbeddedBackend implements QqShellRunner {
     } on Object catch (e) {
       return (ok: false, content: '', error: '$e');
     }
+  }
+
+  Future<Map<String, dynamic>> _recordTokenUsage({
+    required String session,
+    required String engine,
+    required String system,
+    required List<Map<String, dynamic>> history,
+    required String userText,
+    required String reply,
+    required TokenUsageAccumulator usage,
+    required ContextBudgetResult? context,
+  }) async {
+    if (usage.calls.isEmpty) {
+      final Map<String, dynamic> result = <String, dynamic>{
+        // 本地确定性轮次也记一条零用量账本，便于统计全部用户消息；
+        // 不伪造 estimated/engine token，也不保存正文。
+        'recorded': true,
+        'session_id': session,
+        'engine': engine,
+        'model_calls': 0,
+        'input_tokens': 0,
+        'output_tokens': 0,
+        'engine_input_tokens': 0,
+        'engine_output_tokens': 0,
+        'estimated_input_tokens': 0,
+        'estimated_output_tokens': 0,
+        'cached_tokens': 0,
+        'token_source': 'not_model',
+        'calls': const <Map<String, dynamic>>[],
+        if (context != null) 'context': context.toJson(),
+      };
+      await tokenLedger.record(result);
+      return result;
+    }
+    final int estimatedInput = TokenLedger.estimateInput(
+      system,
+      <Map<String, dynamic>>[
+        ...history,
+        <String, dynamic>{'role': 'user', 'content': userText},
+      ],
+    );
+    final int estimatedOutput = DeepInferPlanner.estimateTokens(reply);
+    final bool exact = usage.allEngineUsage;
+    final String source = !exact
+        ? 'estimate'
+        : usage.hasNativePerf
+            ? 'native_perf'
+            : 'engine_usage';
+    final Map<String, dynamic> result = <String, dynamic>{
+      'recorded': true,
+      'session_id': session,
+      'engine': engine,
+      'model_calls': usage.calls.length,
+      'input_tokens': exact ? usage.engineInput : estimatedInput,
+      'output_tokens': exact ? usage.engineOutput : estimatedOutput,
+      'engine_input_tokens': usage.engineInput,
+      'engine_output_tokens': usage.engineOutput,
+      'estimated_input_tokens': estimatedInput,
+      'estimated_output_tokens': estimatedOutput,
+      'cached_tokens': usage.cached,
+      'token_source': source,
+      'calls': usage.calls,
+      if (context != null) 'context': context.toJson(),
+    };
+    await tokenLedger.record(result);
+    return result;
   }
 
   static String _brief(String raw) =>
@@ -3637,7 +3739,7 @@ class EmbeddedBackend implements QqShellRunner {
       _emit('trajectory', snap.toJson());
       return r.ok
           ? '计算结果：`$expr` = **${r.content}**\n\n'
-                '（由内置安全表达式求值器真实计算，沙箱内无 I/O、无副作用。）'
+              '（由内置安全表达式求值器真实计算，沙箱内无 I/O、无副作用。）'
           : '这个表达式没能求值：${r.error}';
     }
 
@@ -3653,11 +3755,8 @@ class EmbeddedBackend implements QqShellRunner {
 
     final trimmed = text.trim();
     if (trimmed.startsWith('/')) {
-      final cmd = trimmed
-          .substring(1)
-          .split(RegExp(r'\s+'))
-          .first
-          .toLowerCase();
+      final cmd =
+          trimmed.substring(1).split(RegExp(r'\s+')).first.toLowerCase();
       return '未知命令 `/$cmd`。可用：`/help`、`/status`、`/models`、'
           '`/memory`、`/remember`、`/recall`、`/selftest`、`/time`、'
           '`/sandbox`。';
@@ -3825,7 +3924,6 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   Future<String> _webSearch(String query) async {
-
     final List<String> results = await Future.wait<String>(<Future<String>>[
       _scrapeBing(query),
       _scrapeDdg(query),
@@ -3840,17 +3938,15 @@ class EmbeddedBackend implements QqShellRunner {
       final uri = Uri.https('cn.bing.com', '/search', <String, String>{
         'q': query,
       });
-      final resp = await http
-          .get(
-            uri,
-            headers: <String, String>{
-              'User-Agent':
-                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      final resp = await http.get(
+        uri,
+        headers: <String, String>{
+          'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
                   ' (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-              'Accept-Language': 'zh-CN,zh;q=0.9',
-            },
-          )
-          .timeout(const Duration(seconds: 8));
+          'Accept-Language': 'zh-CN,zh;q=0.9',
+        },
+      ).timeout(const Duration(seconds: 8));
       if (resp.statusCode != 200) return '';
       final body = utf8.decode(resp.bodyBytes, allowMalformed: true);
       final itemRe = RegExp(
@@ -3893,15 +3989,12 @@ class EmbeddedBackend implements QqShellRunner {
       final uri = Uri.https('html.duckduckgo.com', '/html/', <String, String>{
         'q': query,
       });
-      final resp = await http
-          .get(
-            uri,
-            headers: <String, String>{
-              'User-Agent':
-                  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36',
-            },
-          )
-          .timeout(const Duration(seconds: 8));
+      final resp = await http.get(
+        uri,
+        headers: <String, String>{
+          'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36',
+        },
+      ).timeout(const Duration(seconds: 8));
       if (resp.statusCode != 200) return '';
       final body = utf8.decode(resp.bodyBytes, allowMalformed: true);
       final titleRe = RegExp(
@@ -3998,8 +4091,10 @@ class EmbeddedBackend implements QqShellRunner {
     if (botId.isNotEmpty) {
       return <String, dynamic>{'ok': true, 'bot_id': botId};
     }
-    final Map<String, dynamic> list =
-        await computer.handle('list', <String, dynamic>{});
+    final Map<String, dynamic> list = await computer.handle(
+      'list',
+      <String, dynamic>{},
+    );
     if (list['ok'] != true) {
       return <String, dynamic>{'ok': false, 'error': '读取 Team Computer 失败'};
     }
@@ -4022,8 +4117,7 @@ class EmbeddedBackend implements QqShellRunner {
       'bots',
       <String, dynamic>{'computer_id': cid},
     );
-    final List<dynamic> existing =
-        (bots['bots'] as List?) ?? const <dynamic>[];
+    final List<dynamic> existing = (bots['bots'] as List?) ?? const <dynamic>[];
     if (existing.isNotEmpty && existing.first is Map) {
       return <String, dynamic>{
         'ok': true,
@@ -4220,8 +4314,7 @@ class EmbeddedBackend implements QqShellRunner {
       ),
       AgentTool(
         name: 'web_search',
-        description:
-            '联网搜索真实网页（DuckDuckGo HTML 优先，失败时回退中文维基百科），'
+        description: '联网搜索真实网页（DuckDuckGo HTML 优先，失败时回退中文维基百科），'
             '返回真实标题、链接与摘要；无结果时如实返回空，绝不编造来源',
         tier: ApprovalTier.read,
         parameters: <String, dynamic>{
@@ -4317,9 +4410,8 @@ class EmbeddedBackend implements QqShellRunner {
           final Map<String, dynamic> r = await pages.list(
             query: (args['query'] ?? '').toString(),
           );
-          final List<dynamic> items = r['pages'] is List
-              ? r['pages'] as List
-              : <dynamic>[];
+          final List<dynamic> items =
+              r['pages'] is List ? r['pages'] as List : <dynamic>[];
           if (items.isEmpty) return ToolResult.ok('本机还没有 Page。');
           final StringBuffer buf = StringBuffer(
             '**本机 Pages（${items.length}）**\n',
@@ -4420,11 +4512,7 @@ class EmbeddedBackend implements QqShellRunner {
           final Map<dynamic, dynamic> routine = r['routine'] as Map;
           return ToolResult.ok(
             '已创建 Routine「${routine['name']}」\n'
-            '时间表：${formatCrons(
-              (routine['crons'] as List? ?? const <dynamic>[])
-                  .map((dynamic e) => e.toString())
-                  .toList(),
-            )}\n'
+            '时间表：${formatCrons((routine['crons'] as List? ?? const <dynamic>[]).map((dynamic e) => e.toString()).toList())}\n'
             '时区：${routine['timezone']}',
             data: Map<String, dynamic>.from(routine),
           );
@@ -4477,15 +4565,13 @@ class EmbeddedBackend implements QqShellRunner {
           if (r['ok'] != true) {
             return ToolResult.error('${r['error'] ?? '读取运行历史失败'}');
           }
-          final List<dynamic> runs =
-              (r['runs'] as List?) ?? const <dynamic>[];
+          final List<dynamic> runs = (r['runs'] as List?) ?? const <dynamic>[];
           if (runs.isEmpty) return ToolResult.ok('这条 Routine 还没有运行记录。');
           final StringBuffer buf = StringBuffer('**最近运行**\n');
           for (final dynamic raw in runs) {
             if (raw is! Map) continue;
             final String errText = (raw['error'] ?? '').toString();
-            final String duration =
-                (raw['duration_label'] ?? '').toString();
+            final String duration = (raw['duration_label'] ?? '').toString();
             buf.writeln(
               '- ${formatRunAt(DateTime.parse('${raw['created_at']}'))} '
               '${raw['status']}'
@@ -4509,14 +4595,12 @@ class EmbeddedBackend implements QqShellRunner {
           },
         },
         execute: (args, _) async {
-          final Map<String, dynamic> r = await computer.handle(
-            'files',
-            <String, dynamic>{
-              'computer_id': (args['computer_id'] ?? '').toString(),
-              'bot_id': (args['bot_id'] ?? '').toString(),
-              'path': (args['path'] ?? '').toString(),
-            },
-          );
+          final Map<String, dynamic> r =
+              await computer.handle('files', <String, dynamic>{
+            'computer_id': (args['computer_id'] ?? '').toString(),
+            'bot_id': (args['bot_id'] ?? '').toString(),
+            'path': (args['path'] ?? '').toString(),
+          });
           if (r['ok'] != true) {
             return ToolResult.error('${r['error'] ?? '读取文件失败'}');
           }
@@ -4546,15 +4630,13 @@ class EmbeddedBackend implements QqShellRunner {
           'required': <String>['path', 'text'],
         },
         execute: (args, _) async {
-          final Map<String, dynamic> r = await computer.handle(
-            'write',
-            <String, dynamic>{
-              'computer_id': (args['computer_id'] ?? '').toString(),
-              'bot_id': (args['bot_id'] ?? '').toString(),
-              'path': (args['path'] ?? '').toString(),
-              'text': (args['text'] ?? '').toString(),
-            },
-          );
+          final Map<String, dynamic> r =
+              await computer.handle('write', <String, dynamic>{
+            'computer_id': (args['computer_id'] ?? '').toString(),
+            'bot_id': (args['bot_id'] ?? '').toString(),
+            'path': (args['path'] ?? '').toString(),
+            'text': (args['text'] ?? '').toString(),
+          });
           if (r['ok'] != true) {
             return ToolResult.error('${r['error'] ?? '写入失败'}');
           }
@@ -4563,8 +4645,7 @@ class EmbeddedBackend implements QqShellRunner {
       ),
       AgentTool(
         name: 'browser_open',
-        description:
-            '用 HTTP 模式打开网页并返回可操作快照（不执行 JavaScript，'
+        description: '用 HTTP 模式打开网页并返回可操作快照（不执行 JavaScript，'
             '仅 http/https）',
         tier: ApprovalTier.read,
         parameters: <String, dynamic>{
@@ -4638,8 +4719,7 @@ class EmbeddedBackend implements QqShellRunner {
       ),
       AgentTool(
         name: 'browser_act',
-        description:
-            '操作网页：click/fill/submit/back/forward/reload；ref 来自快照',
+        description: '操作网页：click/fill/submit/back/forward/reload；ref 来自快照',
         tier: ApprovalTier.write,
         parameters: <String, dynamic>{
           'type': 'object',
@@ -4660,23 +4740,18 @@ class EmbeddedBackend implements QqShellRunner {
           if (bot['ok'] != true) {
             return ToolResult.error('${bot['error'] ?? '没有可用智能体'}');
           }
-          final Map<String, dynamic> r = await computer.handle(
-            'act',
-            <String, dynamic>{
-              'bot_id': bot['bot_id'],
-              'action': (args['action'] ?? '').toString(),
-              'ref': (args['ref'] ?? '').toString(),
-              'value': (args['value'] ?? '').toString(),
-            },
-          );
+          final Map<String, dynamic> r =
+              await computer.handle('act', <String, dynamic>{
+            'bot_id': bot['bot_id'],
+            'action': (args['action'] ?? '').toString(),
+            'ref': (args['ref'] ?? '').toString(),
+            'value': (args['value'] ?? '').toString(),
+          });
           if (r['ok'] != true) {
             return ToolResult.error('${r['error'] ?? '页面操作失败'}');
           }
           final String display = (r['display'] ?? '').toString();
-          return ToolResult.ok(
-            display.isEmpty ? '操作已执行' : display,
-            data: r,
-          );
+          return ToolResult.ok(display.isEmpty ? '操作已执行' : display, data: r);
         },
       ),
       AgentTool(
@@ -4691,13 +4766,11 @@ class EmbeddedBackend implements QqShellRunner {
           },
         },
         execute: (args, _) async {
-          final Map<String, dynamic> r = await computer.handle(
-            'checkpoint',
-            <String, dynamic>{
-              'computer_id': (args['computer_id'] ?? '').toString(),
-              'note': (args['note'] ?? '').toString(),
-            },
-          );
+          final Map<String, dynamic> r =
+              await computer.handle('checkpoint', <String, dynamic>{
+            'computer_id': (args['computer_id'] ?? '').toString(),
+            'note': (args['note'] ?? '').toString(),
+          });
           if (r['ok'] != true) {
             return ToolResult.error('${r['error'] ?? '创建检查点失败'}');
           }
@@ -4722,13 +4795,11 @@ class EmbeddedBackend implements QqShellRunner {
           'required': <String>['rev'],
         },
         execute: (args, _) async {
-          final Map<String, dynamic> r = await computer.handle(
-            'restore',
-            <String, dynamic>{
-              'computer_id': (args['computer_id'] ?? '').toString(),
-              'rev': (args['rev'] ?? '').toString(),
-            },
-          );
+          final Map<String, dynamic> r =
+              await computer.handle('restore', <String, dynamic>{
+            'computer_id': (args['computer_id'] ?? '').toString(),
+            'rev': (args['rev'] ?? '').toString(),
+          });
           if (r['ok'] != true) {
             return ToolResult.error('${r['error'] ?? '恢复检查点失败'}');
           }
@@ -4748,11 +4819,13 @@ class EmbeddedBackend implements QqShellRunner {
           'required': <String>['id'],
         },
         execute: (args, _) async {
-          final Map<String, dynamic> r =
-              await integrations.handle('tools', <String, dynamic>{
-            'id': (args['id'] ?? '').toString(),
-            'refresh': args['refresh'] == true,
-          });
+          final Map<String, dynamic> r = await integrations.handle(
+            'tools',
+            <String, dynamic>{
+              'id': (args['id'] ?? '').toString(),
+              'refresh': args['refresh'] == true,
+            },
+          );
           if (r['ok'] != true) {
             return ToolResult.error('${r['error'] ?? '读取工具失败'}');
           }
@@ -4765,7 +4838,9 @@ class EmbeddedBackend implements QqShellRunner {
             buf.writeln('- `${raw['name']}` ${raw['description'] ?? ''}');
             final dynamic schema = raw['input_schema'];
             if (schema is Map && schema['properties'] is Map) {
-              buf.writeln('  参数：${(schema['properties'] as Map).keys.join('、')}');
+              buf.writeln(
+                '  参数：${(schema['properties'] as Map).keys.join('、')}',
+              );
             }
           }
           return ToolResult.ok(buf.toString());
@@ -4817,10 +4892,10 @@ class EmbeddedBackend implements QqShellRunner {
           'required': <String>['id'],
         },
         execute: (args, _) async {
-          final Map<String, dynamic> r =
-              await integrations.handle('test', <String, dynamic>{
-            'id': (args['id'] ?? '').toString(),
-          });
+          final Map<String, dynamic> r = await integrations.handle(
+            'test',
+            <String, dynamic>{'id': (args['id'] ?? '').toString()},
+          );
           if (r['ok'] != true) {
             return ToolResult.error('${r['error'] ?? '连接失败'}');
           }
@@ -4873,8 +4948,7 @@ class EmbeddedBackend implements QqShellRunner {
       ),
       AgentTool(
         name: 'search_all',
-        description:
-            '在本机真实数据里搜索对话、页面、知识库、通话、Routine、工作流与集成',
+        description: '在本机真实数据里搜索对话、页面、知识库、通话、Routine、工作流与集成',
         tier: ApprovalTier.read,
         parameters: <String, dynamic>{
           'type': 'object',
@@ -4889,14 +4963,12 @@ class EmbeddedBackend implements QqShellRunner {
           'required': <String>['query'],
         },
         execute: (args, _) async {
-          final Map<String, dynamic> r = await search.handle(
-            'query',
-            <String, dynamic>{
-              'query': (args['query'] ?? '').toString(),
-              'limit': args['limit'] ?? 30,
-              'types': args['types'] is List ? args['types'] : <dynamic>[],
-            },
-          );
+          final Map<String, dynamic> r =
+              await search.handle('query', <String, dynamic>{
+            'query': (args['query'] ?? '').toString(),
+            'limit': args['limit'] ?? 30,
+            'types': args['types'] is List ? args['types'] : <dynamic>[],
+          });
           if (r['ok'] != true) {
             return ToolResult.error('${r['error'] ?? '搜索失败'}');
           }
@@ -4927,22 +4999,18 @@ class EmbeddedBackend implements QqShellRunner {
           },
         },
         execute: (args, _) async {
-          final Map<String, dynamic> r = await artifacts.handle(
-            'list',
-            <String, dynamic>{
-              'source': (args['source'] ?? '').toString(),
-              'query': (args['query'] ?? '').toString(),
-            },
-          );
+          final Map<String, dynamic> r =
+              await artifacts.handle('list', <String, dynamic>{
+            'source': (args['source'] ?? '').toString(),
+            'query': (args['query'] ?? '').toString(),
+          });
           if (r['ok'] != true) {
             return ToolResult.error('${r['error'] ?? '读取产物失败'}');
           }
           final List<dynamic> list =
               (r['artifacts'] as List?) ?? const <dynamic>[];
           if (list.isEmpty) return ToolResult.ok('本机还没有产物文件。');
-          final StringBuffer buf = StringBuffer(
-            '**产物（${r['total']}）**\n',
-          );
+          final StringBuffer buf = StringBuffer('**产物（${r['total']}）**\n');
           for (final dynamic raw in list.take(80)) {
             if (raw is! Map) continue;
             buf.writeln('- ${raw['id']}（${raw['kind']}，${raw['size']} B）');
@@ -5053,8 +5121,7 @@ class EmbeddedBackend implements QqShellRunner {
       ),
       AgentTool(
         name: 'model3d_generate',
-        description:
-            '按用户描述生成 3D 模型并真实导出到沙箱 models3d/。'
+        description: '按用户描述生成 3D 模型并真实导出到沙箱 models3d/。'
             '当前支持 cube（立方体）与 deer（品牌低模鹿），可导出 obj/stl；'
             '生成后会同时更新 3D 建模页当前模型。',
         tier: ApprovalTier.write,
@@ -5125,8 +5192,7 @@ class EmbeddedBackend implements QqShellRunner {
       ),
       AgentTool(
         name: 'shell',
-        description:
-            '在真实 Linux 沙箱中执行命令（安装依赖、编译、读写文件、'
+        description: '在真实 Linux 沙箱中执行命令（安装依赖、编译、读写文件、'
             '运行脚本），返回 stdout/stderr 与退出码；与终端页同一执行通道',
         tier: ApprovalTier.exec,
         parameters: <String, dynamic>{
@@ -5153,12 +5219,10 @@ class EmbeddedBackend implements QqShellRunner {
             return ToolResult.error((r['error'] ?? 'shell 执行失败').toString());
           }
           final String mode = r['real'] == true ? '真实 shell' : '内置解释器';
-          final String rc = r['exit_code'] == null
-              ? ''
-              : '（exit ${r['exit_code']}）';
-          final String clipped = out.length > 6000
-              ? '${out.substring(0, 6000)}\n…（输出已截断）'
-              : out;
+          final String rc =
+              r['exit_code'] == null ? '' : '（exit ${r['exit_code']}）';
+          final String clipped =
+              out.length > 6000 ? '${out.substring(0, 6000)}\n…（输出已截断）' : out;
           return ToolResult.ok(
             '[$mode$rc]\n${clipped.isEmpty ? '(无输出)' : clipped}',
             data: <String, dynamic>{'cwd': r['cwd'], 'real': r['real']},
@@ -5198,19 +5262,17 @@ class EmbeddedBackend implements QqShellRunner {
         'isolate': true,
         'cubes': cube_shell.SandboxedShell.instance.cubeNames,
         'allowDegrade': false,
-        'note':
-            '代码执行由内置纯 Dart SandboxedShell 在受限 Isolate 中完成，'
+        'note': '代码执行由内置纯 Dart SandboxedShell 在受限 Isolate 中完成，'
             '能力契约见 assets/schema/cube_schema.json。',
       };
     }
     final cube = action == 'run' || action == 'eval'
         ? 'eval_expression'
         : action == 'run_test' || action == 'selftest'
-        ? 'run_test'
-        : null;
+            ? 'run_test'
+            : null;
     if (action == 'shell') return _shellExec(p);
     if (action == 'debian_status') {
-
       final ev = proot.progressSnapshot();
       if (ev != null) _emit('proot_progress', ev);
       return proot.status();
@@ -5219,11 +5281,11 @@ class EmbeddedBackend implements QqShellRunner {
       return await proot.install(
         onProgress: (phase, received, total, bytesPerSec) =>
             _emit('proot_progress', <String, dynamic>{
-              'phase': phase,
-              'received': received,
-              'total': total,
-              'speed': bytesPerSec,
-            }),
+          'phase': phase,
+          'received': received,
+          'total': total,
+          'speed': bytesPerSec,
+        }),
       );
     }
 
@@ -5238,11 +5300,11 @@ class EmbeddedBackend implements QqShellRunner {
     if (action == 'model3d_export') return _model3dExport(p);
     if (action == 'model3d_primitive') return _model3dPrimitive(p);
     if (cube == null) return _err('未知 code_task 动作：$action');
-    final r = await cube_shell.SandboxedShell.instance
-        .exec(cube, <String, dynamic>{
-          if (p['expression'] != null) 'expression': p['expression'].toString(),
-          if (p['code'] != null) 'expression': p['code'].toString(),
-        });
+    final r =
+        await cube_shell.SandboxedShell.instance.exec(cube, <String, dynamic>{
+      if (p['expression'] != null) 'expression': p['expression'].toString(),
+      if (p['code'] != null) 'expression': p['code'].toString(),
+    });
     _emit('sandbox_result', r.toJson());
     return <String, dynamic>{
       'ok': r.ok,
@@ -5324,7 +5386,6 @@ class EmbeddedBackend implements QqShellRunner {
     final isExpression =
         RegExp(r'^[\d\s\+\-\*\/\%\(\)\.\,]+$').hasMatch(raw) && raw.isNotEmpty;
     if (firstWord != 'clear' && firstWord != 'help' && !isExpression) {
-
       if (remoteSsh) {
         final Map<String, dynamic> r = await SshSandbox.instance.run(raw, cwd);
         _auditShellExec(
@@ -5360,11 +5421,11 @@ class EmbeddedBackend implements QqShellRunner {
             'stdout': '',
             'error': st['installing'] == true
                 ? 'Linux 环境首次初始化中：正在真实下载 proot + '
-                      '${st['distro'] ?? 'Ubuntu 24.04 base'} rootfs'
-                      '（约 ${((st['total'] as num? ?? 30243739) / 1000000).round()}MB）。'
-                      '稍后重试即可；打开「沙箱」页可看实时进度。'
+                    '${st['distro'] ?? 'Ubuntu 24.04 base'} rootfs'
+                    '（约 ${((st['total'] as num? ?? 30243739) / 1000000).round()}MB）。'
+                    '稍后重试即可；打开「沙箱」页可看实时进度。'
                 : 'Linux 环境未就绪：${st['error'] ?? '安装未完成'}'
-                      '。请在「沙箱」页点「Linux 环境」重试安装。',
+                    '。请在「沙箱」页点「Linux 环境」重试安装。',
             'cwd': cwd,
             'cube': 'shell',
             'linux': true,
@@ -5422,7 +5483,6 @@ class EmbeddedBackend implements QqShellRunner {
           cwd: cwd,
         );
         if (viaRegistry.status == 'unavailable') {
-
         } else {
           final Map<String, dynamic> viaLocal = _providerExecToLegacy(
             viaRegistry,
@@ -5465,10 +5525,10 @@ class EmbeddedBackend implements QqShellRunner {
     final args = sp < 0
         ? <String>[]
         : raw
-              .substring(sp + 1)
-              .split(RegExp(r'\s+'))
-              .where((s) => s.isNotEmpty)
-              .toList();
+            .substring(sp + 1)
+            .split(RegExp(r'\s+'))
+            .where((s) => s.isNotEmpty)
+            .toList();
     final buf = StringBuffer();
     String newCwd = cwd;
     var ok = true;
@@ -5498,19 +5558,18 @@ class EmbeddedBackend implements QqShellRunner {
           fail('ls: 无法访问 \'${args}\'：No such file or directory');
           break;
         }
-        final entries =
-            dir
-                .listSync(followLinks: false)
-                .where((e) => !e.uri.pathSegments.last.startsWith('.tangram'))
-                .toList()
-              ..sort((a, b) {
-                final ad = a is Directory ? 0 : 1;
-                final bd = b is Directory ? 0 : 1;
-                if (ad != bd) return ad.compareTo(bd);
-                return a.uri.pathSegments.last.compareTo(
-                  b.uri.pathSegments.last,
-                );
-              });
+        final entries = dir
+            .listSync(followLinks: false)
+            .where((e) => !e.uri.pathSegments.last.startsWith('.tangram'))
+            .toList()
+          ..sort((a, b) {
+            final ad = a is Directory ? 0 : 1;
+            final bd = b is Directory ? 0 : 1;
+            if (ad != bd) return ad.compareTo(bd);
+            return a.uri.pathSegments.last.compareTo(
+              b.uri.pathSegments.last,
+            );
+          });
         for (final e in entries) {
           final name = e.uri.pathSegments.last;
           if (showLong) {
@@ -5678,7 +5737,6 @@ class EmbeddedBackend implements QqShellRunner {
           '${Uri.base.scheme == "file" ? Platform.localHostname : "device"}',
         );
       case 'clear':
-
         buf.writeln('\x1bclear\x1b');
       case 'help':
         if (remoteSsh) {
@@ -5701,15 +5759,14 @@ class EmbeddedBackend implements QqShellRunner {
           buf.writeln(
             proot.installed
                 ? '当前运行在唯一那套 Linux 用户态（proot + $distro）：'
-                      '${proot.profile == 'alpine' ? 'apk' : 'apt/dpkg（pkg 封装）'}'
-                      ' / python / pip 真实执行。'
+                    '${proot.profile == 'alpine' ? 'apk' : 'apt/dpkg（pkg 封装）'}'
+                    ' / python / pip 真实执行。'
                 : 'Linux 环境尚未安装：点右上角图标真实下载'
-                      '（proot + $distro rootfs，约 '
-                      '${(proot.status()['total'] as num? ?? 30243739) ~/ 1000000}MB）。',
+                    '（proot + $distro rootfs，约 '
+                    '${(proot.status()['total'] as num? ?? 30243739) ~/ 1000000}MB）。',
           );
         }
       default:
-
         if (RegExp(r'^[\d\s\+\-\*\/\%\(\)\.\,]+$').hasMatch(raw)) {
           final r = await cube_shell.SandboxedShell.instance.exec(
             'eval_expression',
@@ -5728,7 +5785,6 @@ class EmbeddedBackend implements QqShellRunner {
       'error': ok ? '' : buf.toString(),
       'cwd': newCwd,
       'cube': 'shell',
-
       'real': false,
     };
 
@@ -5769,8 +5825,7 @@ class EmbeddedBackend implements QqShellRunner {
         return <String, dynamic>{
           'ok': false,
           'stdout': '',
-          'error':
-              'Linux 环境未就绪：${result.error}'
+          'error': 'Linux 环境未就绪：${result.error}'
               '。请在「沙箱」页点「Linux 环境」重试安装。',
           'exit_code': -1,
           'cwd': cwd,
@@ -5781,7 +5836,6 @@ class EmbeddedBackend implements QqShellRunner {
           'installing': false,
         };
       default:
-
         final String error = result.status == 'error' && result.exitCode == -1
             ? '${result.error}请到「沙箱」页重新安装 Linux 环境后再试。'
             : result.error;
@@ -5837,9 +5891,7 @@ class EmbeddedBackend implements QqShellRunner {
             )
             .catchError((Object _) {}),
       );
-    } on Object catch (_) {
-
-    }
+    } on Object catch (_) {}
   }
 
   static int _shellExitOf(Map<String, dynamic> result) {
@@ -5876,9 +5928,7 @@ class EmbeddedBackend implements QqShellRunner {
             )
             .catchError((Object _) {}),
       );
-    } on Object catch (_) {
-
-    }
+    } on Object catch (_) {}
   }
 
   void _auditTakeoverEvent(String action, Map<String, dynamic> detail) {
@@ -5917,7 +5967,6 @@ class EmbeddedBackend implements QqShellRunner {
     return _ok(<String, dynamic>{
       'name': name,
       'format': format,
-
       'stats': stats.toJson(),
       'mesh': mesh.normalized().toJson(),
       if (path.isNotEmpty) 'path': path,
@@ -6034,8 +6083,8 @@ class EmbeddedBackend implements QqShellRunner {
       'ext': format == 'stl_ascii'
           ? 'stl'
           : format == 'ply_binary'
-          ? 'ply'
-          : format,
+              ? 'ply'
+              : format,
       'path': out.path,
       'bytes': out.lengthSync(),
       'name': safe,
@@ -6049,20 +6098,18 @@ class EmbeddedBackend implements QqShellRunner {
       proot.install(
         onProgress: (phase, received, total, bytesPerSec) =>
             _emit('proot_progress', <String, dynamic>{
-              'phase': phase,
-              'received': received,
-              'total': total,
-              'speed': bytesPerSec,
-            }),
+          'phase': phase,
+          'received': received,
+          'total': total,
+          'speed': bytesPerSec,
+        }),
       ),
     );
     return proot.status();
   }
 
   Future<Map<String, dynamic>> _envReport() async {
-
-    const String probe =
-        "echo \"kernel:\$(uname -srm)\"; "
+    const String probe = "echo \"kernel:\$(uname -srm)\"; "
         "echo \"uid:\$(id -u)\"; "
         "echo \"distro:\$(sed -n 's/^PRETTY_NAME=//p' /etc/os-release 2>/dev/null)\"; "
         "echo \"disk:\$(df -Pk / | tail -1)\"; "
@@ -6074,9 +6121,8 @@ class EmbeddedBackend implements QqShellRunner {
         "echo \"writable:\$(touch /root/.tga_env_probe 2>/dev/null && echo yes || echo no)\"";
 
     if (Platform.isAndroid) {
-      final String pkgName = proot.profile == 'alpine'
-          ? 'apk'
-          : 'apt/dpkg（pkg 为封装）';
+      final String pkgName =
+          proot.profile == 'alpine' ? 'apk' : 'apt/dpkg（pkg 为封装）';
       if (!proot.installed) {
         final Map<String, dynamic> st = await _startLinuxInstall();
         return <String, dynamic>{
@@ -6091,8 +6137,7 @@ class EmbeddedBackend implements QqShellRunner {
           'installing': st['installing'] == true,
           'step': (st['step'] ?? 'idle').toString(),
           if (st['error'] != null) 'error': st['error'],
-          'note':
-              '安卓端只有这一套 Linux 用户态（proot + ${proot.distroLabel}）；'
+          'note': '安卓端只有这一套 Linux 用户态（proot + ${proot.distroLabel}）；'
               '首次使用会真实下载并解包，装好后 $pkgName / python / pip '
               '都在用户态执行。',
         };
@@ -6196,8 +6241,7 @@ class EmbeddedBackend implements QqShellRunner {
       },
       'node_ready': tool('node').isNotEmpty,
       if (tool('node').isEmpty)
-        'node_hint':
-            '沙箱未检测到 Node.js；QQ 沙箱直连（dsh-qqbot）依赖 node/npm，'
+        'node_hint': '沙箱未检测到 Node.js；QQ 沙箱直连（dsh-qqbot）依赖 node/npm，'
             '扫码前会尝试在 Linux 用户态用系统包管理器真实补装。',
       'writable': kv['writable'] == 'yes',
     };
@@ -6208,7 +6252,6 @@ class EmbeddedBackend implements QqShellRunner {
     String root,
     String cwd,
   ) async {
-
     if (Platform.isAndroid) return null;
     final String shell;
     if (Platform.isWindows) {
@@ -6228,9 +6271,8 @@ class EmbeddedBackend implements QqShellRunner {
     final bool cwdIsAbsolute = Platform.isWindows
         ? RegExp(r'^[A-Za-z]:[\\/]').hasMatch(cwd) || cwd.startsWith(r'\\')
         : cwd.startsWith('/');
-    final String cwdAbs = cwdIsAbsolute
-        ? cwd
-        : '$root/${cwd == '.' ? '' : cwd}';
+    final String cwdAbs =
+        cwdIsAbsolute ? cwd : '$root/${cwd == '.' ? '' : cwd}';
     if (!Directory(cwdAbs).existsSync()) {
       debugPrint('TGA_REAL_SHELL_FAIL: no cwd $cwdAbs');
       return null;
@@ -6247,9 +6289,7 @@ class EmbeddedBackend implements QqShellRunner {
     try {
       proc = await Process.start(
         shell,
-        Platform.isWindows
-            ? <String>['/d', '/c', raw]
-            : <String>['-c', script],
+        Platform.isWindows ? <String>['/d', '/c', raw] : <String>['-c', script],
         workingDirectory: cwdAbs,
         includeParentEnvironment: true,
         environment: <String, String>{
@@ -6264,12 +6304,10 @@ class EmbeddedBackend implements QqShellRunner {
       return null;
     }
 
-    final Future<String> outF = proc.stdout
-        .transform(const Utf8Decoder(allowMalformed: true))
-        .join();
-    final Future<String> errF = proc.stderr
-        .transform(const Utf8Decoder(allowMalformed: true))
-        .join();
+    final Future<String> outF =
+        proc.stdout.transform(const Utf8Decoder(allowMalformed: true)).join();
+    final Future<String> errF =
+        proc.stderr.transform(const Utf8Decoder(allowMalformed: true)).join();
     int exitCode = 124;
     try {
       exitCode = await proc.exitCode.timeout(const Duration(seconds: 60));
@@ -6288,13 +6326,12 @@ class EmbeddedBackend implements QqShellRunner {
     String out = stdoutAll;
     String newCwd = cwd;
     if (!Platform.isWindows) {
-
       final ({String out, String newCwd, int exitCode}) parsed =
           SandboxProvider.parseCwdTracking(
-            stdoutAll,
-            marker,
-            fallbackExitCode: exitCode,
-          );
+        stdoutAll,
+        marker,
+        fallbackExitCode: exitCode,
+      );
       out = parsed.out;
       exitCode = parsed.exitCode;
       final String pwd = parsed.newCwd;
@@ -6317,12 +6354,12 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   String? _pickShell() => SandboxProvider.pickHostShell(
-    isWindows: Platform.isWindows,
-    isAndroid: Platform.isAndroid,
-    bashExists: File('/bin/bash').existsSync(),
-    shExists: File('/bin/sh').existsSync(),
-    systemShExists: File('/system/bin/sh').existsSync(),
-  );
+        isWindows: Platform.isWindows,
+        isAndroid: Platform.isAndroid,
+        bashExists: File('/bin/bash').existsSync(),
+        shExists: File('/bin/sh').existsSync(),
+        systemShExists: File('/system/bin/sh').existsSync(),
+      );
 
   final Map<String, _ManagedProc> _qqProcs = <String, _ManagedProc>{};
 
@@ -6360,9 +6397,8 @@ class EmbeddedBackend implements QqShellRunner {
       if (!prootTmp.existsSync()) prootTmp.createSync(recursive: true);
       final Directory appSandbox = store.sub('sandbox');
       if (!appSandbox.existsSync()) appSandbox.createSync(recursive: true);
-      final String guestCwd = cwd == '.'
-          ? '/root'
-          : (cwd.startsWith('/') ? cwd : '/root/$cwd');
+      final String guestCwd =
+          cwd == '.' ? '/root' : (cwd.startsWith('/') ? cwd : '/root/$cwd');
       final String script = 'cd ${_shellQuote(guestCwd)} 2>/dev/null; $command';
       try {
         proc = await Process.start(
@@ -6412,9 +6448,8 @@ class EmbeddedBackend implements QqShellRunner {
       final Directory sandboxDir = store.sub('sandbox');
       await sandboxDir.create(recursive: true);
       final String root = sandboxDir.path;
-      final String cwdAbs = cwd.startsWith('/')
-          ? cwd
-          : '$root/${cwd == '.' ? '' : cwd}';
+      final String cwdAbs =
+          cwd.startsWith('/') ? cwd : '$root/${cwd == '.' ? '' : cwd}';
       if (!Directory(cwdAbs).existsSync()) {
         await Directory(cwdAbs).create(recursive: true);
       }
@@ -6477,8 +6512,7 @@ class EmbeddedBackend implements QqShellRunner {
       final name = (s['name'] ?? '').toString();
       final transport = (s['transport'] ?? 'stdio').toString().toLowerCase();
       final url = (s['url'] ?? '').toString();
-      final httpLike =
-          transport.contains('http') ||
+      final httpLike = transport.contains('http') ||
           transport == 'sse' ||
           transport == 'streamable';
       if (!httpLike || !url.startsWith('http')) {
@@ -6615,9 +6649,7 @@ class EmbeddedBackend implements QqShellRunner {
             'path': c['path'],
           });
         }
-      } on Object {
-
-      }
+      } on Object {}
     }
     final files = _localWeightFiles();
     for (final f in files) {
@@ -6639,9 +6671,13 @@ class EmbeddedBackend implements QqShellRunner {
         });
       case 'activate':
         final tag = (p['tag'] ?? p['path'] ?? p['gguf'] ?? '').toString();
-        final exactPath = versions.where((v) =>
-            v['path'] is String && fs_path.equals(v['path'] as String, tag));
-        final byName = versions.where((v) => v['tag'] == tag || v['name'] == tag);
+        final exactPath = versions.where(
+          (v) =>
+              v['path'] is String && fs_path.equals(v['path'] as String, tag),
+        );
+        final byName = versions.where(
+          (v) => v['tag'] == tag || v['name'] == tag,
+        );
         final match = exactPath.isNotEmpty ? exactPath : byName;
         if (match.isEmpty) {
           return _err('版本池里没有可激活的权重：$tag');
@@ -6659,15 +6695,16 @@ class EmbeddedBackend implements QqShellRunner {
         final String? magicError = await checkGgufMagicFile(weight);
         if (magicError != null) return _err(magicError);
         final String fileName = path.split(Platform.pathSeparator).last;
-        final bool fromModels = path.contains(
-          RegExp(r'[/\\]models[/\\]'),
-        );
-        final bool duplicateName = versions.where((v) =>
-            v['name'] == fileName && v['path'] != path).isNotEmpty;
+        final bool fromModels = path.contains(RegExp(r'[/\\]models[/\\]'));
+        final bool duplicateName = versions
+            .where((v) => v['name'] == fileName && v['path'] != path)
+            .isNotEmpty;
         final String selectedId = fromModels && duplicateName
             ? 'local:models/$fileName'
             : 'local:$fileName';
-        final Map<String, dynamic> registry = await store.readJson('model_registry.json');
+        final Map<String, dynamic> registry = await store.readJson(
+          'model_registry.json',
+        );
         registry['selected_id'] = selectedId;
         registry['selected_path'] = path;
         registry['updated_at'] = DateTime.now().toIso8601String();
@@ -6698,16 +6735,15 @@ class EmbeddedBackend implements QqShellRunner {
     }
   }
 
-  static const List<Map<String, dynamic>>
-  builtinCatalog = <Map<String, dynamic>>[
+  static const List<Map<String, dynamic>> builtinCatalog =
+      <Map<String, dynamic>>[
     <String, dynamic>{
       'id': 'qwen2.5-0.5b-q4',
       'name': 'Qwen2.5 0.5B Instruct (Q4_K_M)',
       'source': 'ModelScope 魔搭社区',
       'params': '0.5B',
       'quantization': 'Q4_K_M',
-      'url':
-          'https://www.modelscope.cn/models/Qwen/Qwen2.5-0.5B-Instruct-GGUF/'
+      'url': 'https://www.modelscope.cn/models/Qwen/Qwen2.5-0.5B-Instruct-GGUF/'
           'resolve/master/qwen2.5-0.5b-instruct-q4_k_m.gguf',
     },
     <String, dynamic>{
@@ -6718,7 +6754,7 @@ class EmbeddedBackend implements QqShellRunner {
       'quantization': 'Q4_K_M',
       'url':
           'https://www.modelscope.cn/models/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/'
-          'resolve/master/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf',
+              'resolve/master/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf',
     },
     <String, dynamic>{
       'id': 'qwen2.5-1.5b-q4',
@@ -6726,8 +6762,7 @@ class EmbeddedBackend implements QqShellRunner {
       'source': 'ModelScope 魔搭社区',
       'params': '1.5B',
       'quantization': 'Q4_K_M',
-      'url':
-          'https://www.modelscope.cn/models/Qwen/Qwen2.5-1.5B-Instruct-GGUF/'
+      'url': 'https://www.modelscope.cn/models/Qwen/Qwen2.5-1.5B-Instruct-GGUF/'
           'resolve/master/qwen2.5-1.5b-instruct-q4_k_m.gguf',
     },
   ];
@@ -6799,7 +6834,6 @@ class EmbeddedBackend implements QqShellRunner {
             .map(
               (m) => <String, dynamic>{
                 ...m,
-
                 'downloaded': local.any(
                   (f) =>
                       f['name'].toString() == '${m['id']}.gguf' ||
@@ -6823,10 +6857,8 @@ class EmbeddedBackend implements QqShellRunner {
         if (targetUrl.isEmpty) {
           return _err('未提供下载 URL，且内置目录里没有模型 $id');
         }
-        final expectedSha256 = (p['expected_sha256'] ?? '')
-            .toString()
-            .trim()
-            .toLowerCase();
+        final expectedSha256 =
+            (p['expected_sha256'] ?? '').toString().trim().toLowerCase();
         final job = await downloads.start(
           targetUrl,
           filename: match.isNotEmpty ? '$id.gguf' : null,
@@ -6849,27 +6881,24 @@ class EmbeddedBackend implements QqShellRunner {
         };
       case 'ms_search':
         {
-
           final q = (p['query'] ?? '').toString().trim();
           try {
-            final req =
-                http.Request(
-                    'PUT',
-                    Uri.parse(
-                      'https://www.modelscope.cn/api/v1/dolphin/models',
-                    ),
-                  )
-                  ..headers['Content-Type'] = 'application/json'
-                  ..headers['User-Agent'] =
-                      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0'
-                  ..body = jsonEncode(<String, dynamic>{
-
-                    'Name': q,
-                    'Query': q,
-                    'PageSize': 20,
-                    'PageNumber': 1,
-                    'Sort': 'Default',
-                  });
+            final req = http.Request(
+              'PUT',
+              Uri.parse(
+                'https://www.modelscope.cn/api/v1/dolphin/models',
+              ),
+            )
+              ..headers['Content-Type'] = 'application/json'
+              ..headers['User-Agent'] =
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0'
+              ..body = jsonEncode(<String, dynamic>{
+                'Name': q,
+                'Query': q,
+                'PageSize': 20,
+                'PageNumber': 1,
+                'Sort': 'Default',
+              });
             final resp = await http.Response.fromStream(
               await req.send(),
             ).timeout(const Duration(seconds: 12));
@@ -6889,13 +6918,13 @@ class EmbeddedBackend implements QqShellRunner {
                   if (owner.isEmpty || name.isEmpty) continue;
                   final tasks = (e['Tasks'] is List)
                       ? (e['Tasks'] as List)
-                            .whereType<Map>()
-                            .map(
-                              (t) => (t['ChineseName'] ?? t['Name'] ?? '')
-                                  .toString(),
-                            )
-                            .where((s) => s.isNotEmpty)
-                            .toList()
+                          .whereType<Map>()
+                          .map(
+                            (t) => (t['ChineseName'] ?? t['Name'] ?? '')
+                                .toString(),
+                          )
+                          .where((s) => s.isNotEmpty)
+                          .toList()
                       : <String>[];
                   models.add(<String, dynamic>{
                     'path': '$owner/$name',
@@ -6924,7 +6953,6 @@ class EmbeddedBackend implements QqShellRunner {
         }
       case 'ms_files':
         {
-
           final mp = (p['model_path'] ?? '').toString().trim();
           if (mp.isEmpty || mp.contains('..')) return _err('缺少 model_path');
           try {
@@ -6933,14 +6961,12 @@ class EmbeddedBackend implements QqShellRunner {
               '/api/v1/models/$mp/repo/files',
               <String, String>{'Revision': 'master', 'Recursive': 'true'},
             );
-            final resp = await http
-                .get(
-                  uri,
-                  headers: <String, String>{
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/124.0',
-                  },
-                )
-                .timeout(const Duration(seconds: 12));
+            final resp = await http.get(
+              uri,
+              headers: <String, String>{
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/124.0',
+              },
+            ).timeout(const Duration(seconds: 12));
             if (resp.statusCode != 200) {
               return _err('读取文件列表失败：HTTP ${resp.statusCode}');
             }
@@ -6970,7 +6996,6 @@ class EmbeddedBackend implements QqShellRunner {
         }
       case 'ms_download':
         {
-
           final mp = (p['model_path'] ?? '').toString().trim();
           final file = (p['file'] ?? '').toString().trim();
           if (mp.isEmpty ||
@@ -6983,10 +7008,8 @@ class EmbeddedBackend implements QqShellRunner {
               'https://www.modelscope.cn/models/$mp/resolve/master/$file';
           final safeName = '${mp.split('/').last}-${file.split('/').last}'
               .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-          final expectedSha256 = (p['expected_sha256'] ?? '')
-              .toString()
-              .trim()
-              .toLowerCase();
+          final expectedSha256 =
+              (p['expected_sha256'] ?? '').toString().trim().toLowerCase();
           final job = await downloads.start(
             url,
             filename: safeName,
@@ -7049,9 +7072,8 @@ class EmbeddedBackend implements QqShellRunner {
                 'path': id,
                 'name': id.split('/').last,
                 'owner': id.contains('/') ? id.split('/').first : '',
-                'downloads': e['downloads'] is num
-                    ? (e['downloads'] as num).toInt()
-                    : 0,
+                'downloads':
+                    e['downloads'] is num ? (e['downloads'] as num).toInt() : 0,
                 'likes': e['likes'] is num ? (e['likes'] as num).toInt() : 0,
                 'pipeline_tag': (e['pipeline_tag'] ?? '').toString(),
                 'tags': e['tags'] is List
@@ -7072,8 +7094,7 @@ class EmbeddedBackend implements QqShellRunner {
         }
       case 'hf_files':
         {
-          final repo =
-              _parseHfRepo(
+          final repo = _parseHfRepo(
                 (p['repo'] ?? p['url'] ?? p['model_path'] ?? '').toString(),
               ) ??
               '';
@@ -7115,8 +7136,7 @@ class EmbeddedBackend implements QqShellRunner {
         }
       case 'hf_download':
         {
-          final repo =
-              _parseHfRepo(
+          final repo = _parseHfRepo(
                 (p['repo'] ?? p['url'] ?? p['model_path'] ?? '').toString(),
               ) ??
               '';
@@ -7126,10 +7146,8 @@ class EmbeddedBackend implements QqShellRunner {
           }
           final safeName = '${repo.split('/').last}-${file.split('/').last}'
               .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-          final expectedSha256 = (p['expected_sha256'] ?? '')
-              .toString()
-              .trim()
-              .toLowerCase();
+          final expectedSha256 =
+              (p['expected_sha256'] ?? '').toString().trim().toLowerCase();
           DownloadJob? job;
           Object? lastError;
           for (final host in <String>['hf-mirror.com', 'huggingface.co']) {
@@ -7139,9 +7157,8 @@ class EmbeddedBackend implements QqShellRunner {
                 url,
                 filename: safeName,
                 chunks: 4,
-                expectedBytes: (p['size'] is num)
-                    ? (p['size'] as num).toInt()
-                    : 0,
+                expectedBytes:
+                    (p['size'] is num) ? (p['size'] as num).toInt() : 0,
                 expectedSha256: expectedSha256.isEmpty ? null : expectedSha256,
               );
               if (job.status != 'failed') break;
@@ -7206,7 +7223,6 @@ class EmbeddedBackend implements QqShellRunner {
             'harness': <String, dynamic>{
               'work_traces': traces.length,
               'dialog_turns': turns.length,
-
               'distill_pairs': pairs.length,
               'distill_min_pairs': _minDistillPairs,
               'trainer': proot.trainerStatus(),
@@ -7235,14 +7251,11 @@ class EmbeddedBackend implements QqShellRunner {
         };
       case 'traces':
         {
-
           final int limit = _asInt(p['limit'], 100).clamp(1, 500).toInt();
           final int rawOffset = _asInt(p['offset'], 0);
           final int offset = rawOffset < 0 ? 0 : rawOffset;
-          final String query = (p['query'] ?? '')
-              .toString()
-              .trim()
-              .toLowerCase();
+          final String query =
+              (p['query'] ?? '').toString().trim().toLowerCase();
           final double since = _asDouble(p['since'], 0);
           double tsOf(Map<String, dynamic> r) {
             final dynamic v = r['ts'];
@@ -7253,22 +7266,21 @@ class EmbeddedBackend implements QqShellRunner {
 
           final List<Map<String, dynamic>> matched =
               (await store.readRecords('work_traces')).where((
-                Map<String, dynamic> r,
-              ) {
-                if (tsOf(r) < since) return false;
-                if (query.isEmpty) return true;
-                return <String>['task', 'text', 'reply', 'source'].any(
-                  (String k) =>
-                      (r[k] ?? '').toString().toLowerCase().contains(query),
+            Map<String, dynamic> r,
+          ) {
+            if (tsOf(r) < since) return false;
+            if (query.isEmpty) return true;
+            return <String>['task', 'text', 'reply', 'source'].any(
+              (String k) =>
+                  (r[k] ?? '').toString().toLowerCase().contains(query),
+            );
+          }).toList()
+                ..sort(
+                  (Map<String, dynamic> a, Map<String, dynamic> b) =>
+                      tsOf(b).compareTo(tsOf(a)),
                 );
-              }).toList()..sort(
-                (Map<String, dynamic> a, Map<String, dynamic> b) =>
-                    tsOf(b).compareTo(tsOf(a)),
-              );
-          final List<Map<String, dynamic>> page = matched
-              .skip(offset)
-              .take(limit)
-              .toList();
+          final List<Map<String, dynamic>> page =
+              matched.skip(offset).take(limit).toList();
           return <String, dynamic>{
             'ok': true,
             'action': action,
@@ -7298,7 +7310,6 @@ class EmbeddedBackend implements QqShellRunner {
           },
         };
       case 'run':
-
         return await _distillRun();
       case 'install_trainer':
         return await proot.ensureTrainer(
@@ -7307,13 +7318,11 @@ class EmbeddedBackend implements QqShellRunner {
       case 'train_sft':
         return await _distillTrainSft(p);
       case 'distill':
-
         final traces = await store.readRecords('work_traces');
         return <String, dynamic>{
           'ok': false,
           'action': action,
-          'error':
-              '蒸馏需要真实基底模型权重与教师输出。当前已采集 '
+          'error': '蒸馏需要真实基底模型权重与教师输出。当前已采集 '
               '${traces.length} 条真实工作轨迹，但未加载权重；'
               '请先下载 GGUF 基底模型或配置 API 教师凭据，不会伪造模型产物。',
           'data': <String, dynamic>{'traces': traces.length},
@@ -7322,10 +7331,8 @@ class EmbeddedBackend implements QqShellRunner {
         final id = (p['model_id'] ?? p['id'] ?? '').toString();
         final match = builtinCatalog.where((m) => m['id'] == id).toList();
         if (match.isEmpty) return _err('内置目录里没有模型 $id');
-        final expectedSha256 = (p['expected_sha256'] ?? '')
-            .toString()
-            .trim()
-            .toLowerCase();
+        final expectedSha256 =
+            (p['expected_sha256'] ?? '').toString().trim().toLowerCase();
         final job = await downloads.start(
           match.first['url'].toString(),
           filename: '$id.gguf',
@@ -7445,7 +7452,8 @@ class EmbeddedBackend implements QqShellRunner {
 
   Future<Map<String, dynamic>> _distillTrainSft(Map<String, dynamic> p) async {
     final selected = await _selectedChatParams();
-    final String modelPath = (p['model_path'] ?? selected['local_model_path'] ?? '').toString();
+    final String modelPath =
+        (p['model_path'] ?? selected['local_model_path'] ?? '').toString();
     if (modelPath.isEmpty ||
         (p['model_path'] == null && selected['model_kind'] != 'local')) {
       return _err('神经网络训练需要本地 GGUF 基底模型；云端模型无权重可训练');
@@ -7453,7 +7461,10 @@ class EmbeddedBackend implements QqShellRunner {
     final List<Map<String, dynamic>> pairs;
     final dynamic supplied = p['samples'];
     if (supplied is List) {
-      pairs = supplied.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+      pairs = supplied
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
     } else {
       pairs = _qaPairsFrom(await store.readRecords('turns')).map((pair) {
         return <String, dynamic>{
@@ -7508,8 +7519,7 @@ class EmbeddedBackend implements QqShellRunner {
       return <String, dynamic>{
         'ok': false,
         'action': 'run',
-        'error':
-            '可蒸馏问答对不足（当前 ${allPairs.length} 对，'
+        'error': '可蒸馏问答对不足（当前 ${allPairs.length} 对，'
             '至少需 $_minDistillPairs 对一问一答）',
         'data': <String, dynamic>{
           'pairs': allPairs.length,
@@ -7541,11 +7551,8 @@ class EmbeddedBackend implements QqShellRunner {
     }
     final ranked = freq.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    final topKeywords = ranked
-        .where((e) => e.value >= 2)
-        .take(20)
-        .map((e) => e.key)
-        .toList();
+    final topKeywords =
+        ranked.where((e) => e.value >= 2).take(20).map((e) => e.key).toList();
     final topics = <Map<String, dynamic>>[];
     for (final kw in topKeywords) {
       final matched = corpus
@@ -7585,11 +7592,9 @@ class EmbeddedBackend implements QqShellRunner {
       aChars += a.length;
       if (q.length < 15) shortQ += 1;
       sessions.add(p['session_id'].toString());
-      cjkChars +=
-          RegExp(r'[\u4e00-\u9fff]').allMatches(q).length +
+      cjkChars += RegExp(r'[\u4e00-\u9fff]').allMatches(q).length +
           RegExp(r'[\u4e00-\u9fff]').allMatches(a).length;
-      asciiWords +=
-          RegExp(r'[A-Za-z0-9_]+').allMatches(q).length +
+      asciiWords += RegExp(r'[A-Za-z0-9_]+').allMatches(q).length +
           RegExp(r'[A-Za-z0-9_]+').allMatches(a).length;
       final ts = p['ts'];
       if (ts is num) {
@@ -7614,8 +7619,7 @@ class EmbeddedBackend implements QqShellRunner {
       'sessions': sessions.length,
       'active_days': days.length,
       'top_interests': topInterests,
-      'summary':
-          '你平均每次提问 $avgQ 字、助手平均回复 $avgA 字；'
+      'summary': '你平均每次提问 $avgQ 字、助手平均回复 $avgA 字；'
           '话题集中在 ${topInterests.join('、')}',
     };
 
@@ -7624,15 +7628,13 @@ class EmbeddedBackend implements QqShellRunner {
     final day = '${now.year}-${two(now.month)}-${two(now.day)}';
     var name = 'tga-distill-$day.json';
     if (File('${store.sub('models').path}/$name').existsSync()) {
-      name =
-          'tga-distill-$day-${two(now.hour)}${two(now.minute)}'
+      name = 'tga-distill-$day-${two(now.hour)}${two(now.minute)}'
           '${two(now.second)}.json';
     }
     final pack = <String, dynamic>{
       'type': 'tga-knowledge-pack',
       'title': '知识蒸馏包（统计抽取，非神经网络权重）',
-      'disclaimer':
-          '本文件由 TGA harness 对真实对话语料做统计蒸馏产出，'
+      'disclaimer': '本文件由 TGA harness 对真实对话语料做统计蒸馏产出，'
           '内容是话题簇/问答对/偏好摘要等知识条目，不是模型权重。',
       'generated_at': now.toIso8601String(),
       'harness_version': version,
@@ -7688,20 +7690,17 @@ class EmbeddedBackend implements QqShellRunner {
 
   List<Map<String, dynamic>> _ownModels() {
     final out = <Map<String, dynamic>>[
-      ...store
-          .scanFiles('models', extensions: <String>{'.gguf'})
-          .map(
-            (f) => <String, dynamic>{
-              'name': f['name'],
-              'path': f['path'],
-              'size': f['size'],
-              'modified': f['modified'],
-              'version': version,
-              'source': 'local',
-              'kind': 'gguf',
-            },
-          ),
-
+      ...store.scanFiles('models', extensions: <String>{'.gguf'}).map(
+        (f) => <String, dynamic>{
+          'name': f['name'],
+          'path': f['path'],
+          'size': f['size'],
+          'modified': f['modified'],
+          'version': version,
+          'source': 'local',
+          'kind': 'gguf',
+        },
+      ),
       ...store
           .scanFiles('models', extensions: <String>{'.json'})
           .where((f) => _isKnowledgePack(f['path'].toString()))
@@ -7814,16 +7813,14 @@ class EmbeddedBackend implements QqShellRunner {
             'content': await f.readAsString(),
           };
         case 'write':
-
           final f = File(resolve((args['path'] ?? '').toString()));
           final String rel = f.path == root
               ? ''
               : (f.path.startsWith('$root/')
-                    ? f.path.substring(root.length + 1)
-                    : f.path.replaceFirst(RegExp(r'^/+'), ''));
-          final String guestPath = rel.isEmpty
-              ? '/workspace'
-              : '/workspace/$rel';
+                  ? f.path.substring(root.length + 1)
+                  : f.path.replaceFirst(RegExp(r'^/+'), ''));
+          final String guestPath =
+              rel.isEmpty ? '/workspace' : '/workspace/$rel';
           final Map<String, dynamic> w = await sandboxWrite(
             guestPath,
             (args['content'] ?? '').toString(),
@@ -7851,8 +7848,7 @@ class EmbeddedBackend implements QqShellRunner {
           data = <String, dynamic>{'ok': true};
         case 'delete':
           final target = resolve((args['path'] ?? '').toString());
-          final entity =
-              FileSystemEntity.typeSync(target) ==
+          final entity = FileSystemEntity.typeSync(target) ==
                   FileSystemEntityType.directory
               ? Directory(target)
               : File(target);
@@ -7876,20 +7872,19 @@ class EmbeddedBackend implements QqShellRunner {
         case 'largest_files':
           final dir = Directory(resolve((args['path'] ?? '').toString()));
           if (!dir.existsSync()) return _err('目录不存在：${dir.path}');
-          final files =
-              dir
-                  .listSync(recursive: true, followLinks: false)
-                  .whereType<File>()
-                  .map(
-                    (f) => <String, dynamic>{
-                      'path': f.path,
-                      'size': f.statSync().size,
-                    },
-                  )
-                  .toList()
-                ..sort(
-                  (a, b) => (b['size'] as int).compareTo(a['size'] as int),
-                );
+          final files = dir
+              .listSync(recursive: true, followLinks: false)
+              .whereType<File>()
+              .map(
+                (f) => <String, dynamic>{
+                  'path': f.path,
+                  'size': f.statSync().size,
+                },
+              )
+              .toList()
+            ..sort(
+              (a, b) => (b['size'] as int).compareTo(a['size'] as int),
+            );
           data = files.take(20).toList();
         default:
           return _err('未知 device_file 动作：$action');
@@ -7927,13 +7922,12 @@ class EmbeddedBackend implements QqShellRunner {
         ).toLocal().toIso8601String().substring(0, 10);
         days.putIfAbsent(day, () => <Map<String, dynamic>>[]).add(t);
       }
-      final out =
-          days.entries
-              .map((e) => <String, dynamic>{'day': e.key, 'entries': e.value})
-              .toList()
-            ..sort(
-              (a, b) => (b['day'] as String).compareTo(a['day'] as String),
-            );
+      final out = days.entries
+          .map((e) => <String, dynamic>{'day': e.key, 'entries': e.value})
+          .toList()
+        ..sort(
+          (a, b) => (b['day'] as String).compareTo(a['day'] as String),
+        );
       return <String, dynamic>{'days': out};
     }
     if (action == 'delete_day') {
@@ -7976,7 +7970,6 @@ class EmbeddedBackend implements QqShellRunner {
                   'title': r['title'] ?? r['name'] ?? '规则',
                   'name': r['name'] ?? r['title'] ?? '规则',
                   'enabled': r['enabled'] == true || r['enabled'] == 1,
-
                   'scheduled': true,
                   'ts': r['ts'],
                 },
@@ -8105,9 +8098,8 @@ class EmbeddedBackend implements QqShellRunner {
     if (argsText.length > 160) argsText = argsText.substring(0, 160);
     final String grantKey = 'tool|$tool|$argsText';
     if (await _consumeGrant(grantKey)) return true;
-    final String preview = argsText.length > 80
-        ? '${argsText.substring(0, 80)}…'
-        : argsText;
+    final String preview =
+        argsText.length > 80 ? '${argsText.substring(0, 80)}…' : argsText;
     final int id = await store.insert('approvals', <String, dynamic>{
       'action': '执行工具: $tool $preview',
       'status': 'pending',
@@ -8126,14 +8118,12 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   Future<bool> _requestCubeApproval(String cube, String expression) async {
-    final String truncated = expression.length > 160
-        ? expression.substring(0, 160)
-        : expression;
+    final String truncated =
+        expression.length > 160 ? expression.substring(0, 160) : expression;
     final String grantKey = 'cube|$truncated';
     if (await _consumeGrant(grantKey)) return true;
-    final String preview = expression.length > 80
-        ? expression.substring(0, 80)
-        : expression;
+    final String preview =
+        expression.length > 80 ? expression.substring(0, 80) : expression;
     final int id = await store.insert('approvals', <String, dynamic>{
       'action': '执行表达式: $cube $preview',
       'status': 'pending',
@@ -8154,9 +8144,8 @@ class EmbeddedBackend implements QqShellRunner {
   Future<bool> _requestWriteApproval(String guestPath) async {
     final String grantKey = 'workspace|write|$guestPath';
     if (await _consumeGrant(grantKey)) return true;
-    final String preview = guestPath.length > 80
-        ? '${guestPath.substring(0, 80)}…'
-        : guestPath;
+    final String preview =
+        guestPath.length > 80 ? '${guestPath.substring(0, 80)}…' : guestPath;
     final int id = await store.insert('approvals', <String, dynamic>{
       'action': '写入文件：$preview',
       'status': 'pending',
@@ -8285,7 +8274,6 @@ class EmbeddedBackend implements QqShellRunner {
         if (replaced) {
           rules[index] = rule;
         } else {
-
           final int firstDefaultAllow = rules.indexWhere(
             (PermissionRule r) =>
                 r.decision == PolicyDecision.allow &&
@@ -8394,14 +8382,12 @@ class EmbeddedBackend implements QqShellRunner {
     final action = _action(p, 'list');
     final files = store.scanFiles('plugins', extensions: <String>{'.json'});
     if (action == 'list') {
-
       final plugins = <Map<String, dynamic>>[];
       for (final f in files) {
         var declared = '';
         try {
-          final content = await store
-              .file('plugins/${f['name']}')
-              .readAsString();
+          final content =
+              await store.file('plugins/${f['name']}').readAsString();
           final j = jsonDecode(content);
           if (j is Map) declared = (j['version'] ?? '').toString();
         } on Object {
@@ -8526,9 +8512,7 @@ class EmbeddedBackend implements QqShellRunner {
       }
       if (parsed is! Map) return _err('插件 JSON 顶层必须是对象');
       final safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-      await store
-          .file('plugins/$safe.json')
-          .writeAsString(
+      await store.file('plugins/$safe.json').writeAsString(
             jsonEncode(<String, dynamic>{
               ...parsed.map((k, v) => MapEntry(k.toString(), v)),
               'name': (parsed['name'] ?? name).toString(),
@@ -8666,17 +8650,15 @@ class EmbeddedBackend implements QqShellRunner {
         }
       }
       if (ok) {
-
         final cfg = await store.readJson('skill_state.json');
-        final set =
-            (cfg['disabled'] is List
-                    ? (cfg['disabled'] as List)
-                          .map((dynamic e) => e.toString())
-                          .toSet()
-                    : <String>{})
-                .where((String e) => e != '$name.md' && e != '$name.json')
-                .toList()
-              ..sort();
+        final set = (cfg['disabled'] is List
+                ? (cfg['disabled'] as List)
+                    .map((dynamic e) => e.toString())
+                    .toSet()
+                : <String>{})
+            .where((String e) => e != '$name.md' && e != '$name.json')
+            .toList()
+          ..sort();
         await store.writeJson('skill_state.json', <String, dynamic>{
           'disabled': set,
         });
@@ -8698,8 +8680,8 @@ class EmbeddedBackend implements QqShellRunner {
       final servers = <Map<String, dynamic>>[
         ...((cfg['servers'] is List)
             ? (cfg['servers'] as List).whereType<Map>().map(
-                (e) => Map<String, dynamic>.from(e),
-              )
+                  (e) => Map<String, dynamic>.from(e),
+                )
             : <Map<String, dynamic>>[]),
       ];
       final entry = <String, dynamic>{
@@ -8731,14 +8713,13 @@ class EmbeddedBackend implements QqShellRunner {
     if (action == 'mcp_remove') {
       final name = (p['name'] ?? '').toString().trim();
       final cfg = await store.readJson('mcp_servers.json');
-      final servers =
-          ((cfg['servers'] is List)
-                  ? (cfg['servers'] as List).whereType<Map>().map(
-                      (e) => Map<String, dynamic>.from(e),
-                    )
-                  : <Map<String, dynamic>>[])
-              .where((s) => (s['name'] ?? '') != name)
-              .toList();
+      final servers = ((cfg['servers'] is List)
+              ? (cfg['servers'] as List).whereType<Map>().map(
+                    (e) => Map<String, dynamic>.from(e),
+                  )
+              : <Map<String, dynamic>>[])
+          .where((s) => (s['name'] ?? '') != name)
+          .toList();
       await store.writeJson('mcp_servers.json', <String, dynamic>{
         'servers': servers,
       });
@@ -8764,12 +8745,12 @@ class EmbeddedBackend implements QqShellRunner {
   };
 
   Map<String, String> _githubHeaders() => <String, String>{
-    'Accept': 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'tangram-agent',
-    if (UpdateService.githubToken.isNotEmpty)
-      'Authorization': 'Bearer ${UpdateService.githubToken}',
-  };
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'tangram-agent',
+        if (UpdateService.githubToken.isNotEmpty)
+          'Authorization': 'Bearer ${UpdateService.githubToken}',
+      };
 
   Future<Map<String, dynamic>> _pluginDiscover(Map<String, dynamic> p) async {
     final kindRaw = (p['kind'] ?? 'plugin').toString();
@@ -8778,11 +8759,11 @@ class EmbeddedBackend implements QqShellRunner {
     final topic = _discoverTopics[kind]!;
     final uri =
         Uri.https('api.github.com', '/search/repositories', <String, String>{
-          'q': kw.isEmpty ? 'topic:$topic' : '$kw topic:$topic',
-          'sort': 'stars',
-          'order': 'desc',
-          'per_page': '20',
-        });
+      'q': kw.isEmpty ? 'topic:$topic' : '$kw topic:$topic',
+      'sort': 'stars',
+      'order': 'desc',
+      'per_page': '20',
+    });
     final items = <Map<String, dynamic>>[];
     String? searchError;
     try {
@@ -8836,22 +8817,20 @@ class EmbeddedBackend implements QqShellRunner {
       '${UpdateService.repoOwner}/${UpdateService.repoName}/main/plugins.json',
     );
     try {
-      final resp = await http
-          .get(
-            uri,
-            headers: <String, String>{
-              if (UpdateService.githubToken.isNotEmpty)
-                'Authorization': 'Bearer ${UpdateService.githubToken}',
-            },
-          )
-          .timeout(const Duration(seconds: 10));
+      final resp = await http.get(
+        uri,
+        headers: <String, String>{
+          if (UpdateService.githubToken.isNotEmpty)
+            'Authorization': 'Bearer ${UpdateService.githubToken}',
+        },
+      ).timeout(const Duration(seconds: 10));
       if (resp.statusCode != 200) return <Map<String, dynamic>>[];
       final decoded = jsonDecode(utf8.decode(resp.bodyBytes));
       final list = decoded is List
           ? decoded
           : (decoded is Map && decoded['plugins'] is List
-                ? decoded['plugins'] as List
-                : null);
+              ? decoded['plugins'] as List
+              : null);
       if (list == null) return <Map<String, dynamic>>[];
       return list.whereType<Map>().map((Map<dynamic, dynamic> e) {
         final m = e.map((dynamic k, dynamic v) => MapEntry(k.toString(), v));
@@ -8870,7 +8849,6 @@ class EmbeddedBackend implements QqShellRunner {
         };
       }).toList();
     } on Object {
-
       return <Map<String, dynamic>>[];
     }
   }
@@ -8883,9 +8861,8 @@ class EmbeddedBackend implements QqShellRunner {
       return _err('非法仓库名：$repo');
     }
     final String branchRaw = (p['branch'] ?? '').toString().trim();
-    final String branch = RegExp(r'^[\w.\-]+$').hasMatch(branchRaw)
-        ? branchRaw
-        : 'main';
+    final String branch =
+        RegExp(r'^[\w.\-]+$').hasMatch(branchRaw) ? branchRaw : 'main';
     final String name = (p['name'] ?? repo).toString().trim();
     if (name.isEmpty) return _err('插件名称为空');
     final String safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
@@ -8896,18 +8873,16 @@ class EmbeddedBackend implements QqShellRunner {
 
     List<String> paths = <String>[];
     try {
-      final http.Response tree = await http
-          .get(
-            Uri.parse(
-              'https://api.github.com/repos/$repo/git/trees/$branch?recursive=1',
-            ),
-            headers: <String, String>{
-              'Accept': 'application/vnd.github+json',
-              'User-Agent': 'tangram-agent',
-              ...auth,
-            },
-          )
-          .timeout(const Duration(seconds: 8));
+      final http.Response tree = await http.get(
+        Uri.parse(
+          'https://api.github.com/repos/$repo/git/trees/$branch?recursive=1',
+        ),
+        headers: <String, String>{
+          'Accept': 'application/vnd.github+json',
+          'User-Agent': 'tangram-agent',
+          ...auth,
+        },
+      ).timeout(const Duration(seconds: 8));
       if (tree.statusCode == 200) {
         final dynamic decoded = jsonDecode(utf8.decode(tree.bodyBytes));
         final dynamic items = decoded is Map ? decoded['tree'] : null;
@@ -8924,9 +8899,7 @@ class EmbeddedBackend implements QqShellRunner {
           }
         }
       }
-    } on Object {
-
-    }
+    } on Object {}
     if (paths.isEmpty) {
       paths = <String>['plugin.json', 'SKILL.md', 'skill.md', 'README.md'];
     }
@@ -8975,7 +8948,7 @@ class EmbeddedBackend implements QqShellRunner {
         netErrors > 0 && notFound == 0
             ? '无法连接 raw.githubusercontent.com（$netErrors 个文件超时或网络错误），未安装'
             : '仓库 $repo 未找到 SKILL.md / plugin.json / README.md'
-                  '（$notFound 个 404），未安装',
+                '（$notFound 个 404），未安装',
       );
     }
 
@@ -9045,9 +9018,7 @@ class EmbeddedBackend implements QqShellRunner {
           name = (j['name'] ?? name).toString();
           description = (j['description'] ?? '').toString();
         }
-      } on Object {
-
-      }
+      } on Object {}
       return (name: name, description: description);
     }
     final lines = text.split('\n');
@@ -9138,7 +9109,8 @@ class EmbeddedBackend implements QqShellRunner {
     return reply.isEmpty ? '（本次推理未产生回复）' : reply;
   }
 
-  Future<Map<String, dynamic>> selectedChatParamsForTest() => _selectedChatParams();
+  Future<Map<String, dynamic>> selectedChatParamsForTest() =>
+      _selectedChatParams();
 
   Future<Map<String, dynamic>> _selectedChatParams() async {
     try {
@@ -9176,14 +9148,14 @@ class EmbeddedBackend implements QqShellRunner {
       if (selectedId.startsWith('local:')) {
         final String localId = selectedId.substring('local:'.length);
         final bool fromModels = localId.startsWith('models/');
-        final String name = fromModels
-            ? localId.substring('models/'.length)
-            : localId;
+        final String name =
+            fromModels ? localId.substring('models/'.length) : localId;
         for (final String candidate in <String>[selectedPath, activePath]) {
           if (candidate.isNotEmpty &&
               File(candidate).existsSync() &&
               File(candidate).uri.pathSegments.last == name &&
-              (!fromModels || candidate.contains(RegExp(r'[/\\]models[/\\]')))) {
+              (!fromModels ||
+                  candidate.contains(RegExp(r'[/\\]models[/\\]')))) {
             return <String, dynamic>{
               'model_kind': 'local',
               'local_model_path': candidate,
@@ -9192,11 +9164,13 @@ class EmbeddedBackend implements QqShellRunner {
           }
         }
         final String preferredDir = fromModels ? 'models' : 'downloads';
-        final List<String> dirs = fromModels
-            ? <String>['models']
-            : <String>[preferredDir, 'models'];
+        final List<String> dirs =
+            fromModels ? <String>['models'] : <String>[preferredDir, 'models'];
         for (final dir in dirs) {
-          final files = store.scanFiles(dir, extensions: <String>{'.gguf', '.bin'});
+          final files = store.scanFiles(
+            dir,
+            extensions: <String>{'.gguf', '.bin'},
+          );
           for (final f in files) {
             if ((f['name'] ?? '').toString() == name) {
               return <String, dynamic>{
@@ -9208,9 +9182,7 @@ class EmbeddedBackend implements QqShellRunner {
           }
         }
       }
-    } on Object {
-
-    }
+    } on Object {}
     return <String, dynamic>{'model_kind': 'builtin'};
   }
 
@@ -9244,20 +9216,19 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   Map<String, dynamic> _dependencyEvent() => <String, dynamic>{
-    'ok': true,
-    'installed': <String>[
-      'dart:core',
-      'dart:io',
-      'dart:isolate',
-      'path_provider',
-      'http',
-      'flutter_secure_storage',
-    ],
-    'missing': <String>[],
-    'note':
-        '纯 Dart 内嵌后端只依赖 Flutter SDK 与随包 pub 依赖；'
-        '无 Python、无 CPython、无 Chaquopy。',
-  };
+        'ok': true,
+        'installed': <String>[
+          'dart:core',
+          'dart:io',
+          'dart:isolate',
+          'path_provider',
+          'http',
+          'flutter_secure_storage',
+        ],
+        'missing': <String>[],
+        'note': '纯 Dart 内嵌后端只依赖 Flutter SDK 与随包 pub 依赖；'
+            '无 Python、无 CPython、无 Chaquopy。',
+      };
 
   Future<Map<String, dynamic>> _perceptionEvent() async {
     final DateTime now = DateTime.now();
@@ -9286,9 +9257,8 @@ class EmbeddedBackend implements QqShellRunner {
           .map(
             (NetworkInterface i) => <String, dynamic>{
               'name': i.name,
-              'addresses': i.addresses
-                  .map((dynamic a) => a.address.toString())
-                  .toList(),
+              'addresses':
+                  i.addresses.map((dynamic a) => a.address.toString()).toList(),
             },
           )
           .toList();
@@ -9304,8 +9274,7 @@ class EmbeddedBackend implements QqShellRunner {
       '位置',
       '无障碍',
     ];
-    data['note'] =
-        '以上均为本机真实读数。屏幕/传感器/位置等需要系统权限，'
+    data['note'] = '以上均为本机真实读数。屏幕/传感器/位置等需要系统权限，'
         '本应用未申请，未采集的数据一律不编造；需要时请在系统设置授权后接入对应插件。';
     return data;
   }
@@ -9356,24 +9325,23 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   Map<String, dynamic> _reload() => <String, dynamic>{
-    'ok': true,
-    'reloaded': true,
-    'message': '内嵌后端常驻，无需重载；策略与文件在下次请求时重新读取。',
-  };
+        'ok': true,
+        'reloaded': true,
+        'message': '内嵌后端常驻，无需重载；策略与文件在下次请求时重新读取。',
+      };
 
   Map<String, dynamic> _status() => <String, dynamic>{
-    'status': 'ok',
-    'pid': 0,
-    'transport': 'in-process-dart',
-    'handlers': controlDomains.map((d) => 'control/$d').toList(),
-    'tools': tools.length,
-    'debug': kDebugMode,
-    'kernel_booted': _kernel?.booted ?? false,
-    'kernel_mounted': _kernel?.mountedCount ?? 0,
-  };
+        'status': 'ok',
+        'pid': 0,
+        'transport': 'in-process-dart',
+        'handlers': controlDomains.map((d) => 'control/$d').toList(),
+        'tools': tools.length,
+        'debug': kDebugMode,
+        'kernel_booted': _kernel?.booted ?? false,
+        'kernel_mounted': _kernel?.mountedCount ?? 0,
+      };
 
   Future<void> dispose() async {
-
     final Future<void>? boot = _kernelBoot;
     if (boot != null) await boot;
 
@@ -9419,11 +9387,12 @@ class _RoutineSchedulerAdapter implements RoutineScheduler {
     required List<String> crons,
     String? modelId,
     String timezone = 'local',
-  }) => _routines.create(
-    name: name,
-    prompt: prompt,
-    crons: crons,
-    modelId: modelId,
-    timezone: timezone,
-  );
+  }) =>
+      _routines.create(
+        name: name,
+        prompt: prompt,
+        crons: crons,
+        modelId: modelId,
+        timezone: timezone,
+      );
 }

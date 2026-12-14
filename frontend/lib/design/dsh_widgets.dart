@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'dsh_motion.dart';
 import 'dsh_tokens.dart';
+import 'tga_glass.dart';
+import 'tga_glass_controls.dart';
 
 class TangramGlyph extends StatelessWidget {
   const TangramGlyph({super.key, this.size = 24, this.color});
@@ -23,7 +25,6 @@ class TangramGlyph extends StatelessWidget {
       color: c,
       colorBlendMode: BlendMode.srcIn,
       filterQuality: FilterQuality.high,
-
       errorBuilder: (_, __, ___) => SizedBox(width: size, height: size),
     );
   }
@@ -108,27 +109,17 @@ class DshIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final DshPalette c = DshPalette.of(context);
-    final bool on = enabled && onTap != null;
-    final Widget button = Opacity(
-      opacity: enabled ? 1 : 0.4,
-      child: InkWell(
-        onTap: on ? onTap : null,
-        borderRadius: BorderRadius.circular(radius),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(radius),
-          ),
-          alignment: Alignment.center,
-          child: Icon(icon, size: iconSize, color: tint ?? c.labelSecondary),
-        ),
-      ),
+    return TgaGlassIconButton(
+      icon: icon,
+      onTap: onTap,
+      size: size,
+      iconSize: iconSize,
+      foreground: tint,
+      background: background,
+      tooltip: tooltip,
+      radius: radius,
+      enabled: enabled,
     );
-    if (tooltip == null) return button;
-    return Tooltip(message: tooltip!, child: button);
   }
 }
 
@@ -163,62 +154,60 @@ class DshButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final DshPalette c = DshPalette.of(context);
-    Color bg = Colors.transparent;
     Color fg = c.labelPrimary;
-    Color? stroke;
     if (variant == DshButtonVariant.primary) {
-      bg = c.brandPrimary;
-      fg = c.labelOnPrimary;
+      fg = c.labelPrimary;
     } else if (variant == DshButtonVariant.outline) {
       fg = c.labelPrimary;
-      stroke = c.borderL3;
     } else if (variant == DshButtonVariant.ghost) {
       fg = c.labelSecondary;
     } else {
-      bg = c.hoverDanger;
       fg = c.error;
     }
     final bool on = enabled && onTap != null;
-    final Widget body = Container(
+    final Widget body = SizedBox(
       height: height,
-      padding: EdgeInsets.symmetric(horizontal: padding),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(radius),
-        border: stroke == null
-            ? null
-            : Border.all(color: stroke, width: dshHairline),
-      ),
-      child: Row(
-        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          if (icon != null) ...<Widget>[
-            Icon(icon, size: 14, color: fg),
-            SizedBox(width: DshSpace.x4),
-          ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: fontSize,
-              height: 22 / fontSize,
-              fontWeight: FontWeight.w500,
-              color: fg,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: padding),
+        child: Row(
+          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            if (icon != null) ...<Widget>[
+              Icon(icon, size: 14, color: fg),
+              SizedBox(width: DshSpace.x4),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: fontSize,
+                height: 22 / fontSize,
+                fontWeight: FontWeight.w500,
+                color: fg,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
+          ],
+        ),
       ),
     );
     return Opacity(
-      opacity: enabled ? 1 : 0.4,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: on ? onTap : null,
-          borderRadius: BorderRadius.circular(radius),
-          child: body,
+      opacity: enabled ? 1 : TgaGlass.disabledOpacity,
+      child: TgaGlassControlSurface(
+        radius: radius,
+        padding: EdgeInsets.zero,
+        opacity: variant == DshButtonVariant.ghost ? 0.035 : null,
+        tint: variant == DshButtonVariant.danger
+            ? c.error.withValues(alpha: 0.08)
+            : null,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: on ? onTap : null,
+            borderRadius: BorderRadius.circular(radius),
+            child: body,
+          ),
         ),
       ),
     );
@@ -458,7 +447,6 @@ class DshSendButton extends StatelessWidget {
       duration: DshMotion.fast,
       curve: DshMotion.standard,
       child: DshPressable(
-
         onTap: on
             ? () {
                 if (stop) {
@@ -475,12 +463,10 @@ class DshSendButton extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-
             gradient: DshBrand.gradient,
             shape: BoxShape.circle,
-            boxShadow: on
-                ? dshLayeredShadow(c, blur: 12, lift: 2, alpha: 0.10)
-                : null,
+            boxShadow:
+                on ? dshLayeredShadow(c, blur: 12, lift: 2, alpha: 0.10) : null,
           ),
           alignment: Alignment.center,
           child: CustomPaint(
@@ -626,12 +612,10 @@ class DshSettingsCard extends StatelessWidget {
       if (i > 0) rows.add(DshDivider(indent: 16, color: c.borderL2));
       rows.add(children[i]);
     }
-    return Container(
-      decoration: dshFlat(c, radius: radius),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: Column(mainAxisSize: MainAxisSize.min, children: rows),
-      ),
+    return TgaLiquidGlass(
+      radius: radius,
+      padding: EdgeInsets.zero,
+      child: Column(mainAxisSize: MainAxisSize.min, children: rows),
     );
   }
 }
@@ -729,29 +713,5 @@ Future<T?> showDshSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
 }) {
-  return showModalBottomSheet<T>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    barrierColor: DshPalette.of(context).scrim,
-    isScrollControlled: true,
-    builder: (BuildContext ctx) {
-      final DshPalette c = DshPalette.of(ctx);
-      return SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          child: Container(
-            decoration: BoxDecoration(
-              color: c.isDark
-                  ? const Color(0xFF303136)
-                  : const Color(0xFFF8F9FA),
-              borderRadius: BorderRadius.circular(DshR.lg),
-              border: Border.all(color: c.borderL2, width: dshHairline),
-            ),
-            child: builder(ctx),
-          ),
-        ),
-      );
-    },
-  );
+  return showTgaGlassSheet<T>(context: context, builder: builder);
 }

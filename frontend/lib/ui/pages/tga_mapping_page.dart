@@ -8,6 +8,7 @@ import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 import '../../services/device_file_platform.dart';
 import '../../services/device_files.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaMappingPage extends StatefulWidget {
   const TgaMappingPage({super.key});
@@ -93,7 +94,7 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
   }
 
   void _snack(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   Future<void> _add() async {
@@ -110,10 +111,10 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
       text: dir.split(Platform.pathSeparator).last,
     );
     bool readOnly = false;
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('映射目录', style: Tga.h2),
           content: Column(
@@ -140,11 +141,13 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
             ],
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub)),
             ),
-            FilledButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('映射'),
             ),
@@ -206,7 +209,7 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
     final List<dynamic> entries = r['entries'] is List
         ? r['entries'] as List
         : <dynamic>[];
-    await showModalBottomSheet<void>(
+    await showTgaGlassSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Tga.card,
@@ -247,18 +250,20 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
   }
 
   Future<void> _remove(Map<String, dynamic> m) async {
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('移除映射「${m['name']}」？', style: Tga.h2),
         content: Text('默认保留沙箱内已同步文件；可勾选同时删除。宿主源目录不会删除。', style: Tga.body),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text('移除', style: TextStyle(color: Tga.red)),
           ),
@@ -282,7 +287,7 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(text), duration: const Duration(seconds: 3)),
+        TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)),
       );
   }
 

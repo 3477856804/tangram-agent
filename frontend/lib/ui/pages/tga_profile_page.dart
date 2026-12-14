@@ -14,6 +14,7 @@ import 'tga_messages_page.dart';
 import 'tga_persona_page.dart';
 import 'tga_settings_page.dart';
 import 'tga_works_page.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaProfilePage extends StatefulWidget {
   const TgaProfilePage({super.key});
@@ -249,9 +250,9 @@ class _Entry extends StatelessWidget {
 }
 
 Future<void> _pickTheme(BuildContext context, PersonaStore store) async {
-  final String? picked = await showDialog<String>(
+  final String? picked = await showTgaGlassDialog<String>(
     context: context,
-    builder: (BuildContext ctx) => SimpleDialog(
+    builder: (BuildContext ctx) => TgaGlassSimpleDialog(
       title: const Text('外观设置'),
       children: <Widget>[
         for (final String mode in const <String>['跟随系统', '浅色', '深色'])

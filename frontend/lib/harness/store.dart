@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,7 +20,14 @@ class HarnessStore {
     }
     final dir = Directory('${base.path}/tangram_harness');
     if (!await dir.exists()) await dir.create(recursive: true);
-    for (final sub in <String>['models', 'cards', 'plugins', 'work', 'downloads', 'sandbox']) {
+    for (final sub in <String>[
+      'models',
+      'cards',
+      'plugins',
+      'work',
+      'downloads',
+      'sandbox',
+    ]) {
       final d = Directory('${dir.path}/$sub');
       if (!await d.exists()) await d.create(recursive: true);
     }
@@ -31,6 +37,14 @@ class HarnessStore {
 
   static void overrideForTest(Directory dir) {
     _instance = HarnessStore._(dir);
+  }
+
+  static HarnessStore instanceSyncForTest() {
+    final HarnessStore? store = _instance;
+    if (store == null) {
+      throw StateError('Call HarnessStore.overrideForTest first.');
+    }
+    return store;
   }
 
   Directory sub(String name) => Directory('${root.path}/$name');
@@ -48,9 +62,7 @@ class HarnessStore {
       if (decoded is Map) {
         return decoded.map((dynamic k, dynamic v) => MapEntry(k.toString(), v));
       }
-    } on Object {
-
-    }
+    } on Object {}
     return Map<String, dynamic>.of(fallback);
   }
 
@@ -60,9 +72,7 @@ class HarnessStore {
       if (!await f.exists()) return <dynamic>[];
       final decoded = jsonDecode(await f.readAsString());
       if (decoded is List) return decoded;
-    } on Object {
-
-    }
+    } on Object {}
     return <dynamic>[];
   }
 
@@ -79,8 +89,10 @@ class HarnessStore {
     final raw = await readList('$key.json');
     return raw
         .whereType<Map>()
-        .map((Map<dynamic, dynamic> m) =>
-            m.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)))
+        .map(
+          (Map<dynamic, dynamic> m) =>
+              m.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
+        )
         .toList();
   }
 
@@ -104,11 +116,7 @@ class HarnessStore {
     return next;
   }
 
-  Future<bool> update(
-    String key,
-    int id,
-    Map<String, dynamic> changes,
-  ) async {
+  Future<bool> update(String key, int id, Map<String, dynamic> changes) async {
     final records = await readRecords(key);
     var changed = false;
     for (var i = 0; i < records.length; i++) {
@@ -153,8 +161,10 @@ class HarnessStore {
         'modified': stat.modified.toIso8601String(),
       });
     }
-    out.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        (a['name'] as String).compareTo(b['name'] as String));
+    out.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          (a['name'] as String).compareTo(b['name'] as String),
+    );
     return out;
   }
 

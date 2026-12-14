@@ -7,6 +7,7 @@ import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 import '../../harness/experience_transfer.dart';
 import '../../harness/store.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaExperiencePage extends StatefulWidget {
   const TgaExperiencePage({super.key, this.library, this.chat});
@@ -120,9 +121,9 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
     final TextEditingController approach = TextEditingController();
     final TextEditingController tags = TextEditingController();
     final TextEditingController steps = TextEditingController();
-    final bool? go = await showDialog<bool>(
+    final bool? go = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('录入经验', style: Tga.h2),
         content: SingleChildScrollView(
@@ -164,11 +165,13 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('保存'),
           ),
@@ -198,9 +201,9 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
     final ExperienceLibrary? lib = _library;
     if (lib == null) return;
     final TextEditingController task = TextEditingController();
-    final bool? go = await showDialog<bool>(
+    final bool? go = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('迁移「${pattern['name']}」', style: Tga.h2),
         content: TextField(
@@ -211,11 +214,13 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
           decoration: const InputDecoration(hintText: '输入新任务，生成可复用方案'),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('生成迁移方案'),
           ),
@@ -242,7 +247,7 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
 
   Future<void> _showAdapt(Map<String, dynamic> r) async {
     final bool heuristic = (r['engine'] ?? '').toString() == 'heuristic';
-    await showModalBottomSheet<void>(
+    await showTgaGlassSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Tga.card,
@@ -305,10 +310,10 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
     if (lib == null) return;
     bool success = true;
     final TextEditingController notes = TextEditingController();
-    final bool? go = await showDialog<bool>(
+    final bool? go = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('记录「${pattern['name']}」的结果', style: Tga.h2),
           content: Column(
@@ -330,11 +335,13 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
             ],
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub)),
             ),
-            FilledButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('记录'),
             ),
@@ -364,7 +371,7 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-          SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+          TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
   }
 
   String _sourceLabel(String source) => switch (source) {

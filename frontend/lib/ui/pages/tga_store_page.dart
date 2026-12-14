@@ -11,6 +11,7 @@ import '../../harness/gguf_probe.dart';
 import '../../harness/store.dart';
 import '../../services/model_registry.dart';
 import 'tga_hf_panel.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaStorePage extends StatefulWidget {
   const TgaStorePage({super.key});
@@ -378,7 +379,7 @@ class _TgaStorePageState extends State<TgaStorePage> {
   }
 
   void _openLocalSheet(_ModelItem item) {
-    showModalBottomSheet<void>(
+    showTgaGlassSheet<void>(
       context: context,
       backgroundColor: Tga.card,
       shape: const RoundedRectangleBorder(
@@ -454,7 +455,7 @@ class _TgaStorePageState extends State<TgaStorePage> {
       if (match == null) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('权重还没合并完成，暂时不能运行')),
+          TgaGlassSnackBar(content: Text('权重还没合并完成，暂时不能运行')),
         );
         return;
       }
@@ -464,13 +465,13 @@ class _TgaStorePageState extends State<TgaStorePage> {
     } on Object catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('启动失败：$e')));
+          .showSnackBar(TgaGlassSnackBar(content: Text('启动失败：$e')));
     }
   }
 
   void _openFilesSheet(_ModelItem item) {
     final BackendClient backend = context.read<BackendClient>();
-    showModalBottomSheet<void>(
+    showTgaGlassSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Tga.card,
@@ -517,12 +518,12 @@ class _TgaStorePageState extends State<TgaStorePage> {
       await _search(quiet: true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('已导入 $name，可在「已装」里运行')),
+        TgaGlassSnackBar(content: Text('已导入 $name，可在「已装」里运行')),
       );
     } on Object catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('导入失败：$e')));
+          .showSnackBar(TgaGlassSnackBar(content: Text('导入失败：$e')));
     }
   }
 
@@ -548,7 +549,8 @@ class _TgaStorePageState extends State<TgaStorePage> {
     return TgaPage(
       title: '模型库',
       actions: <Widget>[
-        TextButton.icon(
+        TgaGlassButton.icon(
+          kind: TgaGlassButtonKind.text,
           onPressed: _importLocal,
           icon: const Icon(Icons.file_upload_outlined, size: 18),
           label: const Text('导入'),
@@ -869,7 +871,8 @@ class _StoreCard extends StatelessWidget {
             TgaTag('辅助文件', color: Tga.gold)
           else if (onRun != null) ...<Widget>[
             const SizedBox(width: 6),
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: onRun,
               child: const Text('运行'),
             ),
@@ -966,7 +969,7 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
   void _toast(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+      TgaGlassSnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
     );
   }
 

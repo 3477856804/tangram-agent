@@ -14,6 +14,7 @@ import '../voice_sheet.dart';
 import 'tga_models_page.dart';
 import 'tga_sphere_graph_page.dart';
 import 'tga_training_page.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaSettingsPage extends StatefulWidget {
   const TgaSettingsPage({super.key});
@@ -62,7 +63,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
       _toast(context, '${context.t('settings.latest')} v${info.current}');
       return;
     }
-    await showDialog<void>(
+    await showTgaGlassDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext ctx) => TgaSettingsUpdateDialog(info: info),
@@ -379,7 +380,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
   }
 
   void _showAboutCard() {
-    showDialog<void>(
+    showTgaGlassDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (BuildContext ctx) => const _AboutBrandCard(),
@@ -387,7 +388,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
   }
 
   void _showSponsorSheet() {
-    showModalBottomSheet<void>(
+    showTgaGlassSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -403,7 +404,7 @@ void _toast(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      SnackBar(
+      TgaGlassSnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(12),
@@ -412,9 +413,9 @@ void _toast(BuildContext context, String message) {
 }
 
 Future<void> _pickLanguage(BuildContext context, PersonaStore store) async {
-  final String? picked = await showDialog<String>(
+  final String? picked = await showTgaGlassDialog<String>(
     context: context,
-    builder: (BuildContext ctx) => SimpleDialog(
+    builder: (BuildContext ctx) => TgaGlassSimpleDialog(
       title: const Text('语言 / Language'),
       backgroundColor: Tga.card,
       children: <Widget>[
@@ -546,7 +547,8 @@ class _AboutBrandCard extends StatelessWidget {
                         ),
                   ),
                   const SizedBox(height: 12),
-                  FilledButton(
+                  TgaGlassButton(
+                    kind: TgaGlassButtonKind.filled,
                     style: FilledButton.styleFrom(
                       backgroundColor: Tga.primary,
                       foregroundColor: Tga.onPrimary,
@@ -707,7 +709,8 @@ class _SponsorSheet extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 14),
-              FilledButton.icon(
+              TgaGlassButton.icon(
+                kind: TgaGlassButtonKind.filled,
                 style: FilledButton.styleFrom(
                   backgroundColor: Tga.green,
                   foregroundColor: Colors.white,
@@ -811,7 +814,8 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
     } else if (_installerStarted) {
       content = <Widget>[Text('下载完成，已调起系统安装器：请在弹窗中确认覆盖安装（不卸载、数据保留）。')];
       actions = <Widget>[
-        TextButton(
+        TgaGlassButton(
+          kind: TgaGlassButtonKind.text,
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('关闭'),
         ),
@@ -825,7 +829,8 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
         ),
       ];
       actions = <Widget>[
-        TextButton(
+        TgaGlassButton(
+          kind: TgaGlassButtonKind.text,
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('知道了'),
         ),
@@ -833,11 +838,13 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
     } else if (_error != null) {
       content = <Widget>[Text('下载 / 安装失败：$_error')];
       actions = <Widget>[
-        TextButton(
+        TgaGlassButton(
+          kind: TgaGlassButtonKind.text,
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('以后再说'),
         ),
-        FilledButton(onPressed: _startDownload, child: const Text('重试')),
+        TgaGlassButton(
+      kind: TgaGlassButtonKind.filled,onPressed: _startDownload, child: const Text('重试')),
       ];
     } else {
       content = <Widget>[
@@ -852,14 +859,16 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
         Text(UpdateService.releaseNotes, style: Tga.caption),
       ];
       actions = <Widget>[
-        TextButton(
+        TgaGlassButton(
+          kind: TgaGlassButtonKind.text,
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('以后再说'),
         ),
-        FilledButton(onPressed: _startDownload, child: const Text('立即下载')),
+        TgaGlassButton(
+      kind: TgaGlassButtonKind.filled,onPressed: _startDownload, child: const Text('立即下载')),
       ];
     }
-    return AlertDialog(
+    return TgaGlassAlertDialog(
       backgroundColor: Tga.card,
       title: Text(
         _downloading

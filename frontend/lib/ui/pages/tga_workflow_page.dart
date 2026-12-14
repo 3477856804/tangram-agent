@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaWorkflowPage extends StatefulWidget {
   const TgaWorkflowPage({super.key});
@@ -71,17 +72,19 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
   }
 
   Future<void> _delete(Map<String, dynamic> wf) async {
-    final bool ok = await showDialog<bool>(
+    final bool ok = await showTgaGlassDialog<bool>(
           context: context,
-          builder: (BuildContext ctx) => AlertDialog(
+          builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
             title: Text('删除工作流「${wf['name']}」？', style: Tga.h2),
             content: Text('仅删除定义，历史运行记录保留。', style: Tga.body),
             actions: <Widget>[
-              TextButton(
+              TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: () => Navigator.of(ctx).pop(false),
                   child: Text('取消', style: TextStyle(color: Tga.textSub))),
-              TextButton(
+              TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: () => Navigator.of(ctx).pop(true),
                   child: Text('删除', style: TextStyle(color: Tga.red))),
             ],
@@ -95,9 +98,9 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
 
   Future<void> _run(Map<String, dynamic> wf) async {
     final TextEditingController input = TextEditingController();
-    final bool? go = await showDialog<bool>(
+    final bool? go = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('运行「${wf['name']}」', style: Tga.h2),
         content: TextField(
@@ -111,10 +114,12 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub))),
-          FilledButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true), child: const Text('运行')),
         ],
       ),
@@ -154,7 +159,7 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
         }
       }
     }
-    await showModalBottomSheet<void>(
+    await showTgaGlassSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Tga.card,
@@ -232,7 +237,7 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
     if (!mounted) return;
     final List<dynamic> runs =
         r['runs'] is List ? r['runs'] as List : <dynamic>[];
-    await showModalBottomSheet<void>(
+    await showTgaGlassSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Tga.card,
@@ -274,9 +279,9 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
 
   Future<void> _importJson() async {
     final TextEditingController ctrl = TextEditingController();
-    final bool? go = await showDialog<bool>(
+    final bool? go = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('导入工作流 JSON', style: Tga.h2),
         content: TextField(
@@ -287,10 +292,12 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
           decoration: const InputDecoration(hintText: '{ "name": "...", "steps": [...] }'),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub))),
-          FilledButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true), child: const Text('导入')),
         ],
       ),
@@ -311,7 +318,7 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
   }
 
   @override
@@ -561,7 +568,7 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
       Navigator.of(context).pop(true);
     } else {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text((r['error'] ?? '保存失败').toString())));
+          .showSnackBar(TgaGlassSnackBar(content: Text((r['error'] ?? '保存失败').toString())));
     }
   }
 
@@ -596,10 +603,10 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
         TextEditingController(text: step['save_as'].toString());
     String type = step['type'].toString();
     bool cont = step['continue_on_error'] == true;
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('编辑步骤 ${index + 1}', style: Tga.h2),
           content: SingleChildScrollView(
@@ -650,10 +657,12 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
             ),
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: () => Navigator.of(ctx).pop(false),
                 child: Text('取消', style: TextStyle(color: Tga.textSub))),
-            FilledButton(
+            TgaGlassButton(
+                kind: TgaGlassButtonKind.filled,
                 onPressed: () => Navigator.of(ctx).pop(true), child: const Text('保存')),
           ],
         ),
@@ -716,7 +725,8 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
               ],
             ),
           ),
-          TgaGroupTitle('步骤（${_steps.length}）', trailing: TextButton(
+          TgaGroupTitle('步骤（${_steps.length}）', trailing: TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: _addStep,
             child: Text('+ 添加步骤', style: TextStyle(color: Tga.primary, fontSize: 12)),
           )),
@@ -810,7 +820,7 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
                           },
                         )));
                         ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('已复制工作流 JSON')));
+                            TgaGlassSnackBar(content: Text('已复制工作流 JSON')));
                       },
                     ),
                   ],

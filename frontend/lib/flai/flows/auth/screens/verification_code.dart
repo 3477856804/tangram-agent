@@ -4,6 +4,7 @@ import '../../../core/theme/flai_theme.dart';
 import '../../../providers/tangram_auth_provider.dart';
 import '../auth_controller.dart';
 import '../widgets/auth_text_field.dart';
+import '../../../../design/tga_glass_controls.dart';
 
 class FlaiVerificationCode extends StatefulWidget {
   const FlaiVerificationCode({
@@ -133,7 +134,8 @@ class _FlaiVerificationCodeState extends State<FlaiVerificationCode> {
                   SizedBox(
                     width: double.infinity,
                     height: 48,
-                    child: TextButton(
+                    child: TgaGlassButton(
+                      kind: TgaGlassButtonKind.text,
                       onPressed: widget.controller.isLoading ? null : _submit,
                       style: TextButton.styleFrom(
                         backgroundColor: theme.colors.foreground,
@@ -158,7 +160,8 @@ class _FlaiVerificationCodeState extends State<FlaiVerificationCode> {
 
                   SizedBox(height: theme.spacing.md),
 
-                  TextButton(
+                  TgaGlassButton(
+                    kind: TgaGlassButtonKind.text,
                     onPressed: widget.controller.isLoading
                         ? null
                         : widget.controller.resendCode,
@@ -194,7 +197,8 @@ class _FlaiVerificationCodeState extends State<FlaiVerificationCode> {
                   SizedBox(
                     width: double.infinity,
                     height: 48,
-                    child: TextButton(
+                    child: TgaGlassButton(
+                      kind: TgaGlassButtonKind.text,
                       onPressed: () => widget.controller.goTo(
                         AuthScreen.passwordEntry,
                       ),

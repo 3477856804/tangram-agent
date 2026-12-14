@@ -12,6 +12,7 @@ import '../../harness/explanation_level.dart';
 import '../../harness/store.dart';
 import '../../services/persona_store.dart';
 import '../../services/task_scheduler.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaPersonaPage extends StatelessWidget {
   const TgaPersonaPage({super.key});
@@ -1276,7 +1277,8 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
                       Expanded(
                           child: Text('执行记录读取失败：$_execError',
                               style: Tga.sub)),
-                      TextButton(
+                      TgaGlassButton(
+                          kind: TgaGlassButtonKind.text,
                           onPressed: _loadExecs, child: const Text('重试')),
                     ],
                   ),
@@ -1555,7 +1557,7 @@ class _TaskEditPageState extends State<_TaskEditPage> {
 void _toast(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
+    ..showSnackBar(TgaGlassSnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(12)));
@@ -1565,16 +1567,18 @@ Future<bool> _confirm(BuildContext context,
     {required String title,
     required String message,
     String okLabel = '确定'}) async {
-  final bool? r = await showDialog<bool>(
+  final bool? r = await showTgaGlassDialog<bool>(
     context: context,
-    builder: (BuildContext ctx) => AlertDialog(
+    builder: (BuildContext ctx) => TgaGlassAlertDialog(
       title: Text(title, style: Tga.h2),
       content: Text(message, style: Tga.body),
       actions: <Widget>[
-        TextButton(
+        TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: const Text('取消')),
-        TextButton(
+        TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(okLabel,
                 style: TextStyle(color: Tga.red))),
@@ -1588,9 +1592,9 @@ Future<String?> _promptText(BuildContext context,
     {required String title, required String initial, String hint = ''}) async {
   final TextEditingController controller =
       TextEditingController(text: initial);
-  final String? r = await showDialog<String>(
+  final String? r = await showTgaGlassDialog<String>(
     context: context,
-    builder: (BuildContext ctx) => AlertDialog(
+    builder: (BuildContext ctx) => TgaGlassAlertDialog(
       title: Text(title, style: Tga.h2),
       content: TextField(
         controller: controller,
@@ -1603,9 +1607,11 @@ Future<String?> _promptText(BuildContext context,
         ),
       ),
       actions: <Widget>[
-        TextButton(
+        TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
-        TextButton(
+        TgaGlassButton(
+          kind: TgaGlassButtonKind.text,
           onPressed: () =>
               Navigator.of(ctx).pop(controller.text.trim()),
           child: const Text('确定'),

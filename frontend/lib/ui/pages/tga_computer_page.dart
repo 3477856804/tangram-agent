@@ -4,6 +4,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaComputerPage extends StatefulWidget {
   const TgaComputerPage({super.key});
@@ -58,10 +59,10 @@ class _TgaComputerPageState extends State<TgaComputerPage> {
   Future<void> _create() async {
     final TextEditingController name = TextEditingController();
     bool private = false;
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('新建电脑', style: Tga.h2),
           content: Column(
@@ -85,11 +86,13 @@ class _TgaComputerPageState extends State<TgaComputerPage> {
             ],
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub)),
             ),
-            FilledButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('创建'),
             ),
@@ -116,7 +119,7 @@ class _TgaComputerPageState extends State<TgaComputerPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(TgaGlassSnackBar(
         content: Text(text),
         duration: const Duration(seconds: 3),
       ));
@@ -375,10 +378,10 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
   Future<void> _addBot() async {
     final TextEditingController name = TextEditingController();
     bool private = false;
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('添加智能体', style: Tga.h2),
           content: Column(
@@ -402,11 +405,13 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
             ],
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub)),
             ),
-            FilledButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('添加'),
             ),
@@ -437,18 +442,20 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
         .where((Map<String, dynamic> b) => '${b['id']}' == _selectedBot)
         .map((Map<String, dynamic> b) => '${b['name']}')
         .firstWhere((String _) => true, orElse: () => _selectedBot);
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('删除智能体「$name」？', style: Tga.h2),
         content: Text('会删除它的工作区目录与浏览器 profile（Cookie / 历史）。', style: Tga.body),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             style: FilledButton.styleFrom(backgroundColor: Tga.red),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('删除'),
@@ -541,9 +548,9 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
       controllers['${f['ref']}'] =
           TextEditingController(text: '${f['value'] ?? ''}');
     }
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('填写表单 ${form['ref']}', style: Tga.h2),
         content: SizedBox(
@@ -571,11 +578,13 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('提交'),
           ),
@@ -605,18 +614,20 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
 
   Future<void> _clearBrowser() async {
     if (_selectedBot.isEmpty) return;
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('清除浏览器数据？', style: Tga.h2),
         content: Text('会删除该智能体的 Cookie 与历史记录，不影响工作区文件。', style: Tga.body),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('清除'),
           ),
@@ -641,10 +652,10 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
     final TextEditingController path = TextEditingController(text: 'notes.md');
     final TextEditingController text = TextEditingController();
     bool shared = false;
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('新建 / 覆盖文件', style: Tga.h2),
           content: SizedBox(
@@ -677,11 +688,13 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
             ),
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub)),
             ),
-            FilledButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('保存'),
             ),
@@ -717,9 +730,9 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
       _toast('${r['error'] ?? '读取失败'}');
       return;
     }
-    await showDialog<void>(
+    await showTgaGlassDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('${f['path']}', style: Tga.h2),
         content: SizedBox(
@@ -729,7 +742,8 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text('关闭', style: TextStyle(color: Tga.textSub)),
           ),
@@ -753,9 +767,9 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
 
   Future<void> _checkpoint() async {
     final TextEditingController note = TextEditingController();
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('创建检查点', style: Tga.h2),
         content: TextField(
@@ -765,11 +779,13 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
           decoration: const InputDecoration(hintText: '备注（可选）'),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('创建'),
           ),
@@ -797,18 +813,20 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
   }
 
   Future<void> _restore(Map<String, dynamic> cp) async {
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('恢复 ${cp['rev']}？', style: Tga.h2),
         content: Text('当前工作区会先自动备份，再恢复到该检查点。', style: Tga.body),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('恢复'),
           ),
@@ -843,7 +861,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(TgaGlassSnackBar(
         content: Text(text),
         duration: const Duration(seconds: 3),
       ));
@@ -900,7 +918,8 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                 ),
                 TgaGroupTitle(
                   '智能体',
-                  trailing: TextButton(
+                  trailing: TgaGlassButton(
+                    kind: TgaGlassButtonKind.text,
                     onPressed: _addBot,
                     child: Text('+ 添加', style: TextStyle(color: Tga.primary, fontSize: 12)),
                   ),
@@ -1035,7 +1054,8 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                     tooltip: '刷新',
                   ),
                   const Spacer(),
-                  TextButton(
+                  TgaGlassButton(
+                    kind: TgaGlassButtonKind.text,
                     onPressed: _selectedBot.isEmpty ? null : _clearBrowser,
                     child: Text('清除登录态', style: TextStyle(color: Tga.red, fontSize: 12)),
                   ),
@@ -1149,7 +1169,8 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            TextButton(
+                            TgaGlassButton(
+                              kind: TgaGlassButtonKind.text,
                               onPressed: () =>
                                   _submitForm(Map<String, dynamic>.from(raw)),
                               child: Text('填写并提交',
@@ -1197,7 +1218,8 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
               },
             ),
             const Spacer(),
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: _newFile,
               child: Text('+ 新建文件',
                   style: TextStyle(color: Tga.primary, fontSize: 12)),
@@ -1249,7 +1271,8 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                   style: Tga.sub,
                 ),
               ),
-              TextButton(
+              TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: _checkpoint,
                 child: Text('创建', style: TextStyle(color: Tga.primary, fontSize: 12)),
               ),
@@ -1284,7 +1307,8 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                         ],
                       ),
                     ),
-                    TextButton(
+                    TgaGlassButton(
+                      kind: TgaGlassButtonKind.text,
                       onPressed: () => _restore(cp),
                       child: Text('恢复',
                           style: TextStyle(color: Tga.primary, fontSize: 12)),
@@ -1309,7 +1333,8 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
           children: <Widget>[
             Text('最近 ${_activity.length} 条真实动作', style: Tga.sub),
             const Spacer(),
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: _loadActivity,
               child: Text('刷新', style: TextStyle(color: Tga.primary, fontSize: 12)),
             ),

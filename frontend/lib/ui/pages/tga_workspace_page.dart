@@ -9,6 +9,7 @@ import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 import '../../services/persona_store.dart';
 import '../../services/ssh_workspace.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaWorkspacePage extends StatefulWidget {
   const TgaWorkspacePage({super.key});
@@ -100,17 +101,17 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
         final String reason = (r['error'] ?? '切换失败').toString();
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(reason.toString())));
+        ).showSnackBar(TgaGlassSnackBar(content: Text(reason.toString())));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(mode == 'local' ? '已切换到本机电脑' : '已切换到内置沙箱')),
+          TgaGlassSnackBar(content: Text(mode == 'local' ? '已切换到本机电脑' : '已切换到内置沙箱')),
         );
       }
     } on Object catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('切换工作区失败：$e')));
+        ).showSnackBar(TgaGlassSnackBar(content: Text('切换工作区失败：$e')));
       }
     } finally {
       if (mounted) setState(() => _modeBusy = false);
@@ -270,7 +271,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
 
   void _toast(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(content: Text(msg)));
   }
 
   Future<void> _createLocalWorkspace() async {
@@ -372,7 +373,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
   }
 
   Future<void> _createSshWorkspace() async {
-    final bool? saved = await showDialog<bool>(
+    final bool? saved = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) =>
           _SshFormDialog(initial: _ssh, workspace: _sshWs),
@@ -437,9 +438,9 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     String initial = '',
   }) async {
     final TextEditingController ctrl = TextEditingController(text: initial);
-    final String? result = await showDialog<String>(
+    final String? result = await showTgaGlassDialog<String>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text(title, style: Tga.h2),
         content: TextField(
@@ -449,11 +450,13 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
           style: Tga.body,
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(ctrl.text),
             child: Text('保存', style: TextStyle(color: Tga.primary)),
           ),
@@ -468,18 +471,20 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     required String title,
     required String message,
   }) async {
-    final bool? r = await showDialog<bool>(
+    final bool? r = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text(title, style: Tga.h2),
         content: Text(message, style: Tga.body),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text('确定', style: TextStyle(color: Tga.red)),
           ),
@@ -490,7 +495,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
   }
 
   void _showCreateSheet() {
-    showModalBottomSheet<void>(
+    showTgaGlassSheet<void>(
       context: context,
       backgroundColor: Tga.card,
       shape: const RoundedRectangleBorder(
@@ -953,7 +958,7 @@ class _SshFormDialogState extends State<_SshFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return TgaGlassAlertDialog(
       backgroundColor: Tga.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       title: Text('SSH 远程工作区', style: Tga.h2),

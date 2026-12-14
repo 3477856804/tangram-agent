@@ -11,6 +11,7 @@ import '../../design/tga_design.dart';
 import '../../services/persona_store.dart';
 import '../../services/sandbox_runtime.dart';
 import '../../services/ssh_sandbox.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaSandboxPage extends StatefulWidget {
   const TgaSandboxPage({super.key});
@@ -390,7 +391,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
 
   void _showDebianSheet() {
     _refreshDebianStatus();
-    showModalBottomSheet<void>(
+    showTgaGlassSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF1B2333),
       shape: const RoundedRectangleBorder(
@@ -406,7 +407,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
   }
 
   void _showSshDialog() {
-    showDialog<void>(
+    showTgaGlassDialog<void>(
       context: context,
       builder: (BuildContext ctx) => _SshConfigDialog(
         initial: _ssh,
@@ -417,7 +418,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
             context.read<SandboxRuntime>().setEnvironment('远端沙箱（SSH）');
           }
           if (!savedReal && context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(
                 content:
                     Text('配置仅保存在内存：本机加密存储不可用（桌面缺少密钥环等）')));
           }
@@ -848,7 +849,8 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
           Row(
             children: <Widget>[
               Expanded(
-                child: OutlinedButton(
+                child: TgaGlassButton(
+                  kind: TgaGlassButtonKind.outlined,
                   onPressed: _installed || _busy ? null : _install,
                   style: OutlinedButton.styleFrom(
                       foregroundColor: _termGreen,
@@ -862,7 +864,8 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: OutlinedButton(
+                child: TgaGlassButton(
+                  kind: TgaGlassButtonKind.outlined,
                   onPressed: () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(
                       foregroundColor: _termDim,
@@ -1028,7 +1031,7 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return TgaGlassAlertDialog(
       backgroundColor: _termBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: const Text('远端沙箱（SSH）',
@@ -1085,7 +1088,8 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
               Row(
                 children: <Widget>[
                   Expanded(
-                    child: OutlinedButton(
+                    child: TgaGlassButton(
+                      kind: TgaGlassButtonKind.outlined,
                       onPressed: _testing ? null : _test,
                       style: OutlinedButton.styleFrom(
                           foregroundColor: _termGreen,
@@ -1102,7 +1106,8 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: ElevatedButton(
+                    child: TgaGlassButton(
+                      kind: TgaGlassButtonKind.elevated,
                       onPressed: _save,
                       style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF274058),
@@ -1117,7 +1122,8 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
                 const SizedBox(height: 8),
                 Row(
                   children: <Widget>[
-                    TextButton(
+                    TgaGlassButton(
+                      kind: TgaGlassButtonKind.text,
                       onPressed: () {
                         SshSandbox.instance.disconnect();
                         setState(() {
@@ -1129,7 +1135,8 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
                           style: TextStyle(fontSize: 12, color: _termDim)),
                     ),
                     const Spacer(),
-                    TextButton(
+                    TgaGlassButton(
+                      kind: TgaGlassButtonKind.text,
                       onPressed: _clear,
                       child: const Text('清除配置',
                           style:

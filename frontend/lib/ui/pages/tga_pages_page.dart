@@ -9,6 +9,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 import '../../harness/pages_service.dart' show PageVisibility;
+import '../../design/tga_glass_controls.dart';
 
 class TgaPagesPage extends StatefulWidget {
   const TgaPagesPage({super.key});
@@ -71,9 +72,9 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
 
   Future<void> _create() async {
     final TextEditingController title = TextEditingController();
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('新建 Page', style: Tga.h2),
         content: TextField(
@@ -83,11 +84,13 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
           decoration: const InputDecoration(hintText: '页面标题'),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('创建'),
           ),
@@ -135,9 +138,9 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
     final TextEditingController title = TextEditingController(
       text: '${page['title']}',
     );
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('重命名', style: Tga.h2),
         content: TextField(
@@ -146,11 +149,13 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
           style: TextStyle(color: Tga.text),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('保存'),
           ),
@@ -174,9 +179,9 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
 
   Future<void> _delete(Map<String, dynamic> page) async {
     final bool ok =
-        await showDialog<bool>(
+        await showTgaGlassDialog<bool>(
           context: context,
-          builder: (BuildContext ctx) => AlertDialog(
+          builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
             title: Text('删除 Page？', style: Tga.h2),
             content: Text(
@@ -184,11 +189,13 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
               style: Tga.body,
             ),
             actions: <Widget>[
-              TextButton(
+              TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: () => Navigator.of(ctx).pop(false),
                 child: Text('取消', style: TextStyle(color: Tga.textSub)),
               ),
-              FilledButton(
+              TgaGlassButton(
+                kind: TgaGlassButtonKind.filled,
                 style: FilledButton.styleFrom(backgroundColor: Tga.red),
                 onPressed: () => Navigator.of(ctx).pop(true),
                 child: const Text('删除'),
@@ -211,7 +218,7 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
 
   void _toast(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   @override
@@ -564,7 +571,7 @@ class _TgaPageDetailPageState extends State<TgaPageDetailPage> {
 
   void _toast(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   @override
@@ -681,7 +688,8 @@ class _TgaPageDetailPageState extends State<TgaPageDetailPage> {
                   Row(
                     children: <Widget>[
                       if (_editing)
-                        FilledButton.icon(
+                        TgaGlassButton.icon(
+                          kind: TgaGlassButtonKind.filled,
                           onPressed: _saving ? null : _save,
                           icon: _saving
                               ? const SizedBox(
@@ -695,7 +703,8 @@ class _TgaPageDetailPageState extends State<TgaPageDetailPage> {
                           label: const Text('保存为新版本'),
                         ),
                       const Spacer(),
-                      TextButton.icon(
+                      TgaGlassButton.icon(
+                        kind: TgaGlassButtonKind.text,
                         onPressed: _openSystem,
                         icon: const Icon(Icons.open_in_new, size: 17),
                         label: const Text('系统打开'),

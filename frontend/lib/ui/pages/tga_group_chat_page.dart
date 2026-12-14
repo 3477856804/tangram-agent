@@ -5,6 +5,7 @@ import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 import '../../services/group_chat_store.dart';
 import '../../services/model_registry.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaGroupChatPage extends StatefulWidget {
   /// 传入后从 GroupChatStore 恢复参与模型，并把最近一次提问写回会话。
@@ -146,7 +147,7 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   @override

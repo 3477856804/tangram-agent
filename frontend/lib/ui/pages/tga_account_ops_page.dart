@@ -8,6 +8,7 @@ import '../../design/tga_design.dart';
 import '../../harness/account_ops.dart';
 import '../../harness/embedded_backend.dart';
 import '../../harness/store.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaAccountOpsPage extends StatefulWidget {
   const TgaAccountOpsPage({super.key, this.ops, this.sender});
@@ -132,9 +133,9 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     final TextEditingController channel = TextEditingController();
     final TextEditingController name = TextEditingController();
     final TextEditingController ref = TextEditingController();
-    final bool? go = await showDialog<bool>(
+    final bool? go = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('添加账号', style: Tga.h2),
         content: SingleChildScrollView(
@@ -164,11 +165,13 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('保存'),
           ),
@@ -201,18 +204,20 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
   Future<void> _removeAccount(Map<String, dynamic> account) async {
     final AccountOps? ops = _ops;
     if (ops == null) return;
-    final bool ok = await showDialog<bool>(
+    final bool ok = await showTgaGlassDialog<bool>(
           context: context,
-          builder: (BuildContext ctx) => AlertDialog(
+          builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
             title: Text('移除账号「${account['name']}」？', style: Tga.h2),
             content: Text('仅删除账号配置，历史草稿与审计日志保留。', style: Tga.body),
             actions: <Widget>[
-              TextButton(
+              TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: () => Navigator.of(ctx).pop(false),
                 child: Text('取消', style: TextStyle(color: Tga.textSub)),
               ),
-              TextButton(
+              TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: () => Navigator.of(ctx).pop(true),
                 child: Text('移除', style: TextStyle(color: Tga.red)),
               ),
@@ -239,10 +244,10 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     final TextEditingController media = TextEditingController();
     final TextEditingController target = TextEditingController();
     final TextEditingController schedule = TextEditingController();
-    final bool? go = await showDialog<bool>(
+    final bool? go = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('新建草稿', style: Tga.h2),
           content: SingleChildScrollView(
@@ -295,11 +300,13 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
             ),
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub)),
             ),
-            FilledButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('保存草稿'),
             ),
@@ -336,9 +343,9 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     final AccountOps? ops = _ops;
     if (ops == null) return;
     final TextEditingController reason = TextEditingController();
-    final bool? go = await showDialog<bool>(
+    final bool? go = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('驳回草稿', style: Tga.h2),
         content: TextField(
@@ -349,11 +356,13 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
           decoration: const InputDecoration(hintText: '驳回原因（可选）'),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('驳回'),
           ),
@@ -402,9 +411,9 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
       {String initial = ''}) async {
     final TextEditingController ctrl =
         TextEditingController(text: initial);
-    final String? value = await showDialog<String>(
+    final String? value = await showTgaGlassDialog<String>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text(title, style: Tga.h2),
         content: TextField(
@@ -413,11 +422,13 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
           decoration: InputDecoration(hintText: hint),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(ctrl.text),
             child: const Text('保存'),
           ),
@@ -441,10 +452,10 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     String direction = 'out';
     String status = 'logged';
     final TextEditingController statusCtrl = TextEditingController(text: status);
-    final bool? go = await showDialog<bool>(
+    final bool? go = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('新增互动记录', style: Tga.h2),
           content: SingleChildScrollView(
@@ -508,11 +519,13 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
             ),
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub)),
             ),
-            FilledButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('保存'),
             ),
@@ -550,10 +563,10 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     final TextEditingController title = TextEditingController();
     final TextEditingController amount = TextEditingController();
     final TextEditingController status = TextEditingController(text: 'pending');
-    final bool? go = await showDialog<bool>(
+    final bool? go = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('新增/更新订单', style: Tga.h2),
           content: SingleChildScrollView(
@@ -603,11 +616,13 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
             ),
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub)),
             ),
-            FilledButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('保存'),
             ),
@@ -733,7 +748,7 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-          SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+          TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
   }
 
   @override

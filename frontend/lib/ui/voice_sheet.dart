@@ -7,9 +7,10 @@ import 'package:provider/provider.dart';
 import '../design/tga_design.dart';
 import '../services/persona_store.dart';
 import '../services/tts_edge.dart';
+import '../design/tga_glass_controls.dart';
 
 Future<void> showTgaVoiceSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showTgaGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -61,7 +62,7 @@ class _TgaVoiceSheetState extends State<_TgaVoiceSheet> {
     if (!mounted) return;
     setState(() => _previewing = null);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(
         content: Text('试听失败：$error'),
         duration: const Duration(seconds: 3),
       ));

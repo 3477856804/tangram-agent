@@ -4,9 +4,10 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../bridge/bridge_protocol.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 Future<void> showProactiveSendSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showTgaGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Tga.card,
@@ -281,7 +282,8 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
             Row(
               children: <Widget>[
                 Expanded(
-                  child: FilledButton.icon(
+                  child: TgaGlassButton.icon(
+                    kind: TgaGlassButtonKind.filled,
                     onPressed: _sending ? null : _send,
                     icon: const Icon(Icons.send_rounded, size: 18),
                     label: Text(_sending ? '发送中…' : '发送'),

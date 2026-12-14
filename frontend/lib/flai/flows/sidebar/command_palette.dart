@@ -5,6 +5,7 @@ import '../../../design/dsh_tokens.dart';
 import '../../../ui/i18n/tga_strings.dart';
 import 'command_palette_model.dart';
 import 'sidebar_config.dart';
+import 'package:tangram/design/tga_glass_controls.dart';
 
 class TgaCommandAction {
   const TgaCommandAction({
@@ -24,14 +25,11 @@ Future<void> showTgaCommandPalette(
   required ValueChanged<NavItem> onSelect,
   List<TgaCommandAction> actions = const <TgaCommandAction>[],
 }) {
-  return showDialog<void>(
+  return showTgaGlassDialog<void>(
     context: context,
     barrierColor: DshPalette.of(context).scrim,
-    builder: (BuildContext ctx) => TgaCommandPalette(
-      items: items,
-      onSelect: onSelect,
-      actions: actions,
-    ),
+    builder: (BuildContext ctx) =>
+        TgaCommandPalette(items: items, onSelect: onSelect, actions: actions),
   );
 }
 
@@ -119,18 +117,22 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
 
     _model.sync(
       actions: widget.actions
-          .map((TgaCommandAction a) => CommandPaletteEntry(
-                key: a.label,
-                label: a.label,
-                isAction: true,
-              ))
+          .map(
+            (TgaCommandAction a) => CommandPaletteEntry(
+              key: a.label,
+              label: a.label,
+              isAction: true,
+            ),
+          )
           .toList(),
       items: widget.items
-          .map((NavItem item) => CommandPaletteEntry(
-                key: item.labelKey,
-                label: context.t(item.labelKey),
-                searchText: item.labelKey,
-              ))
+          .map(
+            (NavItem item) => CommandPaletteEntry(
+              key: item.labelKey,
+              label: context.t(item.labelKey),
+              searchText: item.labelKey,
+            ),
+          )
           .toList(),
     );
     final CommandPaletteEntry? selectedEntry = _model.selected;
@@ -179,8 +181,11 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
                     ),
                     child: Row(
                       children: <Widget>[
-                        Icon(Icons.search_rounded,
-                            size: 17, color: c.labelTertiary),
+                        Icon(
+                          Icons.search_rounded,
+                          size: 17,
+                          color: c.labelTertiary,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: TextField(
@@ -260,26 +265,19 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
                           ],
                         ),
                 ),
-                Container(
-                  height: 0.6,
-                  color: c.borderL2,
-                ),
+                Container(height: 0.6, color: c.borderL2),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
                   child: Row(
                     children: <Widget>[
                       Text(
                         '↑↓ 选择 · 回车打开 · ⌘/Ctrl+K 随时唤起',
-                        style: DshType.xxxs11m.copyWith(
-                          color: c.labelTertiary,
-                        ),
+                        style: DshType.xxxs11m.copyWith(color: c.labelTertiary),
                       ),
                       const Spacer(),
                       Text(
                         '共 ${widget.items.length} 项',
-                        style: DshType.xxxs11m.copyWith(
-                          color: c.labelCaption,
-                        ),
+                        style: DshType.xxxs11m.copyWith(color: c.labelCaption),
                       ),
                     ],
                   ),

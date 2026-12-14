@@ -232,28 +232,27 @@ class TangramTheme {
   );
 
   static ThemeData light() {
-    final ColorScheme scheme =
-        ColorScheme.fromSeed(
-          seedColor: TangramColors.accent,
-          brightness: Brightness.light,
-        ).copyWith(
-          primary: TangramColors.brand,
-          onPrimary: TangramColors.onBrand,
-          primaryContainer: TangramColors.brandDimmed,
-          onPrimaryContainer: TangramColors.textPrimary,
-          secondary: TangramColors.accent,
-          onSecondary: Colors.white,
-          secondaryContainer: TangramColors.accentSoft,
-          onSecondaryContainer: const Color(0xFF0E3074),
-          tertiary: TangramColors.accent,
-          surface: TangramColors.surface,
-          onSurface: TangramColors.textPrimary,
-          onSurfaceVariant: TangramColors.textSecondary,
-          outline: TangramColors.borderL4,
-          outlineVariant: TangramColors.borderL2,
-          error: TangramColors.danger,
-          surfaceTint: Colors.transparent,
-        );
+    final ColorScheme scheme = ColorScheme.fromSeed(
+      seedColor: TangramColors.accent,
+      brightness: Brightness.light,
+    ).copyWith(
+      primary: TangramColors.brand,
+      onPrimary: TangramColors.onBrand,
+      primaryContainer: TangramColors.brandDimmed,
+      onPrimaryContainer: TangramColors.textPrimary,
+      secondary: TangramColors.accent,
+      onSecondary: Colors.white,
+      secondaryContainer: TangramColors.accentSoft,
+      onSecondaryContainer: const Color(0xFF0E3074),
+      tertiary: TangramColors.accent,
+      surface: TangramColors.surface,
+      onSurface: TangramColors.textPrimary,
+      onSurfaceVariant: TangramColors.textSecondary,
+      outline: TangramColors.borderL4,
+      outlineVariant: TangramColors.borderL2,
+      error: TangramColors.danger,
+      surfaceTint: Colors.transparent,
+    );
     final ThemeData base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
@@ -271,17 +270,26 @@ class TangramTheme {
         size: 20,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: TangramColors.background,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
       ),
-
+      dialogTheme: const DialogThemeData(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
+      popupMenuTheme: const PopupMenuThemeData(
+        color: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         elevation: 0,
-        backgroundColor: const Color(0xFF26313C),
+        backgroundColor: TangramColors.backgroundAlt.withValues(alpha: 0.82),
         contentTextStyle: const TextStyle(
           color: Color(0xFFF1F5F9),
           fontSize: 13,
@@ -297,7 +305,6 @@ class TangramTheme {
         textStyle: const TextStyle(color: Colors.white, fontSize: 12),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
-
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
           TargetPlatform.android: ZoomPageTransitionsBuilder(),
@@ -309,12 +316,12 @@ class TangramTheme {
         space: 0.5,
       ),
       drawerTheme: const DrawerThemeData(
-        backgroundColor: TangramColors.backgroundAlt,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: TangramColors.surface,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
@@ -343,28 +350,27 @@ class TangramTheme {
   }
 
   static ThemeData dark() {
-    final ColorScheme scheme =
-        ColorScheme.fromSeed(
-          seedColor: TangramColorsDark.accent,
-          brightness: Brightness.dark,
-        ).copyWith(
-          primary: TangramColorsDark.brand,
-          onPrimary: TangramColorsDark.onBrand,
-          primaryContainer: TangramColorsDark.brandDimmed,
-          onPrimaryContainer: TangramColorsDark.textPrimary,
-          secondary: TangramColorsDark.accent,
-          onSecondary: TangramColorsDark.onBrand,
-          secondaryContainer: TangramColorsDark.accentSoft,
-          onSecondaryContainer: TangramColorsDark.textPrimary,
-          tertiary: TangramColorsDark.accent,
-          surface: TangramColorsDark.surface,
-          onSurface: TangramColorsDark.textPrimary,
-          onSurfaceVariant: TangramColorsDark.textSecondary,
-          outline: TangramColorsDark.borderL4,
-          outlineVariant: TangramColorsDark.borderL2,
-          error: TangramColorsDark.danger,
-          surfaceTint: Colors.transparent,
-        );
+    final ColorScheme scheme = ColorScheme.fromSeed(
+      seedColor: TangramColorsDark.accent,
+      brightness: Brightness.dark,
+    ).copyWith(
+      primary: TangramColorsDark.brand,
+      onPrimary: TangramColorsDark.onBrand,
+      primaryContainer: TangramColorsDark.brandDimmed,
+      onPrimaryContainer: TangramColorsDark.textPrimary,
+      secondary: TangramColorsDark.accent,
+      onSecondary: TangramColorsDark.onBrand,
+      secondaryContainer: TangramColorsDark.accentSoft,
+      onSecondaryContainer: TangramColorsDark.textPrimary,
+      tertiary: TangramColorsDark.accent,
+      surface: TangramColorsDark.surface,
+      onSurface: TangramColorsDark.textPrimary,
+      onSurfaceVariant: TangramColorsDark.textSecondary,
+      outline: TangramColorsDark.borderL4,
+      outlineVariant: TangramColorsDark.borderL2,
+      error: TangramColorsDark.danger,
+      surfaceTint: Colors.transparent,
+    );
     final ThemeData base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -382,17 +388,28 @@ class TangramTheme {
         size: 20,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: TangramColorsDark.background,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
       ),
-
+      dialogTheme: const DialogThemeData(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
+      popupMenuTheme: const PopupMenuThemeData(
+        color: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         elevation: 0,
-        backgroundColor: const Color(0xFF2A3040),
+        backgroundColor: TangramColorsDark.backgroundAlt.withValues(
+          alpha: 0.82,
+        ),
         contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -416,12 +433,12 @@ class TangramTheme {
         space: 0.5,
       ),
       drawerTheme: const DrawerThemeData(
-        backgroundColor: TangramColorsDark.backgroundAlt,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: TangramColorsDark.surface,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
@@ -452,40 +469,40 @@ class TangramTheme {
   }
 
   static FlaiThemeData flaiTheme() => FlaiThemeData(
-    colors: flaiColors,
-    radius: const FlaiRadius(
-      sm: TangramRadii.xs,
-      md: TangramRadii.sm,
-      lg: TangramRadii.lg,
-      xl: TangramRadii.xl,
-      full: TangramRadii.pill,
-    ),
-    spacing: const FlaiSpacing(
-      xs: TangramSpacing.xs,
-      sm: TangramSpacing.sm,
-      md: TangramSpacing.md,
-      lg: TangramSpacing.lg,
-      xl: TangramSpacing.xl,
-      xxl: TangramSpacing.xxl,
-    ),
-  );
+        colors: flaiColors,
+        radius: const FlaiRadius(
+          sm: TangramRadii.xs,
+          md: TangramRadii.sm,
+          lg: TangramRadii.lg,
+          xl: TangramRadii.xl,
+          full: TangramRadii.pill,
+        ),
+        spacing: const FlaiSpacing(
+          xs: TangramSpacing.xs,
+          sm: TangramSpacing.sm,
+          md: TangramSpacing.md,
+          lg: TangramSpacing.lg,
+          xl: TangramSpacing.xl,
+          xxl: TangramSpacing.xxl,
+        ),
+      );
 
   static FlaiThemeData flaiThemeDark() => FlaiThemeData(
-    colors: flaiColorsDark,
-    radius: const FlaiRadius(
-      sm: TangramRadii.xs,
-      md: TangramRadii.sm,
-      lg: TangramRadii.lg,
-      xl: TangramRadii.xl,
-      full: TangramRadii.pill,
-    ),
-    spacing: const FlaiSpacing(
-      xs: TangramSpacing.xs,
-      sm: TangramSpacing.sm,
-      md: TangramSpacing.md,
-      lg: TangramSpacing.lg,
-      xl: TangramSpacing.xl,
-      xxl: TangramSpacing.xxl,
-    ),
-  );
+        colors: flaiColorsDark,
+        radius: const FlaiRadius(
+          sm: TangramRadii.xs,
+          md: TangramRadii.sm,
+          lg: TangramRadii.lg,
+          xl: TangramRadii.xl,
+          full: TangramRadii.pill,
+        ),
+        spacing: const FlaiSpacing(
+          xs: TangramSpacing.xs,
+          sm: TangramSpacing.sm,
+          md: TangramSpacing.md,
+          lg: TangramSpacing.lg,
+          xl: TangramSpacing.xl,
+          xxl: TangramSpacing.xxl,
+        ),
+      );
 }

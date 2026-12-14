@@ -294,6 +294,8 @@ class ProotSandbox {
   static List<String> alpineRepoLines(String version) {
     final String v = version.trim().isEmpty ? 'v3.20' : version.trim();
     return <String>[
+      'https://mirrors.aliyun.com/alpine/$v/main',
+      'https://mirrors.aliyun.com/alpine/$v/community',
       'https://mirrors.tuna.tsinghua.edu.cn/alpine/$v/main',
       'https://mirrors.tuna.tsinghua.edu.cn/alpine/$v/community',
     ];

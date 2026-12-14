@@ -6,6 +6,7 @@ import 'package:tangram/design/tga_glass.dart';
 import '../../../core/theme/flai_theme.dart';
 import '../chat_experience_config.dart';
 import 'attachment_picker.dart';
+import '../../../../design/tga_glass_controls.dart';
 
 Future<void> showAttachmentMenu({
   required BuildContext context,
@@ -15,7 +16,7 @@ Future<void> showAttachmentMenu({
   VoidCallback? onCall,
 }) {
   final theme = FlaiTheme.of(context);
-  return showModalBottomSheet<void>(
+  return showTgaGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,

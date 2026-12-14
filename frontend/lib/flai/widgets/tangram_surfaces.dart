@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../design/dsh_tokens.dart';
 import '../../design/dsh_widgets.dart';
+import '../../design/tga_glass.dart';
+import '../../design/tga_glass_controls.dart';
 import '../core/theme/tangram_palette.dart';
 
 enum GlassQuality { minimal, standard, premium }
@@ -36,10 +38,7 @@ class BrandBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final DshPalette c = DshPalette.of(context);
-    return ColoredBox(
-      color: c.bgBase,
-      child: child ?? const SizedBox.expand(),
-    );
+    return ColoredBox(color: c.bgBase, child: child ?? const SizedBox.expand());
   }
 }
 
@@ -71,29 +70,20 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final DshPalette c = DshPalette.of(context);
     final BorderRadius shape = BorderRadius.circular(radius);
-    final Widget surface = Container(
-      decoration: BoxDecoration(
-        color: tint ?? c.bgLayer2,
-        borderRadius: shape,
-        border: Border.all(
-          color: borderColor ?? c.borderL4,
-          width: dshHairline,
-        ),
-      ),
+    final Widget surface = TgaLiquidGlass(
+      radius: radius,
       padding: padding,
+      blurSigma: blur > 0 ? blur : TgaGlass.defaultBlurSigma,
+      tint: tint,
+      borderColor: borderColor,
       child: child,
     );
     final Widget wrapped = onTap == null
         ? surface
         : Material(
             color: Colors.transparent,
-            child: InkWell(
-              borderRadius: shape,
-              onTap: onTap,
-              child: surface,
-            ),
+            child: InkWell(borderRadius: shape, onTap: onTap, child: surface),
           );
     return Padding(padding: margin, child: wrapped);
   }
@@ -198,10 +188,7 @@ class StatusPill extends StatelessWidget {
     final DshPalette c = DshPalette.of(context);
     final Color fg = color ?? c.business;
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: dense ? 7 : 8,
-        vertical: 1,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: dense ? 7 : 8, vertical: 1),
       decoration: BoxDecoration(
         color: fg.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(999),
@@ -261,7 +248,11 @@ class EmptyState extends StatelessWidget {
                 borderRadius: BorderRadius.circular(DshR.md),
               ),
               alignment: Alignment.center,
-              child: Icon(icon, size: compact ? 20 : 24, color: c.labelTertiary),
+              child: Icon(
+                icon,
+                size: compact ? 20 : 24,
+                color: c.labelTertiary,
+              ),
             ),
             const SizedBox(height: TangramSpacing.lg),
             Text(
@@ -359,7 +350,8 @@ class ErrorState extends StatelessWidget {
             ],
             if (onRetry != null) ...<Widget>[
               const SizedBox(height: TangramSpacing.lg),
-              OutlinedButton.icon(
+              TgaGlassButton.icon(
+                kind: TgaGlassButtonKind.outlined,
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh, size: 16),
                 label: const Text('重试'),
@@ -419,10 +411,7 @@ class InfoTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(
-                  title,
-                  style: DshType.s14.copyWith(color: c.labelPrimary),
-                ),
+                Text(title, style: DshType.s14.copyWith(color: c.labelPrimary)),
                 if (subtitle != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
@@ -461,8 +450,7 @@ class PanelPage extends StatelessWidget {
             ? TangramSpacing.xxl
             : TangramSpacing.lg;
         return ListView(
-          padding:
-              padding ??
+          padding: padding ??
               EdgeInsets.symmetric(
                 horizontal: horizontal,
                 vertical: TangramSpacing.xl,

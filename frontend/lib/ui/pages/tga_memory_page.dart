@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaMemoryPage extends StatefulWidget {
   const TgaMemoryPage({super.key});
@@ -98,10 +99,10 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
     final TextEditingController source = TextEditingController(text: '手动');
     final TextEditingController tags = TextEditingController();
     bool shared = false;
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('记住一条事实', style: Tga.h2),
           content: SizedBox(
@@ -142,11 +143,13 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
             ),
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub)),
             ),
-            FilledButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('保存'),
             ),
@@ -223,7 +226,7 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   @override
@@ -378,12 +381,14 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
                               onSubmitted: (String _) => _loadSummary(),
                             ),
                           ),
-                          TextButton(
+                          TgaGlassButton(
+                            kind: TgaGlassButtonKind.text,
                             onPressed: _loadSummary,
                             child: Text('读取',
                                 style: TextStyle(color: Tga.primary, fontSize: 12)),
                           ),
-                          TextButton(
+                          TgaGlassButton(
+                            kind: TgaGlassButtonKind.text,
                             onPressed: _clearSummary,
                             child: Text('清空',
                                 style: TextStyle(color: Tga.red, fontSize: 12)),

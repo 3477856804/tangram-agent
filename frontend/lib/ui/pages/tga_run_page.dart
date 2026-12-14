@@ -10,6 +10,7 @@ import '../../design/tga_design.dart';
 import '../../harness/store.dart';
 import '../../services/model_registry.dart';
 import 'tga_store_page.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaRunPage extends StatefulWidget {
   const TgaRunPage({super.key});
@@ -170,7 +171,7 @@ class _TgaRunPageState extends State<TgaRunPage> {
   void _toast(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   static String _fmtBytes(int bytes) {

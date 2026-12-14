@@ -3,6 +3,7 @@ import '../../../core/theme/flai_theme.dart';
 import '../onboarding_config.dart';
 import '../onboarding_controller.dart';
 import '../widgets/pill_chip.dart';
+import '../../../../design/tga_glass_controls.dart';
 
 class FlaiMultiSelectScreen extends StatefulWidget {
   const FlaiMultiSelectScreen({
@@ -155,7 +156,8 @@ class _FlaiMultiSelectScreenState extends State<FlaiMultiSelectScreen>
                     padding: EdgeInsets.only(bottom: theme.spacing.xl),
                     child: Row(
                       children: [
-                        TextButton(
+                        TgaGlassButton(
+                          kind: TgaGlassButtonKind.text,
                           onPressed: widget.controller.skip,
                           style: TextButton.styleFrom(
                             minimumSize: const Size(0, 48),
@@ -171,7 +173,8 @@ class _FlaiMultiSelectScreenState extends State<FlaiMultiSelectScreen>
 
                         SizedBox(
                           height: 48,
-                          child: TextButton(
+                          child: TgaGlassButton(
+                            kind: TgaGlassButtonKind.text,
                             onPressed: _meetsMinimum ? _submit : null,
                             style: TextButton.styleFrom(
                               backgroundColor: _meetsMinimum

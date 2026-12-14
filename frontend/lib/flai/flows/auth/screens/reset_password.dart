@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/flai_theme.dart';
 import '../auth_controller.dart';
 import '../widgets/auth_text_field.dart';
+import '../../../../design/tga_glass_controls.dart';
 
 class FlaiResetPassword extends StatefulWidget {
   const FlaiResetPassword({
@@ -151,7 +152,8 @@ class _FlaiResetPasswordState extends State<FlaiResetPassword> {
                   SizedBox(
                     width: double.infinity,
                     height: 48,
-                    child: TextButton(
+                    child: TgaGlassButton(
+                      kind: TgaGlassButtonKind.text,
                       onPressed:
                           widget.controller.isLoading ? null : _submit,
                       style: TextButton.styleFrom(

@@ -11,6 +11,12 @@ class TgaGlass {
   static const double defaultBlurSigma = 28;
   static const double defaultSaturation = 1.7;
 
+  /// 全平台统一的玻璃状态层，禁止各按钮另调透明度。
+  static const double stateHover = 0.06;
+  static const double statePressed = 0.14;
+  static const double stateExpanded = 0.10;
+  static const double disabledOpacity = 0.42;
+
   static const double bezelWidth = 1.4;
 
   static const double rimLuminance = 0.92;
@@ -49,10 +55,11 @@ class TgaGlass {
   static ImageFilter glassFilter([
     double sigma = defaultBlurSigma,
     double saturation = defaultSaturation,
-  ]) => ImageFilter.compose(
-    outer: blurFilter(sigma),
-    inner: saturateFilter(saturation),
-  );
+  ]) =>
+      ImageFilter.compose(
+        outer: blurFilter(sigma),
+        inner: saturateFilter(saturation),
+      );
 
   static BoxDecoration surface({
     required BuildContext context,
@@ -63,13 +70,11 @@ class TgaGlass {
     bool innerHighlight = true,
   }) {
     final DshPalette c = DshPalette.of(context);
-    final Color fill =
-        tint ??
+    final Color fill = tint ??
         (c.isDark
             ? Colors.white.withValues(alpha: opacity + 0.04)
             : Colors.white.withValues(alpha: opacity));
-    final Color hairline =
-        borderColor ??
+    final Color hairline = borderColor ??
         (c.isDark
             ? Colors.white.withValues(alpha: 0.22)
             : Colors.white.withValues(alpha: 0.65));
@@ -110,6 +115,9 @@ class TgaGlass {
 
   static const double panelOpacityLight = 0.40;
   static const double panelOpacityDark = 0.10;
+  static const double surfaceBlurSigma = 28;
+  static const double drawerBlurSigma = 28;
+  static const double barBlurSigma = 28;
 
   static BoxDecoration panel(
     BuildContext context, {
@@ -151,9 +159,10 @@ class TgaLiquidGlass extends StatelessWidget {
     this.padding = const EdgeInsets.all(DshSpace.x16),
     this.blurSigma = TgaGlass.defaultBlurSigma,
     this.saturation = TgaGlass.defaultSaturation,
-    this.opacity = 0.10,
+    this.opacity,
     this.tint,
     this.borderColor,
+    this.stateLayer,
   });
 
   final Widget child;
@@ -161,52 +170,55 @@ class TgaLiquidGlass extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final double blurSigma;
   final double saturation;
-  final double opacity;
+  final double? opacity;
   final Color? tint;
   final Color? borderColor;
+  final Color? stateLayer;
 
   @override
   Widget build(BuildContext context) {
     final BorderRadius shape = BorderRadius.circular(radius);
     final DshPalette c = DshPalette.of(context);
-    return Stack(
-      children: <Widget>[
-        ClipRRect(
+    Widget content = Material(
+      color: Colors.transparent,
+      child: Padding(padding: padding, child: child),
+    );
+    if (stateLayer != null) {
+      content = DecoratedBox(
+        decoration: BoxDecoration(color: stateLayer, borderRadius: shape),
+        child: content,
+      );
+    }
+    if (!DshMotion.reduced(context)) {
+      content = DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: TgaGlass.specularGradient(isDark: c.isDark),
           borderRadius: shape,
-          clipBehavior: Clip.antiAlias,
-          child: BackdropFilter(
-            filter: TgaGlass.glassFilter(blurSigma, saturation),
-            child: Stack(
-              children: <Widget>[
-                Container(
-                  decoration: TgaGlass.surface(
-                    context: context,
-                    radius: radius,
-                    opacity: opacity,
-                    tint: tint,
-                    borderColor: borderColor,
-                  ),
-                  padding: padding,
-                  child: child,
-                ),
-                if (!DshMotion.reduced(context))
-                  Positioned.fill(
-
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: TgaGlass.specularGradient(isDark: c.isDark),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+        ),
+        child: content,
+      );
+    }
+    // 不使用 Positioned.fill 的 Stack：在无固定高度的 Dialog 中它会把
+    // 玻璃撑满可用高度。代理结构始终由 child 决定尺寸。
+    return CustomPaint(
+      foregroundPainter: _RimPainter(radius: radius),
+      child: ClipRRect(
+        borderRadius: shape,
+        clipBehavior: Clip.antiAlias,
+        child: BackdropFilter(
+          filter: TgaGlass.glassFilter(blurSigma, saturation),
+          child: DecoratedBox(
+            decoration: TgaGlass.panel(
+              context,
+              radius: radius,
+              opacity: opacity,
+              tint: tint,
+              borderColor: borderColor,
             ),
+            child: content,
           ),
         ),
-
-        Positioned.fill(child: TgaRimBorder(radius: radius)),
-      ],
+      ),
     );
   }
 }

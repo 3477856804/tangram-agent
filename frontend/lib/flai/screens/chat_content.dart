@@ -13,6 +13,7 @@ import '../flows/chat/chat_experience_config.dart';
 import '../flows/chat/voice_controller.dart';
 import '../flows/chat/widgets/composer_v2.dart';
 import '../providers.dart';
+import '../../design/tga_glass_controls.dart';
 
 class FlaiChatContent extends StatefulWidget {
   final List<Message> messages;
@@ -94,7 +95,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text(msg)));
+          ).showSnackBar(TgaGlassSnackBar(content: Text(msg)));
         }
       },
     )..addListener(_voiceListener!);

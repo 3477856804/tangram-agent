@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../bridge/bridge_protocol.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaSphereGraphPage extends StatefulWidget {
   const TgaSphereGraphPage({super.key});
@@ -267,7 +268,7 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
   }
 
   void _showDetails(int idx) {
-    showModalBottomSheet<void>(
+    showTgaGlassSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -349,7 +350,7 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
                 onSubmitted: (String value) {
                   if (!_searchNode(value)) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
+                      TgaGlassSnackBar(
                           content: Text('未找到匹配“${value.trim()}”的节点')),
                     );
                   } else {
@@ -1020,7 +1021,7 @@ class _NodeDetailSheetState extends State<_NodeDetailSheet> {
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('链接已复制到剪贴板')));
+        TgaGlassSnackBar(content: Text('链接已复制到剪贴板')));
   }
 
   @override

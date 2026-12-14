@@ -10,6 +10,7 @@ import '../../design/dsh_widgets.dart';
 import '../../design/muse_ia.dart';
 import '../../design/tga_anchor_menu.dart';
 import '../../design/tga_glass.dart';
+import '../../design/tga_glass_controls.dart';
 import '../../services/persona_store.dart';
 import '../../services/pet_store.dart';
 import '../../services/presence_store.dart';
@@ -93,6 +94,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   final GlobalKey _moreKey = GlobalKey();
 
   bool _muted = false;
+  bool _moreOpen = false;
   FlaiVoiceController? _voiceController;
 
   String _selectedTabKey = 'chat';
@@ -116,7 +118,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(message)));
+        ).showSnackBar(TgaGlassSnackBar(content: Text(message)));
       },
     )..addListener(_onVoiceStateChanged);
   }
@@ -134,8 +136,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
 
   bool _onGlobalKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
-    final bool mod =
-        HardwareKeyboard.instance.isControlPressed ||
+    final bool mod = HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
     if (!mod || event.logicalKey != LogicalKeyboardKey.keyK) return false;
     _openCommandPalette();
@@ -226,11 +227,16 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
         onTap: () => _openSettings(context),
       ),
     ];
-    await showTgaAnchorMenu<void>(
-      context: context,
-      anchorKey: _moreKey,
-      items: items,
-    );
+    if (mounted) setState(() => _moreOpen = true);
+    try {
+      await showTgaAnchorMenu<void>(
+        context: context,
+        anchorKey: _moreKey,
+        items: items,
+      );
+    } finally {
+      if (mounted) setState(() => _moreOpen = false);
+    }
   }
 
   Future<void> _openCommandPalette() async {
@@ -293,7 +299,6 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   }
 
   void _openNavItem(NavItem item) {
-
     if (item.labelKey == 'sidebar.calls') {
       _openCallPage();
       return;
@@ -392,12 +397,10 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   Widget _buildMuseTabPage(SidebarConfig config) {
     final MuseTab? tab = museTabByKey(_selectedTabKey);
     if (tab == null) {
-
       return const SizedBox.shrink();
     }
     return MuseTabPage(
       tab: tab,
-
       navItems: <NavItem>[
         ...config.navItems,
         ...config.commandItems.where(
@@ -411,7 +414,6 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
   }
 
   void _openCallPage() {
-
     unawaited(startDirectCall(context));
   }
 
@@ -423,10 +425,8 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-
       backgroundColor: Colors.transparent,
       drawerScrimColor: c.scrim,
-
       bottomNavigationBar: TgaDoubaoNav(
         selectedKey: _selectedTabKey,
         onSelect: _onBottomNav,
@@ -441,19 +441,17 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
       body: SafeArea(
         bottom: false,
         child: Container(
-
           color: Colors.transparent,
-
           child: _selectedTabKey == 'chat'
               ? Column(
                   children: <Widget>[
-
                     _MuseHeader(
                       name: _agentName(),
                       avatarPath: _avatarPath(),
                       onMenu: () => _scaffoldKey.currentState?.openDrawer(),
                       onMore: _openTopMenu,
                       moreKey: _moreKey,
+                      moreOpen: _moreOpen,
                       onAvatarTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -466,20 +464,18 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> {
                       Expanded(child: widget.chatContent!),
                     ] else
                       Expanded(
-
                         child: Column(
                           children: <Widget>[
                             Expanded(
                               child: FlaiEmptyChatState(
                                 config: widget.chatExperienceConfig,
-
                                 onSuggestion: widget.onSendMessage == null
                                     ? null
                                     : (String text) => widget.onSendMessage!(
-                                        text,
-                                        false,
-                                        false,
-                                      ),
+                                          text,
+                                          false,
+                                          false,
+                                        ),
                               ),
                             ),
                             Padding(
@@ -510,6 +506,7 @@ class _MuseHeader extends StatelessWidget {
     required this.onMenu,
     required this.onMore,
     required this.moreKey,
+    required this.moreOpen,
     required this.onAvatarTap,
   });
 
@@ -518,6 +515,7 @@ class _MuseHeader extends StatelessWidget {
   final VoidCallback onMenu;
   final VoidCallback onMore;
   final GlobalKey moreKey;
+  final bool moreOpen;
   final VoidCallback onAvatarTap;
 
   @override
@@ -534,7 +532,7 @@ class _MuseHeader extends StatelessWidget {
         height: 76,
         child: Row(
           children: <Widget>[
-            _HeaderCircle(
+            TgaGlassIconButton(
               icon: Icons.menu_rounded,
               tooltip: '打开侧边栏',
               onTap: onMenu,
@@ -574,10 +572,11 @@ class _MuseHeader extends StatelessWidget {
                 ),
               ),
             ),
-            _HeaderCircle(
+            TgaGlassIconButton(
               key: moreKey,
               icon: Icons.more_horiz_rounded,
               tooltip: '更多',
+              expanded: moreOpen,
               onTap: onMore,
             ),
           ],
@@ -628,43 +627,6 @@ class _AgentAvatar extends StatelessWidget {
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => fallback,
             ),
-    );
-  }
-}
-
-class _HeaderCircle extends StatelessWidget {
-  const _HeaderCircle({
-    super.key,
-    required this.icon,
-    required this.onTap,
-    this.tooltip,
-  });
-
-  final IconData icon;
-  final VoidCallback onTap;
-  final String? tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    final DshPalette c = DshPalette.of(context);
-    return Semantics(
-      button: true,
-      label: tooltip,
-      child: Tooltip(
-        message: tooltip ?? '',
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 40,
-            height: 40,
-
-            decoration: TgaGlass.panel(context, radius: 20),
-            alignment: Alignment.center,
-            child: Icon(icon, size: 20, color: c.labelPrimary),
-          ),
-        ),
-      ),
     );
   }
 }

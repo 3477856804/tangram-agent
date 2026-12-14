@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/flai_theme.dart';
 import '../auth_controller.dart';
 import '../widgets/auth_text_field.dart';
+import '../../../../design/tga_glass_controls.dart';
 
 class FlaiPasswordEntry extends StatefulWidget {
   const FlaiPasswordEntry({
@@ -130,7 +131,8 @@ class _FlaiPasswordEntryState extends State<FlaiPasswordEntry> {
                   SizedBox(
                     width: double.infinity,
                     height: 48,
-                    child: TextButton(
+                    child: TgaGlassButton(
+                      kind: TgaGlassButtonKind.text,
                       onPressed: widget.controller.isLoading ? null : _submit,
                       style: TextButton.styleFrom(
                         backgroundColor: theme.colors.foreground,
@@ -155,7 +157,8 @@ class _FlaiPasswordEntryState extends State<FlaiPasswordEntry> {
 
                   if (!isSignUp) ...[
                     SizedBox(height: theme.spacing.md),
-                    TextButton(
+                    TgaGlassButton(
+                      kind: TgaGlassButtonKind.text,
                       onPressed: () => widget.controller.goTo(
                         AuthScreen.forgotPassword,
                       ),

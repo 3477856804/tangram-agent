@@ -25,7 +25,8 @@ Future<void> showTgaAnchorMenu<T>({
   required GlobalKey anchorKey,
   required List<TgaAnchorMenuItem> items,
 }) async {
-  final RenderBox? box = anchorKey.currentContext?.findRenderObject() as RenderBox?;
+  final RenderBox? box =
+      anchorKey.currentContext?.findRenderObject() as RenderBox?;
   if (box == null || !box.hasSize || !mountedOf(context)) return;
   final Offset anchor = box.localToGlobal(Offset.zero);
   final Size anchorSize = box.size;
@@ -35,11 +36,17 @@ Future<void> showTgaAnchorMenu<T>({
     barrierDismissible: true,
     barrierLabel: '关闭菜单',
     barrierColor: Colors.transparent,
-    transitionDuration: DshMotion.reduced(context) ? Duration.zero : DshMotion.fast,
-    pageBuilder: (BuildContext ctx, Animation<double> a, Animation<double> sa) =>
-        const SizedBox.shrink(),
-    transitionBuilder: (BuildContext ctx, Animation<double> animation,
-        Animation<double> secondary, Widget child) {
+    transitionDuration:
+        DshMotion.reduced(context) ? Duration.zero : DshMotion.fast,
+    pageBuilder:
+        (BuildContext ctx, Animation<double> a, Animation<double> sa) =>
+            const SizedBox.shrink(),
+    transitionBuilder: (
+      BuildContext ctx,
+      Animation<double> animation,
+      Animation<double> secondary,
+      Widget child,
+    ) {
       final CurvedAnimation curve = CurvedAnimation(
         parent: animation,
         curve: DshMotion.standard,
@@ -80,9 +87,7 @@ class _AnchorMenuLayer extends StatelessWidget {
     final double rightSpace = screen.width - anchor.dx - anchorSize.width;
     final double left = rightSpace >= menuWidth + edge
         ? anchor.dx + anchorSize.width - menuWidth
-        : (anchor.dx >= menuWidth + edge
-            ? anchor.dx - menuWidth
-            : edge);
+        : (anchor.dx >= menuWidth + edge ? anchor.dx - menuWidth : edge);
     final double top = anchor.dy + anchorSize.height + 8;
     final double maxH = screen.height - top - edge;
 
@@ -111,28 +116,24 @@ class _AnchorMenuLayer extends StatelessWidget {
               child: Transform(
                 alignment: Alignment(pivot.dx.clamp(0.0, 1.0), pivot.dy),
                 transform: Matrix4.identity()..scale(scaled),
-                child: Material(
-                  color: Colors.transparent,
-                  child: Container(
-                    width: menuWidth,
-                    decoration: TgaGlass.panel(context, radius: DshR.panel),
+                child: SizedBox(
+                  width: menuWidth,
+                  child: TgaLiquidGlass(
+                    radius: DshR.panel,
                     padding: const EdgeInsets.symmetric(vertical: DshSpace.x6),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(DshR.panel),
-                      child: SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            for (final TgaAnchorMenuItem item in items)
-                              _MenuItem(
-                                item: item,
-                                color: item.destructive
-                                    ? Theme.of(context).colorScheme.error
-                                    : c.labelPrimary,
-                              ),
-                          ],
-                        ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          for (final TgaAnchorMenuItem item in items)
+                            _MenuItem(
+                              item: item,
+                              color: item.destructive
+                                  ? Theme.of(context).colorScheme.error
+                                  : c.labelPrimary,
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -161,7 +162,7 @@ class _MenuItem extends StatelessWidget {
         item.onTap();
       },
       child: SizedBox(
-        height: 50,
+        height: 46,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: DshSpace.x16),
           child: Row(

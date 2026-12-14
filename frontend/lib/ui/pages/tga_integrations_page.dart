@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaIntegrationsPage extends StatefulWidget {
   const TgaIntegrationsPage({super.key});
@@ -55,7 +56,7 @@ class _TgaIntegrationsPageState extends State<TgaIntegrationsPage> {
   }
 
   Future<void> _add() async {
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext _) => const _IntegrationEditor(),
     );
@@ -67,7 +68,7 @@ class _TgaIntegrationsPageState extends State<TgaIntegrationsPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(TgaGlassSnackBar(
         content: Text(text),
         duration: const Duration(seconds: 3),
       ));
@@ -293,12 +294,12 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
       setState(() => _busy = false);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('${r['error'] ?? '接入失败'}')));
+        ..showSnackBar(TgaGlassSnackBar(content: Text('${r['error'] ?? '接入失败'}')));
       return;
     }
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop(true);
-    messenger.showSnackBar(SnackBar(
+    messenger.showSnackBar(TgaGlassSnackBar(
       content: Text(r['tested'] == true
           ? '接入成功，连接测试通过'
           : '已保存，但连接测试失败：${r['error'] ?? ''}'),
@@ -307,7 +308,7 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return TgaGlassAlertDialog(
       backgroundColor: Tga.card,
       title: Text('接入服务', style: Tga.h2),
       content: SizedBox(
@@ -402,11 +403,13 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
         ),
       ),
       actions: <Widget>[
-        TextButton(
+        TgaGlassButton(
+          kind: TgaGlassButtonKind.text,
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),
           child: Text('取消', style: TextStyle(color: Tga.textSub)),
         ),
-        FilledButton(
+        TgaGlassButton(
+          kind: TgaGlassButtonKind.filled,
           onPressed: _busy ? null : _submit,
           child: Text(_busy ? '连接中…' : '验证并添加'),
         ),
@@ -497,18 +500,20 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
   }
 
   Future<void> _delete() async {
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('删除「${_item['name']}」？', style: Tga.h2),
         content: Text('会一并删除保存的凭据；已注册的 Agent 工具立即失效。', style: Tga.body),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             style: FilledButton.styleFrom(backgroundColor: Tga.red),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('删除'),
@@ -527,7 +532,7 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
   }
 
   Future<void> _callTool(Map<String, dynamic> tool) async {
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext _) => _ToolCallDialog(
         integration: _item,
@@ -541,7 +546,7 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   @override
@@ -618,7 +623,8 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
                     ],
                   ),
                 ),
-                TgaGroupTitle('工具（${tools.length}）', trailing: TextButton(
+                TgaGroupTitle('工具（${tools.length}）', trailing: TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: _test,
                   child: Text('刷新', style: TextStyle(color: Tga.primary, fontSize: 12)),
                 )),
@@ -655,7 +661,8 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
                                   ],
                                 ),
                               ),
-                              TextButton(
+                              TgaGlassButton(
+                                kind: TgaGlassButtonKind.text,
                                 onPressed: () =>
                                     _callTool(Map<String, dynamic>.from(raw)),
                                 child: Text('调用',
@@ -798,7 +805,7 @@ class _ToolCallDialogState extends State<_ToolCallDialog> {
   @override
   Widget build(BuildContext context) {
     final bool graphql = '${widget.integration['kind']}' == 'graphql';
-    return AlertDialog(
+    return TgaGlassAlertDialog(
       backgroundColor: Tga.card,
       title: Text('调用 ${widget.tool['name']}', style: Tga.h2),
       content: SizedBox(
@@ -860,11 +867,13 @@ class _ToolCallDialogState extends State<_ToolCallDialog> {
         ),
       ),
       actions: <Widget>[
-        TextButton(
+        TgaGlassButton(
+          kind: TgaGlassButtonKind.text,
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),
           child: Text('关闭', style: TextStyle(color: Tga.textSub)),
         ),
-        FilledButton(
+        TgaGlassButton(
+          kind: TgaGlassButtonKind.filled,
           onPressed: _busy ? null : _run,
           child: Text(_busy ? '调用中…' : '调用'),
         ),

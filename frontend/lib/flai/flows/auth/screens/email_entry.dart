@@ -4,6 +4,7 @@ import '../../../core/theme/flai_theme.dart';
 import '../auth_controller.dart';
 import '../widgets/auth_text_field.dart';
 import '../widgets/social_auth_button.dart';
+import '../../../../design/tga_glass_controls.dart';
 
 class FlaiEmailEntry extends StatefulWidget {
   const FlaiEmailEntry({
@@ -102,7 +103,8 @@ class _FlaiEmailEntryState extends State<FlaiEmailEntry> {
               SizedBox(
                 width: double.infinity,
                 height: 48,
-                child: TextButton(
+                child: TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: _submit,
                   style: TextButton.styleFrom(
                     backgroundColor: theme.colors.foreground,

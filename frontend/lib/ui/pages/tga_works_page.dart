@@ -8,6 +8,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../design/tga_design.dart';
 import '../../services/persona_store.dart';
 import '../../services/works_registry.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaWorksPage extends StatefulWidget {
   const TgaWorksPage({super.key});
@@ -269,7 +270,8 @@ class _TgaWorkWebPageState extends State<TgaWorkWebPage> {
                 TgaCard(child: TgaEmpty(_hint, icon: Icons.desktop_mac_outlined)),
                 const SizedBox(height: 12),
                 Center(
-                  child: FilledButton.icon(
+                  child: TgaGlassButton.icon(
+                    kind: TgaGlassButtonKind.filled,
                     onPressed: _openWithSystem,
                     icon: const Icon(Icons.open_in_new, size: 16),
                     label: const Text('用系统默认程序打开'),
@@ -484,7 +486,7 @@ String _fmtBytes(int b) {
 void _toast(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
+    ..showSnackBar(TgaGlassSnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(12)));

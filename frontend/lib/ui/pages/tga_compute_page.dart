@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaComputePage extends StatefulWidget {
   const TgaComputePage({super.key});
@@ -103,7 +104,7 @@ class _TgaComputePageState extends State<TgaComputePage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   String _num(dynamic v, [String suffix = '']) {

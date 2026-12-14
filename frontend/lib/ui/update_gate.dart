@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/update_service.dart';
 import 'pages/tga_settings_page.dart' show TgaSettingsUpdateDialog;
+import 'package:tangram/design/tga_glass_controls.dart';
 
 Duration? autoCheckBackoff(int retry) {
   if (retry < 1 || retry > 3) return null;
@@ -20,7 +21,6 @@ class TgaUpdateGate extends StatefulWidget {
 
 class _TgaUpdateGateState extends State<TgaUpdateGate>
     with WidgetsBindingObserver {
-
   bool _settled = false;
 
   bool _dialogShown = false;
@@ -41,7 +41,6 @@ class _TgaUpdateGateState extends State<TgaUpdateGate>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-
     if (state == AppLifecycleState.resumed && !_settled) {
       _schedule(const Duration(milliseconds: 800));
     }
@@ -71,7 +70,7 @@ class _TgaUpdateGateState extends State<TgaUpdateGate>
       _settled = true;
       if (!info.available || info.apkUrl == null || _dialogShown) return;
       _dialogShown = true;
-      await showDialog<void>(
+      await showTgaGlassDialog<void>(
         // ignore: use_build_context_synchronously
         context: context,
         barrierDismissible: false,

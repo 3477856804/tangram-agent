@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 import '../../services/persona_store.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaAppMarketPage extends StatefulWidget {
   const TgaAppMarketPage({super.key});
@@ -64,9 +65,9 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
   }
 
   Future<void> _install(Map<String, dynamic> pkg) async {
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('安装「${pkg['name']}」', style: Tga.h2),
         content: SingleChildScrollView(
@@ -86,10 +87,12 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub))),
-          FilledButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true), child: const Text('安装')),
         ],
       ),
@@ -119,9 +122,9 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
     final Map<String, dynamic> p = Map<String, dynamic>.from(raw);
     final String name = (p['name'] ?? '').toString().trim();
     if (name.isEmpty) return;
-    final bool? apply = await showDialog<bool>(
+    final bool? apply = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('启用应用人格？', style: Tga.h2),
         content: Text(
@@ -130,10 +133,12 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
           style: Tga.body,
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('暂不启用', style: TextStyle(color: Tga.textSub))),
-          FilledButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true), child: const Text('启用')),
         ],
       ),
@@ -150,9 +155,9 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
 
   Future<void> _import() async {
     final TextEditingController ctrl = TextEditingController();
-    final bool? go = await showDialog<bool>(
+    final bool? go = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('导入应用包', style: Tga.h2),
         content: TextField(
@@ -164,16 +169,19 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
               hintText: '{ "format": "tga-app/1", "name": "...", ... }'),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () async {
                 final ClipboardData? data = await Clipboard.getData('text/plain');
                 if (data?.text != null) ctrl.text = data!.text!;
               },
               child: Text('从剪贴板', style: TextStyle(color: Tga.textSub))),
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub))),
-          FilledButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true), child: const Text('导入')),
         ],
       ),
@@ -210,18 +218,20 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
   }
 
   Future<void> _delete(Map<String, dynamic> app) async {
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('移除应用记录？', style: Tga.h2),
         content: Text('仅移除安装记录；已创建的工作流与知识库会保留，需在对应页面手动删除。',
             style: Tga.body),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub))),
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: Text('移除', style: TextStyle(color: Tga.red))),
         ],
@@ -236,7 +246,7 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
   }
 
   @override

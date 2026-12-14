@@ -17,6 +17,7 @@ import '../../flai/providers/voice_provider.dart';
 import '../../services/agents_store.dart';
 import '../../services/persona_store.dart';
 import '../../services/tts_edge.dart';
+import '../../design/tga_glass_controls.dart';
 
 Future<void> startDirectCall(BuildContext context, {String? botName}) async {
   String resolved = botName?.trim() ?? '';
@@ -34,7 +35,7 @@ Future<void> startDirectCall(BuildContext context, {String? botName}) async {
   }
   if (resolved.isEmpty) resolved = '助手';
   if (!context.mounted) return;
-  await showModalBottomSheet<void>(
+  await showTgaGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     isDismissible: false,
@@ -123,9 +124,9 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
         Map<String, dynamic>.from(r['call'] as Map);
     final List<dynamic> entries =
         (full['transcript'] as List?) ?? const <dynamic>[];
-    await showDialog<void>(
+    await showTgaGlassDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('${full['bot_name']} · 通话转写', style: Tga.h2),
         content: SizedBox(
@@ -167,7 +168,8 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text('关闭', style: TextStyle(color: Tga.textSub)),
           ),
@@ -192,7 +194,7 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   @override

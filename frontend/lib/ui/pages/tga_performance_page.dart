@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaPerformancePage extends StatefulWidget {
   const TgaPerformancePage({super.key});
@@ -113,7 +114,7 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
+        TgaGlassSnackBar(
           content: Text(text),
           duration: const Duration(seconds: 3),
           backgroundColor: error ? Tga.red : null,

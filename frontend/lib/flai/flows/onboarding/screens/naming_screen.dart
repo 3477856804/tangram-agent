@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/flai_theme.dart';
 import '../onboarding_config.dart';
 import '../onboarding_controller.dart';
+import '../../../../design/tga_glass_controls.dart';
 
 class FlaiNamingScreen extends StatefulWidget {
   const FlaiNamingScreen({
@@ -163,7 +164,8 @@ class _FlaiNamingScreenState extends State<FlaiNamingScreen> {
                     padding: EdgeInsets.only(bottom: theme.spacing.xl),
                     child: Row(
                       children: [
-                        TextButton(
+                        TgaGlassButton(
+                          kind: TgaGlassButtonKind.text,
                           onPressed: widget.controller.skip,
                           style: TextButton.styleFrom(
                             minimumSize: const Size(0, 48),
@@ -179,7 +181,8 @@ class _FlaiNamingScreenState extends State<FlaiNamingScreen> {
 
                         SizedBox(
                           height: 48,
-                          child: TextButton(
+                          child: TgaGlassButton(
+                            kind: TgaGlassButtonKind.text,
                             onPressed: _submit,
                             style: TextButton.styleFrom(
                               backgroundColor: theme.colors.foreground,

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaSnapshotPage extends StatefulWidget {
   const TgaSnapshotPage({super.key});
@@ -59,10 +60,10 @@ class _TgaSnapshotPageState extends State<TgaSnapshotPage> {
   Future<void> _create() async {
     final TextEditingController label = TextEditingController();
     bool workspace = false;
-    final bool? go = await showDialog<bool>(
+    final bool? go = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('保存快照', style: Tga.h2),
           content: Column(
@@ -85,10 +86,12 @@ class _TgaSnapshotPageState extends State<TgaSnapshotPage> {
             ],
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: () => Navigator.of(ctx).pop(false),
                 child: Text('取消', style: TextStyle(color: Tga.textSub))),
-            FilledButton(
+            TgaGlassButton(
+                kind: TgaGlassButtonKind.filled,
                 onPressed: () => Navigator.of(ctx).pop(true), child: const Text('创建')),
           ],
         ),
@@ -118,9 +121,9 @@ class _TgaSnapshotPageState extends State<TgaSnapshotPage> {
   }
 
   Future<void> _restore(Map<String, dynamic> snap) async {
-    final bool ok = await showDialog<bool>(
+    final bool ok = await showTgaGlassDialog<bool>(
           context: context,
-          builder: (BuildContext ctx) => AlertDialog(
+          builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
             title: Text('恢复快照？', style: Tga.h2),
             content: Text(
@@ -129,10 +132,12 @@ class _TgaSnapshotPageState extends State<TgaSnapshotPage> {
               style: Tga.body,
             ),
             actions: <Widget>[
-              TextButton(
+              TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: () => Navigator.of(ctx).pop(false),
                   child: Text('取消', style: TextStyle(color: Tga.textSub))),
-              FilledButton(
+              TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
                   onPressed: () => Navigator.of(ctx).pop(true), child: const Text('恢复')),
             ],
           ),
@@ -158,18 +163,20 @@ class _TgaSnapshotPageState extends State<TgaSnapshotPage> {
   }
 
   Future<void> _delete(Map<String, dynamic> snap) async {
-    final bool ok = await showDialog<bool>(
+    final bool ok = await showTgaGlassDialog<bool>(
           context: context,
-          builder: (BuildContext ctx) => AlertDialog(
+          builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
             title: Text('删除快照？', style: Tga.h2),
             content: Text('将删除本地快照目录「${snap['label']}」，不可恢复。',
                 style: Tga.body),
             actions: <Widget>[
-              TextButton(
+              TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: () => Navigator.of(ctx).pop(false),
                   child: Text('取消', style: TextStyle(color: Tga.textSub))),
-              TextButton(
+              TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: () => Navigator.of(ctx).pop(true),
                   child: Text('删除', style: TextStyle(color: Tga.red))),
             ],
@@ -195,7 +202,7 @@ class _TgaSnapshotPageState extends State<TgaSnapshotPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
   }
 
   @override
@@ -286,7 +293,8 @@ class _TgaSnapshotPageState extends State<TgaSnapshotPage> {
                                 ],
                               ),
                             ),
-                            TextButton(
+                            TgaGlassButton(
+                              kind: TgaGlassButtonKind.text,
                               onPressed: _busy ? null : () => _restore(s),
                               child: Text('恢复',
                                   style: TextStyle(color: Tga.primary, fontSize: 12)),

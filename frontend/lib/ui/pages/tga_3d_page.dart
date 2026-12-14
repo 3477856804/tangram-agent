@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../bridge/bridge_protocol.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class Tga3DPage extends StatefulWidget {
   const Tga3DPage({super.key});
@@ -132,9 +133,9 @@ class _Tga3DPageState extends State<Tga3DPage> {
 
   Future<void> _importModel() async {
     final TextEditingController ctrl = TextEditingController();
-    final String? path = await showDialog<String>(
+    final String? path = await showTgaGlassDialog<String>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('导入模型', style: Tga.h2),
         content: TextField(
@@ -147,11 +148,13 @@ class _Tga3DPageState extends State<Tga3DPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('取消'),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
             child: const Text('导入'),
           ),
@@ -181,9 +184,9 @@ class _Tga3DPageState extends State<Tga3DPage> {
 
   Future<void> _generateByDescription() async {
     final TextEditingController ctrl = TextEditingController();
-    final String? prompt = await showDialog<String>(
+    final String? prompt = await showTgaGlassDialog<String>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('AI 建模', style: Tga.h2),
         content: Column(
@@ -209,11 +212,13 @@ class _Tga3DPageState extends State<Tga3DPage> {
           ],
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('取消'),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
             child: const Text('生成'),
           ),
@@ -294,7 +299,7 @@ class _Tga3DPageState extends State<Tga3DPage> {
       setState(() => _busy = false);
       if (r['ok'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          TgaGlassSnackBar(
             content: Text(
               '已导出 ${r['name']}.${r['ext'] ?? format}'
               '（${r['bytes']} 字节）\n${r['path']}',

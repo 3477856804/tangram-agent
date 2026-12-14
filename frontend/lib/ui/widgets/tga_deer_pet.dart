@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../design/dsh_motion.dart';
 import '../../design/tga_glass.dart';
 import '../../services/pet_store.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaDeerPet extends StatefulWidget {
   const TgaDeerPet({super.key, this.size = 82, this.navigatorKey});
@@ -96,7 +97,7 @@ class _TgaDeerPetState extends State<TgaDeerPet>
       _bubbleVisible = false;
     });
     try {
-      await showModalBottomSheet<void>(
+      await showTgaGlassSheet<void>(
         context: sheetContext,
         isScrollControlled: true,
         showDragHandle: true,

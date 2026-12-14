@@ -19,6 +19,7 @@ import '../../bridge/backend_client.dart';
 import '../../bridge/bridge_protocol.dart';
 import '../../design/tga_design.dart';
 import '../panels/proactive_send_sheet.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaChannelsPage extends StatefulWidget {
   const TgaChannelsPage({super.key});
@@ -148,11 +149,11 @@ class _TgaChannelsPageState extends State<TgaChannelsPage> {
     final BackendClient? client = _safeClient();
     if (client == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('后端未就绪，暂时无法发起授权')),
+        TgaGlassSnackBar(content: Text('后端未就绪，暂时无法发起授权')),
       );
       return;
     }
-    showDialog<void>(
+    showTgaGlassDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (BuildContext ctx) => ch.id == 'qq'
@@ -790,7 +791,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
     } on Object catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存失败：$e')),
+          TgaGlassSnackBar(content: Text('保存失败：$e')),
         );
       }
     }
@@ -986,7 +987,7 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
     } on Object catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('打开失败：$e')));
+            .showSnackBar(TgaGlassSnackBar(content: Text('打开失败：$e')));
       }
     }
   }

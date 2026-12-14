@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaArtifactsPage extends StatefulWidget {
   const TgaArtifactsPage({super.key});
@@ -76,9 +77,9 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
   Future<void> _preview(Map<String, dynamic> a) async {
     final String kind = '${a['kind']}';
     if (kind == 'image') {
-      await showDialog<void>(
+      await showTgaGlassDialog<void>(
         context: context,
-        builder: (BuildContext ctx) => AlertDialog(
+        builder: (BuildContext ctx) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('${a['name']}', style: Tga.h2),
           content: SizedBox(
@@ -92,7 +93,8 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
             ),
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(),
               child: Text('关闭', style: TextStyle(color: Tga.textSub)),
             ),
@@ -109,9 +111,9 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
       _toast('${r['error'] ?? '无法预览'}');
       return;
     }
-    await showDialog<void>(
+    await showTgaGlassDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('${a['name']}', style: Tga.h2),
         content: SizedBox(
@@ -121,7 +123,8 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text('关闭', style: TextStyle(color: Tga.textSub)),
           ),
@@ -142,18 +145,20 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
   }
 
   Future<void> _delete(Map<String, dynamic> a) async {
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('删除「${a['name']}」？', style: Tga.h2),
         content: Text('文件会从磁盘真实删除，无法恢复。', style: Tga.body),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             style: FilledButton.styleFrom(backgroundColor: Tga.red),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('删除'),
@@ -177,7 +182,7 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   @override

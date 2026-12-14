@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaSearchPage extends StatefulWidget {
   const TgaSearchPage({super.key});
@@ -104,9 +105,9 @@ class _TgaSearchPageState extends State<TgaSearchPage> {
   }
 
   Future<void> _open(Map<String, dynamic> result) async {
-    await showDialog<void>(
+    await showTgaGlassDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text(
           '[${_typeLabels[result['type']] ?? result['type']}] ${result['title']}',
@@ -133,7 +134,8 @@ class _TgaSearchPageState extends State<TgaSearchPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text('关闭', style: TextStyle(color: Tga.textSub)),
           ),

@@ -7,6 +7,7 @@ import '../../core/models/message.dart';
 import '../../../design/dsh_motion.dart';
 import '../../../design/dsh_tokens.dart';
 import '../../core/theme/flai_theme.dart';
+import '../../../design/tga_glass_controls.dart';
 
 Color chatForegroundColor(FlaiThemeData theme) => theme.colors.foreground;
 
@@ -206,7 +207,7 @@ class _ChatLayout extends StatelessWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
+        TgaGlassSnackBar(
           content: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -927,7 +928,7 @@ class _CodeBlockWidget extends StatelessWidget {
                       ScaffoldMessenger.of(context)
                         ..hideCurrentSnackBar()
                         ..showSnackBar(
-                          const SnackBar(
+                          TgaGlassSnackBar(
                             content: Text('已复制到剪贴板'),
                             duration: Duration(seconds: 1),
                             behavior: SnackBarBehavior.floating,

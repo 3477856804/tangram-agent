@@ -7,6 +7,7 @@ import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 import '../../harness/store.dart';
 import '../../harness/video_studio.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaVideoStudioPage extends StatefulWidget {
   const TgaVideoStudioPage({super.key, this.studio, this.shell});
@@ -207,7 +208,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-          SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+          TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
   }
 
   Map<String, dynamic> _info(Map<String, dynamic>? run) {

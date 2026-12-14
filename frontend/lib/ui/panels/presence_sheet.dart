@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../design/dsh_tokens.dart';
 import '../../services/presence_store.dart';
+import '../../design/tga_glass_controls.dart';
 
 IconData presenceModeIcon(PresenceMode mode) {
   switch (mode) {
@@ -15,7 +16,7 @@ IconData presenceModeIcon(PresenceMode mode) {
 }
 
 Future<void> showPresenceSheet(BuildContext context, PresenceStore store) {
-  return showModalBottomSheet<void>(
+  return showTgaGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -211,13 +212,15 @@ class _PresenceSheetBody extends StatelessWidget {
           const SizedBox(height: DshSpace.x8),
           Row(
             children: <Widget>[
-              FilledButton.icon(
+              TgaGlassButton.icon(
+                kind: TgaGlassButtonKind.filled,
                 onPressed: store.resumeTask,
                 icon: const Icon(Icons.play_arrow_rounded, size: 18),
                 label: const Text('恢复任务'),
               ),
               const SizedBox(width: DshSpace.x8),
-              TextButton(
+              TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: store.clearInterrupted,
                 child: const Text('清除'),
               ),
@@ -311,11 +314,13 @@ class _PresenceSheetBody extends StatelessWidget {
           spacing: DshSpace.x8,
           runSpacing: DshSpace.x8,
           children: <Widget>[
-            OutlinedButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.outlined,
               onPressed: () => store.forgetOlderThan(7),
               child: const Text('遗忘 7 天前'),
             ),
-            OutlinedButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.outlined,
               onPressed: () => store.forgetOlderThan(30),
               child: const Text('遗忘 30 天前'),
             ),

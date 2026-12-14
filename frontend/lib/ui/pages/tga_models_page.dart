@@ -12,6 +12,7 @@ import '../../bridge/backend_client.dart';
 import '../../bridge/bridge_protocol.dart';
 import '../../design/tga_design.dart';
 import 'tga_training_page.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaModelsPage extends StatefulWidget {
   const TgaModelsPage({super.key});
@@ -49,7 +50,7 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
 
   void _toast(String msg, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(
       content: Text(msg),
       backgroundColor: error ? Tga.red : null,
       duration: const Duration(seconds: 2),
@@ -174,9 +175,9 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
           '修改时间：${stat.modified.toString()}';
     }
     if (!mounted) return;
-    await showDialog<void>(
+    await showTgaGlassDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         title: Text(_nameOf(m)),
         content: SingleChildScrollView(
           child: Column(
@@ -194,7 +195,8 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('关闭')),
         ],
@@ -247,9 +249,9 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
           '修改时间：${stat.modified.toString()}';
     }
     if (!mounted) return;
-    await showDialog<void>(
+    await showTgaGlassDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         title: Text(_nameOf(m)),
         content: SingleChildScrollView(
           child: Column(
@@ -267,7 +269,8 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('关闭')),
         ],
@@ -281,9 +284,9 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     final String ext = isKnowledge ? '.json' : '.gguf';
     final TextEditingController ctrl = TextEditingController(
         text: oldName.replaceAll(RegExp(r'\.(gguf|json)$'), ''));
-    final String? input = await showDialog<String>(
+    final String? input = await showTgaGlassDialog<String>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         title: Text(isKnowledge ? '重命名知识蒸馏包' : '重命名模型'),
         content: TextField(
           controller: ctrl,
@@ -291,9 +294,11 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
           decoration: InputDecoration(labelText: '新名称（自动补 $ext）'),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () {
               final String v = ctrl.text.trim();
               Navigator.of(ctx).pop(v.isEmpty ? null : v);
@@ -334,18 +339,20 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
   Future<void> _deleteModel(Map<String, dynamic> m) async {
     final String name = _nameOf(m);
     final bool isKnowledge = (m['kind'] ?? '').toString() == 'knowledge';
-    final bool? yes = await showDialog<bool>(
+    final bool? yes = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         title: Text(isKnowledge ? '删除知识蒸馏包' : '删除蒸馏模型'),
         content: Text(isKnowledge
             ? '确认删除「$name」？知识蒸馏包文件将从磁盘真实移除。'
             : '确认删除「$name」？权重文件将从磁盘真实移除。'),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: const Text('取消')),
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: Text('删除', style: TextStyle(color: Tga.red))),
         ],
@@ -373,9 +380,9 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
 
   Future<void> _splitModel(Map<String, dynamic> m) async {
     final TextEditingController partsCtrl = TextEditingController(text: '4');
-    final int? parts = await showDialog<int>(
+    final int? parts = await showTgaGlassDialog<int>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         title: const Text('切割权重文件'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -393,9 +400,11 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
           ],
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () {
               final int? n = int.tryParse(partsCtrl.text.trim());
               Navigator.of(ctx).pop(n == null || n < 2 || n > 10 ? null : n);
@@ -421,9 +430,9 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
         <String, dynamic>{'path': path, 'parts': n},
       );
       if (!mounted) return;
-      await showDialog<void>(
+      await showTgaGlassDialog<void>(
         context: context,
-        builder: (BuildContext ctx) => AlertDialog(
+        builder: (BuildContext ctx) => TgaGlassAlertDialog(
           title: const Text('切割完成'),
           content: SingleChildScrollView(
             child: Text(
@@ -434,7 +443,8 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
             ),
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: () => Navigator.of(ctx).pop(),
                 child: const Text('关闭')),
           ],
@@ -494,9 +504,9 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     if (!mounted) return;
     setState(() => _benchRunning = null);
     final int score = (hits * 100 / _kBenchQuestions.length).round();
-    await showDialog<void>(
+    await showTgaGlassDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         title: Text('跑分结果 · $name'),
         content: SizedBox(
           width: double.maxFinite,
@@ -533,7 +543,8 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('关闭')),
         ],

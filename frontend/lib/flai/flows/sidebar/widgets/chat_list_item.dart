@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../design/dsh_tokens.dart';
 import '../../../../design/dsh_widgets.dart';
+import '../../../../design/tga_glass.dart';
 import '../../../../ui/i18n/tga_strings.dart';
 import '../sidebar_config.dart';
 
@@ -128,17 +129,15 @@ class ChatListItem extends StatelessWidget {
           height: 44,
           padding: const EdgeInsets.symmetric(horizontal: DshSpace.x10),
           decoration: BoxDecoration(
-            color: isSelected ? c.sidebarActive : Colors.transparent,
+            color: isSelected
+                ? c.labelPrimary.withValues(alpha: TgaGlass.stateExpanded)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(DshR.md),
           ),
           child: Row(
             children: <Widget>[
               if (item.isStarred) ...<Widget>[
-                Icon(
-                  Icons.star_rounded,
-                  size: 13,
-                  color: c.warnLabel,
-                ),
+                Icon(Icons.star_rounded, size: 13, color: c.warnLabel),
                 const SizedBox(width: DshSpace.x4),
               ],
               Expanded(

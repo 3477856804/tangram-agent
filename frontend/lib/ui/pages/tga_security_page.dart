@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaSecurityPage extends StatefulWidget {
   const TgaSecurityPage({super.key});
@@ -108,7 +109,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   double _tsValue(dynamic v) {
@@ -444,9 +445,9 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
       _toast('该策略缺少 id，无法删除');
       return;
     }
-    final bool? confirmed = await showDialog<bool>(
+    final bool? confirmed = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('删除策略 #$id？', style: Tga.h2),
         content: Text(
@@ -456,11 +457,13 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
           style: Tga.sub,
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: () => Navigator.pop(ctx, false),
             child: Text('取消', style: TextStyle(color: Tga.textSub)),
           ),
-          FilledButton(
+          TgaGlassButton(
+            kind: TgaGlassButtonKind.filled,
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('删除'),
           ),
@@ -896,11 +899,11 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
         return;
       }
       final TextEditingController ctrl = TextEditingController(text: jsonl);
-      await showDialog<void>(
+      await showTgaGlassDialog<void>(
         context: context,
         builder: (BuildContext ctx) {
           Tga.syncFrom(ctx);
-          return AlertDialog(
+          return TgaGlassAlertDialog(
             backgroundColor: Tga.card,
             title: Text('审计日志 JSONL', style: Tga.h2),
             content: SizedBox(
@@ -927,7 +930,8 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
               ),
             ),
             actions: <Widget>[
-              TextButton(
+              TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: jsonl));
                   Navigator.pop(ctx);
@@ -935,7 +939,8 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
                 },
                 child: const Text('复制'),
               ),
-              TextButton(
+              TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text('关闭'),
               ),

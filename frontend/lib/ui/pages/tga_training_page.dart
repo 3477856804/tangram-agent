@@ -13,6 +13,7 @@ import '../../services/model_registry.dart';
 import '../../services/persona_store.dart';
 import 'tga_models_page.dart';
 import 'tga_traces_page.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaTrainingPage extends StatefulWidget {
   const TgaTrainingPage({super.key});
@@ -155,7 +156,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
 
   void _toast(String msg, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(
       content: Text(msg),
       backgroundColor: error ? Tga.red : null,
       duration: const Duration(seconds: 2),
@@ -503,16 +504,18 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
   }
 
   Future<void> _deleteCloud(ModelEntry e) async {
-    final bool? yes = await showDialog<bool>(
+    final bool? yes = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         title: const Text('删除云端模型'),
         content: Text('确认删除「${e.name}」？删除后右下角选择器不再出现。'),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: const Text('取消')),
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: Text('删除', style: TextStyle(color: Tga.red))),
         ],
@@ -524,17 +527,19 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
   }
 
   Future<void> _deleteLocalWeight(ModelEntry e) async {
-    final bool? yes = await showDialog<bool>(
+    final bool? yes = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         title: const Text('删除本地权重'),
         content: Text('确认删除「${e.name}」的权重文件？'
             '文件将从磁盘真实移除，需重新下载才能恢复。'),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: const Text('取消')),
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: Text('删除', style: TextStyle(color: Tga.red))),
         ],

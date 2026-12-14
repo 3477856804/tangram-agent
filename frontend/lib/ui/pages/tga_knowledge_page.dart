@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaKnowledgePage extends StatefulWidget {
   const TgaKnowledgePage({super.key});
@@ -101,9 +102,9 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
   Future<void> _createLibrary() async {
     final TextEditingController name = TextEditingController();
     final TextEditingController desc = TextEditingController();
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('新建知识库', style: Tga.h2),
         content: Column(
@@ -127,10 +128,12 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
           ],
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub))),
-          FilledButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true), child: const Text('创建')),
         ],
       ),
@@ -168,18 +171,20 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
   }
 
   Future<void> _deleteLibrary(Map<String, dynamic> lib) async {
-    final bool ok = await showDialog<bool>(
+    final bool ok = await showTgaGlassDialog<bool>(
           context: context,
-          builder: (BuildContext ctx) => AlertDialog(
+          builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
             title: Text('删除知识库「${lib['name']}」？', style: Tga.h2),
             content: Text('将删除该库的全部文档与检索片段；已做过的快照文件保留在本地。',
                 style: Tga.body),
             actions: <Widget>[
-              TextButton(
+              TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: () => Navigator.of(ctx).pop(false),
                   child: Text('取消', style: TextStyle(color: Tga.textSub))),
-              TextButton(
+              TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: () => Navigator.of(ctx).pop(true),
                   child: Text('删除', style: TextStyle(color: Tga.red))),
             ],
@@ -242,9 +247,9 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
     if (libraryId == null) return;
     final TextEditingController name = TextEditingController();
     final TextEditingController text = TextEditingController();
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('粘贴文本入库', style: Tga.h2),
         content: SizedBox(
@@ -270,10 +275,12 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub))),
-          FilledButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true), child: const Text('入库')),
         ],
       ),
@@ -303,9 +310,9 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
     final String? libraryId = _selectedId;
     if (libraryId == null) return;
     final TextEditingController url = TextEditingController();
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('抓取网页入库', style: Tga.h2),
         content: TextField(
@@ -315,10 +322,12 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
           decoration: const InputDecoration(hintText: 'https://example.com/article'),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub))),
-          FilledButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true), child: const Text('抓取')),
         ],
       ),
@@ -361,9 +370,9 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
   Future<void> _restore(Map<String, dynamic> snap) async {
     final String? libraryId = _selectedId;
     if (libraryId == null) return;
-    final bool ok = await showDialog<bool>(
+    final bool ok = await showTgaGlassDialog<bool>(
           context: context,
-          builder: (BuildContext ctx) => AlertDialog(
+          builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
             title: Text('恢复快照？', style: Tga.h2),
             content: Text(
@@ -371,10 +380,12 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                 '（${snap['documents']} 篇 / ${snap['chunks']} 片段）。',
                 style: Tga.body),
             actions: <Widget>[
-              TextButton(
+              TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: () => Navigator.of(ctx).pop(false),
                   child: Text('取消', style: TextStyle(color: Tga.textSub))),
-              FilledButton(
+              TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
                   onPressed: () => Navigator.of(ctx).pop(true),
                   child: const Text('恢复')),
             ],
@@ -430,7 +441,7 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
   }
 
   @override
@@ -519,7 +530,8 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                           style: Tga.sub,
                         ),
                       ),
-                      TextButton(
+                      TgaGlassButton(
+                        kind: TgaGlassButtonKind.text,
                         onPressed: () async {
                           final Map<String, dynamic> r =
                               await _call('rebuild_vectors');
@@ -603,7 +615,8 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                 if (selected != null) ...<Widget>[
                   TgaGroupTitle(
                     '「${selected['name']}」文档',
-                    trailing: TextButton(
+                    trailing: TgaGlassButton(
+                      kind: TgaGlassButtonKind.text,
                       onPressed: _snapshot,
                       child: Text('保存快照', style: TextStyle(color: Tga.primary, fontSize: 12)),
                     ),
@@ -689,7 +702,8 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                                   style: Tga.sub,
                                 ),
                               ),
-                              TextButton(
+                              TgaGlassButton(
+                                kind: TgaGlassButtonKind.text,
                                 onPressed: () => _restore(s),
                                 child: Text('恢复',
                                     style: TextStyle(color: Tga.primary, fontSize: 12)),

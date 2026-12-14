@@ -5,6 +5,7 @@ import '../../../../design/dsh_tokens.dart';
 import '../../../../design/dsh_widgets.dart';
 import '../../../../design/muse_ia.dart';
 import '../../../../design/tga_glass.dart';
+import '../../../../design/tga_glass_controls.dart';
 import '../../../../harness/ui_customization.dart';
 import '../../../../services/group_chat_store.dart';
 import '../../../../services/persona_store.dart';
@@ -155,11 +156,14 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                     ),
                   ),
                   const Spacer(),
-
                   Semantics(
                     label: context.t(
-                      collapsed ? kMuseSideSections['expand']!.labelKey : kMuseSideSections['collapse']!.labelKey,
-                      zh: collapsed ? kMuseSideSections['expand']!.zh : kMuseSideSections['collapse']!.zh,
+                      collapsed
+                          ? kMuseSideSections['expand']!.labelKey
+                          : kMuseSideSections['collapse']!.labelKey,
+                      zh: collapsed
+                          ? kMuseSideSections['expand']!.zh
+                          : kMuseSideSections['collapse']!.zh,
                     ),
                     child: Icon(
                       collapsed
@@ -190,7 +194,6 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
   }
 
   void _openSettings(BuildContext context) {
-
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext _) => const TgaSettingsPage(),
@@ -235,141 +238,262 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
 
   @override
   Widget build(BuildContext context) {
-
     context.watch<PersonaStore>();
 
     final UiCustomizationStore? uiStore = _uiCustomizationOf(context);
 
     final bool grouped =
         (uiStore?.apply(uiStore.scope).sidebarGrouping ?? true) &&
-        widget.config.navItems.length > 8;
+            widget.config.navItems.length > 8;
     final DshPalette c = DshPalette.of(context);
     final List<ConversationItem> starred = _filtered(widget.starred);
     final List<ConversationItem> recents = _filtered(widget.recents);
 
     return Drawer(
-
-      width: (MediaQuery.sizeOf(context).width - 56).clamp(272.0, 340.0).toDouble(),
-
+      width: (MediaQuery.sizeOf(context).width - 56)
+          .clamp(272.0, 340.0)
+          .toDouble(),
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.horizontal(right: Radius.circular(DshR.panel)),
+        borderRadius: BorderRadius.horizontal(
+          right: Radius.circular(DshR.panel),
+        ),
       ),
       child: ClipRRect(
-        borderRadius: const BorderRadius.horizontal(right: Radius.circular(DshR.panel)),
+        borderRadius: const BorderRadius.horizontal(
+          right: Radius.circular(DshR.panel),
+        ),
         child: BackdropFilter(
-          filter: TgaGlass.glassFilter(20, 1.5),
-          child: Container(
-            color: c.isDark ? const Color(0x14050505) : const Color(0xB3FFFFFF),
+          filter: TgaGlass.glassFilter(
+            TgaGlass.drawerBlurSigma,
+            TgaGlass.defaultSaturation,
+          ),
+          child: DecoratedBox(
+            decoration: TgaGlass.panel(context, radius: DshR.panel),
             child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                DshSpace.x16,
-                DshSpace.x12,
-                DshSpace.x6,
-                DshSpace.x8,
-              ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Expanded(
-                    child: DshWordmark(
-                      glyphSize: 32,
-                      title: widget.config.appName,
-                      suffix: 'TANGRAM',
-                      titleSize: 17,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      DshSpace.x16,
+                      DshSpace.x12,
+                      DshSpace.x6,
+                      DshSpace.x8,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: DshWordmark(
+                            glyphSize: 32,
+                            title: widget.config.appName,
+                            suffix: 'TANGRAM',
+                            titleSize: 17,
+                          ),
+                        ),
+                        TgaGlassIconButton(
+                          icon: Icons.vertical_split_rounded,
+                          iconSize: 18,
+                          tooltip: context.t('sidebar.collapse', zh: '收起'),
+                          onTap: () => Scaffold.maybeOf(context)?.closeDrawer(),
+                        ),
+                      ],
                     ),
                   ),
-                  DshIconButton(
-                    icon: Icons.vertical_split_rounded,
-                    iconSize: 18,
-                    tint: c.labelSecondary,
-                    tooltip: context.t('sidebar.collapse', zh: '收起'),
-                    onTap: () => Scaffold.maybeOf(context)?.closeDrawer(),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: DshSpace.x12,
+                    ),
+                    child: _DrawerButton(
+                      icon: Icons.add_circle_outline_rounded,
+                      label: context.t(
+                        kMuseSideSections['newSideChat']!.labelKey,
+                        zh: kMuseSideSections['newSideChat']!.zh,
+                      ),
+                      onTap: () {
+                        widget.config.onNewChat?.call();
+                        Scaffold.maybeOf(context)?.closeDrawer();
+                      },
+                    ),
                   ),
-                ],
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: DshSpace.x12),
-              child: _DrawerButton(
-                icon: Icons.add_circle_outline_rounded,
-                label: context.t(kMuseSideSections['newSideChat']!.labelKey, zh: kMuseSideSections['newSideChat']!.zh),
-                onTap: () {
-                  widget.config.onNewChat?.call();
-                  Scaffold.maybeOf(context)?.closeDrawer();
-                },
-              ),
-            ),
-
-            if (widget.config.onNewGroupChat != null)
-              Padding(
-                // 与上方「新旁聊」留出间隙，避免两个黑色按钮紧贴成一块
-                padding: const EdgeInsets.fromLTRB(
-                  DshSpace.x12,
-                  DshSpace.x8,
-                  DshSpace.x12,
-                  0,
-                ),
-                child: _DrawerButton(
-                  icon: Icons.group_add_outlined,
-                  label: context.t('sidebar.newGroupChat', zh: '新建群聊'),
-                  onTap: () {
-                    widget.config.onNewGroupChat?.call();
-                    Scaffold.maybeOf(context)?.closeDrawer();
-                  },
-                ),
-              ),
-
-            if (widget.config.onOpenCommandPalette != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  DshSpace.x12,
-                  DshSpace.x6,
-                  DshSpace.x12,
-                  0,
-                ),
-                child: Semantics(
-                  button: true,
-                  label: '搜索与命令',
-                  child: Material(
-                    color: c.bgModule,
-                    borderRadius: BorderRadius.circular(9),
-                    child: InkWell(
-                      onTap: widget.config.onOpenCommandPalette,
-                      borderRadius: BorderRadius.circular(9),
-                      child: SizedBox(
-                        height: 36,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: DshSpace.x10,
+                  if (widget.config.onNewGroupChat != null)
+                    Padding(
+                      // 与上方「新旁聊」留出间隙，避免两个黑色按钮紧贴成一块
+                      padding: const EdgeInsets.fromLTRB(
+                        DshSpace.x12,
+                        DshSpace.x8,
+                        DshSpace.x12,
+                        0,
+                      ),
+                      child: _DrawerButton(
+                        icon: Icons.group_add_outlined,
+                        label: context.t('sidebar.newGroupChat', zh: '新建群聊'),
+                        onTap: () {
+                          widget.config.onNewGroupChat?.call();
+                          Scaffold.maybeOf(context)?.closeDrawer();
+                        },
+                      ),
+                    ),
+                  if (widget.config.onOpenCommandPalette != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        DshSpace.x12,
+                        DshSpace.x6,
+                        DshSpace.x12,
+                        0,
+                      ),
+                      child: Semantics(
+                        button: true,
+                        label: '搜索与命令',
+                        child: TgaGlassControlSurface(
+                          radius: 10,
+                          padding: EdgeInsets.zero,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: widget.config.onOpenCommandPalette,
+                              borderRadius: BorderRadius.circular(10),
+                              child: SizedBox(
+                                height: 36,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: DshSpace.x10,
+                                  ),
+                                  child: Row(
+                                    children: <Widget>[
+                                      Icon(
+                                        Icons.search_rounded,
+                                        size: 16,
+                                        color: c.labelTertiary,
+                                      ),
+                                      const SizedBox(width: DshSpace.x8),
+                                      Expanded(
+                                        child: Text(
+                                          '搜索或跳转…',
+                                          style: DshType.xs13.copyWith(
+                                            color: c.labelTertiary,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        '⌘K',
+                                        style: DshType.xxxs11m.copyWith(
+                                          color: c.labelCaption,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
+                        ),
+                      ),
+                    ),
+                  if (widget.config.navItems.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: DshSpace.x4),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: (MediaQuery.sizeOf(context).height * 0.32)
+                              .clamp(96.0, 240.0),
+                        ),
+                        child: Scrollbar(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.only(bottom: DshSpace.x4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: _buildNavList(
+                                context,
+                                c,
+                                grouped: grouped,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      DshSpace.x16,
+                      DshSpace.x12,
+                      DshSpace.x6,
+                      DshSpace.x4,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Text(
+                          context.t(
+                            kMuseSideSections['sideChats']!.labelKey,
+                            zh: kMuseSideSections['sideChats']!.zh,
+                          ),
+                          style: DshType.xs13m.copyWith(color: c.labelTertiary),
+                        ),
+                        const Spacer(),
+                        if (widget.config.enableSearch)
+                          DshIconButton(
+                            icon: Icons.search_rounded,
+                            size: 32,
+                            iconSize: 17,
+                            tint: c.labelTertiary,
+                            onTap: () => setState(() {
+                              _searching = !_searching;
+
+                              if (!_searching) {
+                                _searchController.clear();
+                                _searchQuery = '';
+                              }
+                            }),
+                            tooltip: context.t('sidebar.search', zh: '搜索会话'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (_searching)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        DshSpace.x12,
+                        0,
+                        DshSpace.x12,
+                        DshSpace.x8,
+                      ),
+                      child: TgaGlassControlSurface(
+                        radius: DshR.md,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: DshSpace.x10,
+                        ),
+                        child: SizedBox(
+                          height: 28,
                           child: Row(
                             children: <Widget>[
                               Icon(
                                 Icons.search_rounded,
-                                size: 16,
+                                size: 15,
                                 color: c.labelTertiary,
                               ),
-                              const SizedBox(width: DshSpace.x8),
+                              const SizedBox(width: DshSpace.x6),
                               Expanded(
-                                child: Text(
-                                  '搜索或跳转…',
-                                  style: DshType.xs13.copyWith(
-                                    color: c.labelTertiary,
+                                child: TextField(
+                                  controller: _searchController,
+                                  autofocus: true,
+                                  onChanged: (String v) =>
+                                      setState(() => _searchQuery = v.trim()),
+                                  style: DshType.s14.copyWith(
+                                    color: c.labelPrimary,
                                   ),
-                                ),
-                              ),
-                              Text(
-                                '⌘K',
-                                style: DshType.xxxs11m.copyWith(
-                                  color: c.labelCaption,
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    border: InputBorder.none,
+                                    hintText: context.t(
+                                      'sidebar.search',
+                                      zh: '搜索会话',
+                                    ),
+                                    hintStyle: DshType.s14.copyWith(
+                                      color: c.labelCaption,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -377,269 +501,176 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                         ),
                       ),
                     ),
-                  ),
-                ),
-              ),
-
-            if (widget.config.navItems.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: DshSpace.x4),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: (MediaQuery.sizeOf(context).height * 0.32).clamp(
-                      96.0,
-                      240.0,
-                    ),
-                  ),
-                  child: Scrollbar(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(bottom: DshSpace.x4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: _buildNavList(context, c, grouped: grouped),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.only(
+                        left: DshSpace.x6,
+                        right: DshSpace.x6,
+                        bottom: DshSpace.x8,
                       ),
-                    ),
-                  ),
-                ),
-              ),
-
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                DshSpace.x16,
-                DshSpace.x12,
-                DshSpace.x6,
-                DshSpace.x4,
-              ),
-              child: Row(
-                children: <Widget>[
-                  Text(
-
-                    context.t(kMuseSideSections['sideChats']!.labelKey, zh: kMuseSideSections['sideChats']!.zh),
-                    style: DshType.xs13m.copyWith(color: c.labelTertiary),
-                  ),
-                  const Spacer(),
-                  if (widget.config.enableSearch)
-                    DshIconButton(
-                      icon: Icons.search_rounded,
-                      size: 32,
-                      iconSize: 17,
-                      tint: c.labelTertiary,
-                      onTap: () => setState(() {
-                        _searching = !_searching;
-
-                        if (!_searching) {
-                          _searchController.clear();
-                          _searchQuery = '';
-                        }
-                      }),
-                      tooltip: context.t('sidebar.search', zh: '搜索会话'),
-                    ),
-                ],
-              ),
-            ),
-            if (_searching)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  DshSpace.x12,
-                  0,
-                  DshSpace.x12,
-                  DshSpace.x8,
-                ),
-                child: Container(
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: DshSpace.x10),
-                  decoration: BoxDecoration(
-                    color: c.bgModule,
-                    borderRadius: BorderRadius.circular(DshR.md),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Icon(
-                        Icons.search_rounded,
-                        size: 15,
-                        color: c.labelTertiary,
-                      ),
-                      const SizedBox(width: DshSpace.x6),
-                      Expanded(
-                        child: TextField(
-                          controller: _searchController,
-                          autofocus: true,
-                          onChanged: (String v) =>
-                              setState(() => _searchQuery = v.trim()),
-                          style: DshType.s14.copyWith(color: c.labelPrimary),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            border: InputBorder.none,
-                            hintText: context.t('sidebar.search', zh: '搜索会话'),
-                            hintStyle: DshType.s14.copyWith(
-                              color: c.labelCaption,
+                      children: <Widget>[
+                        if (widget.config.groupSessions.isNotEmpty) ...<Widget>[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              DshSpace.x10,
+                              DshSpace.x6,
+                              DshSpace.x10,
+                              DshSpace.x2,
                             ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(
-                  left: DshSpace.x6,
-                  right: DshSpace.x6,
-                  bottom: DshSpace.x8,
-                ),
-                children: <Widget>[
-                  if (widget.config.groupSessions.isNotEmpty) ...<Widget>[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        DshSpace.x10,
-                        DshSpace.x6,
-                        DshSpace.x10,
-                        DshSpace.x2,
-                      ),
-                      child: Text(
-                        context.t('sidebar.groupChat', zh: '群聊'),
-                        style: DshType.xxxs11m.copyWith(color: c.labelTertiary),
-                      ),
-                    ),
-                    ...widget.config.groupSessions.map(
-                      (GroupChatSession s) => _groupItem(s, c),
-                    ),
-                    const SizedBox(height: DshSpace.x6),
-                  ],
-                  if (starred.isNotEmpty) ...<Widget>[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        DshSpace.x10,
-                        DshSpace.x6,
-                        DshSpace.x10,
-                        DshSpace.x2,
-                      ),
-                      child: Text(
-                        context.t('sidebar.starred', zh: '已收藏'),
-                        style: DshType.xxxs11m.copyWith(color: c.labelTertiary),
-                      ),
-                    ),
-                    ...starred.map((ConversationItem item) => _item(item)),
-                  ],
-                  ...recents.map((ConversationItem item) => _item(item)),
-                  if (starred.isEmpty &&
-                      recents.isEmpty &&
-                      widget.config.groupSessions.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        DshSpace.x16,
-                        DshSpace.x24,
-                        DshSpace.x16,
-                        DshSpace.x16,
-                      ),
-                      child: Column(
-                        children: <Widget>[
-                          Icon(
-                            _searchQuery.isEmpty
-                                ? Icons.forum_outlined
-                                : Icons.search_off_rounded,
-                            size: 28,
-                            color: c.labelCaption,
-                          ),
-                          const SizedBox(height: DshSpace.x8),
-                          Text(
-                            _searchQuery.isEmpty
-                                ? context.t('sidebar.empty', zh: '还没有会话')
-                                : context
-                                      .t('sidebar.noMatch', zh: '没有匹配“{q}”的会话')
-                                      .replaceAll('{q}', _searchQuery),
-                            textAlign: TextAlign.center,
-                            style: DshType.xs13.copyWith(
-                              color: c.labelTertiary,
-                            ),
-                          ),
-                          if (_searchQuery.isNotEmpty) ...<Widget>[
-                            const SizedBox(height: DshSpace.x4),
-                            Semantics(
-                              button: true,
-                              label: context.t(
-                                'sidebar.clearSearch',
-                                zh: '清除搜索',
+                            child: Text(
+                              context.t('sidebar.groupChat', zh: '群聊'),
+                              style: DshType.xxxs11m.copyWith(
+                                color: c.labelTertiary,
                               ),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(DshR.sm),
-                                onTap: () {
-                                  _searchController.clear();
-                                  setState(() => _searchQuery = '');
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: DshSpace.x10,
-                                    vertical: DshSpace.x6,
+                            ),
+                          ),
+                          ...widget.config.groupSessions.map(
+                            (GroupChatSession s) => _groupItem(s, c),
+                          ),
+                          const SizedBox(height: DshSpace.x6),
+                        ],
+                        if (starred.isNotEmpty) ...<Widget>[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              DshSpace.x10,
+                              DshSpace.x6,
+                              DshSpace.x10,
+                              DshSpace.x2,
+                            ),
+                            child: Text(
+                              context.t('sidebar.starred', zh: '已收藏'),
+                              style: DshType.xxxs11m.copyWith(
+                                color: c.labelTertiary,
+                              ),
+                            ),
+                          ),
+                          ...starred.map(
+                            (ConversationItem item) => _item(item),
+                          ),
+                        ],
+                        ...recents.map((ConversationItem item) => _item(item)),
+                        if (starred.isEmpty &&
+                            recents.isEmpty &&
+                            widget.config.groupSessions.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              DshSpace.x16,
+                              DshSpace.x24,
+                              DshSpace.x16,
+                              DshSpace.x16,
+                            ),
+                            child: Column(
+                              children: <Widget>[
+                                Icon(
+                                  _searchQuery.isEmpty
+                                      ? Icons.forum_outlined
+                                      : Icons.search_off_rounded,
+                                  size: 28,
+                                  color: c.labelCaption,
+                                ),
+                                const SizedBox(height: DshSpace.x8),
+                                Text(
+                                  _searchQuery.isEmpty
+                                      ? context.t('sidebar.empty', zh: '还没有会话')
+                                      : context
+                                          .t(
+                                            'sidebar.noMatch',
+                                            zh: '没有匹配“{q}”的会话',
+                                          )
+                                          .replaceAll('{q}', _searchQuery),
+                                  textAlign: TextAlign.center,
+                                  style: DshType.xs13.copyWith(
+                                    color: c.labelTertiary,
                                   ),
-                                  child: Text(
-                                    context.t(
+                                ),
+                                if (_searchQuery.isNotEmpty) ...<Widget>[
+                                  const SizedBox(height: DshSpace.x4),
+                                  Semantics(
+                                    button: true,
+                                    label: context.t(
                                       'sidebar.clearSearch',
                                       zh: '清除搜索',
                                     ),
-                                    style: DshType.xs13m.copyWith(
-                                      color: c.link,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(
+                                        DshR.sm,
+                                      ),
+                                      onTap: () {
+                                        _searchController.clear();
+                                        setState(() => _searchQuery = '');
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: DshSpace.x10,
+                                          vertical: DshSpace.x6,
+                                        ),
+                                        child: Text(
+                                          context.t(
+                                            'sidebar.clearSearch',
+                                            zh: '清除搜索',
+                                          ),
+                                          style: DshType.xs13m.copyWith(
+                                            color: c.link,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ),
+                                ],
+                              ],
                             ),
-                          ],
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-
-            DshDivider(color: c.borderL2),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                DshSpace.x12,
-                DshSpace.x8,
-                DshSpace.x12,
-                DshSpace.x8,
-              ),
-              child: Row(
-                children: <Widget>[
-                  InkWell(
-                    onTap: () => _openSettings(context),
-                    borderRadius: BorderRadius.circular(DshR.sm),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: DshSpace.x4,
-                        vertical: DshSpace.x6,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Icon(
-                            Icons.settings_outlined,
-                            size: 18,
-                            color: c.labelSecondary,
                           ),
-                          const SizedBox(width: DshSpace.x6),
-                          Text(
-                            context.t('sidebar.settings', zh: '设置'),
-                            style: DshType.s14.copyWith(color: c.labelPrimary),
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
-                  const Spacer(),
-                  _account(context, c),
+                  DshDivider(color: c.borderL2),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      DshSpace.x12,
+                      DshSpace.x8,
+                      DshSpace.x12,
+                      DshSpace.x8,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        InkWell(
+                          onTap: () => _openSettings(context),
+                          borderRadius: BorderRadius.circular(DshR.sm),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: DshSpace.x4,
+                              vertical: DshSpace.x6,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Icon(
+                                  Icons.settings_outlined,
+                                  size: 18,
+                                  color: c.labelSecondary,
+                                ),
+                                const SizedBox(width: DshSpace.x6),
+                                Text(
+                                  context.t('sidebar.settings', zh: '设置'),
+                                  style: DshType.s14.copyWith(
+                                    color: c.labelPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        _account(context, c),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
             ),
           ),
         ),
+      ),
     );
   }
 
@@ -709,7 +740,6 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
   }
 
   Widget _account(BuildContext context, DshPalette c) {
-
     final String name = context.watch<PersonaStore>().displayName;
     return InkWell(
       onTap: () => Navigator.of(context).push(
@@ -718,14 +748,11 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
         ),
       ),
       borderRadius: BorderRadius.circular(999),
-      child: Container(
+      child: TgaGlassControlSurface(
+        radius: 999,
         padding: const EdgeInsets.symmetric(
           horizontal: DshSpace.x8,
           vertical: 4,
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: c.borderL3, width: dshHairline),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -758,33 +785,31 @@ class _DrawerButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final DshPalette c = DshPalette.of(context);
 
-    final Color ink = c.isDark ? const Color(0xFFF5F5F5) : const Color(0xFF111111);
-    final Color onInk = c.isDark ? const Color(0xFF111111) : Colors.white;
     return Semantics(
       button: true,
       label: label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            height: 44,
-            decoration: BoxDecoration(
-              color: ink,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            alignment: Alignment.center,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Icon(icon, size: 16, color: onInk),
-                const SizedBox(width: DshSpace.x6),
-                Text(
-                  label,
-                  style: DshType.s14m.copyWith(color: onInk),
-                ),
-              ],
+      child: TgaGlassControlSurface(
+        radius: 14,
+        padding: EdgeInsets.zero,
+        stateLayer: c.labelPrimary.withValues(alpha: TgaGlass.stateExpanded),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              height: 44,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Icon(icon, size: 16, color: c.labelPrimary),
+                  const SizedBox(width: DshSpace.x6),
+                  Text(
+                    label,
+                    style: DshType.s14m.copyWith(color: c.labelPrimary),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
 import '../../harness/routine_service.dart';
+import '../../design/tga_glass_controls.dart';
 
 class _RoutineDraft {
   const _RoutineDraft({
@@ -209,11 +210,11 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
   }
 
   Future<void> _delete(Map<String, dynamic> routine) async {
-    final bool? confirmed = await showDialog<bool>(
+    final bool? confirmed = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) {
         Tga.syncFrom(ctx);
-        return AlertDialog(
+        return TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('删除 Routine', style: Tga.h2),
           content: Text(
@@ -221,11 +222,13 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
             style: Tga.sub,
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub)),
             ),
-            FilledButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('删除'),
             ),
@@ -268,7 +271,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
     int intervalN = 30;
     String dialogError = '';
 
-    final _RoutineDraft? draft = await showDialog<_RoutineDraft>(
+    final _RoutineDraft? draft = await showTgaGlassDialog<_RoutineDraft>(
       context: context,
       builder: (BuildContext ctx) {
         return StatefulBuilder(
@@ -437,7 +440,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
               );
             }
 
-            return AlertDialog(
+            return TgaGlassAlertDialog(
               backgroundColor: Tga.card,
               title: Text(
                 existing == null ? '新建 Routine' : '编辑 Routine',
@@ -592,11 +595,13 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
                 ),
               ),
               actions: <Widget>[
-                TextButton(
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: () => Navigator.of(ctx).pop(),
                   child: Text('取消', style: TextStyle(color: Tga.textSub)),
                 ),
-                FilledButton(
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
                   onPressed: () {
                     if (nameCtrl.text.trim().isEmpty) {
                       setLocal(() => dialogError = '请填写名称');
@@ -659,7 +664,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
   void _snack(String message, {bool error = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      TgaGlassSnackBar(
         content: Text(message),
         backgroundColor: error ? Tga.red : null,
         duration: const Duration(seconds: 2),

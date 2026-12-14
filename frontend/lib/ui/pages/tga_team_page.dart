@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaTeamPage extends StatefulWidget {
   const TgaTeamPage({super.key});
@@ -56,9 +57,9 @@ class _TgaTeamPageState extends State<TgaTeamPage> {
   Future<void> _create() async {
     final TextEditingController name = TextEditingController();
     final TextEditingController desc = TextEditingController();
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('新建团队空间', style: Tga.h2),
         content: Column(
@@ -80,10 +81,12 @@ class _TgaTeamPageState extends State<TgaTeamPage> {
           ],
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub))),
-          FilledButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true), child: const Text('创建')),
         ],
       ),
@@ -110,7 +113,7 @@ class _TgaTeamPageState extends State<TgaTeamPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
   }
 
   @override
@@ -274,10 +277,10 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
   Future<void> _addMember() async {
     final TextEditingController name = TextEditingController();
     String role = 'viewer';
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
           backgroundColor: Tga.card,
           title: Text('添加成员', style: Tga.h2),
           content: Column(
@@ -305,10 +308,12 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
             ],
           ),
           actions: <Widget>[
-            TextButton(
+            TgaGlassButton(
+                kind: TgaGlassButtonKind.text,
                 onPressed: () => Navigator.of(ctx).pop(false),
                 child: Text('取消', style: TextStyle(color: Tga.textSub))),
-            FilledButton(
+            TgaGlassButton(
+                kind: TgaGlassButtonKind.filled,
                 onPressed: () => Navigator.of(ctx).pop(true), child: const Text('添加')),
           ],
         ),
@@ -358,9 +363,9 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
   Future<void> _newFile() async {
     final TextEditingController path = TextEditingController(text: 'notes.md');
     final TextEditingController text = TextEditingController();
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('新建 / 覆盖文件', style: Tga.h2),
         content: Column(
@@ -382,10 +387,12 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
           ],
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text('取消', style: TextStyle(color: Tga.textSub))),
-          FilledButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.of(ctx).pop(true), child: const Text('保存')),
         ],
       ),
@@ -414,9 +421,9 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
       _toast((r['error'] ?? '读取失败').toString());
       return;
     }
-    await showDialog<void>(
+    await showTgaGlassDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
+      builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text(f['path'].toString(), style: Tga.h2),
         content: SizedBox(
@@ -426,7 +433,8 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
           ),
         ),
         actions: <Widget>[
-          TextButton(
+          TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
               onPressed: () => Navigator.of(ctx).pop(),
               child: Text('关闭', style: TextStyle(color: Tga.textSub))),
         ],
@@ -449,7 +457,7 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   @override
@@ -508,7 +516,8 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
               ],
             ),
           ),
-          TgaGroupTitle('成员', trailing: TextButton(
+          TgaGroupTitle('成员', trailing: TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: _addMember,
             child: Text('+ 添加', style: TextStyle(color: Tga.primary, fontSize: 12)),
           )),
@@ -548,7 +557,8 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
                 ),
               ),
             ),
-          TgaGroupTitle('共享文件', trailing: TextButton(
+          TgaGroupTitle('共享文件', trailing: TgaGlassButton(
+            kind: TgaGlassButtonKind.text,
             onPressed: _newFile,
             child: Text('+ 新建', style: TextStyle(color: Tga.primary, fontSize: 12)),
           )),

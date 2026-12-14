@@ -9,6 +9,7 @@ import '../../design/tga_glass.dart';
 import '../../harness/gguf_probe.dart';
 import '../../harness/store.dart';
 import '../../services/model_registry.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaHfPanel extends StatefulWidget {
   const TgaHfPanel({super.key, required this.onDownloaded});
@@ -249,7 +250,7 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
       }
       if (match == null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(
             content: Text('权重还没合并完成，请等下载结束后再点运行'),
           ));
         }
@@ -261,7 +262,7 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
     } on Object catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('启动失败：$e')),
+          TgaGlassSnackBar(content: Text('启动失败：$e')),
         );
       }
     }
@@ -282,7 +283,8 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton(
+            TgaGlassButton(
+              kind: TgaGlassButtonKind.filled,
               onPressed: _loading ? null : () => _search(),
               child: _loading
                   ? const SizedBox(
@@ -503,7 +505,8 @@ class HfModelFileCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               children: <Widget>[
                 if (done && role.canRunAlone)
-                  FilledButton.icon(
+                  TgaGlassButton.icon(
+                    kind: TgaGlassButtonKind.filled,
                     onPressed: onRun,
                     icon: const Icon(Icons.play_arrow_rounded, size: 18),
                     label: const Text('运行'),
@@ -511,7 +514,8 @@ class HfModelFileCard extends StatelessWidget {
                 else if (done)
                   const Text('已保存 · 辅助文件')
                 else
-                  OutlinedButton.icon(
+                  TgaGlassButton.icon(
+                    kind: TgaGlassButtonKind.outlined,
                     onPressed: running ? null : onDownload,
                     icon: const Icon(Icons.download_rounded, size: 18),
                     label: Text(running ? '下载中' : '下载'),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/flai_theme.dart';
 import '../auth_controller.dart';
+import '../../../../design/tga_glass_controls.dart';
 
 class FlaiForgotPassword extends StatelessWidget {
   const FlaiForgotPassword({
@@ -81,7 +82,8 @@ class FlaiForgotPassword extends StatelessWidget {
                   SizedBox(
                     width: double.infinity,
                     height: 48,
-                    child: TextButton(
+                    child: TgaGlassButton(
+                      kind: TgaGlassButtonKind.text,
                       onPressed: controller.isLoading
                           ? null
                           : controller.sendResetEmail,

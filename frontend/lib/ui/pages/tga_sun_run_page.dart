@@ -9,6 +9,7 @@ import '../../design/tga_design.dart';
 import '../../harness/sun_run.dart';
 import '../../harness/sun_run_native.dart';
 import '../widgets/baidu_map_view.dart';
+import '../../design/tga_glass_controls.dart';
 
 class TgaSunRunPage extends StatefulWidget {
   const TgaSunRunPage({super.key});
@@ -139,7 +140,7 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(TgaGlassSnackBar(
         content: Text(text),
         duration: const Duration(seconds: 3),
       ));
@@ -280,7 +281,8 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
                     ),
                     const Spacer(),
                     if (nativeSupported)
-                      TextButton(
+                      TgaGlassButton(
+                        kind: TgaGlassButtonKind.text,
                         onPressed: () async {
                           final Map<String, dynamic> r =
                               await SunRunNative.openDeveloperSettings();

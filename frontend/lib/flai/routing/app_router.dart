@@ -20,6 +20,7 @@ import '../providers.dart';
 import '../screens/chat_content.dart';
 import '../screens/home_controller.dart';
 import '../screens/home_screen.dart';
+import '../../design/tga_glass_controls.dart';
 
 abstract final class AppRoutes {
   static const splash = 'splash';
@@ -240,7 +241,7 @@ class _WiredHomePageState extends State<_WiredHomePage> {
       onError: (message) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          TgaGlassSnackBar(
             content: Text(message),
             backgroundColor: Colors.red.shade700,
             duration: const Duration(seconds: 5),
@@ -258,7 +259,7 @@ class _WiredHomePageState extends State<_WiredHomePage> {
 
   Future<String?> _showRenameSheet(BuildContext ctx, String currentTitle) {
     final controller = TextEditingController(text: currentTitle);
-    return showModalBottomSheet<String>(
+    return showTgaGlassSheet<String>(
       context: ctx,
       isScrollControlled: true,
       builder: (sheetCtx) => Padding(
@@ -291,12 +292,14 @@ class _WiredHomePageState extends State<_WiredHomePage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
                   onPressed: () => Navigator.of(sheetCtx).pop(),
                   child: const Text('取消'),
                 ),
                 const SizedBox(width: 8),
-                FilledButton(
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
                   onPressed: () =>
                       Navigator.of(sheetCtx).pop(controller.text.trim()),
                   child: const Text('Rename'),
