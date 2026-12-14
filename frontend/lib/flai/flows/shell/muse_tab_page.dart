@@ -28,10 +28,13 @@ class MuseTabPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<NavItem> items = navItems
-        .where((NavItem item) => museGroupOf(item.labelKey) == tab.group)
+        .where(
+          (NavItem item) => tab.groups.contains(museGroupOf(item.labelKey)),
+        )
         .toList(growable: false);
 
-    final bool grid = tab.group == MuseTabGroup.library;
+    // 四宫格（聚合多组）与主分组为资源库的页都用宫格布局。
+    final bool grid = tab.groups.length > 1 || tab.group == MuseTabGroup.library;
     const double horizontalPadding = DshSpace.x16 * 2;
     const double gridSpacing = DshSpace.x12;
 

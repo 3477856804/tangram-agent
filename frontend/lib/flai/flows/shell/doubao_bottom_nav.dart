@@ -102,7 +102,9 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
             final int count = kMuseTabs.length;
             // 滑块比单格左右各多 bleed；Row 同步内缩 bleed，保证滑块在首尾时
             // 图标恰好居中（图二/图三的边缘错位问题）。
-            const double bleed = 6;
+            // 图一标准：5 格后单格更宽，滑块左右 bleed 放大到 10，让选中
+            // 胶囊更饱满地托住图标，视觉重量与图一一致。
+            const double bleed = 10;
             final double innerW = constraints.maxWidth - bleed * 2;
             final double slot = innerW / count;
             final double indicatorW = slot + bleed * 2;
@@ -113,18 +115,18 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
               constraints.maxWidth - indicatorW,
             );
 
-            // 滑块纵向加高：top/bottom 由 13 收到 8。
+            // 图一：滑块更高更饱满——容器 60、上下留 6、圆角 20。
             return SizedBox(
-              height: 56,
+              height: 60,
               child: Stack(
                 children: <Widget>[
                   Positioned(
                     left: left,
-                    top: 8,
-                    bottom: 8,
+                    top: 6,
+                    bottom: 6,
                     width: indicatorW,
                     child: DecoratedBox(
-                      decoration: TgaGlass.panel(context, radius: 16),
+                      decoration: TgaGlass.panel(context, radius: 20),
                     ),
                   ),
                   Padding(
@@ -188,8 +190,8 @@ class _NavIconState extends State<_NavIcon> {
     final DshPalette c = DshPalette.of(context);
     final double d = distance.abs();
 
-    // 图标已缩小，放大倍数加大到 ~1.45 倍形成灵动对比，相邻快速衰减。
-    final double scale = 1 + 0.45 * math.exp(-d * d / 0.5);
+    // 图一：图标已放大到 24，选中态放大 ~1.25 倍形成灵动对比，相邻快速衰减。
+    final double scale = 1 + 0.25 * math.exp(-d * d / 0.5);
     // 横向拉扯：滑块附近的图标被带向滑块方向，经过时灵动跟手。
     final double dx = distance.clamp(-1.0, 1.0) * 7.0 * math.exp(-d * d / 1.2);
 
@@ -228,11 +230,11 @@ class _NavIconState extends State<_NavIcon> {
           child: Center(
             child: AnimatedContainer(
               key: ValueKey<String>('bottom-nav-focus-${tab.key}'),
-              width: 44,
-              height: 38,
+              width: 48,
+              height: 44,
               duration: const Duration(milliseconds: 140),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
                 color: _focused
                     ? c.brandPrimary.withValues(alpha: 0.08)
                     : Colors.transparent,

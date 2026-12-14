@@ -15,6 +15,7 @@ class MuseTab {
     required this.key,
     required this.label,
     required this.group,
+    required this.groups,
     required this.filledIcon,
     required this.outlineIcon,
     required this.navKey,
@@ -24,7 +25,13 @@ class MuseTab {
 
   final String label;
 
+  /// 主分组：决定宫格布局与空态文案。
   final MuseTabGroup group;
+
+  /// 该页实际聚合的分组。单个分组的页只含自身；
+  /// 「应用」四宫格页聚合网络/连接器/资源库三组，保证底部收拢到 5 项后
+  /// 功能一处不丢。
+  final List<MuseTabGroup> groups;
 
   final IconData filledIcon;
 
@@ -33,62 +40,61 @@ class MuseTab {
   final String navKey;
 }
 
+/// 图一标准：底部仅 5 项——聊天 / 卡片(动态) / 灯泡(点子) / 清单(目标) /
+/// 四宫格(应用)。第 5 项聚合「网络/连接器/资源库」三组，收拢 tab 后功能不丢。
 const List<MuseTab> kMuseTabs = <MuseTab>[
   MuseTab(
     key: 'chat',
     label: '聊天',
     group: MuseTabGroup.chat,
+    groups: <MuseTabGroup>[MuseTabGroup.chat],
     filledIcon: Icons.chat_bubble_rounded,
     outlineIcon: Icons.chat_bubble_outline_rounded,
     navKey: 'chat',
   ),
   MuseTab(
     key: 'sidebar.overview',
-    label: '动态',
+    label: '卡片',
     group: MuseTabGroup.feed,
-    filledIcon: Icons.dynamic_feed_rounded,
-    outlineIcon: Icons.dynamic_feed_outlined,
+    groups: <MuseTabGroup>[MuseTabGroup.feed],
+    // 图一为「叠放卡片/文档」图标。
+    filledIcon: Icons.auto_stories_rounded,
+    outlineIcon: Icons.auto_stories_outlined,
     navKey: 'sidebar.overview',
   ),
   MuseTab(
     key: 'sidebar.appMarket',
     label: '点子',
     group: MuseTabGroup.ideas,
-    filledIcon: Icons.auto_awesome_rounded,
-    outlineIcon: Icons.auto_awesome_outlined,
+    groups: <MuseTabGroup>[MuseTabGroup.ideas],
+    // 图一为「灯泡」图标。
+    filledIcon: Icons.lightbulb_rounded,
+    outlineIcon: Icons.lightbulb_outlined,
     navKey: 'sidebar.appMarket',
   ),
   MuseTab(
     key: 'sidebar.schedule',
     label: '目标',
     group: MuseTabGroup.goals,
-    filledIcon: Icons.flag_rounded,
-    outlineIcon: Icons.flag_outlined,
+    groups: <MuseTabGroup>[MuseTabGroup.goals],
+    // 图一为「勾选清单」图标。
+    filledIcon: Icons.check_box_rounded,
+    outlineIcon: Icons.check_box_outlined,
     navKey: 'sidebar.schedule',
   ),
   MuseTab(
-    key: 'sidebar.channels',
-    label: '网络',
-    group: MuseTabGroup.connections,
-    filledIcon: Icons.language_rounded,
-    outlineIcon: Icons.language_outlined,
-    navKey: 'sidebar.channels',
-  ),
-  MuseTab(
-    key: 'sidebar.integration',
-    label: '连接器',
-    group: MuseTabGroup.connectors,
-    filledIcon: Icons.extension_rounded,
-    outlineIcon: Icons.extension_outlined,
-    navKey: 'sidebar.integration',
-  ),
-  MuseTab(
-    key: 'sidebar.artifacts',
-    label: '资源库',
+    key: 'muse.apps',
+    label: '应用',
     group: MuseTabGroup.library,
-    filledIcon: Icons.folder_copy_rounded,
-    outlineIcon: Icons.folder_copy_outlined,
-    navKey: 'sidebar.artifacts',
+    groups: <MuseTabGroup>[
+      MuseTabGroup.connections,
+      MuseTabGroup.connectors,
+      MuseTabGroup.library,
+    ],
+    // 图一为「四宫格」图标。
+    filledIcon: Icons.apps_rounded,
+    outlineIcon: Icons.apps_outlined,
+    navKey: 'muse.apps',
   ),
 ];
 

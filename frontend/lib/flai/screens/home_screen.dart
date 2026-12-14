@@ -591,12 +591,15 @@ class _MuseHeader extends StatelessWidget {
         DshSpace.x4,
       ),
       child: SizedBox(
-        height: 84,
+        height: 88,
+        // 顶部对齐：头像顶点、左三杠开关顶点、右「更多」按钮顶点共用一条
+        // 水平线（三者均在 padding.top=8 处起排），对齐图一标准。
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            // 侧栏开关已提升为固定在窗口左上角的浮层，此处保留等宽占位，
-            // 避免头像胶囊与「更多」按钮的整体布局因移除按钮而偏移。
-            const SizedBox(width: DshDs.minTap),
+            // 侧栏开关已提升为固定在窗口左上角的浮层，此处保留等宽等高占位，
+            // 让浮层开关与本行左右按钮顶端严丝合缝地对齐。
+            const SizedBox(width: DshDs.minTap, height: DshDs.minTap),
             Expanded(
               child: GestureDetector(
                 onTap: onAvatarTap,
@@ -607,19 +610,21 @@ class _MuseHeader extends StatelessWidget {
                   child: Stack(
                     alignment: Alignment.topCenter,
                     children: <Widget>[
-                      // 名字胶囊先绘制（在底层），上移让头像盖住其上半部分。
+                      // 名字胶囊放在头像下方（不与头像重叠），字号放大到 17
+                      // 粗体并跟随主题对比色，确保深浅主题下都清晰可见（图一）。
                       Positioned(
-                        top: 52,
+                        top: 54,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: DshSpace.x12,
-                            vertical: 5,
+                            horizontal: DshSpace.x14,
+                            vertical: DshSpace.x4,
                           ),
                           decoration: TgaGlass.panel(context, radius: 999),
                           child: Text(
                             name,
-                            style: DshType.xxs12m.copyWith(
-                              fontSize: 12,
+                            style: DshType.subheadline15.copyWith(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
                               color: c.labelPrimary,
                             ),
                             maxLines: 1,
@@ -627,7 +632,8 @@ class _MuseHeader extends StatelessWidget {
                           ),
                         ),
                       ),
-                      // 头像后绘制（在上层），盖住胶囊上半部分——对齐豆包样式。
+                      // 头像 58：顶端与左右按钮齐平，底部压住名字胶囊顶部
+                      // 极小一圈（仅圆角边缘），文字本身完全露在头像下方。
                       _AgentAvatar(size: 58, avatarPath: avatarPath),
                     ],
                   ),
@@ -639,6 +645,7 @@ class _MuseHeader extends StatelessWidget {
               icon: Icons.more_horiz_rounded,
               tooltip: '更多',
               expanded: moreOpen,
+              size: DshDs.minTap,
               onTap: onMore,
             ),
           ],
