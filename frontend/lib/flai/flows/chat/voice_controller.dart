@@ -26,6 +26,8 @@ class FlaiVoiceController extends ChangeNotifier {
   bool _isTranscribing = false;
   String? _lastTranscript;
   bool _discardNextTranscript = false;
+  /// 本轮录音是否已经提交过转写（final 或兜底）。用于避免二者重复回填。
+  bool _submittedThisRound = false;
 
   int _transcriptSeq = 0;
 
@@ -46,6 +48,7 @@ class FlaiVoiceController extends ChangeNotifier {
 
     _isRecording = true;
     _discardNextTranscript = false;
+    _submittedThisRound = false;
     _liveTranscript = null;
     amplitude.value = 0.0;
     notifyListeners();
@@ -71,9 +74,32 @@ class FlaiVoiceController extends ChangeNotifier {
     } catch (e) {
       onError?.call('Could not stop voice recording');
     } finally {
+      // 兜底：不少 Android 识别器在 stop() 后不会再回调 final 结果，
+      // 只有 partial。若此时没有正式转写，就把最后一段实时文字提交，
+      // 否则用户说话后输入框始终为空（表现为「说话了不转文字」）。
+      _commitLiveTranscript();
       _isTranscribing = false;
       notifyListeners();
     }
+  }
+
+  /// 统一提交正式转写结果（final 或实时兜底共用），保证每轮只回填一次。
+  void _submitTranscript(String text) {
+    if (_discardNextTranscript) return;
+    if (_submittedThisRound) return;
+    final String trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    _submittedThisRound = true;
+    _liveTranscript = null;
+    _lastTranscript = trimmed;
+    _transcriptSeq++;
+    onTranscribed?.call(trimmed);
+  }
+
+  /// 把实时识别到的文字兜底提升为正式转写（final 没来时使用）。
+  void _commitLiveTranscript() {
+    final String? live = _liveTranscript?.trim();
+    if (live != null && live.isNotEmpty) _submitTranscript(live);
   }
 
   Future<void> cancelRecording() async {
@@ -110,14 +136,10 @@ class FlaiVoiceController extends ChangeNotifier {
           notifyListeners();
           break;
         }
-        if (text.trim().isNotEmpty) {
-          _liveTranscript = null;
-          _lastTranscript = text.trim();
-          _transcriptSeq++;
-          _isTranscribing = false;
-          notifyListeners();
-          onTranscribed?.call(text.trim());
-        }
+        // 用统一提交入口：本轮若已被兜底提交过则自动跳过，避免重复回填。
+        _submitTranscript(text);
+        _isTranscribing = false;
+        notifyListeners();
       case VoiceAmplitude(:final level):
         amplitude.value = math.min(1.0, math.max(0.0, level));
       case VoiceError(:final message):
@@ -127,6 +149,8 @@ class FlaiVoiceController extends ChangeNotifier {
         notifyListeners();
         onError?.call(message);
       case VoiceConversationDone():
+        // 识别器自然结束时若只有 partial，同样兜底提交，避免文字丢失。
+        _commitLiveTranscript();
         _isRecording = false;
         _isTranscribing = false;
         amplitude.value = 0.0;

@@ -591,7 +591,8 @@ class _MuseHeader extends StatelessWidget {
         DshSpace.x4,
       ),
       child: SizedBox(
-        height: 88,
+        // 头像 58 + 间距 6 + 名字胶囊约 30，预留足够高度避免 Column 被裁剪。
+        height: 104,
         // 顶部对齐：头像顶点、左三杠开关顶点、右「更多」按钮顶点共用一条
         // 水平线（三者均在 padding.top=8 处起排），对齐图一标准。
         child: Row(
@@ -607,34 +608,34 @@ class _MuseHeader extends StatelessWidget {
                   header: true,
                   button: true,
                   label: '$name，点击更换形象',
-                  child: Stack(
-                    alignment: Alignment.topCenter,
+                  // 用 Column  vertically 顺序排布（头像在上、名字在下），
+                  // 不再用 Stack+Positioned 重叠，彻底避免名字被头像或裁
+                  // 剪遮挡；顶点仍从顶部起排，与左右按钮保持同一水平线。
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      // 名字胶囊放在头像下方（不与头像重叠），字号放大到 17
-                      // 粗体并跟随主题对比色，确保深浅主题下都清晰可见（图一）。
-                      Positioned(
-                        top: 54,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: DshSpace.x14,
-                            vertical: DshSpace.x4,
+                      // 头像 58：顶端与左右按钮齐平。
+                      _AgentAvatar(size: 58, avatarPath: avatarPath),
+                      const SizedBox(height: 6),
+                      // 名字胶囊：独立一行、17 粗体、主题对比色，确保可见。
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: DshSpace.x14,
+                          vertical: DshSpace.x4,
+                        ),
+                        decoration: TgaGlass.panel(context, radius: 999),
+                        child: Text(
+                          name,
+                          style: DshType.subheadline15.copyWith(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: c.labelPrimary,
                           ),
-                          decoration: TgaGlass.panel(context, radius: 999),
-                          child: Text(
-                            name,
-                            style: DshType.subheadline15.copyWith(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: c.labelPrimary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      // 头像 58：顶端与左右按钮齐平，底部压住名字胶囊顶部
-                      // 极小一圈（仅圆角边缘），文字本身完全露在头像下方。
-                      _AgentAvatar(size: 58, avatarPath: avatarPath),
                     ],
                   ),
                 ),

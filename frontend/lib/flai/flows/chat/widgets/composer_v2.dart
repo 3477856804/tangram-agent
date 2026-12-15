@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -1088,11 +1089,14 @@ class _InlineWaveform extends StatefulWidget {
   State<_InlineWaveform> createState() => _InlineWaveformState();
 }
 
-class _InlineWaveformState extends State<_InlineWaveform> {
+class _InlineWaveformState extends State<_InlineWaveform>
+    with SingleTickerProviderStateMixin {
   static const int _maxSamples = 24;
 
   late final Timer _timerTick;
+  late final AnimationController _pulse;
   int _elapsedSeconds = 0;
+  int _tick = 0;
 
   List<double> _samples = const <double>[];
 
@@ -1100,6 +1104,15 @@ class _InlineWaveformState extends State<_InlineWaveform> {
   void initState() {
     super.initState();
     widget.amplitude?.addListener(_onAmplitude);
+
+    // 部分 Android 识别器不回调 onSoundLevelChange，导致真实振幅恒为 0、
+    // 波形是一条死直线（截图里表现为「振幅未接入」）。这里用持续动画驱动
+    // 重绘：无真实振幅时显示平滑的呼吸波形，保证「看得见波浪」。
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat();
+    _pulse.addListener(_onPulse);
 
     _timerTick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -1130,9 +1143,29 @@ class _InlineWaveformState extends State<_InlineWaveform> {
     });
   }
 
+  void _onPulse() {
+    if (!mounted) return;
+    // 仅在无真实振幅采样时，靠动画推进模拟波形。
+    if (_samples.isNotEmpty) return;
+    _tick++;
+    if (_tick.isEven) setState(() {});
+  }
+
+  /// 无设备振幅时生成的平滑呼吸波形（相位滚动 + 自然起伏）。
+  List<double> get _displaySamples {
+    if (_samples.isNotEmpty) return _samples;
+    final double phase = _pulse.value * 2 * math.pi;
+    return List<double>.generate(_maxSamples, (int i) {
+      final double envelope = 0.5 + 0.5 * math.sin(phase + i * 0.45);
+      return 0.18 + 0.5 * envelope;
+    });
+  }
+
   @override
   void dispose() {
     _timerTick.cancel();
+    _pulse.removeListener(_onPulse);
+    _pulse.dispose();
     widget.amplitude?.removeListener(_onAmplitude);
     super.dispose();
   }
@@ -1145,8 +1178,7 @@ class _InlineWaveformState extends State<_InlineWaveform> {
 
   @override
   Widget build(BuildContext context) {
-
-    final bool live = _samples.isNotEmpty;
+    final List<double> display = _displaySamples;
     return Row(
       children: <Widget>[
         Expanded(
@@ -1154,17 +1186,15 @@ class _InlineWaveformState extends State<_InlineWaveform> {
             height: 20,
             child: CustomPaint(
               painter: _WaveformPainter(
-                color: live ? widget.color : widget.dim,
-                samples: _samples,
+                color: widget.color,
+                samples: display,
               ),
             ),
           ),
         ),
         const SizedBox(width: DshSpace.x8),
         Text(
-          live
-              ? _formattedTime
-              : '$_formattedTime · ${context.t('home.ampPending', zh: '振幅未接入')}',
+          _formattedTime,
           style: DshType.mono11.copyWith(color: widget.dim),
         ),
       ],
