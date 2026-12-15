@@ -311,6 +311,7 @@ echo TGA_TRAINER_READY
           ProotSandbox.trainingThreads(
             Platform.environment,
             Platform.numberOfProcessors,
+            availableCores: ProotSandbox.availableCpuCount(),
           ),
         ) ??
         1;

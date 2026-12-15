@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
@@ -222,10 +223,89 @@ class ProotSandbox {
     return '1';
   }
 
-  static String trainingThreads(Map<String, String> env, int cores) {
-    final String? override = env['TANGRAM_SANDBOX_TRAIN_THREADS'];
-    if (override != null && override.trim().isNotEmpty) return override.trim();
-    return cores <= 2 ? '1' : '${(cores - 2).clamp(1, 4).toInt()}';
+  static String trainingThreads(
+    Map<String, String> env,
+    int cores, {
+    int? availableCores,
+  }) {
+    final int? override = int.tryParse(
+      env['TANGRAM_SANDBOX_TRAIN_THREADS']?.trim() ?? '',
+    );
+    // 外部恢复的配置也不能把任意字符串拼进 shell。
+    if (override != null && override > 0 && override <= 64) {
+      return '$override';
+    }
+    final int effective = (availableCores ?? cores).clamp(1, 256);
+    return effective <= 2 ? '1' : '${(effective - 2).clamp(1, 4).toInt()}';
+  }
+
+  /// cgroup v2/v1 配额对应的可用 CPU 数；小数配额向下取整且至少为 1。
+  static int? cgroupCpuLimit({String root = '/sys/fs/cgroup'}) {
+    int? quota;
+    int? period;
+    try {
+      final String raw = File('$root/cpu.max').readAsStringSync().trim();
+      final List<String> fields = raw.split(RegExp(r'\s+'));
+      if (fields.length >= 2 && fields[0] != 'max') {
+        quota = int.tryParse(fields[0]);
+        period = int.tryParse(fields[1]);
+      }
+    } on Object {
+      // 继续尝试 cgroup v1。
+    }
+    if (quota == null || period == null || period <= 0 || quota <= 0) {
+      try {
+        quota = int.tryParse(
+          File('$root/cpu/cpu.cfs_quota_us').readAsStringSync().trim(),
+        );
+        period = int.tryParse(
+          File('$root/cpu/cpu.cfs_period_us').readAsStringSync().trim(),
+        );
+      } on Object {
+        return null;
+      }
+    }
+    if (quota == null || period == null || period <= 0 || quota <= 0) {
+      return null;
+    }
+    return (quota / period).floor().clamp(1, 256);
+  }
+
+  /// 综合报告核心数、CPU 亲和性与 cgroup 配额，避免按宿主机总核心数超订。
+  static int availableCpuCount({
+    int? reportedCores,
+    String procRoot = '/proc',
+    String cgroupRoot = '/sys/fs/cgroup',
+  }) {
+    int available = (reportedCores ?? Platform.numberOfProcessors).clamp(
+      1,
+      256,
+    );
+    try {
+      final String status = File('$procRoot/self/status').readAsStringSync();
+      final Match? match = RegExp(
+        r'^Cpus_allowed_list:\s*(.+)$',
+        multiLine: true,
+      ).firstMatch(status);
+      if (match != null) {
+        int affinity = 0;
+        for (final String part in match.group(1)!.trim().split(',')) {
+          final List<String> range = part.split('-');
+          final int? first = int.tryParse(range.first.trim());
+          final int? last = int.tryParse(range.last.trim());
+          if (first == null || last == null || last < first) continue;
+          affinity += last - first + 1;
+        }
+        if (affinity > 0) {
+          available = math.min(available, affinity.clamp(1, 256));
+        }
+      }
+    } on Object {
+      // 非 Linux 或隐藏 /proc 时使用报告核心数。
+    }
+    final int? quota = cgroupCpuLimit(root: cgroupRoot);
+    if (quota != null) available = math.min(available, quota);
+    return available.clamp(1, 256);
   }
 
   static Map<String, String> cacheEnvironment(
@@ -1081,6 +1161,7 @@ APT::Sandbox::User "root";
       'TANGRAM_SANDBOX_TRAIN_THREADS': trainingThreads(
         Platform.environment,
         Platform.numberOfProcessors,
+        availableCores: availableCpuCount(),
       ),
       'MALLOC_ARENA_MAX': '2',
       'PYTHONUNBUFFERED': '1',

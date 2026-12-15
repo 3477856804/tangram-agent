@@ -6686,6 +6686,7 @@ class EmbeddedBackend implements QqShellRunner {
   Future<Map<String, dynamic>> _modelRoute(Map<String, dynamic> p) async {
     final action = _action(p, 'list');
     final active = await store.readJson('active.json');
+    final registryAtStart = await store.readJson('model_registry.json');
     final cards = store.scanFiles('cards', extensions: <String>{'.json'});
     final versions = <Map<String, dynamic>>[];
     for (final c in cards) {
@@ -6713,10 +6714,26 @@ class EmbeddedBackend implements QqShellRunner {
     }
     switch (action) {
       case 'list':
+        final Object? rawPrevious = registryAtStart['previous_local'];
+        final Map<String, dynamic>? previous = rawPrevious is Map
+            ? Map<String, dynamic>.from(rawPrevious)
+            : null;
+        final String previousPath = previous?['path']?.toString() ?? '';
+        bool previousAvailable = previousPath.isNotEmpty &&
+            versions.any((v) =>
+                v['path'] == previousPath &&
+                classifyGgufPath(previousPath).canRunAlone);
+        if (previousAvailable) {
+          final File previousFile = File(previousPath);
+          previousAvailable = await previousFile.length() >= 32 * 1024 &&
+              await checkGgufMagicFile(previousFile) == null;
+        }
         return _ok(<String, dynamic>{
           'models': versions,
           'versions': versions,
           'active': active,
+          if (previousAvailable) 'previous_local': previous,
+          'rollback_available': previousAvailable,
           'cards_dir': store.sub('cards').path,
         });
       case 'activate':
@@ -6755,6 +6772,21 @@ class EmbeddedBackend implements QqShellRunner {
         final Map<String, dynamic> registry = await store.readJson(
           'model_registry.json',
         );
+        final String currentPath =
+            (registry['selected_path'] ?? '').toString();
+        final bool currentUsable = currentPath.isNotEmpty &&
+            currentPath != path &&
+            versions.any((v) =>
+                v['path'] == currentPath &&
+                classifyGgufPath(currentPath).canRunAlone);
+        if (currentUsable) {
+          registry['previous_local'] = <String, dynamic>{
+            'id': (registry['selected_id'] ?? '').toString(),
+            'path': currentPath,
+            'name': File(currentPath).uri.pathSegments.last,
+            'switched_at': DateTime.now().toUtc().toIso8601String(),
+          };
+        }
         registry['selected_id'] = selectedId;
         registry['selected_path'] = path;
         registry['updated_at'] = DateTime.now().toIso8601String();
@@ -6779,7 +6811,26 @@ class EmbeddedBackend implements QqShellRunner {
           'requires_model_reload': true,
         });
       case 'rollback':
-        return _err('版本回滚需要真实的历史权重文件；当前版本池里无可回滚版本');
+        final Object? rawPrevious = registryAtStart['previous_local'];
+        if (rawPrevious is! Map) {
+          return _err('还没有可回滚的本地模型；只有真实模型切换后才会生成回滚点');
+        }
+        final String previousPath =
+            (rawPrevious['path'] ?? rawPrevious['selected_path'] ?? '')
+                .toString();
+        if (previousPath.isEmpty) {
+          return _err('回滚记录缺少权重路径，请重新选择模型后再试');
+        }
+        final Map<String, dynamic> activated = await _modelRoute(
+          <String, dynamic>{...p, 'action': 'activate', 'path': previousPath},
+        );
+        if (activated['ok'] != true) {
+          return <String, dynamic>{
+            ...activated,
+            'error': '无法回滚：${activated['error']}',
+          };
+        }
+        return <String, dynamic>{...activated, 'rollback': true};
       default:
         return _err('未知 model_route 动作：$action');
     }

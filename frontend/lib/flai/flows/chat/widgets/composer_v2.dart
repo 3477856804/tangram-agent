@@ -333,9 +333,19 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     }
   }
 
-  List<ModelOption> _optionsOf(BuildContext context, ModelRegistry r) => r
-      .entries
-      .map((ModelEntry e) {
+  List<ModelOption> _optionsOf(BuildContext context, ModelRegistry r) {
+    final ModelEntry? rollback = r.rollbackModel;
+    return <ModelOption>[
+      if (rollback != null)
+        ModelOption(
+          id: rollback.id,
+          name: '回滚到 ${rollback.displayName}',
+          description: '恢复最近一次切换前的本地权重',
+          icon: Icons.history_rounded,
+          group: '最近切换',
+          isRollback: true,
+        ),
+      ...r.entries.map((ModelEntry e) {
         final String group = e.builtin
             ? context.t('home.modelGroupBuiltin', zh: '内置')
             : (e.kind == ModelKind.cloud
@@ -353,8 +363,9 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
           icon: icon,
           group: group,
         );
-      })
-      .toList(growable: false);
+      }),
+    ];
+  }
 
   Future<void> _openModelSelector() async {
     final ModelRegistry registry = context.read<ModelRegistry>();

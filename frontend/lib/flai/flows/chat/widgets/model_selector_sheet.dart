@@ -226,6 +226,9 @@ class _ModelSelectorPopup extends StatelessWidget {
       out.add(Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         child: Material(
+          key: ValueKey<String>(
+            'model-option-${model.id}${model.isRollback ? '-rollback' : ''}',
+          ),
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(11),
@@ -237,9 +240,15 @@ class _ModelSelectorPopup extends StatelessWidget {
               decoration: TgaGlass.surface(
                 context: context,
                 radius: 11,
-                opacity: isSelected ? 0.16 : 0.05,
-                borderColor: isSelected
-                    ? theme.colors.primary.withValues(alpha: 0.3)
+                opacity: isSelected
+                    ? 0.16
+                    : model.isRollback
+                        ? 0.10
+                        : 0.05,
+                borderColor: isSelected || model.isRollback
+                    ? theme.colors.primary.withValues(
+                        alpha: model.isRollback ? 0.20 : 0.30,
+                      )
                     : null,
               ),
               child: Row(
@@ -247,8 +256,13 @@ class _ModelSelectorPopup extends StatelessWidget {
                   if (model.icon != null)
                     Padding(
                       padding: const EdgeInsets.only(right: 9),
-                      child: Icon(model.icon,
-                          size: 17, color: theme.colors.foreground),
+                      child: Icon(
+                        model.icon,
+                        size: 17,
+                        color: model.isRollback
+                            ? theme.colors.primary
+                            : theme.colors.foreground,
+                      ),
                     ),
                   Expanded(
                     child: Column(

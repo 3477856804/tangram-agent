@@ -83,12 +83,16 @@ class ModelOption {
 
   final String? group;
 
+  /// 回滚项仍使用目标模型的真实 ID，选择后无需特殊分支。
+  final bool isRollback;
+
   const ModelOption({
     required this.id,
     required this.name,
     this.description,
     this.icon,
     this.group,
+    this.isRollback = false,
   });
 }
 

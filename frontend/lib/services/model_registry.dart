@@ -1,4 +1,6 @@
 
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 import '../harness/gguf_probe.dart';
@@ -153,6 +155,8 @@ class ModelRegistry extends ChangeNotifier {
   List<ModelEntry> _local = <ModelEntry>[];
   String _selectedId = kBuiltinEngine.id;
   String _selectedPath = '';
+  Map<String, dynamic>? _previousLocal;
+  bool _previousLocalValid = false;
   bool _loaded = false;
 
   static Future<ModelRegistry> load() async {
@@ -211,6 +215,19 @@ class ModelRegistry extends ChangeNotifier {
 
   ModelEntry get selected => byId(_selectedId) ?? kBuiltinEngine;
 
+  ModelEntry? _previousEntry() {
+    final Object? rawPath = _previousLocal?['path'];
+    if (rawPath is! String || rawPath.isEmpty) return null;
+    for (final ModelEntry entry in _local) {
+      if (entry.path == rawPath && entry.canRunAlone) return entry;
+    }
+    return null;
+  }
+
+  /// 最近一次本地切换前的模型；文件已消失、损坏或不是主模型时不提供回滚。
+  ModelEntry? get rollbackModel =>
+      _previousLocalValid ? _previousEntry() : null;
+
   Future<void> refresh() async {
     final cfg = await store.readJson(_file);
     final rawCloud = cfg['cloud'];
@@ -224,6 +241,10 @@ class ModelRegistry extends ChangeNotifier {
     }
     final sel = (cfg['selected_id'] ?? kBuiltinEngine.id).toString();
     _selectedPath = (cfg['selected_path'] ?? '').toString();
+    final Object? rawPrevious = cfg['previous_local'];
+    _previousLocal = rawPrevious is Map
+        ? rawPrevious.map((dynamic k, dynamic v) => MapEntry(k.toString(), v))
+        : null;
 
     final local = <ModelEntry>[];
     final seenPaths = <String>{};
@@ -270,9 +291,34 @@ class ModelRegistry extends ChangeNotifier {
         ? candidate.id
         : kBuiltinEngine.id;
     _selectedPath = _selectedId == candidate?.id ? candidate?.path ?? '' : '';
+    _previousLocalValid = false;
+    final ModelEntry? previous = _previousEntry();
+    if (previous != null && (previous.size ?? 0) >= 32 * 1024) {
+      _previousLocalValid =
+          await checkGgufMagicFile(File(previous.path!)) == null;
+    }
     _loaded = true;
 
     notifyListeners();
+  }
+
+  Future<void> _rememberPreviousLocal() async {
+    final ModelEntry current = selected;
+    final String path = current.path ?? '';
+    if (_selectedPath.isEmpty ||
+        path != _selectedPath ||
+        current.kind != ModelKind.local ||
+        !current.canRunAlone) {
+      return;
+    }
+    _previousLocal = <String, dynamic>{
+      'id': current.id,
+      'path': path,
+      'name': current.name,
+      'switched_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    _previousLocalValid = (current.size ?? 0) >= 32 * 1024 &&
+        await checkGgufMagicFile(File(path)) == null;
   }
 
   Future<void> _persist() async {
@@ -287,6 +333,7 @@ class ModelRegistry extends ChangeNotifier {
       'cloud': _cloud.map((ModelEntry e) => e.toJson()).toList(),
       'selected_id': _selectedId,
       if (_selectedPath.isNotEmpty) 'selected_path': _selectedPath,
+      if (_previousLocal != null) 'previous_local': _previousLocal,
       'updated_at': now,
     });
     await store.writeJson('active.json', <String, dynamic>{
@@ -322,6 +369,7 @@ class ModelRegistry extends ChangeNotifier {
       modelId: m,
     );
 
+    await _rememberPreviousLocal();
     _cloud.removeWhere((ModelEntry e) => e.id == id);
     _cloud.insert(0, entry);
 
@@ -349,8 +397,13 @@ class ModelRegistry extends ChangeNotifier {
             (requested.kind != ModelKind.local || requested.canRunAlone)
         ? requested
         : null;
-    _selectedId = entry?.id ?? kBuiltinEngine.id;
-    _selectedPath = entry?.path ?? '';
+    final String nextId = entry?.id ?? kBuiltinEngine.id;
+    final String nextPath = entry?.path ?? '';
+    final bool sameSelection =
+        nextId == _selectedId && nextPath == _selectedPath;
+    if (!sameSelection) await _rememberPreviousLocal();
+    _selectedId = nextId;
+    _selectedPath = nextPath;
     await _persist();
     notifyListeners();
   }
