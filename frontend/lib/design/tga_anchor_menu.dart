@@ -47,10 +47,11 @@ Future<void> showTgaAnchorMenu<T>({
       Animation<double> secondary,
       Widget child,
     ) {
+      // 弹簧进出：从触发锚点弹出（轻微超调回弹），关闭时原路缩回锚点。
       final CurvedAnimation curve = CurvedAnimation(
         parent: animation,
-        curve: DshMotion.standard,
-        reverseCurve: DshMotion.gentle,
+        curve: DshMotion.spring,
+        reverseCurve: DshMotion.springReverse,
       );
       return _AnchorMenuLayer(
         animation: curve,

@@ -505,56 +505,122 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
         child: Container(
           color: Colors.transparent,
           child: _selectedTabKey == 'chat'
-              ? Column(
+              ? Stack(
                   children: <Widget>[
-                    _MuseHeader(
-                      name: _agentName(),
-                      avatarPath: _avatarPath(),
-                      onMenu: () => _scaffoldKey.currentState?.openDrawer(),
-                      onMore: _openTopMenu,
-                      moreKey: _moreKey,
-                      moreOpen: _moreOpen,
-                      onAvatarTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (BuildContext _) => const TgaPersonaPage(),
-                          ),
-                        );
-                      },
+                    // 内容铺满整块，顶部留出悬浮顶栏高度，首屏不被遮挡；
+                    // 上滚时文字会进入顶栏毛玻璃区域并被渐隐（图二效果）。
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 104),
+                        child: hasActiveChat
+                            ? widget.chatContent!
+                            : Column(
+                                children: <Widget>[
+                                  Expanded(
+                                    child: FlaiEmptyChatState(
+                                      config: widget.chatExperienceConfig,
+                                      onSuggestion: widget.onSendMessage == null
+                                          ? null
+                                          : (String text) =>
+                                              widget.onSendMessage!(
+                                                text,
+                                                false,
+                                                false,
+                                              ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      DshSpace.x16,
+                                      0,
+                                      DshSpace.x16,
+                                      DshSpace.x4,
+                                    ),
+                                    child: _composer(context),
+                                  ),
+                                ],
+                              ),
+                      ),
                     ),
-                    if (hasActiveChat) ...<Widget>[
-                      Expanded(child: widget.chatContent!),
-                    ] else
-                      Expanded(
-                        child: Column(
-                          children: <Widget>[
-                            Expanded(
-                              child: FlaiEmptyChatState(
-                                config: widget.chatExperienceConfig,
-                                onSuggestion: widget.onSendMessage == null
-                                    ? null
-                                    : (String text) => widget.onSendMessage!(
-                                          text,
-                                          false,
-                                          false,
-                                        ),
+                    // 悬浮顶栏置于最上层，头像 / 名字始终固定可见。
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: _FloatingHeaderDock(
+                        child: _MuseHeader(
+                          name: _agentName(),
+                          avatarPath: _avatarPath(),
+                          onMenu: () =>
+                              _scaffoldKey.currentState?.openDrawer(),
+                          onMore: _openTopMenu,
+                          moreKey: _moreKey,
+                          moreOpen: _moreOpen,
+                          onAvatarTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext _) =>
+                                    const TgaPersonaPage(),
                               ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                DshSpace.x16,
-                                0,
-                                DshSpace.x16,
-                                DshSpace.x4,
-                              ),
-                              child: _composer(context),
-                            ),
-                          ],
+                            );
+                          },
                         ),
                       ),
+                    ),
                   ],
                 )
               : _buildMuseTabPage(effectiveConfig),
+        ),
+      ),
+    );
+  }
+}
+
+/// 悬浮顶栏底座：给头像行铺一层晶莹毛玻璃背景，并在底部接一段渐变
+/// 裙边，让上滚的聊天文字在头像下缘自然淡出（对齐图二的悬浮 / 渐隐手感）。
+class _FloatingHeaderDock extends StatelessWidget {
+  const _FloatingHeaderDock({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final DshPalette c = DshPalette.of(context);
+    return ClipRect(
+      child: BackdropFilter(
+        filter: TgaGlass.blurFilter(TgaGlass.barBlurSigma),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.bgBase.withValues(alpha: c.isDark ? 0.62 : 0.72),
+            border: Border(
+              bottom: BorderSide(
+                color: c.isDark
+                    ? Colors.white.withValues(alpha: 0.10)
+                    : Colors.white.withValues(alpha: 0.5),
+                width: 0.6,
+              ),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              child,
+              // 底部渐变裙边：由背景色过渡到透明，制造文字淡出效果。
+              Container(
+                height: 14,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[
+                      c.bgBase.withValues(alpha: 0.85),
+                      c.bgBase.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -591,8 +657,8 @@ class _MuseHeader extends StatelessWidget {
         DshSpace.x4,
       ),
       child: SizedBox(
-        // 头像 58 + 间距 6 + 名字胶囊约 30，预留足够高度避免 Column 被裁剪。
-        height: 104,
+        // 头像 58 + 间距 2 + 名字胶囊约 28，预留足够高度避免 Column 被裁剪。
+        height: 92,
         // 顶部对齐：头像顶点、左三杠开关顶点、右「更多」按钮顶点共用一条
         // 水平线（三者均在 padding.top=8 处起排），对齐图一标准。
         child: Row(
@@ -617,12 +683,13 @@ class _MuseHeader extends StatelessWidget {
                     children: <Widget>[
                       // 头像 58：顶端与左右按钮齐平。
                       _AgentAvatar(size: 58, avatarPath: avatarPath),
-                      const SizedBox(height: 6),
+                      // 紧贴头像下缘（图二效果）。
+                      const SizedBox(height: 2),
                       // 名字胶囊：独立一行、17 粗体、主题对比色，确保可见。
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: DshSpace.x14,
-                          vertical: DshSpace.x4,
+                          vertical: 3,
                         ),
                         decoration: TgaGlass.panel(context, radius: 999),
                         child: Text(

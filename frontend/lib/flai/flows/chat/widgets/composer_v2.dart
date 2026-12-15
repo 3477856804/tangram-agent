@@ -1159,7 +1159,8 @@ class _InlineWaveformState extends State<_InlineWaveform>
     // 仅在无真实振幅采样时，靠动画推进模拟波形。
     if (_samples.isNotEmpty) return;
     _tick++;
-    if (_tick.isEven) setState(() {});
+    // 呼吸波形约 20fps 即可平滑，降低 setState 频率以省电、减卡顿。
+    if (_tick % 3 == 0) setState(() {});
   }
 
   /// 无设备振幅时生成的平滑呼吸波形（相位滚动 + 自然起伏）。

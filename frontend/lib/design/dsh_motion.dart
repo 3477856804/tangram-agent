@@ -18,8 +18,14 @@ class DshMotion {
 
   static const Curve gentle = Curves.easeInOutCubic;
 
-  /// 衔接动画弹性曲线：轻微超调回弹，与底栏滑块手感一致。
+  /// 衔接/弹层进入弹性曲线：轻微超调回弹，与底栏滑块手感一致。
   static const Curve spring = Curves.easeOutBack;
+
+  /// 弹层退出弹性曲线：先轻微回缩蓄力再归零，做到「从哪里来回哪里去」。
+  static Curve get springReverse => Curves.easeInBack;
+
+  /// 弹簧按压曲线：按下带回弹手感。
+  static const Curve pressSpring = Curves.easeOutBack;
 
   static const double pressScale = 0.965;
 
@@ -143,8 +149,9 @@ class _DshPressableState extends State<DshPressable> {
         ),
         child: AnimatedScale(
           scale: _pressed && allowScale ? widget.scale : 1.0,
-          duration: reduced ? Duration.zero : DshMotion.instant,
-          curve: DshMotion.standard,
+          // 松开时用弹性曲线回弹到 1.0，做到「按压有反馈、松手回弹」。
+          duration: reduced ? Duration.zero : DshMotion.fast,
+          curve: DshMotion.pressSpring,
           child: widget.child,
         ),
       ),

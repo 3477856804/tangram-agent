@@ -53,6 +53,8 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
   bool _scrollScheduled = false;
 
   List<Message?> _previousUsers = const <Message?>[];
+  int _previousUsersLen = -1;
+  String _previousUsersTail = '';
 
   static const double _stickThreshold = 96;
   static const double _buttonThreshold = 200;
@@ -158,7 +160,12 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
   }
 
   void _recomputePreviousUsers() {
+    // 消息数量与末尾内容都没变时跳过 O(n) 重算，减少无意义的重复构建。
     final int n = widget.messages.length;
+    final String tail = n == 0 ? '' : widget.messages.last.content;
+    if (n == _previousUsersLen && tail == _previousUsersTail) return;
+    _previousUsersLen = n;
+    _previousUsersTail = tail;
     final List<Message?> result = List<Message?>.filled(
       n,
       null,

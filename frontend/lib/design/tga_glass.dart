@@ -10,9 +10,9 @@ class TgaGlass {
 
   // 高斯模糊半径越大，GPU 每帧采样成本越高。移动端常见的 28σ 叠加多层
   // BackdropFilter 时会触发掉帧/闪白；18σ 在保持玻璃质感的同时显著降低
-  // 采样开销，饱和矩阵同步从 1.7 降到 1.35 避免过冲。
+  // 采样开销。饱和矩阵从 1.7 降到 1.18，避免背景过饱和发浑（图二晶莹感）。
   static const double defaultBlurSigma = 18;
-  static const double defaultSaturation = 1.35;
+  static const double defaultSaturation = 1.18;
 
   /// 全平台统一的玻璃状态层，禁止各按钮另调透明度。
   static const double stateHover = 0.06;
@@ -79,45 +79,54 @@ class TgaGlass {
             : Colors.white.withValues(alpha: opacity));
     final Color hairline = borderColor ??
         (c.isDark
-            ? Colors.white.withValues(alpha: 0.22)
-            : Colors.white.withValues(alpha: 0.65));
+            ? Colors.white.withValues(alpha: 0.32)
+            : Colors.white.withValues(alpha: 0.78));
     return BoxDecoration(
       color: fill,
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(color: hairline, width: 1),
       boxShadow: <BoxShadow>[
         if (innerHighlight) ...<BoxShadow>[
+          // 顶部/左侧内高光：玻璃「晶莹」的关键，清晰提亮边缘。
           BoxShadow(
             color: Colors.white.withValues(
-              alpha: c.isDark ? 0.16 : rimLuminance * 0.6,
+              alpha: c.isDark ? 0.28 : rimLuminance * 0.82,
             ),
-            offset: const Offset(1, 1),
+            offset: const Offset(0, -1),
             blurRadius: 0,
             spreadRadius: -1,
           ),
           BoxShadow(
-            color: Colors.black.withValues(alpha: c.isDark ? 0.20 : 0.06),
-            offset: const Offset(-1, -1),
+            color: Colors.white.withValues(alpha: c.isDark ? 0.14 : 0.42),
+            offset: const Offset(-1, 0),
+            blurRadius: 0,
+            spreadRadius: -1,
+          ),
+          // 底部/右侧内阴影：制造厚度与折射感。
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.24 : 0.07),
+            offset: const Offset(1, 1),
             blurRadius: 0,
             spreadRadius: -1,
           ),
         ],
         BoxShadow(
-          color: Colors.black.withValues(alpha: c.isDark ? 0.30 : 0.10),
+          color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.07),
           blurRadius: 6,
           offset: const Offset(0, 2),
         ),
         BoxShadow(
-          color: Colors.black.withValues(alpha: c.isDark ? 0.26 : 0.12),
-          blurRadius: 28,
-          offset: const Offset(0, 12),
+          color: Colors.black.withValues(alpha: c.isDark ? 0.18 : 0.08),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
         ),
       ],
     );
   }
 
-  static const double panelOpacityLight = 0.40;
-  static const double panelOpacityDark = 0.10;
+  // 更低的填充不透明度让玻璃更通透（对齐图二晶莹质感）。
+  static const double panelOpacityLight = 0.26;
+  static const double panelOpacityDark = 0.08;
   static const double surfaceBlurSigma = 18;
   static const double drawerBlurSigma = 18;
   static const double barBlurSigma = 18;
