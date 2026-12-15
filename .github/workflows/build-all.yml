@@ -396,7 +396,11 @@ jobs:
 
   # ================= macOS =================
   macos:
-    runs-on: macos-latest
+    # macos-latest 现为 arm64(M1) M 系列,公共池容量持续紧张,多次触发
+    # "job was not acquired by Runner" 导致构建取消、Release 跳过。
+    # 改用 Intel 标准池(macos-15-intel),容量充裕;产物为 x86_64 dmg,
+    # 在 Apple Silicon 上由 Rosetta 2 兼容运行,确保每次都能出包发布。
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -435,7 +439,9 @@ jobs:
   # 未签名 ipa:CI 无苹果开发者证书,产物为 --no-codesign 包,供自行签名
   # (Xcode/esign)或开发者设备安装;发布说明中如实标注。
   ios:
-    runs-on: macos-latest
+    # 同 macOS:避开 arm64 runner 容量不足;flutter build ios 交叉编译
+    # 出 arm64 设备包(--no-codesign),与构建宿主 CPU 架构无关,产物名不变。
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
