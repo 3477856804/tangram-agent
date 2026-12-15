@@ -297,13 +297,10 @@ class TangramTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       ),
-      tooltipTheme: TooltipThemeData(
-        decoration: BoxDecoration(
-          color: const Color(0xFF26313C),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        textStyle: const TextStyle(color: Colors.white, fontSize: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      // 实际玻璃气泡由 TgaGlassTooltip 构建；这里不再覆盖实色 decoration。
+      tooltipTheme: const TooltipThemeData(
+        waitDuration: Duration(milliseconds: 350),
+        textStyle: TextStyle(color: Colors.white, fontSize: 12),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
@@ -418,13 +415,9 @@ class TangramTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       ),
-      tooltipTheme: TooltipThemeData(
-        decoration: BoxDecoration(
-          color: const Color(0xFF2A3040),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        textStyle: const TextStyle(color: Colors.white, fontSize: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      tooltipTheme: const TooltipThemeData(
+        waitDuration: Duration(milliseconds: 350),
+        textStyle: TextStyle(color: Colors.white, fontSize: 12),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{

@@ -12,6 +12,7 @@ import '../../harness/explanation_level.dart';
 import '../../harness/store.dart';
 import '../../services/persona_store.dart';
 import '../../services/task_scheduler.dart';
+import '../../design/tga_glass.dart';
 import '../../design/tga_glass_controls.dart';
 
 class TgaPersonaPage extends StatelessWidget {
@@ -1143,23 +1144,25 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
 
       backgroundColor: Tga.bg,
       appBar: AppBar(
-        backgroundColor: Tga.bg,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        flexibleSpace: const TgaGlassBarBackground(),
         title: Text('定时任务', style: Tga.h1),
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: TgaGlassIconButton(
         tooltip: '新建定时任务',
-        backgroundColor: Tga.primary,
-        onPressed: () async {
+        icon: Icons.add_rounded,
+        iconSize: 24,
+        size: 52,
+        onTap: () async {
           await Navigator.of(context).push(MaterialPageRoute<bool>(
             builder: (BuildContext _) => const _TaskEditPage(),
           ));
           if (!mounted) return;
           _load();
         },
-        child: Icon(Icons.add_rounded, color: Tga.onPrimary),
       ),
       body: SafeArea(
         child: _loading

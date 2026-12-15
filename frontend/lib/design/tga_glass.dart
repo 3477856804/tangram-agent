@@ -223,6 +223,40 @@ class TgaLiquidGlass extends StatelessWidget {
   }
 }
 
+/// 顶栏、状态栏和底部工具条的统一背景。只模糊自己背后的内容，不继承
+/// 各页面的私有透明度；普通页面可直接放在 AppBar.flexibleSpace。
+class TgaGlassBarBackground extends StatelessWidget {
+  const TgaGlassBarBackground({super.key, this.opacity});
+
+  final double? opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    final DshPalette c = DshPalette.of(context);
+    final BorderSide hairline = BorderSide(
+      color: c.isDark
+          ? Colors.white.withValues(alpha: 0.16)
+          : Colors.white.withValues(alpha: 0.58),
+      width: 0.8,
+    );
+    return ClipRect(
+      child: BackdropFilter(
+        filter: TgaGlass.glassFilter(
+          TgaGlass.barBlurSigma,
+          TgaGlass.defaultSaturation,
+        ),
+        child: DecoratedBox(
+          decoration: TgaGlass.surface(
+            context: context,
+            radius: 0,
+            opacity: opacity ?? (c.isDark ? 0.08 : 0.28),
+          ).copyWith(border: Border(bottom: hairline)),
+        ),
+      ),
+    );
+  }
+}
+
 class TgaRimBorder extends StatelessWidget {
   const TgaRimBorder({super.key, required this.radius});
 

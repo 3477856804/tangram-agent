@@ -28,6 +28,7 @@ import 'package:tangram/harness/artifacts.dart';
 import 'package:tangram/harness/audit_log.dart';
 import 'package:tangram/harness/builtin_plugins.dart';
 import 'package:tangram/harness/call_service.dart';
+import 'package:tangram/harness/chat_task_route.dart';
 import 'package:tangram/harness/cloud_error.dart';
 import 'package:tangram/harness/completion_evidence.dart';
 import 'package:tangram/harness/context_budget.dart';
@@ -923,6 +924,8 @@ class EmbeddedBackend implements QqShellRunner {
       final List<MemoryFact> related = await memory.searchFacts(
         query,
         limit: 4,
+        // 单词命中（尤其“模型/测试”）常把不相干旧决策带进当前回答。
+        minScore: 4,
       );
       final List<MemoryFact> selected = <MemoryFact>[];
       final Set<String> seen = <String>{};
@@ -2513,7 +2516,9 @@ class EmbeddedBackend implements QqShellRunner {
     final TokenUsageAccumulator usage = TokenUsageAccumulator();
     ContextBudgetResult? contextBudget;
     int successfulToolEvidence = 0;
+    bool freshFactsEvidence = false;
     bool completionClaimCorrected = false;
+    bool freshFactClaimCorrected = false;
     MemorySaveResult? preferenceSave;
     final bool rememberEnabled = memory.remember;
     final bool learnEnabled = memory.learn;
@@ -2569,6 +2574,8 @@ class EmbeddedBackend implements QqShellRunner {
     final bool freeApi = p['free'] == true;
 
     String effectiveSystem;
+    final ChatContextRoute contextRoute = ChatTaskRoute.classify(text);
+    final bool needsFreshFacts = ChatTaskRoute.needsFreshFacts(text);
     final bool freehandMode = p['freehand'] != false &&
         apiBase.isNotEmpty &&
         model.isNotEmpty &&
@@ -2579,8 +2586,21 @@ class EmbeddedBackend implements QqShellRunner {
           : '$kFreehandSystemPrompt\n\nUser persona / extra instructions:\n'
               '${system.trim()}';
     } else {
-      effectiveSystem =
-          system.trim().isEmpty ? PromptKit.defaultSystem : system;
+      effectiveSystem = system.trim().isEmpty
+          ? (contextRoute == ChatContextRoute.ordinary
+                ? PromptKit.ordinarySystem
+                : PromptKit.defaultSystem)
+          : system;
+    }
+    if (contextRoute == ChatContextRoute.ordinary &&
+        system.trim().isEmpty &&
+        preferenceSave == null) {
+      effectiveSystem += '\n\n【本轮回答焦点】${ChatTaskRoute.responseFocus(text)}';
+    }
+    if (needsFreshFacts) {
+      effectiveSystem += '\n\n【实时事实】天气、气温、降水、时间、行情、新闻、'
+          '航班和日程都不能凭记忆猜测。没有本轮检索结果或工具回执时，'
+          '只说还没查到，并询问城市/日期或请求联网，不得给出具体天气或带伞建议。';
     }
     String modeSuffix = '';
     if (wantSearch) {
@@ -2589,6 +2609,7 @@ class EmbeddedBackend implements QqShellRunner {
         'query': text,
       });
       final results = await _webSearch(text);
+      freshFactsEvidence = results.isNotEmpty;
       if (results.isEmpty) {
         effectiveSystem += '\n\n【联网检索】${PromptKit.searchFailedNote}';
       } else {
@@ -2623,7 +2644,9 @@ class EmbeddedBackend implements QqShellRunner {
         }
       }
     } else {
-      final bool needsLocalTools = _needsLocalToolContext(text);
+      final bool needsLocalTools =
+          contextRoute == ChatContextRoute.technical ||
+          _needsLocalToolContext(text);
       if (needsLocalTools) {
         final skillPool = await _enabledSkillPool();
         if (skillPool.isNotEmpty) {
@@ -2640,43 +2663,61 @@ class EmbeddedBackend implements QqShellRunner {
         effectiveSystem += await _linuxCapabilityBlock();
       }
 
-      try {
-        final String kbBlock = await knowledge.contextBlock(
-          text,
-          personaId: (p['persona_id'] ?? '').toString(),
-        );
-        if (kbBlock.isNotEmpty) effectiveSystem += '\n\n$kbBlock';
-      } on Object {}
-
-      AudienceLevel audience = AudienceLevel.auto;
-      try {
-        final AudienceLevel pref = await ExplanationLevelPref.load(store);
-        audience = AudienceDetector.detect(text, preferred: pref);
-      } on Object {
-        audience = AudienceLevel.auto;
+      if (contextRoute != ChatContextRoute.ordinary) {
+        try {
+          final String kbBlock = await knowledge.contextBlock(
+            text,
+            personaId: (p['persona_id'] ?? '').toString(),
+          );
+          if (kbBlock.isNotEmpty) effectiveSystem += '\n\n$kbBlock';
+        } on Object {}
       }
-      effectiveSystem += '\n\n${ExplanationStyle.hint(audience)}';
+
+      if (contextRoute != ChatContextRoute.ordinary) {
+        AudienceLevel audience = AudienceLevel.auto;
+        try {
+          final AudienceLevel pref = await ExplanationLevelPref.load(store);
+          audience = AudienceDetector.detect(text, preferred: pref);
+        } on Object {
+          audience = AudienceLevel.auto;
+        }
+        effectiveSystem += '\n\n${ExplanationStyle.hint(audience)}';
+      }
     }
 
     // 所有模型路径共用：近期原文 + 少量相关旧片段 + 明确长期偏好。
-    List<String> sessionPoints = const <String>[];
-    if (learnEnabled) {
-      sessionPoints = await memory.sessionSummary(session);
-    }
     contextBudget = ContextBudget.compactHistory(
       history,
       query: text,
-      sessionPoints: sessionPoints,
       learn: learnEnabled,
     );
+    if (learnEnabled && contextBudget.droppedMessages > 0) {
+      final List<String> points = await memory.sessionSummary(session);
+      if (points.isNotEmpty) {
+        contextBudget = ContextBudget.compactHistory(
+          history,
+          query: text,
+          sessionPoints: points,
+          learn: true,
+        );
+      }
+    }
     history
       ..clear()
       ..addAll(contextBudget.history);
-    if (contextBudget.recall.isNotEmpty) {
+    if (contextBudget.recall.isNotEmpty &&
+        (contextBudget.droppedMessages > 0 ||
+            ChatTaskRoute.needsHistoryRecall(text))) {
       effectiveSystem += '\n\n${contextBudget.recall}';
     }
-    if (rememberEnabled) {
+    if (rememberEnabled &&
+        (ChatTaskRoute.needsHistoryRecall(text) ||
+            contextRoute != ChatContextRoute.ordinary ||
+            preferenceSave != null)) {
       effectiveSystem += await _layeredMemoryBlock(text, session);
+    } else if (rememberEnabled) {
+      // 偏好是“认识用户”的长期背景；事实检索只在回溯/技术任务时进行。
+      effectiveSystem += await memory.preferenceBlock();
     }
     if (preferenceSave != null) {
       final String feedback = preferenceSave.ok
@@ -2860,6 +2901,13 @@ class EmbeddedBackend implements QqShellRunner {
         CompletionEvidence.claimsCompleted(reply)) {
       reply = CompletionEvidence.honestCorrection(text);
       completionClaimCorrected = true;
+    } else if (needsFreshFacts &&
+        !freshFactsEvidence &&
+        successfulToolEvidence == 0 &&
+        engine != 'local-cancelled' &&
+        CompletionEvidence.claimsFreshFact(reply)) {
+      reply = CompletionEvidence.freshFactCorrection(text);
+      freshFactClaimCorrected = true;
     }
 
     if (freehandMode) {
@@ -2922,6 +2970,8 @@ class EmbeddedBackend implements QqShellRunner {
       'cancelled': generationCancelled,
       'engine': engine,
       'completion_claim_corrected': completionClaimCorrected,
+      'fresh_fact_claim_corrected': freshFactClaimCorrected,
+      'context_route': contextRoute.name,
       if (lastLocalMetrics != null) 'local_metrics': lastLocalMetrics,
       'token_usage': tokenUsage,
       if (preferenceSave != null)

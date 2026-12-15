@@ -422,7 +422,27 @@ class MemoryStore {
     }).toList();
   }
 
-  Future<List<MemoryFact>> searchFacts(String query, {int limit = 6}) async {
+  /// 每轮必带的少量明确偏好；不做全量事实倾倒。
+  Future<String> preferenceBlock({int limit = 2}) async {
+    if (!_remember) return '';
+    final List<MemoryFact> pool = await listFacts(
+      tags: const <String>['preference'],
+    );
+    if (pool.isEmpty) return '';
+    final List<MemoryFact> selected = pool.reversed.take(limit).toList();
+    final StringBuffer buf = StringBuffer('\n\n【用户明确偏好】\n');
+    for (final MemoryFact fact in selected) {
+      buf.writeln('- ${fact.text}');
+    }
+    buf.write('本轮要求与偏好冲突时，以本轮要求为准。');
+    return buf.toString();
+  }
+
+  Future<List<MemoryFact>> searchFacts(
+    String query, {
+    int limit = 6,
+    int minScore = 0,
+  }) async {
     final String q = query.trim();
     if (q.isEmpty) return <MemoryFact>[];
     await _load();
@@ -443,7 +463,7 @@ class MemoryStore {
       for (final String tag in fact.tags) {
         if (q.toLowerCase().contains(tag.toLowerCase())) score += 2;
       }
-      if (score > 0) {
+      if (score >= minScore && score > 0) {
         matches.add(fact);
         scores[fact.id] = score;
       }

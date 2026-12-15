@@ -12,6 +12,7 @@ import '../../../../design/dsh_motion.dart';
 import '../../../../design/dsh_tokens.dart';
 import '../../../../design/dsh_widgets.dart';
 import '../../../../design/tga_glass.dart';
+import '../../../../design/tga_glass_controls.dart';
 import '../../../../services/background_store.dart';
 import '../../../../services/model_registry.dart';
 import '../../../../services/persona_store.dart';
@@ -400,14 +401,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     _focusNode.requestFocus();
   }
 
-  void _handleMicLongPressStart(LongPressStartDetails _) {
-    if (!widget.isRecording) widget.onVoiceStart?.call();
-  }
-
-  void _handleMicLongPressEnd(LongPressEndDetails _) {
-    if (widget.isRecording) widget.onVoiceStop?.call();
-  }
-
   void _holdStart(LongPressStartDetails _) {
     _focusNode.unfocus();
     setState(() {
@@ -460,52 +453,27 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
           child: BackdropFilter(
             enabled: glass,
             filter: TgaGlass.glassFilter(
-              background?.blurSigma ?? 18,
-              background?.saturation ?? 1.6,
+              TgaGlass.defaultBlurSigma,
+              TgaGlass.defaultSaturation,
             ),
             child: AnimatedContainer(
               duration: DshMotion.reduced(context)
                   ? Duration.zero
                   : DshMotion.fast,
               curve: DshMotion.standard,
-              decoration: BoxDecoration(
-                color: glass
-                    ? Colors.white.withValues(
-                        alpha: c.isDark
-                            ? 0.03 + 0.10 * (background?.darkness ?? 0.42)
-                            : TgaGlass.panelOpacityLight +
-                                  0.30 * (background?.darkness ?? 0.42),
-                      )
-                    : (c.isDark ? c.bgLayer1 : c.bgBase),
-                borderRadius: BorderRadius.circular(DshComposerSpec.radius),
-                border: Border.all(
-
-                  color: _focused
-                      ? c.brandPrimary
-                      : (c.isDark
-                            ? Colors.white.withValues(alpha: 0.16)
-                            : c.borderL2),
-                  width: _focused ? 1.2 : 1,
-                ),
-
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: Colors.white.withValues(
-                      alpha: c.isDark ? 0.10 : 0.55,
+              decoration: glass
+                  ? TgaGlass.panel(
+                      context,
+                      radius: DshComposerSpec.radius,
+                      borderColor: _focused ? c.brandPrimary : null,
+                    )
+                  : BoxDecoration(
+                      color: c.bgBase,
+                      borderRadius: BorderRadius.circular(
+                        DshComposerSpec.radius,
+                      ),
+                      border: Border.all(color: c.borderL2),
                     ),
-                    offset: const Offset(1, 1),
-                    blurRadius: 0,
-                    spreadRadius: -1,
-                  ),
-                  if (!c.isDark)
-                    ...dshLayeredShadow(
-                      c,
-                      blur: 24,
-                      lift: 6,
-                      alpha: _focused ? 0.12 : 0.09,
-                    ),
-                ],
-              ),
               padding: const EdgeInsets.fromLTRB(6, 2, 6, 0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -591,29 +559,17 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     return Semantics(
       button: true,
       label: label,
-      child: Tooltip(
+      child: TgaGlassTooltip(
         message: label,
-        child: InkWell(
+        child: TgaGlassIconButton(
+          icon: icon,
           onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: active ? c.businessTertiary : Colors.transparent,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: active ? c.business : c.borderL2,
-                width: dshHairline,
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              icon,
-              size: 18,
-              color: active ? c.business : c.labelPrimary,
-            ),
-          ),
+          tooltip: null,
+          expanded: active,
+          size: 32,
+          iconSize: 18,
+          foreground: active ? c.business : c.labelPrimary,
+          background: active ? c.businessTertiary : null,
         ),
       ),
     );
@@ -625,34 +581,22 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       label: widget.isRecording
           ? context.t('home.stopRecording', zh: '停止录音')
           : context.t('home.voiceInput', zh: '按住说话'),
-      child: GestureDetector(
-        onLongPressStart: _handleMicLongPressStart,
-        onLongPressEnd: _handleMicLongPressEnd,
-        behavior: HitTestBehavior.opaque,
-        child: InkWell(
-          onTap: _handleMicTap,
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: widget.isRecording
-                  ? c.businessTertiary
-                  : Colors.transparent,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: widget.isRecording ? c.business : c.borderL2,
-                width: dshHairline,
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              widget.isRecording ? Icons.graphic_eq_rounded : Icons.mic_rounded,
-              size: 17,
-              color: widget.isRecording ? c.business : c.labelPrimary,
-            ),
-          ),
-        ),
+      child: TgaGlassIconButton(
+        icon: widget.isRecording ? Icons.graphic_eq_rounded : Icons.mic_rounded,
+        onTap: _handleMicTap,
+        onLongPress: () {
+          if (widget.isRecording) {
+            widget.onVoiceStop?.call();
+          } else {
+            widget.onVoiceStart?.call();
+          }
+        },
+        tooltip: null,
+        expanded: widget.isRecording,
+        size: 32,
+        iconSize: 17,
+        foreground: widget.isRecording ? c.business : c.labelPrimary,
+        background: widget.isRecording ? c.businessTertiary : null,
       ),
     );
   }
@@ -700,36 +644,50 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                       : DshMotion.fast,
                   height: 38,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: active ? c.businessTertiary : c.selector,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: active
-                      ? Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: _InlineWaveform(
-                            color: c.business,
-                            dim: c.labelCaption,
-                            amplitude: widget.amplitude,
-                          ),
-                        )
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(
-                              Icons.mic_rounded,
-                              size: 16,
-                              color: c.labelPrimary,
-                            ),
-                            const SizedBox(width: DshSpace.x8),
-                            Text(
-                              context.t('home.holdToTalk', zh: '按住 说话'),
-                              style: DshType.body15.copyWith(
-                                color: c.labelPrimary,
+                  child: TgaGlassControlSurface(
+                    radius: 12,
+                    padding: EdgeInsets.zero,
+                    stateLayer: c.labelPrimary.withValues(
+                      alpha: active ? TgaGlass.statePressed : 0,
+                    ),
+                    tint: active ? c.businessTertiary : null,
+                    child: SizedBox(
+                      height: 38,
+                      child: Center(
+                        child: active
+                            ? Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                child: _InlineWaveform(
+                                  color: c.business,
+                                  dim: c.labelCaption,
+                                  amplitude: widget.amplitude,
+                                ),
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Icon(
+                                    Icons.mic_rounded,
+                                    size: 16,
+                                    color: c.labelPrimary,
+                                  ),
+                                  const SizedBox(width: DshSpace.x8),
+                                  Text(
+                                    context.t(
+                                      'home.holdToTalk',
+                                      zh: '按住 说话',
+                                    ),
+                                    style: DshType.body15.copyWith(
+                                      color: c.labelPrimary,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
-                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -916,18 +874,16 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(999),
           haptic: true,
-          child: AnimatedContainer(
-            duration: DshMotion.reduced(context)
-                ? Duration.zero
-                : DshMotion.fast,
-            curve: DshMotion.standard,
+          child: TgaGlassControlSurface(
+            radius: 999,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: active ? c.businessTertiary : Colors.transparent,
-              borderRadius: BorderRadius.circular(999),
-              border: active
-                  ? Border.all(color: c.business.withValues(alpha: 0.24))
-                  : null,
+            opacity: active ? 0.14 : 0.035,
+            tint: active ? c.businessTertiary : null,
+            borderColor: active
+                ? c.business.withValues(alpha: 0.24)
+                : null,
+            stateLayer: c.labelPrimary.withValues(
+              alpha: active ? TgaGlass.stateExpanded : 0,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -995,7 +951,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
             'home.switchModelSemantics',
             zh: '切换模型，快捷键 Ctrl 或 Command 加 M',
           ),
-          child: Tooltip(
+          child: TgaGlassTooltip(
             message: context.t('home.switchModelTooltip', zh: '切换模型（Ctrl + M）'),
             child: InkWell(
               key: _modelEntryKey,

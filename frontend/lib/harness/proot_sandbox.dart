@@ -1435,7 +1435,7 @@ APT::Sandbox::User "root";
     final int jobs = int.tryParse(
           Platform.environment['TANGRAM_SANDBOX_BUILD_JOBS'] ?? '',
         ) ??
-        1;
+        2;
     final Map<String, dynamic>? result = await run(
       LocalTrainer.buildInstallCommand(jobs: jobs),
       '.',

@@ -11,6 +11,7 @@ import '../../design/tga_design.dart';
 import '../../services/persona_store.dart';
 import '../../services/sandbox_runtime.dart';
 import '../../services/ssh_sandbox.dart';
+import '../../design/tga_glass.dart';
 import '../../design/tga_glass_controls.dart';
 
 class TgaSandboxPage extends StatefulWidget {
@@ -479,32 +480,34 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
     return Scaffold(
       backgroundColor: Tga.bg,
       appBar: AppBar(
-        backgroundColor: Tga.bg,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        flexibleSpace: const TgaGlassBarBackground(),
         title: Text(remote ? '沙箱终端 · 远端' : '沙箱终端', style: Tga.h1),
         actions: <Widget>[
-          IconButton(
-            icon: Icon(Icons.fact_check_outlined, color: Tga.textSub),
+          TgaGlassIconButton(
+            icon: Icons.fact_check_outlined,
+            foreground: Tga.textSub,
             tooltip: '环境自检（统一口径）',
-            onPressed: _showEnvReport,
+            onTap: _showEnvReport,
           ),
           if (Platform.isAndroid && !remote)
-            IconButton(
-              icon: Icon(
-                  _debianReady
-                      ? Icons.verified_outlined
-                      : Icons.download_outlined,
-                  color: Tga.primary),
+            TgaGlassIconButton(
+              icon: _debianReady
+                  ? Icons.verified_outlined
+                  : Icons.download_outlined,
+              foreground: Tga.primary,
               tooltip: 'Linux 环境（proot 用户态）',
-              onPressed: _showDebianSheet,
+              onTap: _showDebianSheet,
             ),
-          IconButton(
-            icon: Icon(Icons.settings_outlined,
-                color: remote ? _termGreen : Tga.primary),
+          TgaGlassIconButton(
+            icon: Icons.settings_outlined,
+            foreground: remote ? _termGreen : Tga.primary,
             tooltip: '远端沙箱（SSH）配置',
-            onPressed: _showSshDialog,
+            onTap: _showSshDialog,
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Column(

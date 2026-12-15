@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'tga_glass_controls.dart';
+
 class DshMotion {
   const DshMotion._();
 
@@ -149,7 +151,7 @@ class _DshPressableState extends State<DshPressable> {
     );
 
     if (widget.tooltip != null) {
-      content = Tooltip(message: widget.tooltip!, child: content);
+      content = TgaGlassTooltip(message: widget.tooltip!, child: content);
     }
     if (widget.semanticsLabel != null) {
       content = Semantics(

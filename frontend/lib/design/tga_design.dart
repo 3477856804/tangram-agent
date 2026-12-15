@@ -314,16 +314,16 @@ class TgaPage extends StatelessWidget {
     Tga.syncFrom(context);
     final DshPalette c = DshPalette.of(context);
     return Scaffold(
-      // 二级页面使用实色底，盖住下层页面，避免 push 时透出侧边栏/主界面
-      // 造成多重叠加闪白；同时去掉全屏 BackdropFilter 避免卡顿。
+      // 页面底色保持不透明，避免路由切换时透出上一页；顶栏和卡片仍使用
+      // 同一套玻璃材质，滚动内容到顶栏下方时可看到真实模糊。
       backgroundColor: c.bgBase,
       appBar: AppBar(
-        // 顶栏改为不透明实色，去掉 BackdropFilter（页面已有实色底，模糊无内容可透）。
-        backgroundColor: c.bgBase,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: 20,
+        flexibleSpace: const TgaGlassBarBackground(),
         title: Text(
           title,
           style: TextStyle(

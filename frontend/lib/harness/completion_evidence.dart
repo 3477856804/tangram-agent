@@ -46,6 +46,30 @@ abstract final class CompletionEvidence {
     return _actionWords.any(text.contains);
   }
 
+  static bool claimsFreshFact(String reply) {
+    final String text = reply.replaceAll(RegExp(r'\s+'), '');
+    if (text.contains(RegExp(
+      r'(没查到|没有查到|尚未查到|未获取|无法获取|没有实时|不能确定|不确定|'
+      r'可能|也许|或许|大概|需要.*(?:城市|地点|位置)|'
+      r'请(?:提供|告诉|说).*(?:城市|地点|位置)|查到后再)',
+    ))) {
+      return false;
+    }
+    return RegExp(
+      r'(?:明天|今天|后天|现在|目前).{0,18}(?:下雨|降雨|晴天|多云|阴天|气温|度|带伞|天气)|'
+      r'(?:带伞|下雨|降雨|气温|空气质量|股价|汇率|最新消息|现在时间)',
+    ).hasMatch(text);
+  }
+
+  static String freshFactCorrection(String userText) {
+    if (RegExp(r'天气|下雨|带伞|气温').hasMatch(userText)) {
+      return '我还没查到你那边的实时天气，不能直接说明天要不要带伞。'
+          '告诉我城市（或允许定位/联网），我查到降水后再给你一句准话。';
+    }
+    return '这个是会随时变化的信息，我这轮还没有拿到实时结果，不能凭印象回答。'
+        '可以允许我联网查一下，或告诉我具体地点/时间范围。';
+  }
+
   static String honestCorrection(String userText) {
     if (RegExp(r'照片|相册|图片').hasMatch(userText)) {
       return '没有。我目前拿不到你手机相册的执行回执，不能说已经整理好了。'

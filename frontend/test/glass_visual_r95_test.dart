@@ -4,16 +4,19 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tangram/design/tga_anchor_menu.dart';
 import 'package:tangram/design/tga_glass.dart';
 import 'package:tangram/design/tga_glass_controls.dart';
+import 'package:tangram/design/tga_design.dart';
 import 'package:tangram/flai/core/theme/flai_theme.dart';
 import 'package:tangram/flai/core/theme/tangram_palette.dart';
 import 'package:tangram/flai/flows/sidebar/screens/sidebar_drawer.dart';
 import 'package:tangram/flai/flows/sidebar/sidebar_config.dart';
 import 'package:tangram/services/persona_store.dart';
+import 'package:tangram/services/background_store.dart';
 import 'package:tangram/ui/i18n/tga_strings.dart';
 
 const Size _screen = Size(390, 844);
@@ -330,6 +333,73 @@ void main() {
       expect(find.byType(TgaLiquidGlass), findsWidgets);
       expect(tester.takeException(), isNull);
       await shot(tester, shotKey, '$mode-snackbar');
+    });
+
+    testWidgets('$mode Tooltip 与二级顶栏玻璃截图', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = _screen;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final GlobalKey shotKey = GlobalKey();
+      await tester.pumpWidget(
+        _backdrop(
+          dark: dark,
+          captureKey: shotKey,
+          child: MultiProvider(
+            providers: <InheritedProvider<dynamic>>[
+              ChangeNotifierProvider<PersonaStore>(
+                create: (_) => PersonaStore(),
+              ),
+              ChangeNotifierProvider<BackgroundStore>(
+                create: (_) => BackgroundStore(enabled: true),
+              ),
+            ],
+            child: TgaPage(
+              title: '记忆与偏好',
+              actions: <Widget>[
+                TgaGlassIconButton(
+                  icon: Icons.more_horiz_rounded,
+                  tooltip: '更多',
+                  onTap: () {},
+                ),
+              ],
+              child: Column(
+                children: <Widget>[
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      children: <Widget>[
+                        for (int i = 0; i < 9; i++)
+                          TgaCard(
+                            child: Text('滚动内容 $i：玻璃卡片与顶栏共享 token。'),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(TgaGlassBarBackground), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsWidgets);
+      await shot(tester, shotKey, '$mode-page-appbar');
+
+      final Finder more = find.byTooltip('更多');
+      final TestGesture gesture = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+      );
+      await gesture.addPointer(location: Offset.zero);
+      await gesture.moveTo(tester.getCenter(more));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('更多'), findsWidgets);
+      expect(find.byType(TgaGlassTooltip), findsWidgets);
+      await shot(tester, shotKey, '$mode-tooltip');
+      await gesture.removePointer();
     });
 
     testWidgets('$mode 真实侧栏与会话搜索截图', (WidgetTester tester) async {

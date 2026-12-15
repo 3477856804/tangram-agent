@@ -55,6 +55,9 @@ abstract final class ContextBudget {
     bool learn = true,
     int keep = keepMessages,
   }) {
+    // 压缩比分母必须是裁剪前的原始消息；若先截断单条长消息再计算，
+    // 会把“截断收益”漏掉并得到虚高的 1.0。
+    final int before = _tokens(source);
     final List<Map<String, dynamic>> normalized = <Map<String, dynamic>>[];
     for (final Map<String, dynamic> message in source) {
       final String role = message['role'] == 'user' ? 'user' : 'assistant';
@@ -80,7 +83,6 @@ abstract final class ContextBudget {
         ? const <Map<String, dynamic>>[]
         : normalized.sublist(0, start);
 
-    final int before = _tokens(normalized);
     final int recentTokens = _tokens(recent);
     final List<String> recallLines = <String>[];
     int recallChars = 0;

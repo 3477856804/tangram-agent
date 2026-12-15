@@ -410,6 +410,7 @@ class TgaGlassIconButton extends StatefulWidget {
     super.key,
     required this.icon,
     required this.onTap,
+    this.onLongPress,
     this.tooltip,
     this.semanticLabel,
     this.expanded = false,
@@ -423,6 +424,7 @@ class TgaGlassIconButton extends StatefulWidget {
 
   final IconData icon;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final String? tooltip;
   final String? semanticLabel;
   final bool expanded;
@@ -491,6 +493,7 @@ class _TgaGlassIconButtonState extends State<TgaGlassIconButton> {
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: enabled ? widget.onTap : null,
+                    onLongPress: widget.onLongPress,
                     borderRadius: BorderRadius.circular(
                       widget.radius ?? widget.size / 2,
                     ),
@@ -512,9 +515,48 @@ class _TgaGlassIconButtonState extends State<TgaGlassIconButton> {
       ),
     );
     if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
-      button = Tooltip(message: widget.tooltip!, child: button);
+      button = TgaGlassTooltip(message: widget.tooltip!, child: button);
     }
     return button;
+  }
+}
+
+/// 所有 Tooltip 共用同一玻璃气泡。使用 RawTooltip 保留悬停、长按、键盘和
+/// 语义行为，同时避免 Material Tooltip 默认实色 decoration。
+class TgaGlassTooltip extends StatelessWidget {
+  const TgaGlassTooltip({
+    super.key,
+    required this.message,
+    required this.child,
+  });
+
+  final String message;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return RawTooltip(
+      semanticsTooltip: message,
+      hoverDelay: const Duration(milliseconds: 350),
+      tooltipBuilder: (BuildContext context, Animation<double> animation) {
+        return FadeTransition(
+          opacity: animation,
+          child: TgaLiquidGlass(
+            radius: 10,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                height: 1.25,
+              ),
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
   }
 }
 

@@ -1,12 +1,12 @@
 name: tangram
 description: 檀阁瑞木 Tangram —— 个人专属 AI Agent 全平台运行时。
 publish_to: 'none'
-version: 0.1.1+1
+version: 0.1.2+2
 
 environment:
-  # llamadart（端侧 GGUF 真推理）要求 Dart >=3.10.7；Flutter 3.41+ 满足。
-  sdk: '>=3.10.7 <4.0.0'
-  flutter: '>=3.41.0'
+  # 锁定依赖 cupertino_icons 2.x 要求 Dart >=3.12；CI 使用 Flutter 3.50.0。
+  sdk: '>=3.12.0 <4.0.0'
+  flutter: '>=3.50.0'
 
 dependencies:
   audioplayers: ^6.1.0

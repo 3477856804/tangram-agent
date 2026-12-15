@@ -32,7 +32,7 @@
 ## 快速开始
 
 ```bash
-# 依赖：Flutter 3.41+（Dart 3.10.7+）
+# 依赖：Flutter 3.50+（Dart 3.12+；CI 固定 3.50.0）
 cd frontend && flutter pub get && flutter analyze
 bash ../scripts/build_frontend.sh android    # 出 APK
 ```
@@ -47,4 +47,4 @@ API Key、凭据、人格仅本机加密存储；对话与轨迹落在 App 私�
 Copyright © 2026 檀阁瑞木 / COSMOn — 闭源专有软件，保留所有权利，见 `LICENSE`。
 第三方归属见 `third_party/`（Rakazo、build123d 等，许可证文件完整保留）。
 
-最后更新：2026-12-14（0.1.1）— Alpine 包安装改用持久缓存并在索引失败后刷新，长会话压缩先保障近期原文，底栏补齐键盘焦点与 Enter/Space 激活。x86_64/proot 经 ProotSandbox.run 实测：tree 首装/暖装 2,123/1,173ms、进程树峰值 RSS 44,776/42,212KiB，暖装无索引下载；真实下载 1,185,376B GGUF 并完成推理，260K 模型全参数 SFT 25.3s、final loss 0.47306，产物通过 GGUF 校验并回载生成。训练不是 LoRA，语料损失下降不代表回答质量提升；未做 Android 真机或 PocketPal 同机 A/B，x86_64 数据不能外推为手机成绩。
+最后更新：2026-12-15（0.1.2）— 普通对话按任务减少工具/知识库注入，长期事实改为相关召回；Tooltip、二级顶栏与输入区接入统一玻璃 token，构建依赖修正为 Flutter 3.50+/Dart 3.12+。本机 x86_64/proot 实测：Qwen2.5-0.5B Q4 推理 8.20s、峰值 RSS 968,304KiB；260K 模型全参数 SFT 37.49s/416 step，loss 4.327→3.699，GGUF 回载成功；ccache 单文件重编 4.67s→0.85s。12 题真实模型回归仅证明状态、诚实拦截和上下文成本，小模型在情绪、长任务与取舍表达上仍有明显机器感，不能据此宣称通过真人图灵测试。未做 Android 真机或 PocketPal 同机 A/B，x86_64 数据不能外推为手机成绩。

@@ -26,6 +26,27 @@ void main() {
     expect(result.toJson()['saved_tokens'], greaterThan(0));
   });
 
+  test('压缩比按裁剪前原始消息计算，长消息截断计入收益', () {
+    final List<Map<String, dynamic>> source = <Map<String, dynamic>>[
+      for (int i = 0; i < 10; i++)
+        <String, dynamic>{
+          'role': i.isEven ? 'user' : 'assistant',
+          'content': i == 0
+              ? '旧日志：' + List<String>.filled(2500, '历史上下文').join()
+              : '第 $i 轮近期消息',
+        },
+    ];
+    final ContextBudgetResult result = ContextBudget.compactHistory(
+      source,
+      query: '继续',
+      learn: false,
+    );
+    expect(result.beforeTokens, greaterThan(1250));
+    expect(result.afterTokens, lessThan(result.beforeTokens));
+    expect(result.toJson()['compression_ratio'], lessThan(1.0));
+    expect(result.toJson()['saved_tokens'], greaterThan(0));
+  });
+
   test('旧消息再长也不挤占未超预算的近期原文', () {
     final history = <Map<String, dynamic>>[
       for (var i = 0; i < 4; i++)
