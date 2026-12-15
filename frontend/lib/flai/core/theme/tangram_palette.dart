@@ -508,8 +508,19 @@ class TangramTheme {
       );
 }
 
-/// 页面转场：新页弹性淡入 + 轻微右滑/缩放，旧页仅淡出。
-/// 相比 ZoomPageTransitionsBuilder 的整页缩放暗遮罩，避免转场闪白与重绘卡顿。
+/// 页面转场：新页整页滑入 + 极轻微缩放，旧页不再叠加半透明层。
+///
+/// 旧版对新页做整页 Fade + 大幅 Scale(0.96→1)，同时把旧页保留在
+/// 0.97 不透明度并施加位移。结果在转场中间态出现「两层页面同时可见、
+/// 互相透视」的半透明叠加（设置页叠在聊天/侧栏之上），并且整页 opacity
+/// 与 BackdropFilter 每帧重算，触发闪白与卡顿。
+///
+/// 现版本：
+///  - 去掉旧页的 opacity/slide 动画：MaterialRoute 默认 opaque，旧页由
+///    系统遮挡，无需再绘制一层 0.97 的半透明内容。
+///  - 新页只做水平位移 + 轻微缩放（0.985→1），全部落在合成层，
+///    不改动整页 opacity，避免与玻璃背景叠加重算。
+///  - RepaintBoundary 隔离转场层，防止动画波及兄弟节点的重绘。
 class DshElasticPageTransitions extends PageTransitionsBuilder {
   const DshElasticPageTransitions();
 
@@ -528,28 +539,14 @@ class DshElasticPageTransitions extends PageTransitionsBuilder {
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
-    // 旧页只做轻微淡出/位移，不缩放——消除整页缩放触发的重绘与闪白。
-    final Animation<double> outCurve = CurvedAnimation(
-      parent: secondaryAnimation,
-      curve: Curves.easeOutCubic,
-    );
-    return FadeTransition(
-      opacity: outCurve.drive(Tween<double>(begin: 1, end: 0.97)),
+    return RepaintBoundary(
       child: SlideTransition(
-        position: outCurve.drive(
-          Tween<Offset>(begin: Offset.zero, end: const Offset(-0.012, 0)),
+        position: curve.drive(
+          Tween<Offset>(begin: const Offset(0.02, 0), end: Offset.zero),
         ),
-        child: FadeTransition(
-          opacity: curve,
-          child: SlideTransition(
-            position: curve.drive(
-              Tween<Offset>(begin: const Offset(0.035, 0), end: Offset.zero),
-            ),
-            child: ScaleTransition(
-              scale: curve.drive(Tween<double>(begin: 0.96, end: 1)),
-              child: child,
-            ),
-          ),
+        child: ScaleTransition(
+          scale: curve.drive(Tween<double>(begin: 0.985, end: 1)),
+          child: child,
         ),
       ),
     );

@@ -310,6 +310,18 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
   Future<void> _refreshDebianStatus() async {
     try {
       final BackendClient backend = context.read<BackendClient>();
+      // 后端尚未就绪时主动重连一次：移动端首次进入沙箱页时，内嵌后端可能
+      // 仍在初始化，直接 sendControl 会抛 BackendNotConnected 被静默吞掉，
+      // 表现为「沙箱连不上、终端没有任何提示」。
+      if (!backend.ready) {
+        await backend.reconnect();
+      }
+      if (!backend.ready && mounted) {
+        setState(() => _lines.add(
+            '沙箱后端未就绪：请稍候重试，或重启应用。'));
+        _scrollToEnd();
+        return;
+      }
       final BridgeEnvelope env = await backend.sendControl(
           'code_task', <String, dynamic>{'action': 'debian_status'});
       if (!mounted) return;
@@ -332,8 +344,19 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
           }
         }
       }
-    } on Object {
-
+    } on Object catch (e) {
+      // 不再静默吞掉：把连接失败写入终端，避免「看起来连上了其实没连」
+      // 的错觉，并安排一次延迟重试（仅 Android 内置沙箱路径）。
+      if (!mounted) return;
+      setState(() => _lines.add('查询沙箱状态失败：$e'));
+      _scrollToEnd();
+      if (Platform.isAndroid && !_remote) {
+        _debianTimer ??= Timer(
+            const Duration(seconds: 3), () {
+          _debianTimer = null;
+          _refreshDebianStatus();
+        });
+      }
     }
   }
 

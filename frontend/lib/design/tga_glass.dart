@@ -8,8 +8,11 @@ import 'dsh_tokens.dart';
 class TgaGlass {
   const TgaGlass._();
 
-  static const double defaultBlurSigma = 28;
-  static const double defaultSaturation = 1.7;
+  // 高斯模糊半径越大，GPU 每帧采样成本越高。移动端常见的 28σ 叠加多层
+  // BackdropFilter 时会触发掉帧/闪白；18σ 在保持玻璃质感的同时显著降低
+  // 采样开销，饱和矩阵同步从 1.7 降到 1.35 避免过冲。
+  static const double defaultBlurSigma = 18;
+  static const double defaultSaturation = 1.35;
 
   /// 全平台统一的玻璃状态层，禁止各按钮另调透明度。
   static const double stateHover = 0.06;
@@ -115,9 +118,9 @@ class TgaGlass {
 
   static const double panelOpacityLight = 0.40;
   static const double panelOpacityDark = 0.10;
-  static const double surfaceBlurSigma = 28;
-  static const double drawerBlurSigma = 28;
-  static const double barBlurSigma = 28;
+  static const double surfaceBlurSigma = 18;
+  static const double drawerBlurSigma = 18;
+  static const double barBlurSigma = 18;
 
   static BoxDecoration panel(
     BuildContext context, {

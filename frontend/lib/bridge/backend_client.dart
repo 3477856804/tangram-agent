@@ -87,6 +87,11 @@ class BackendClient {
     try {
       if (mode == BridgeMode.inProcess) {
 
+        // 先取消旧订阅：每次 reconnect 都会走到这里，若不取消会造成
+        // hotPath 事件被重复注入 _hotStream，消息越多载荷越高（重复处理、
+        // 重复界面刷新），是移动端长时间运行后「越用越卡」的隐患之一。
+        await _embeddedHotSub?.cancel();
+        _embeddedHotSub = null;
         _embedded = await EmbeddedBackend.instance();
         _embeddedHotSub = _embedded!.onHotPath.listen((Map<String, dynamic> e) {
           final String t = (e['topic'] ?? '').toString();

@@ -32,10 +32,10 @@ class DshFadeSlideIn extends StatelessWidget {
     super.key,
     required this.child,
     this.delay = Duration.zero,
-    this.duration = DshMotion.entrance,
-    this.offsetY = 12,
-    this.beginScale = 0.97,
-    this.curve = DshMotion.spring,
+    this.duration = DshMotion.normal,
+    this.offsetY = 8,
+    this.beginScale = 0.985,
+    this.curve = DshMotion.standard,
   });
 
   final Widget child;
