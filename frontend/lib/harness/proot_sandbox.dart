@@ -319,6 +319,7 @@ class ProotSandbox {
       'UV_CACHE_DIR': '$root/uv',
       'npm_config_cache': '$root/npm',
       'XDG_CACHE_HOME': '$root/xdg',
+      'TMPDIR': '$root/tmp',
       'CCACHE_DIR': '$root/ccache',
       if (ccacheAvailable && ccacheEnabled) ...<String, String>{
         'CMAKE_C_COMPILER_LAUNCHER': 'ccache',
@@ -1135,7 +1136,7 @@ APT::Sandbox::User "root";
     final Directory appSandbox = store.sub('sandbox');
     if (!_workspaceDirsPrepared) {
       if (!appSandbox.existsSync()) appSandbox.createSync(recursive: true);
-      for (final String name in <String>['apk', 'pip', 'uv', 'npm', 'xdg', 'ccache']) {
+      for (final String name in <String>['apk', 'pip', 'uv', 'npm', 'xdg', 'tmp', 'ccache']) {
         Directory('${appSandbox.path}/cache/$name').createSync(recursive: true);
       }
       _workspaceDirsPrepared = true;

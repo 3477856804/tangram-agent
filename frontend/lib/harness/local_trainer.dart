@@ -9,10 +9,38 @@ import 'package:tangram/harness/proot_sandbox.dart';
 import 'package:tangram/harness/store.dart';
 
 class LocalTrainer {
-  LocalTrainer({required this.store, required this.sandbox});
+  LocalTrainer({
+    required this.store,
+    required this.sandbox,
+    Future<Map<String, dynamic>?> Function(
+      String command,
+      Duration timeout,
+      List<String> extraBinds,
+    )?
+    commandRunner,
+    Future<String?> Function(File model)? modelValidator,
+  }) : _commandRunner = commandRunner,
+       _modelValidator = modelValidator ?? validateMainGguf;
 
   final HarnessStore store;
   final ProotSandbox sandbox;
+  final Future<Map<String, dynamic>?> Function(
+    String command,
+    Duration timeout,
+    List<String> extraBinds,
+  )?
+  _commandRunner;
+  final Future<String?> Function(File model) _modelValidator;
+
+  Future<Map<String, dynamic>?> _runCommand(
+    String command, {
+    required Duration timeout,
+    List<String> extraBinds = const <String>[],
+  }) {
+    final runner = _commandRunner;
+    if (runner != null) return runner(command, timeout, extraBinds);
+    return sandbox.run(command, '.', timeout: timeout, extraBinds: extraBinds);
+  }
 
   static const String binaryPath = '/workspace/tools/llama-finetune';
   static const String tokenizerBinaryPath = '/workspace/tools/llama-tokenize';
@@ -241,6 +269,7 @@ echo TGA_TRAINER_READY
     int timeoutSeconds = 900,
     int installTimeoutSeconds = 1800,
     bool activate = false,
+    bool tokenCountOnly = false,
   }) async {
     final File model = File(modelPath);
     final File corpus = File(corpusPath);
@@ -251,7 +280,7 @@ echo TGA_TRAINER_READY
     if (!learningRate.isFinite || learningRate <= 0 || learningRate > 0.1) {
       return _failure('学习率必须在 (0, 0.1] 范围内；未启动训练');
     }
-    final String? probeError = await validateMainGguf(model);
+    final String? probeError = await _modelValidator(model);
     if (probeError != null) return _failure(probeError);
 
     late final String dataRoot;
@@ -290,7 +319,7 @@ echo TGA_TRAINER_READY
       return _failure('训练文件路径不安全或不可访问：$e');
     }
     int installMs = 0;
-    if (!ProotSandbox.trainerInstalledFor(store)) {
+    if (!tokenCountOnly && !ProotSandbox.trainerInstalledFor(store)) {
       final Stopwatch installWatch = Stopwatch()..start();
       final Map<String, dynamic> installed = await sandbox.ensureTrainer(
         timeoutSeconds: installTimeoutSeconds,
@@ -378,9 +407,8 @@ echo TGA_TRAINER_READY
       String countText = '';
       int? countExitCode;
       if (tokens == null) {
-        final Map<String, dynamic>? countResult = await sandbox.run(
+        final Map<String, dynamic>? countResult = await _runCommand(
           tokenizerCommand(model: guestModel, corpus: guestCorpus),
-          '.',
           timeout: const Duration(seconds: 120),
           extraBinds: <String>['$dataRoot:$dataMount'],
         );
@@ -427,6 +455,23 @@ echo TGA_TRAINER_READY
       }
     }
 
+    if (tokenCountOnly) {
+      if (tokenCount == null) {
+        return _failure(' tokenizer 不可用，无法完成 token 预检；未启动训练');
+      }
+      return <String, dynamic>{
+        'ok': true,
+        'token_count_only': true,
+        'tokens': tokenCount,
+        'minimum_tokens': minimumTokenCount(effectiveContext),
+        'token_count_ms': tokenCountMs,
+        'token_count_source': tokenCountSource,
+        'token_count_cache_hit': tokenCountCacheHit,
+        'corpus_sha256': corpusSha256,
+        'threads': threads,
+      };
+    }
+
     final String command = buildCommand(
       model: guestModel,
       corpus: guestCorpus,
@@ -439,9 +484,8 @@ echo TGA_TRAINER_READY
     );
 
     final Stopwatch watch = Stopwatch()..start();
-    final Map<String, dynamic>? result = await sandbox.run(
+    final Map<String, dynamic>? result = await _runCommand(
       command,
-      '.',
       timeout: Duration(seconds: timeoutSeconds.clamp(30, 3600)),
       extraBinds: <String>['$dataRoot:$dataMount'],
     );

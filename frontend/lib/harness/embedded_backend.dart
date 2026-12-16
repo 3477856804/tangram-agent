@@ -41,6 +41,7 @@ import 'package:tangram/harness/desktop_accessibility.dart';
 import 'package:tangram/harness/forma3d_service.dart';
 import 'package:tangram/services/device_file_platform.dart';
 import 'package:tangram/harness/workspace_mode.dart';
+import 'package:tangram/harness/workspace_copy.dart';
 import 'package:tangram/harness/account_ops.dart';
 import 'package:tangram/harness/creator_runtime.dart';
 import 'package:tangram/harness/deep_infer.dart';
@@ -5728,31 +5729,45 @@ class EmbeddedBackend implements QqShellRunner {
             fail('rm: $targetArg: No such file or directory');
           }
         }
-      case 'mv' || 'cp':
+      case 'cp':
         if (args.length < 2) {
-          fail('$cmd: 用法: $cmd <源> <目标>');
+          fail('cp: 用法: cp <源> <目标>');
+          break;
+        }
+        final paths = args.where((String a) => !a.startsWith('-')).toList();
+        if (paths.length < 2) {
+          fail('cp: 用法: cp [-r] <源> <目标>');
+          break;
+        }
+        final from = resolve(paths[0]);
+        final to = resolve(paths[1]);
+        if (from.isEmpty || to.isEmpty) {
+          fail('cp: 路径越界被拒绝');
+          break;
+        }
+        final copied = await WorkspaceCopy.copy(
+          root: root,
+          source: from,
+          destination: to,
+        );
+        if (copied['ok'] != true) fail('${copied['error']}');
+      case 'mv':
+        if (args.length < 2) {
+          fail('mv: 用法: mv <源> <目标>');
           break;
         }
         final from = resolve(args[0]);
         final to = resolve(args[1]);
         if (from.isEmpty || to.isEmpty) {
-          fail('$cmd: 路径越界被拒绝');
+          fail('mv: 路径越界被拒绝');
           break;
         }
         if (FileSystemEntity.typeSync(from) == FileSystemEntityType.directory) {
-          if (cmd == 'mv') {
-            Directory(from).renameSync(to);
-          } else {
-            fail('cp: 暂不支持目录递归复制');
-          }
+          Directory(from).renameSync(to);
         } else if (File(from).existsSync()) {
-          if (cmd == 'mv') {
-            File(from).renameSync(to);
-          } else {
-            File(from).copySync(to);
-          }
+          File(from).renameSync(to);
         } else {
-          fail('$cmd: ${args[0]}: No such file or directory');
+          fail('mv: ${args[0]}: No such file or directory');
         }
       case 'head' || 'tail':
         if (args.isEmpty) {
@@ -7430,6 +7445,8 @@ class EmbeddedBackend implements QqShellRunner {
         );
       case 'train_sft':
         return await _distillTrainSft(p);
+      case 'token_count':
+        return await _distillTrainSft(p, tokenCountOnly: true);
       case 'distill':
         final traces = await store.readRecords('work_traces');
         return <String, dynamic>{
@@ -7563,7 +7580,10 @@ class EmbeddedBackend implements QqShellRunner {
     return pairs;
   }
 
-  Future<Map<String, dynamic>> _distillTrainSft(Map<String, dynamic> p) async {
+  Future<Map<String, dynamic>> _distillTrainSft(
+    Map<String, dynamic> p, {
+    bool tokenCountOnly = false,
+  }) async {
     final selected = await _selectedChatParams();
     final String modelPath =
         (p['model_path'] ?? selected['local_model_path'] ?? '').toString();
@@ -7601,7 +7621,9 @@ class EmbeddedBackend implements QqShellRunner {
       timeoutSeconds: _asInt(p['timeout_seconds'], 900),
       installTimeoutSeconds: _asInt(p['install_timeout_seconds'], 1800),
       activate: p['activate'] == true,
+      tokenCountOnly: tokenCountOnly,
     );
+    if (result['ok'] == true && tokenCountOnly) return _ok(result);
     if (result['ok'] == true && p['activate'] == true) {
       final activated = await _modelRoute(<String, dynamic>{
         'action': 'activate',

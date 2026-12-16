@@ -14,6 +14,7 @@ import '../../services/persona_store.dart';
 import 'tga_models_page.dart';
 import 'tga_traces_page.dart';
 import '../../design/tga_glass_controls.dart';
+import '../../design/tga_training_feedback.dart';
 
 class TgaTrainingPage extends StatefulWidget {
   const TgaTrainingPage({super.key});
@@ -970,36 +971,11 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
           ),
           if (result != null) ...<Widget>[
             const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: Tga.iconGreenBg.withValues(alpha: 0.72),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Tga.green.withValues(alpha: 0.18)),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-                Row(children: <Widget>[
-                  Icon(Icons.check_circle_rounded, size: 18, color: Tga.green),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(
-                    result['activated'] == true ? '训练完成，新模型已生效' : '训练完成，GGUF 已保存',
-                    style: Tga.sub.copyWith(color: Tga.text, fontWeight: FontWeight.w700),
-                  )),
-                ]),
-                const SizedBox(height: 6),
-                Text(
-                  '耗时 ${((result['elapsed_ms'] ?? 0) / 1000).toStringAsFixed(1)} s · '
-                  '${result['threads'] ?? '-'} 线程 · loss ${result['final_loss'] ?? '未解析'}\n'
-                  '输出 ${result['model_name'] ?? ''} · '
-                  '${(((result['output_bytes'] ?? 0) as num) / 1048576).toStringAsFixed(1)} MiB',
-                  style: Tga.caption.copyWith(height: 1.5),
-                ),
-              ]),
-            ),
+            TgaTrainingFeedback.success(result: result),
           ],
           if (_sftError != null) ...<Widget>[
             const SizedBox(height: 10),
-            Text(_sftError!, style: TextStyle(fontSize: 12.5, color: Tga.red, height: 1.5)),
+            TgaTrainingFeedback.failure(error: _sftError!),
           ],
         ],
       ),
