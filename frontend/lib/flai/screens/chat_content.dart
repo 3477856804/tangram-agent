@@ -160,9 +160,12 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
   }
 
   void _recomputePreviousUsers() {
-    // 消息数量与末尾内容都没变时跳过 O(n) 重算，减少无意义的重复构建。
+    // 缓存键用「消息条数 + 末尾消息 id」，而不是末尾内容：流式输出时每个
+    // token 都会改 content，若用内容做键会让每条 token 都触发 O(n) 重算并
+    // 全量重建列表，是聊天卡顿的主因之一。previousUsers 映射只与消息角色
+    // 序列有关，流式追加 token（id 不变、条数不变）时完全可以跳过。
     final int n = widget.messages.length;
-    final String tail = n == 0 ? '' : widget.messages.last.content;
+    final String tail = n == 0 ? '' : widget.messages.last.id;
     if (n == _previousUsersLen && tail == _previousUsersTail) return;
     _previousUsersLen = n;
     _previousUsersTail = tail;
@@ -242,7 +245,6 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-
                           if (msg.processStatuses != null &&
                               msg.processStatuses!.isNotEmpty)
                             _ChatStatusStrip(statuses: msg.processStatuses!),

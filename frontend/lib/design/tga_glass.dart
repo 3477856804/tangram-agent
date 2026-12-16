@@ -24,45 +24,59 @@ class TgaGlass {
 
   static const double rimLuminance = 0.92;
 
-  static ImageFilter blurFilter([double sigma = defaultBlurSigma]) =>
-      ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
+  // ImageFilter / ColorFilter 是不可变对象，可安全复用。此前每次 build 都
+  // 重新 compose（尤其 BackdropFilter 逐帧重建）会造成明显掉帧/停顿。这里按
+  // 参数缓存，实际取值只有有限几组，命中率极高，显著降低 GPU/CPU 分配开销。
+  static final Map<double, ImageFilter> _blurCache = <double, ImageFilter>{};
+  static final Map<double, ColorFilter> _saturateCache =
+      <double, ColorFilter>{};
+  static final Map<String, ImageFilter> _glassCache = <String, ImageFilter>{};
 
-  static ColorFilter saturateFilter([double x = defaultSaturation]) {
-    final double r = 0.2126 * (1 - x);
-    final double g = 0.7152 * (1 - x);
-    final double b = 0.0722 * (1 - x);
-    return ColorFilter.matrix(<double>[
-      r + x,
-      g,
-      b,
-      0,
-      0,
-      r,
-      g + x,
-      b,
-      0,
-      0,
-      r,
-      g,
-      b + x,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
-      0,
-    ]);
-  }
+  static ImageFilter blurFilter([double sigma = defaultBlurSigma]) => _blurCache
+      .putIfAbsent(sigma, () => ImageFilter.blur(sigmaX: sigma, sigmaY: sigma));
+
+  static ColorFilter saturateFilter([double x = defaultSaturation]) =>
+      _saturateCache.putIfAbsent(x, () {
+        final double r = 0.2126 * (1 - x);
+        final double g = 0.7152 * (1 - x);
+        final double b = 0.0722 * (1 - x);
+        return ColorFilter.matrix(<double>[
+          r + x,
+          g,
+          b,
+          0,
+          0,
+          r,
+          g + x,
+          b,
+          0,
+          0,
+          r,
+          g,
+          b + x,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+        ]);
+      });
 
   static ImageFilter glassFilter([
     double sigma = defaultBlurSigma,
     double saturation = defaultSaturation,
-  ]) =>
-      ImageFilter.compose(
+  ]) {
+    final String key = '$sigma/$saturation';
+    return _glassCache.putIfAbsent(
+      key,
+      () => ImageFilter.compose(
         outer: blurFilter(sigma),
         inner: saturateFilter(saturation),
-      );
+      ),
+    );
+  }
 
   static BoxDecoration surface({
     required BuildContext context,
@@ -73,11 +87,13 @@ class TgaGlass {
     bool innerHighlight = true,
   }) {
     final DshPalette c = DshPalette.of(context);
-    final Color fill = tint ??
+    final Color fill =
+        tint ??
         (c.isDark
             ? Colors.white.withValues(alpha: opacity + 0.04)
             : Colors.white.withValues(alpha: opacity));
-    final Color hairline = borderColor ??
+    final Color hairline =
+        borderColor ??
         (c.isDark
             ? Colors.white.withValues(alpha: 0.32)
             : Colors.white.withValues(alpha: 0.78));

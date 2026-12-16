@@ -31,8 +31,10 @@ typedef FlaiSendHandler =
 enum _VoiceFinish {
   /// 普通松手：转文字并发送。
   send,
+
   /// 下滑：转文字仅填入输入框，由用户确认后发送。
   insert,
+
   /// 本轮无需处理（已取消，或已消费过一次转写）。
   none,
 }
@@ -140,9 +142,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
         _deepThink = prefs.getBool(_kPrefDeepThink) ?? _deepThink;
         _smartSearch = prefs.getBool(_kPrefSmartSearch) ?? _smartSearch;
       });
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _persistToggles() async {
@@ -150,9 +150,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_kPrefDeepThink, _deepThink);
       await prefs.setBool(_kPrefSmartSearch, _smartSearch);
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   void _toggleDeepThink() {
@@ -414,8 +412,8 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
 
     // 取模型入口按钮在屏幕中的位置作为弹窗锚点
     Rect? anchor;
-    final RenderBox? box = _modelEntryKey.currentContext?.findRenderObject()
-        as RenderBox?;
+    final RenderBox? box =
+        _modelEntryKey.currentContext?.findRenderObject() as RenderBox?;
     if (box != null && box.hasSize) {
       final Offset topLeft = box.localToGlobal(Offset.zero);
       anchor = topLeft & box.size;
@@ -560,10 +558,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                   else if ((widget.isRecording && !_holdVoiceActive) ||
                       widget.isTranscribing)
                     _buildRecordingRow(c)
-                  else ...<Widget>[
-                    _buildEditorRow(c),
-                    _buildFeatureRow(c),
-                  ],
+                  else ...<Widget>[_buildEditorRow(c), _buildFeatureRow(c)],
                 ],
               ),
             ),
@@ -678,13 +673,14 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
       child: AnimatedContainer(
-        duration:
-            DshMotion.reduced(context) ? Duration.zero : DshMotion.fast,
+        duration: DshMotion.reduced(context) ? Duration.zero : DshMotion.fast,
         height: 44,
-        decoration: TgaGlass.surface(
-          context: context,
-          radius: 15,
-          opacity: active ? 0.20 : 0.10,
+        // 外层 build() 已有唯一的 TgaGlass.panel 玻璃大框，这里不能再画
+        // 带描边 / 阴影的 surface，否则语音条会出现「里一层外一层」双框。
+        // 只保留一个极淡的按压态底色，与文本输入模式（透明内层）一致。
+        decoration: BoxDecoration(
+          color: active ? c.brandPrimary.withValues(alpha: 0.10) : null,
+          borderRadius: BorderRadius.circular(15),
         ),
         child: Row(
           children: <Widget>[
@@ -739,10 +735,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                                 ),
                                 const SizedBox(width: DshSpace.x8),
                                 Text(
-                                  context.t(
-                                    'home.holdToTalk',
-                                    zh: '按住 说话',
-                                  ),
+                                  context.t('home.holdToTalk', zh: '按住 说话'),
                                   style: DshType.body15.copyWith(
                                     color: c.labelPrimary,
                                   ),
@@ -892,7 +885,8 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                                         ? '松开转文字'
                                         : '松开发送 · 上滑取消 · 下滑转文字'),
                               style: DshType.xxxs11m.copyWith(
-                                color: _voiceCancelArmed || _voiceTranscribeArmed
+                                color:
+                                    _voiceCancelArmed || _voiceTranscribeArmed
                                     ? c.link
                                     : c.labelSecondary,
                               ),
@@ -965,9 +959,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             opacity: active ? 0.14 : 0.035,
             tint: active ? c.businessTertiary : null,
-            borderColor: active
-                ? c.business.withValues(alpha: 0.24)
-                : null,
+            borderColor: active ? c.business.withValues(alpha: 0.24) : null,
             stateLayer: c.labelPrimary.withValues(
               alpha: active ? TgaGlass.stateExpanded : 0,
             ),
@@ -1027,7 +1019,6 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   }
 
   Widget _buildModelEntry(DshPalette c) {
-
     return Builder(
       builder: (BuildContext context) {
         final ModelEntry selected = context.watch<ModelRegistry>().selected;
@@ -1181,7 +1172,6 @@ class _InlineWaveformState extends State<_InlineWaveform>
   late final Timer _timerTick;
   late final AnimationController _pulse;
   int _elapsedSeconds = 0;
-  int _tick = 0;
 
   List<double> _samples = const <double>[];
 
@@ -1197,7 +1187,8 @@ class _InlineWaveformState extends State<_InlineWaveform>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat();
-    _pulse.addListener(_onPulse);
+    // 不再给 controller 挂 setState 监听：呼吸波形改由 CustomPaint.repaint
+    // 直接按帧重绘画布，避免每秒 20 次重建整个 Row / Text（那是卡顿来源）。
 
     _timerTick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -1228,29 +1219,9 @@ class _InlineWaveformState extends State<_InlineWaveform>
     });
   }
 
-  void _onPulse() {
-    if (!mounted) return;
-    // 仅在无真实振幅采样时，靠动画推进模拟波形。
-    if (_samples.isNotEmpty) return;
-    _tick++;
-    // 呼吸波形约 20fps 即可平滑，降低 setState 频率以省电、减卡顿。
-    if (_tick % 3 == 0) setState(() {});
-  }
-
-  /// 无设备振幅时生成的平滑呼吸波形（相位滚动 + 自然起伏）。
-  List<double> get _displaySamples {
-    if (_samples.isNotEmpty) return _samples;
-    final double phase = _pulse.value * 2 * math.pi;
-    return List<double>.generate(_maxSamples, (int i) {
-      final double envelope = 0.5 + 0.5 * math.sin(phase + i * 0.45);
-      return 0.18 + 0.5 * envelope;
-    });
-  }
-
   @override
   void dispose() {
     _timerTick.cancel();
-    _pulse.removeListener(_onPulse);
     _pulse.dispose();
     widget.amplitude?.removeListener(_onAmplitude);
     super.dispose();
@@ -1264,36 +1235,59 @@ class _InlineWaveformState extends State<_InlineWaveform>
 
   @override
   Widget build(BuildContext context) {
-    final List<double> display = _displaySamples;
+    // 有真实振幅时用采样数据；否则交给 painter 按 _pulse 相位实时生成呼吸
+    // 波形。两种情况都不再在动画回调里 setState，只重绘这块 20px 画布。
+    final bool useRealSamples = _samples.isNotEmpty;
     return Row(
       children: <Widget>[
         Expanded(
           child: SizedBox(
             height: 20,
-            child: CustomPaint(
-              painter: _WaveformPainter(
-                color: widget.color,
-                samples: display,
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _WaveformPainter(
+                  color: widget.color,
+                  samples: useRealSamples ? _samples : null,
+                  pulse: useRealSamples ? null : _pulse,
+                  maxSamples: _maxSamples,
+                  // 无真实振幅时由动画逐帧驱动重绘；有振幅时由 _onAmplitude
+                  // 的 setState 驱动，无需 repaint 监听。
+                  repaint: useRealSamples ? null : _pulse,
+                ),
               ),
             ),
           ),
         ),
         const SizedBox(width: DshSpace.x8),
-        Text(
-          _formattedTime,
-          style: DshType.mono11.copyWith(color: widget.dim),
-        ),
+        Text(_formattedTime, style: DshType.mono11.copyWith(color: widget.dim)),
       ],
     );
   }
 }
 
 class _WaveformPainter extends CustomPainter {
-  const _WaveformPainter({required this.color, required this.samples});
+  const _WaveformPainter({
+    required this.color,
+    required this.samples,
+    required this.pulse,
+    required this.maxSamples,
+    super.repaint,
+  });
 
   final Color color;
+  // 有真实设备振幅时为采样值；为 null 时按 pulse 相位生成呼吸波形。
+  final List<double>? samples;
+  final Animation<double>? pulse;
+  final int maxSamples;
 
-  final List<double> samples;
+  /// 无设备振幅时生成的平滑呼吸波形（相位滚动 + 自然起伏）。
+  List<double> _breathSamples() {
+    final double phase = (pulse?.value ?? 0) * 2 * math.pi;
+    return List<double>.generate(maxSamples, (int i) {
+      final double envelope = 0.5 + 0.5 * math.sin(phase + i * 0.45);
+      return 0.18 + 0.5 * envelope;
+    });
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1301,8 +1295,8 @@ class _WaveformPainter extends CustomPainter {
       ..color = color.withValues(alpha: 0.55)
       ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round;
-    if (samples.isEmpty) {
-
+    final List<double> values = samples ?? _breathSamples();
+    if (values.isEmpty) {
       canvas.drawLine(
         Offset(0, size.height / 2),
         Offset(size.width, size.height / 2),
@@ -1314,10 +1308,10 @@ class _WaveformPainter extends CustomPainter {
     const double gap = 3.0;
     final double barWidth = 2.0;
     final double step = barWidth + gap;
-    final double totalWidth = samples.length * step - gap;
+    final double totalWidth = values.length * step - gap;
     double x = size.width - totalWidth;
     final double midY = size.height / 2;
-    for (final double sample in samples) {
+    for (final double sample in values) {
       final double half = (sample.clamp(0.0, 1.0) * midY)
           .clamp(1.0, midY)
           .toDouble();
@@ -1331,8 +1325,12 @@ class _WaveformPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_WaveformPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.samples != samples;
+  bool shouldRepaint(_WaveformPainter oldDelegate) {
+    // 呼吸波形由 CustomPaint.repaint(pulse) 逐帧驱动，这里返回 false 即可；
+    // 真实振幅变化时 _onAmplitude 会 setState 用新 painter 重建。
+    if (pulse != null) return false;
+    return oldDelegate.color != color || oldDelegate.samples != samples;
+  }
 }
 
 class _AttachmentPreviewRow extends StatelessWidget {
@@ -1420,7 +1418,6 @@ class _AttachmentPreviewRow extends StatelessWidget {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => onRemove(index),
                       child: Container(
-
                         width: 22,
                         height: 22,
                         decoration: const BoxDecoration(

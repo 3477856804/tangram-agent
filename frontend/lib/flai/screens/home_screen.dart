@@ -192,7 +192,8 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
 
   bool _onGlobalKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
-    final bool mod = HardwareKeyboard.instance.isControlPressed ||
+    final bool mod =
+        HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
     if (!mod || event.logicalKey != LogicalKeyboardKey.keyK) return false;
     _openCommandPalette();
@@ -535,10 +536,10 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
                                   onSuggestion: widget.onSendMessage == null
                                       ? null
                                       : (String text) => widget.onSendMessage!(
-                                            text,
-                                            false,
-                                            false,
-                                          ),
+                                          text,
+                                          false,
+                                          false,
+                                        ),
                                 ),
                               ),
                               Padding(
@@ -619,10 +620,11 @@ class _MuseHeader extends StatelessWidget {
                     child: Stack(
                       alignment: Alignment.topCenter,
                       children: <Widget>[
-                        // 名字胶囊：紧贴头像下缘（top 56），头像仅压住胶囊
-                        // 玻璃上缘约 2px，文字不再被遮，17 粗体完整可见。
+                        // 名字胶囊：恢复上一版「头像压住名字位置」的效果
+                        // （top 50）。外层容器已加大到 86/90，胶囊底部不再
+                        // 被裁切，17 粗体文字完整可见。
                         Positioned(
-                          top: 56,
+                          top: 50,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: DshSpace.x14,
