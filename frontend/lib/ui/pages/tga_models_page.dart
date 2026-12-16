@@ -557,7 +557,7 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     return TgaPage(
       title: '蒸馏模型管理',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
           tooltip: '刷新',
           onPressed: _loading ? null : _load,

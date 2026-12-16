@@ -121,7 +121,7 @@ class _TgaComputePageState extends State<TgaComputePage> {
     return TgaPage(
       title: '算力调度',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _load,
           tooltip: '重新探测',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),

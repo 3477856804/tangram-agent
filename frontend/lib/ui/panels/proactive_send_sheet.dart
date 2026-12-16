@@ -179,7 +179,7 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
             Row(
               children: <Widget>[
                 Expanded(child: Text('主动发送', style: Tga.h2)),
-                IconButton(
+                TgaIconButton(
                   onPressed: () => Navigator.of(context).pop(),
                   icon: Icon(Icons.close_rounded, color: Tga.textSub),
                 ),

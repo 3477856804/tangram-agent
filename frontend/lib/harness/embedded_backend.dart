@@ -883,6 +883,15 @@ class EmbeddedBackend implements QqShellRunner {
           'facts': facts.map((MemoryFact f) => f.toJson()).toList(),
           'total': facts.length,
         });
+      case 'export':
+      case 'backup':
+        return _ok(await memory.exportSnapshot());
+      case 'import':
+      case 'restore':
+        final Object? snapshot = p['snapshot'] ?? p['data'];
+        final MemoryImportResult result = await memory.importSnapshot(snapshot);
+        if (!result.ok) return _err('记忆导入失败：${result.reason}');
+        return _ok(result.toJson());
       case 'search':
         final List<MemoryFact> facts = await memory.searchFacts(
           (p['query'] ?? p['text'] ?? '').toString(),
@@ -2576,6 +2585,8 @@ class EmbeddedBackend implements QqShellRunner {
     String effectiveSystem;
     final ChatContextRoute contextRoute = ChatTaskRoute.classify(text);
     final bool needsFreshFacts = ChatTaskRoute.needsFreshFacts(text);
+    final bool needsWorkspaceContext =
+        ChatTaskRoute.needsWorkspaceTools(text) || _needsLocalToolContext(text);
     final bool freehandMode = p['freehand'] != false &&
         apiBase.isNotEmpty &&
         model.isNotEmpty &&
@@ -2588,8 +2599,11 @@ class EmbeddedBackend implements QqShellRunner {
     } else {
       effectiveSystem = system.trim().isEmpty
           ? (contextRoute == ChatContextRoute.ordinary
-                ? PromptKit.ordinarySystem
-                : PromptKit.defaultSystem)
+              ? PromptKit.ordinarySystem
+              : !needsWorkspaceContext &&
+                      contextRoute == ChatContextRoute.technical
+                  ? PromptKit.technicalChatSystem
+                  : PromptKit.defaultSystem)
           : system;
     }
     if (contextRoute == ChatContextRoute.ordinary &&
@@ -2644,9 +2658,7 @@ class EmbeddedBackend implements QqShellRunner {
         }
       }
     } else {
-      final bool needsLocalTools =
-          contextRoute == ChatContextRoute.technical ||
-          _needsLocalToolContext(text);
+      final bool needsLocalTools = needsWorkspaceContext;
       if (needsLocalTools) {
         final skillPool = await _enabledSkillPool();
         if (skillPool.isNotEmpty) {
@@ -2663,7 +2675,7 @@ class EmbeddedBackend implements QqShellRunner {
         effectiveSystem += await _linuxCapabilityBlock();
       }
 
-      if (contextRoute != ChatContextRoute.ordinary) {
+      if (ChatTaskRoute.needsKnowledgeBase(text)) {
         try {
           final String kbBlock = await knowledge.contextBlock(
             text,
@@ -2712,7 +2724,7 @@ class EmbeddedBackend implements QqShellRunner {
     }
     if (rememberEnabled &&
         (ChatTaskRoute.needsHistoryRecall(text) ||
-            contextRoute != ChatContextRoute.ordinary ||
+            needsWorkspaceContext ||
             preferenceSave != null)) {
       effectiveSystem += await _layeredMemoryBlock(text, session);
     } else if (rememberEnabled) {

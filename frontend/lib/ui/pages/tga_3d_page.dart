@@ -338,12 +338,12 @@ class _Tga3DPageState extends State<Tga3DPage> {
     return TgaPage(
       title: '3D 建模',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           tooltip: 'AI 建模（一句描述生成）',
           icon: Icon(Icons.auto_awesome_rounded, color: Tga.primary),
           onPressed: _busy ? null : _generateByDescription,
         ),
-        IconButton(
+        TgaIconButton(
           tooltip: '导入 OBJ / STL / PLY',
           icon: Icon(Icons.file_open_outlined, color: Tga.primary),
           onPressed: _busy ? null : _importModel,

@@ -1128,7 +1128,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
     return TgaPage(
       title: '安全中心',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: () => unawaited(_refreshAll()),
           tooltip: '刷新全部',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),

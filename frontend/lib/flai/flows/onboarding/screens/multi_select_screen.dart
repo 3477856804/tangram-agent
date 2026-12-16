@@ -79,7 +79,7 @@ class _FlaiMultiSelectScreenState extends State<FlaiMultiSelectScreen>
                   SizedBox(height: theme.spacing.md),
 
                   if (widget.controller.canGoBack)
-                    IconButton(
+                    TgaIconButton(
                       onPressed: widget.controller.back,
                       icon: Icon(
                         Icons.arrow_back_rounded,

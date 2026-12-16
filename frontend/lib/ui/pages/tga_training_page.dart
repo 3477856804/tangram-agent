@@ -626,7 +626,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                 TgaTag(backendReady ? '沙箱已连接' : '后端未就绪',
                     color: backendReady ? Tga.green : Tga.orange),
                 const Spacer(),
-                PopupMenuButton<String>(
+                TgaPopupMenuButton<String>(
                   tooltip: '切换沙箱环境',
                   initialValue: _environment,
                   position: PopupMenuPosition.under,
@@ -1329,7 +1329,7 @@ class _CloudRow extends StatelessWidget {
               ],
             ),
           ),
-          PopupMenuButton<String>(
+          TgaPopupMenuButton<String>(
             tooltip: '更多操作',
             icon: Icon(Icons.more_vert_rounded,
                 size: 18, color: Tga.textDim),
@@ -1394,7 +1394,7 @@ class _LocalRow extends StatelessWidget {
             Icon(Icons.check_circle_rounded,
                 size: 16, color: Tga.primary),
           ],
-          PopupMenuButton<String>(
+          TgaPopupMenuButton<String>(
             tooltip: '更多操作',
             icon: Icon(Icons.more_vert_rounded,
                 size: 18, color: Tga.textDim),

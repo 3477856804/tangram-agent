@@ -160,7 +160,7 @@ class _TgaSearchPageState extends State<TgaSearchPage> {
                 hintText: '搜索对话、页面、知识库、通话、Routine、工作流…',
                 suffixIcon: _query.text.isEmpty
                     ? Icon(Icons.search_rounded, color: Tga.textSub)
-                    : IconButton(
+                    : TgaIconButton(
                         onPressed: () {
                           _query.clear();
                           _search();

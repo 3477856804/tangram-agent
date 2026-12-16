@@ -121,12 +121,12 @@ class _TgaTeamPageState extends State<TgaTeamPage> {
     return TgaPage(
       title: '团队协作',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _create,
           tooltip: '新建团队空间',
           icon: Icon(Icons.add_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _load,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
@@ -469,7 +469,7 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
     return TgaPage(
       title: _space['name'].toString(),
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _load,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
@@ -546,7 +546,7 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
                         if (v != null) _setRole(m['name'].toString(), v);
                       },
                     ),
-                    IconButton(
+                    TgaIconButton(
                       icon: Icon(Icons.person_remove_outlined,
                           size: 17, color: Tga.red),
                       onPressed: m['name'] == _actor
@@ -581,7 +581,7 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
                         child: Text(f['path'].toString(), style: Tga.body),
                       ),
                       Text('${f['size']} B', style: Tga.caption),
-                      IconButton(
+                      TgaIconButton(
                         icon: Icon(Icons.delete_outline_rounded,
                             size: 17, color: Tga.red),
                         onPressed: () => _deleteFile(f),

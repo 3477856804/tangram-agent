@@ -49,7 +49,7 @@ class TgaPersonaPage extends StatelessWidget {
                     Flexible(
                         child: Text(store.activePersona.name,
                             style: Tga.h1)),
-                    IconButton(
+                    TgaIconButton(
                       tooltip: '修改当前人格名字',
                       icon: Icon(Icons.edit_outlined,
                           size: 16, color: Tga.textSub),
@@ -75,7 +75,7 @@ class TgaPersonaPage extends StatelessWidget {
 
           TgaGroupTitle(
             '人格列表',
-            trailing: IconButton(
+            trailing: TgaIconButton(
               tooltip: '新建人格',
               icon: Icon(Icons.add_rounded,
                   size: 20, color: Tga.primary),
@@ -832,14 +832,14 @@ class _DiarySubPageState extends State<_DiarySubPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
-                IconButton(
+                TgaIconButton(
                   icon: Icon(Icons.chevron_left_rounded,
                       size: 20, color: Tga.primary),
                   onPressed: () => setState(() => _month =
                       DateTime(_month.year, _month.month - 1)),
                 ),
                 Text('${_month.year} 年 ${_month.month} 月', style: Tga.body),
-                IconButton(
+                TgaIconButton(
                   icon: Icon(Icons.chevron_right_rounded,
                       size: 20, color: Tga.primary),
                   onPressed: () => setState(() => _month =
@@ -932,7 +932,7 @@ class _DiaryDayPage extends StatelessWidget {
     return TgaPage(
       title: '${day.day} 的日记',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           tooltip: '删除这一天',
           icon: Icon(Icons.delete_outline_rounded,
               size: 20, color: Tga.red),

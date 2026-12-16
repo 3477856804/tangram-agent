@@ -240,7 +240,7 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
     return TgaPage(
       title: '爱阳光跑',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _busy ? null : () => unawaited(_refreshAll()),
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),

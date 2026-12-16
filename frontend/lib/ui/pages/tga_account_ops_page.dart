@@ -756,17 +756,17 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     return TgaPage(
       title: '账号运营',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           tooltip: '新建草稿',
           onPressed: _loading || _busy ? null : _createDraft,
           icon: Icon(Icons.edit_note_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           tooltip: '添加账号',
           onPressed: _loading || _busy ? null : _addAccount,
           icon: Icon(Icons.add_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           tooltip: '刷新',
           onPressed: _loading || _busy ? null : _refresh,
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
@@ -852,7 +852,7 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                               value: a['enabled'] != false,
                               onChanged: _busy ? null : (_) => _toggle(a),
                             ),
-                            IconButton(
+                            TgaIconButton(
                               tooltip: '移除',
                               onPressed:
                                   _busy ? null : () => _removeAccount(a),

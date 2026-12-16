@@ -194,7 +194,7 @@ class _TgaRunPageState extends State<TgaRunPage> {
     return TgaPage(
       title: '运行',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _hardwareLoading
               ? null
               : () {

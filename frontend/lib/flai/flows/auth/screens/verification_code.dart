@@ -52,7 +52,7 @@ class _FlaiVerificationCodeState extends State<FlaiVerificationCode> {
                     alignment: Alignment.topRight,
                     child: Padding(
                       padding: EdgeInsets.only(top: theme.spacing.md),
-                      child: IconButton(
+                      child: TgaIconButton(
                         onPressed: () => widget.controller.goTo(
                           AuthScreen.loginLanding,
                         ),

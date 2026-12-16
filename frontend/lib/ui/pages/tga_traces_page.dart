@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tangram/design/tga_glass_controls.dart';
 import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
@@ -265,7 +266,7 @@ class _TgaTracesPageState extends State<TgaTracesPage> {
     return TgaPage(
       title: '工作轨迹',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
           tooltip: '刷新',
           onPressed: _loading ? null : _load,

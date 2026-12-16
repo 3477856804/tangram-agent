@@ -1215,7 +1215,7 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
                       ],
                     ),
                   ),
-                  IconButton(
+                  TgaIconButton(
                     icon: Icon(Icons.close_rounded, color: Tga.textSub),
                     onPressed: () => Navigator.of(context).pop(),
                   ),

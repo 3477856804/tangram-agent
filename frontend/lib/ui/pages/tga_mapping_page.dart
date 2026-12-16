@@ -338,12 +338,12 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
     return TgaPage(
       title: '目录映射',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading || _busy ? null : _add,
           tooltip: '添加映射',
           icon: Icon(Icons.add_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: _loading || _busy ? null : _load,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),

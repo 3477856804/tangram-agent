@@ -115,7 +115,7 @@ class _PresenceSheetBody extends StatelessWidget {
             ],
           ),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: () => Navigator.of(context).maybePop(),
           icon: Icon(Icons.close_rounded, color: c.labelSecondary),
           tooltip: '关闭',
@@ -280,7 +280,7 @@ class _PresenceSheetBody extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
+                TgaIconButton(
                   onPressed: () => store.isPinned(r.text)
                       ? store.unpin(r.text)
                       : store.pin(r.text),

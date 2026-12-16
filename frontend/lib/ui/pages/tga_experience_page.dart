@@ -391,17 +391,17 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
     return TgaPage(
       title: '经验库',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           tooltip: '从成功工单导入',
           onPressed: _loading || _busy ? null : () => _import('ticket'),
           icon: Icon(Icons.confirmation_number_outlined, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           tooltip: '从成功工作流导入',
           onPressed: _loading || _busy ? null : () => _import('workflow'),
           icon: Icon(Icons.account_tree_outlined, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           tooltip: '手工录入',
           onPressed: _loading || _busy ? null : _add,
           icon: Icon(Icons.add_rounded, color: Tga.primary),

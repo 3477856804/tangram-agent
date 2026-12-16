@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tangram/design/tga_glass_controls.dart';
 
 import '../../design/tga_design.dart';
 import '../../services/announcements.dart';
@@ -59,7 +60,7 @@ class _TgaMessagesPageState extends State<TgaMessagesPage> {
     return TgaPage(
       title: '消息中心',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
           tooltip: '刷新',
           onPressed: _loading ? null : _load,

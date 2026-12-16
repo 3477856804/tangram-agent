@@ -192,7 +192,7 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
     return TgaPage(
       title: '性能诊断',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading || _copying ? null : _copyDiagnostics,
           tooltip: '复制诊断包',
           icon: _copying
@@ -204,7 +204,7 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
                 )
               : Icon(Icons.content_copy_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _refresh,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),

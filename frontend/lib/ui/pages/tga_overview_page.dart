@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tangram/design/tga_glass_controls.dart';
 import 'package:provider/provider.dart';
 
 import '../../bridge/backend_client.dart';
@@ -208,7 +209,7 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
     return TgaPage(
       title: '概览',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           tooltip: '刷新',
           onPressed: _loading ? null : _load,
           icon: const Icon(Icons.refresh_rounded),

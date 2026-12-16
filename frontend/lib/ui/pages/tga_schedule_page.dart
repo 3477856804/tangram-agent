@@ -499,7 +499,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
                                       ),
                                     ),
                                   ),
-                                  IconButton(
+                                  TgaIconButton(
                                     tooltip: '移除',
                                     onPressed: () {
                                       setLocal(() {
@@ -695,12 +695,12 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
     return TgaPage(
       title: '定时',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           tooltip: '立即检查',
           onPressed: _checking ? null : () => unawaited(_checkDue()),
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           tooltip: '新建 Routine',
           onPressed: _loading ? null : () => unawaited(_editTask()),
           icon: Icon(Icons.add_rounded, color: Tga.primary),

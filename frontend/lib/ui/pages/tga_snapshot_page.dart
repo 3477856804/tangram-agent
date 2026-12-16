@@ -210,12 +210,12 @@ class _TgaSnapshotPageState extends State<TgaSnapshotPage> {
     return TgaPage(
       title: '快照与备份',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading || _busy ? null : _create,
           tooltip: '保存快照',
           icon: Icon(Icons.add_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: _loading || _busy ? null : _load,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
@@ -299,7 +299,7 @@ class _TgaSnapshotPageState extends State<TgaSnapshotPage> {
                               child: Text('恢复',
                                   style: TextStyle(color: Tga.primary, fontSize: 12)),
                             ),
-                            IconButton(
+                            TgaIconButton(
                               icon: Icon(Icons.delete_outline_rounded,
                                   size: 18, color: Tga.red),
                               onPressed: _busy ? null : () => _delete(s),

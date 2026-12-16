@@ -190,7 +190,7 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
     return TgaPage(
       title: '产物',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _load,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
@@ -290,12 +290,12 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
                                 ],
                               ),
                             ),
-                            IconButton(
+                            TgaIconButton(
                               icon: Icon(Icons.ios_share_rounded,
                                   size: 18, color: Tga.textSub),
                               onPressed: () => _share(a),
                             ),
-                            IconButton(
+                            TgaIconButton(
                               icon: Icon(Icons.delete_outline_rounded,
                                   size: 18, color: Tga.red),
                               onPressed: () => _delete(a),

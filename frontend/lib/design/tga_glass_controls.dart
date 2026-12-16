@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
 
@@ -404,6 +405,119 @@ class TgaGlassButton extends StatelessWidget {
   }
 }
 
+/// 兼容 Material [IconButton] 常用参数的玻璃图标按钮。
+///
+/// 旧页面可直接把 IconButton 换成 TgaIconButton；背景、描边、折射、
+/// 悬停/按下/选中/禁用状态和 tooltip 均由共享 token 与组件提供。
+class TgaIconButton extends StatelessWidget {
+  const TgaIconButton({
+    super.key,
+    required this.icon,
+    required this.onPressed,
+    this.onLongPress,
+    this.onHover,
+    this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.padding,
+    this.constraints,
+    this.visualDensity,
+    this.style,
+    this.color,
+    this.disabledColor,
+    this.iconSize,
+    this.splashRadius,
+    this.alignment,
+    this.mouseCursor,
+    this.isSelected,
+    this.selectedIcon,
+  });
+
+  final Widget icon;
+  final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
+  final ValueChanged<bool>? onHover;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final String? tooltip;
+  final EdgeInsetsGeometry? padding;
+  final BoxConstraints? constraints;
+  final VisualDensity? visualDensity;
+  final ButtonStyle? style;
+  final Color? color;
+  final Color? disabledColor;
+  final double? iconSize;
+  final double? splashRadius;
+  final AlignmentGeometry? alignment;
+  final MouseCursor? mouseCursor;
+  final bool? isSelected;
+  final Widget? selectedIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final DshPalette c = DshPalette.of(context);
+    final bool enabled = onPressed != null;
+    final ButtonStyle merged = (style ?? const ButtonStyle()).copyWith(
+      backgroundColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
+      surfaceTintColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
+      elevation: const WidgetStatePropertyAll<double>(0),
+      overlayColor: WidgetStateProperty.resolveWith((Set<WidgetState> states) {
+        if (!states.contains(WidgetState.disabled)) {
+          if (states.contains(WidgetState.pressed)) {
+            return c.labelPrimary.withValues(alpha: TgaGlass.statePressed);
+          }
+          if (states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.focused)) {
+            return c.labelPrimary.withValues(alpha: TgaGlass.stateHover);
+          }
+        }
+        return Colors.transparent;
+      }),
+      shape: style?.shape ??
+          const WidgetStatePropertyAll<OutlinedBorder>(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+            ),
+          ),
+    );
+    Widget button = Opacity(
+      opacity: enabled ? 1 : TgaGlass.disabledOpacity,
+      child: TgaLiquidGlass(
+        radius: 12,
+        padding: EdgeInsets.zero,
+        stateLayer: isSelected == true
+            ? c.labelPrimary.withValues(alpha: TgaGlass.stateExpanded)
+            : null,
+        child: IconButton(
+          icon: icon,
+          onPressed: onPressed,
+          onLongPress: onLongPress,
+          onHover: onHover,
+          focusNode: focusNode,
+          autofocus: autofocus,
+          tooltip: null,
+          padding: padding,
+          constraints: constraints,
+          visualDensity: visualDensity,
+          style: merged,
+          color: color,
+          disabledColor: disabledColor,
+          iconSize: iconSize,
+          splashRadius: splashRadius,
+          alignment: alignment,
+          mouseCursor: mouseCursor,
+          isSelected: isSelected,
+          selectedIcon: selectedIcon,
+        ),
+      ),
+    );
+    if (tooltip != null && tooltip!.isNotEmpty) {
+      button = TgaGlassTooltip(message: tooltip!, child: button);
+    }
+    return button;
+  }
+}
+
 /// 所有图标按钮共用同一玻璃材质、状态层与动效，不复制私有装饰。
 class TgaGlassIconButton extends StatefulWidget {
   const TgaGlassIconButton({
@@ -590,6 +704,168 @@ class TgaGlassSnackBar extends SnackBar {
            borderRadius: BorderRadius.all(Radius.circular(14)),
          ),
        );
+}
+
+/// 旧版 PopupMenuButton 的玻璃兼容入口。
+///
+/// 保留 PopupMenuItem、分割线、选中值、取消回调和锚点位置；只把触发区与
+/// 弹出容器替换为统一玻璃，禁止业务页再用 color: Tga.card 覆盖实色底。
+class TgaPopupMenuButton<T> extends StatelessWidget {
+  const TgaPopupMenuButton({
+    super.key,
+    required this.itemBuilder,
+    this.initialValue,
+    this.onOpened,
+    this.onSelected,
+    this.onCanceled,
+    this.tooltip,
+    this.icon,
+    this.iconSize,
+    this.child,
+    this.enabled = true,
+    this.padding = const EdgeInsets.all(8),
+    this.offset = Offset.zero,
+    this.position,
+    this.constraints,
+    this.color,
+    this.elevation,
+    this.shadowColor,
+    this.surfaceTintColor,
+    this.shape,
+  });
+
+  final PopupMenuItemBuilder<T> itemBuilder;
+  final T? initialValue;
+  final VoidCallback? onOpened;
+  final PopupMenuItemSelected<T>? onSelected;
+  final PopupMenuCanceled? onCanceled;
+  final String? tooltip;
+  final Widget? icon;
+  final double? iconSize;
+  final Widget? child;
+  final bool enabled;
+  final EdgeInsetsGeometry padding;
+  final Offset offset;
+  final PopupMenuPosition? position;
+  final BoxConstraints? constraints;
+
+  // 这些外观参数保留用于兼容旧调用，实际由 TgaLiquidGlass 统一接管。
+  final Color? color;
+  final double? elevation;
+  final Color? shadowColor;
+  final Color? surfaceTintColor;
+  final ShapeBorder? shape;
+
+  Future<void> _show(BuildContext context) async {
+    if (!enabled) return;
+    final RenderBox box = context.findRenderObject()! as RenderBox;
+    final RenderBox overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final Offset topLeft = box.localToGlobal(
+      Offset.zero,
+      ancestor: overlay,
+    );
+    final List<PopupMenuEntry<T>> items = itemBuilder(context);
+    if (items.isEmpty) return;
+    onOpened?.call();
+    final bool under = (position ?? PopupMenuPosition.over) ==
+        PopupMenuPosition.under;
+    final double estimatedWidth = constraints?.minWidth ?? 184;
+    final double left = (topLeft.dx + offset.dx)
+        .clamp(8.0, math.max(8.0, overlay.size.width - estimatedWidth - 8))
+        .toDouble();
+    final double top = topLeft.dy +
+        offset.dy +
+        (under ? box.size.height + 6 : 0);
+    final T? value = await showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: Colors.black26,
+      transitionDuration: const Duration(milliseconds: 160),
+      pageBuilder: (BuildContext ctx, Animation<double> animation,
+          Animation<double> secondary) {
+        final double maxHeight = math.max(
+          160,
+          overlay.size.height - top - 24,
+        );
+        return Stack(
+          children: <Widget>[
+            Positioned(
+              left: left,
+              top: top,
+              child: ConstrainedBox(
+                constraints: constraints ??
+                    BoxConstraints(
+                      minWidth: estimatedWidth,
+                      maxWidth: math.min(320, overlay.size.width - 16),
+                      maxHeight: maxHeight,
+                    ),
+                child: TgaLiquidGlass(
+                  radius: 16,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Semantics(
+                    role: SemanticsRole.menu,
+                    explicitChildNodes: true,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: SingleChildScrollView(
+                        child: IntrinsicWidth(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: items,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+      transitionBuilder: (BuildContext ctx, Animation<double> animation,
+          Animation<double> secondary, Widget child) {
+        final CurvedAnimation curve = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curve,
+          child: ScaleTransition(
+            alignment: Alignment.topRight,
+            scale: Tween<double>(begin: .96, end: 1).animate(curve),
+            child: child,
+          ),
+        );
+      },
+    );
+    if (value != null) {
+      onSelected?.call(value);
+    } else {
+      onCanceled?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (child != null) {
+      return InkWell(
+        onTap: enabled ? () => _show(context) : null,
+        borderRadius: BorderRadius.circular(12),
+        child: child,
+      );
+    }
+    return TgaIconButton(
+      icon: icon ?? const Icon(Icons.more_vert_rounded),
+      iconSize: iconSize,
+      tooltip: tooltip,
+      onPressed: enabled ? () => _show(context) : null,
+      padding: padding,
+    );
+  }
 }
 
 Future<T?> showTgaGlassDialog<T>({

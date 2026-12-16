@@ -225,7 +225,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
     return TgaPage(
       title: '视频工作室',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           tooltip: '依赖检查命令',
           onPressed: _built == null
               ? null
@@ -475,7 +475,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                                       ? Tga.green
                                       : Tga.red,
                                 ),
-                                IconButton(
+                                TgaIconButton(
                                   tooltip: '删除记录',
                                   onPressed: () => _deleteJob(job),
                                   icon: Icon(Icons.delete_outline_rounded,

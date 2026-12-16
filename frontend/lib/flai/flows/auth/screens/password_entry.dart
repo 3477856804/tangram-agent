@@ -58,7 +58,7 @@ class _FlaiPasswordEntryState extends State<FlaiPasswordEntry> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        IconButton(
+                        TgaIconButton(
                           onPressed: widget.controller.goBack,
                           icon: Icon(
                             Icons.arrow_back,
@@ -69,7 +69,7 @@ class _FlaiPasswordEntryState extends State<FlaiPasswordEntry> {
                           config.appLogo!
                         else
                           const SizedBox(width: 24),
-                        IconButton(
+                        TgaIconButton(
                           onPressed: () => widget.controller.goTo(
                             AuthScreen.loginLanding,
                           ),
@@ -112,7 +112,7 @@ class _FlaiPasswordEntryState extends State<FlaiPasswordEntry> {
                     errorText: widget.controller.errorMessage,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _submit(),
-                    suffix: IconButton(
+                    suffix: TgaIconButton(
                       onPressed: () {
                         setState(() => _obscurePassword = !_obscurePassword);
                       },

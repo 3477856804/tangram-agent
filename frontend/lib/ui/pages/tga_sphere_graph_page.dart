@@ -294,12 +294,12 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
             padding: const EdgeInsets.only(right: 4),
             child: TgaTag('${_names.length} 节点', color: Tga.cyan),
           ),
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.refresh_rounded, color: Tga.textSub),
           tooltip: '重新拉取图谱',
           onPressed: _loading ? null : _load,
         ),
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.center_focus_strong_outlined,
               color: Tga.textSub),
           tooltip: '复位视角',
@@ -1137,7 +1137,7 @@ class _NodeDetailSheetState extends State<_NodeDetailSheet> {
                                   fontSize: 12, color: Tga.primary),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis)),
-                      IconButton(
+                      TgaIconButton(
                         icon: Icon(Icons.copy_rounded,
                             size: 16, color: Tga.textSub),
                         tooltip: '复制链接',

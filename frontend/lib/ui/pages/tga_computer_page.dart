@@ -130,12 +130,12 @@ class _TgaComputerPageState extends State<TgaComputerPage> {
     return TgaPage(
       title: '团队电脑',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _create,
           tooltip: '新建电脑',
           icon: Icon(Icons.add_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _load,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
@@ -875,12 +875,12 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
     return TgaPage(
       title: '${_computer['name']}',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _loadAll,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: _selectedBot.isEmpty ? null : _removeBot,
           tooltip: '删除当前智能体',
           icon: Icon(Icons.person_remove_outlined, color: Tga.red),
@@ -1024,7 +1024,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                 style: TextStyle(color: Tga.text),
                 decoration: InputDecoration(
                   hintText: 'https://example.com',
-                  suffixIcon: IconButton(
+                  suffixIcon: TgaIconButton(
                     onPressed: _navigate,
                     icon: Icon(Icons.arrow_forward_rounded, color: Tga.primary),
                   ),
@@ -1034,21 +1034,21 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
               const SizedBox(height: 6),
               Row(
                 children: <Widget>[
-                  IconButton(
+                  TgaIconButton(
                     onPressed: (_browser?['can_back'] == true)
                         ? () => _act('back')
                         : null,
                     icon: Icon(Icons.chevron_left_rounded, color: Tga.textSub),
                     tooltip: '后退',
                   ),
-                  IconButton(
+                  TgaIconButton(
                     onPressed: (_browser?['can_forward'] == true)
                         ? () => _act('forward')
                         : null,
                     icon: Icon(Icons.chevron_right_rounded, color: Tga.textSub),
                     tooltip: '前进',
                   ),
-                  IconButton(
+                  TgaIconButton(
                     onPressed: _browser == null ? null : () => _act('reload'),
                     icon: Icon(Icons.refresh_rounded, color: Tga.textSub),
                     tooltip: '刷新',
@@ -1242,7 +1242,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                     const SizedBox(width: 8),
                     Expanded(child: Text('${f['path']}', style: Tga.body)),
                     Text('${f['size']} B', style: Tga.caption),
-                    IconButton(
+                    TgaIconButton(
                       icon: Icon(Icons.delete_outline_rounded, size: 17, color: Tga.red),
                       onPressed: () => _deleteFile(f),
                     ),
@@ -1313,7 +1313,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                       child: Text('恢复',
                           style: TextStyle(color: Tga.primary, fontSize: 12)),
                     ),
-                    IconButton(
+                    TgaIconButton(
                       icon: Icon(Icons.delete_outline_rounded, size: 17, color: Tga.red),
                       onPressed: () => _deleteCheckpoint(cp),
                     ),

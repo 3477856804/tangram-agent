@@ -32,7 +32,7 @@ class FlaiForgotPassword extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        IconButton(
+                        TgaIconButton(
                           onPressed: controller.goBack,
                           icon: Icon(
                             Icons.arrow_back,
@@ -43,7 +43,7 @@ class FlaiForgotPassword extends StatelessWidget {
                           config.appLogo!
                         else
                           const SizedBox(width: 24),
-                        IconButton(
+                        TgaIconButton(
                           onPressed: () => controller.goTo(
                             AuthScreen.loginLanding,
                           ),

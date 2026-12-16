@@ -454,12 +454,12 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
     return TgaPage(
       title: '私有知识库',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _createLibrary,
           tooltip: '新建知识库',
           icon: Icon(Icons.add_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _load,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
@@ -487,7 +487,7 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                           hintText: '检索知识库（本地 BM25，返回真实命中与出处）',
                           hintStyle: Tga.sub,
                           border: InputBorder.none,
-                          suffixIcon: IconButton(
+                          suffixIcon: TgaIconButton(
                             icon: Icon(Icons.search_rounded, color: Tga.primary),
                             onPressed: _searchRun,
                           ),
@@ -595,7 +595,7 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                               value: lib['enabled'] != false,
                               onChanged: (bool v) => _toggle(lib, v),
                             ),
-                            PopupMenuButton<String>(
+                            TgaPopupMenuButton<String>(
                               color: Tga.card,
                               onSelected: (String v) {
                                 if (v == 'delete') _deleteLibrary(lib);
@@ -673,7 +673,7 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                                   ],
                                 ),
                               ),
-                              IconButton(
+                              TgaIconButton(
                                 icon: Icon(Icons.delete_outline_rounded,
                                     size: 18, color: Tga.red),
                                 onPressed: () => _deleteDoc(d),

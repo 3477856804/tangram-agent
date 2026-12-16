@@ -28,7 +28,7 @@ class FlaiLoginLanding extends StatelessWidget {
               Positioned(
                 top: theme.spacing.md,
                 right: theme.spacing.md,
-                child: IconButton(
+                child: TgaIconButton(
                   onPressed: controller.onGuestContinue,
                   icon: Icon(
                     Icons.close,

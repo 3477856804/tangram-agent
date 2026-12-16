@@ -60,7 +60,7 @@ class _TgaWorksPageState extends State<TgaWorksPage> {
     return TgaPage(
       title: '我的作品',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
           tooltip: '重新扫描',
           onPressed: _loading ? null : _scan,

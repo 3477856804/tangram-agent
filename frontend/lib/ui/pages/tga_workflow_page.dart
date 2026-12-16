@@ -326,17 +326,17 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
     return TgaPage(
       title: '自动化工作流',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           tooltip: '运行记录',
           onPressed: _loading ? null : _showRuns,
           icon: Icon(Icons.history_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           tooltip: '导入 JSON',
           onPressed: _loading ? null : _importJson,
           icon: Icon(Icons.file_download_outlined, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           tooltip: '新建工作流',
           onPressed: _loading ? null : () => _openEditor(),
           icon: Icon(Icons.add_rounded, color: Tga.primary),
@@ -397,7 +397,7 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
                                     ],
                                   ),
                                 ),
-                                PopupMenuButton<String>(
+                                TgaPopupMenuButton<String>(
                                   color: Tga.card,
                                   onSelected: (String v) {
                                     if (v == 'edit') _openEditor(wf);
@@ -687,7 +687,7 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
     return TgaPage(
       title: widget.workflow == null ? '新建工作流' : '编辑工作流',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _saving ? null : _save,
           tooltip: '保存',
           icon: _saving
@@ -768,15 +768,15 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
                         ],
                       ),
                     ),
-                    IconButton(
+                    TgaIconButton(
                       icon: Icon(Icons.arrow_upward_rounded, size: 17, color: Tga.textSub),
                       onPressed: i == 0 ? null : () => _move(i, -1),
                     ),
-                    IconButton(
+                    TgaIconButton(
                       icon: Icon(Icons.arrow_downward_rounded, size: 17, color: Tga.textSub),
                       onPressed: i == _steps.length - 1 ? null : () => _move(i, 1),
                     ),
-                    IconButton(
+                    TgaIconButton(
                       icon: Icon(Icons.delete_outline_rounded, size: 17, color: Tga.red),
                       onPressed: _steps.length <= 1
                           ? null

@@ -69,7 +69,7 @@ class _FlaiResetPasswordState extends State<FlaiResetPassword> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        IconButton(
+                        TgaIconButton(
                           onPressed: widget.controller.goBack,
                           icon: Icon(
                             Icons.arrow_back,
@@ -80,7 +80,7 @@ class _FlaiResetPasswordState extends State<FlaiResetPassword> {
                           config.appLogo!
                         else
                           const SizedBox(width: 24),
-                        IconButton(
+                        TgaIconButton(
                           onPressed: () => widget.controller.goTo(
                             AuthScreen.loginLanding,
                           ),
@@ -110,7 +110,7 @@ class _FlaiResetPasswordState extends State<FlaiResetPassword> {
                     hintText: 'New password',
                     obscureText: _obscurePassword,
                     autofocus: true,
-                    suffix: IconButton(
+                    suffix: TgaIconButton(
                       onPressed: () {
                         setState(() => _obscurePassword = !_obscurePassword);
                       },
@@ -133,7 +133,7 @@ class _FlaiResetPasswordState extends State<FlaiResetPassword> {
                     errorText: error,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _submit(),
-                    suffix: IconButton(
+                    suffix: TgaIconButton(
                       onPressed: () {
                         setState(() => _obscureConfirm = !_obscureConfirm);
                       },

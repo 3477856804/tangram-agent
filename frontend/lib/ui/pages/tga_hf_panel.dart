@@ -344,7 +344,7 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
           const SizedBox(height: 12),
           Row(
             children: <Widget>[
-              IconButton(
+              TgaIconButton(
                 onPressed: () => setState(() {
                   _repo = '';
                   _files = <Map<String, dynamic>>[];

@@ -4,4 +4,4 @@
 ``harness.version.assert_version_frozen`` 校验。
 """
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"

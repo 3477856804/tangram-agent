@@ -49,7 +49,7 @@ class _FlaiEmailEntryState extends State<FlaiEmailEntry> {
                 alignment: Alignment.topRight,
                 child: Padding(
                   padding: EdgeInsets.only(top: theme.spacing.md),
-                  child: IconButton(
+                  child: TgaIconButton(
                     onPressed: () => widget.controller.goTo(
                       AuthScreen.loginLanding,
                     ),

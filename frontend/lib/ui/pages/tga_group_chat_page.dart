@@ -203,7 +203,7 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
                 hintText: '输入一个值得讨论的问题…',
                 hintStyle: Tga.sub,
                 border: InputBorder.none,
-                suffixIcon: IconButton(
+                suffixIcon: TgaIconButton(
                   onPressed: _running ? null : _run,
                   icon: _running
                       ? SizedBox(

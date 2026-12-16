@@ -95,12 +95,12 @@ class _TgaIntegrationsPageState extends State<TgaIntegrationsPage> {
     return TgaPage(
       title: '集成',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _add,
           tooltip: '接入服务',
           icon: Icon(Icons.add_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _load,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
@@ -556,7 +556,7 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
     return TgaPage(
       title: '${_item['name']}',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _test,
           tooltip: '测试连接',
           icon: _testing
@@ -570,7 +570,7 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
                 )
               : Icon(Icons.wifi_tethering_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _delete,
           tooltip: '删除',
           icon: Icon(Icons.delete_outline_rounded, color: Tga.red),

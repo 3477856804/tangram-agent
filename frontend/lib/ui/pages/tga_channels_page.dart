@@ -176,12 +176,12 @@ class _TgaChannelsPageState extends State<TgaChannelsPage> {
     return TgaPage(
       title: '更多通信',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.send_rounded, color: Tga.primary),
           tooltip: '主动发送消息',
           onPressed: () => showProactiveSendSheet(context),
         ),
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.refresh_rounded, color: Tga.textSub),
           tooltip: '刷新连接状态',
           onPressed: () => _refreshStatus(),
@@ -1045,7 +1045,7 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
             keyboard: TextInputType.number),
         const SizedBox(height: 8),
         _field(_secretCtl, 'AppSecret（开发设置页获取）', obscure: _obscure,
-            suffix: IconButton(
+            suffix: TgaIconButton(
               icon: Icon(_obscure ? Icons.visibility_off_rounded
                       : Icons.visibility_rounded,
                   size: 18, color: Tga.textDim),

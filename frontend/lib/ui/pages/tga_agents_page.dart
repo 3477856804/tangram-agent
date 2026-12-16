@@ -201,17 +201,17 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
     return TgaPage(
       title: '智能体中心',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.file_download_outlined, color: Tga.primary),
           tooltip: '导出全部智能体 JSON',
           onPressed: _loading ? null : _exportAll,
         ),
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.file_upload_outlined, color: Tga.primary),
           tooltip: '导入智能体 JSON',
           onPressed: _loading ? null : _importAll,
         ),
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.add_rounded, color: Tga.primary),
           tooltip: '新建智能体',
           onPressed: () => _openForm(),
@@ -335,7 +335,7 @@ class _AgentTile extends StatelessWidget {
                   ],
                 ),
               ),
-              PopupMenuButton<String>(
+              TgaPopupMenuButton<String>(
                 color: Tga.card,
                 icon: Icon(Icons.more_vert_rounded,
                     size: 20, color: Tga.textDim),

@@ -278,7 +278,19 @@ class TgaGlassBarBackground extends StatelessWidget {
             context: context,
             radius: 0,
             opacity: opacity ?? (c.isDark ? 0.08 : 0.28),
-          ).copyWith(border: Border(bottom: hairline)),
+          ).copyWith(
+            border: Border(bottom: hairline),
+            // 普通页面正文从 AppBar 下方开始，渐变只提供轻微明暗层次；
+            // 若页面自行让内容延伸到顶栏后，可通过 opacity 提高可读性。
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[
+                c.bgBase.withValues(alpha: c.isDark ? 0.10 : 0.16),
+                c.bgBase.withValues(alpha: 0.02),
+              ],
+            ),
+          ),
         ),
       ),
     );

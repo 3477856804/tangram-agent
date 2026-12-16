@@ -124,7 +124,7 @@ class _TgaVoiceSheetState extends State<_TgaVoiceSheet> {
                       child: CircularProgressIndicator(
                           strokeWidth: 2.2, color: Tga.iconCyan),
                     )
-                  : IconButton(
+                  : TgaIconButton(
                       padding: EdgeInsets.zero,
                       onPressed: () => _preview(voice),
                       icon: Icon(Icons.play_arrow_rounded,
@@ -233,7 +233,7 @@ class _TgaVoiceSheetState extends State<_TgaVoiceSheet> {
                       ],
                     ),
                   ),
-                  IconButton(
+                  TgaIconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: Icon(Icons.close_rounded,
                         size: 20, color: Tga.textDim),

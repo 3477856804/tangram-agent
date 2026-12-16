@@ -550,7 +550,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     return TgaPage(
       title: '工作区域',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.add_rounded, color: Tga.primary),
           tooltip: '新建工作区',
           onPressed: _showCreateSheet,
@@ -802,7 +802,7 @@ class _MoreMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<String>(
+    return TgaPopupMenuButton<String>(
       onSelected: onSelected,
       color: Tga.card,
       icon: Icon(Icons.more_vert_rounded, size: 20, color: Tga.textDim),
@@ -1141,7 +1141,7 @@ class _SshBrowserPageState extends State<_SshBrowserPage> {
     return TgaPage(
       title: '远端目录',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
           tooltip: '刷新',
           onPressed: () => _load(_path),
@@ -1154,7 +1154,7 @@ class _SshBrowserPageState extends State<_SshBrowserPage> {
             padding: const EdgeInsets.fromLTRB(8, 2, Tga.pagePad, 2),
             child: Row(
               children: <Widget>[
-                IconButton(
+                TgaIconButton(
                   icon: Icon(
                     Icons.arrow_upward_rounded,
                     size: 20,

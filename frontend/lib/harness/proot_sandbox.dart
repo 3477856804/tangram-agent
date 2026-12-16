@@ -869,33 +869,39 @@ esac
     final Directory bin = Directory('${rootfsDir.path}/usr/local/bin');
     if (!bin.existsSync()) bin.createSync(recursive: true);
     const String aptBody = '''#!/bin/sh
-# TGA: Alpine 环境，apt 兼容层映射到 apk。
+# TGA_SHIM_VERSION=3
+# TGA: Alpine 环境，apt 兼容层映射到 apk；包文件写入持久缓存。
 cmd="\$1"; [ \$# -gt 0 ] && shift
 args=""
 for a in "\$@"; do
   [ "\$a" = "-y" ] || [ "\$a" = "--yes" ] || args="\$args \$a"
 done
+cache="\${APK_CACHE_DIR:-/workspace/cache/apk}"
+mkdir -p "\$cache" 2>/dev/null || true
 case "\$cmd" in
-  install) exec apk add \$args ;;
+  install) exec apk --cache-dir "\$cache" add \$args ;;
   remove|purge) exec apk del \$args ;;
-  update) exec apk update ;;
-  upgrade) exec apk upgrade ;;
+  update) exec apk --cache-dir "\$cache" update ;;
+  upgrade) exec apk --cache-dir "\$cache" upgrade ;;
   search) exec apk search \$args ;;
   *) echo "TGA: 这是 Alpine 环境，apt 已映射到 apk；支持 install/remove/update/upgrade/search。" >&2; exit 2 ;;
 esac
 ''';
     const String pkgBody = '''#!/bin/sh
-# TGA: Termux 风格 pkg 兼容层，映射到 apk。
+# TGA_SHIM_VERSION=3
+# TGA: Termux 风格 pkg 兼容层，映射到 apk；包文件写入持久缓存。
 cmd="\$1"; [ \$# -gt 0 ] && shift
 args=""
 for a in "\$@"; do
   [ "\$a" = "-y" ] || [ "\$a" = "--yes" ] || args="\$args \$a"
 done
+cache="\${APK_CACHE_DIR:-/workspace/cache/apk}"
+mkdir -p "\$cache" 2>/dev/null || true
 case "\$cmd" in
-  install|add) exec apk add \$args ;;
+  install|add) exec apk --cache-dir "\$cache" add \$args ;;
   uninstall|remove) exec apk del \$args ;;
-  update) exec apk update ;;
-  upgrade) exec apk upgrade ;;
+  update) exec apk --cache-dir "\$cache" update ;;
+  upgrade) exec apk --cache-dir "\$cache" upgrade ;;
   search) exec apk search \$args ;;
   list-installed) exec apk info ;;
   *) exec apk "\$cmd" \$args ;;
@@ -1029,19 +1035,18 @@ APT::Sandbox::User "root";
         : <String>['pkg'];
     if (needed.every((String n) => File('${bin.path}/$n').existsSync())) {
 
-      if (p == 'ubuntu') {
-        try {
-          final String body = await File('${bin.path}/pkg').readAsString();
-
-          if (!body.contains('TGA_SHIM_VERSION=2')) {
-            await _writeCompatShims(p);
-            return;
-          }
-        } on Object {
-
+      try {
+        // 所有发行版都检查版本，避免 Alpine 已有旧 shim 时永不启用缓存。
+        final String body = await File('${bin.path}/pkg').readAsString();
+        final String expectedVersion = p == 'ubuntu' ? '2' : '3';
+        if (!body.contains('TGA_SHIM_VERSION=$expectedVersion') ||
+            (p == 'alpine' && !body.contains('--cache-dir "\$cache"'))) {
           await _writeCompatShims(p);
           return;
         }
+      } on Object {
+        await _writeCompatShims(p);
+        return;
       }
       _shimsReady = true;
       return;

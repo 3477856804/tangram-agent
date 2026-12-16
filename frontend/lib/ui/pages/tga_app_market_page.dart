@@ -254,12 +254,12 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
     return TgaPage(
       title: 'Agent 应用市场',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading || _busy ? null : _import,
           tooltip: '导入应用包',
           icon: Icon(Icons.file_download_outlined, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: _loading || _busy ? null : _load,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
@@ -337,13 +337,13 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
                                 ],
                               ),
                             ),
-                            IconButton(
+                            TgaIconButton(
                               tooltip: '导出 JSON',
                               icon: Icon(Icons.ios_share_rounded,
                                   size: 18, color: Tga.textSub),
                               onPressed: () => _export(app),
                             ),
-                            IconButton(
+                            TgaIconButton(
                               tooltip: '移除记录',
                               icon: Icon(Icons.delete_outline_rounded,
                                   size: 18, color: Tga.red),

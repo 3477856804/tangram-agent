@@ -202,12 +202,12 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
     return TgaPage(
       title: '通话',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _start,
           tooltip: '发起通话',
           icon: Icon(Icons.call_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _load,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
@@ -277,7 +277,7 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
                               '${call['started_at'] ?? ''}'.replaceFirst('T', ' ').split('.').first,
                               style: Tga.caption,
                             ),
-                            IconButton(
+                            TgaIconButton(
                               icon: Icon(Icons.delete_outline_rounded, size: 17, color: Tga.red),
                               onPressed: () => _delete(call),
                             ),
@@ -601,7 +601,7 @@ class _CallSheetState extends State<_CallSheet> {
                   alignment: Alignment.centerRight,
                   child: Padding(
                     padding: const EdgeInsets.only(right: 14),
-                    child: IconButton(
+                    child: TgaIconButton(
                       tooltip: '通话记录',
                       icon: Icon(
                         Icons.history_rounded,
@@ -731,7 +731,7 @@ class _CallSheetState extends State<_CallSheet> {
                       },
                     ),
                   ),
-                  IconButton(
+                  TgaIconButton(
                     onPressed: () {
                       final String v = _typed.text;
                       _typed.clear();

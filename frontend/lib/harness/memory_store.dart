@@ -80,6 +80,30 @@ class MemorySaveResult {
   final String reason;
 }
 
+class MemoryImportResult {
+  const MemoryImportResult({
+    required this.ok,
+    this.added = 0,
+    this.updated = 0,
+    this.sessions = 0,
+    this.reason = 'ok',
+  });
+
+  final bool ok;
+  final int added;
+  final int updated;
+  final int sessions;
+  final String reason;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'ok': ok,
+        'added': added,
+        'updated': updated,
+        'sessions': sessions,
+        if (!ok) 'reason': reason,
+      };
+}
+
 class MemoryForgetResult {
   const MemoryForgetResult({
     required this.ok,
@@ -293,6 +317,178 @@ class MemoryStore {
     session['updated_at'] = DateTime.now().millisecondsSinceEpoch / 1000.0;
     await _save();
     return true;
+  }
+
+  /// 可迁移的记忆快照。只包含用户明确保存的事实、偏好和会话要点，
+  /// 不包含 API key；导入时按 id 合并，避免换机覆盖已有记忆。
+  Future<Map<String, dynamic>> exportSnapshot() async {
+    await _load();
+    final List<MemoryFact> safeFacts = <MemoryFact>[];
+    for (final MemoryFact fact in _facts) {
+      if (MemorySecretRedactor.containsSecret(fact.text)) continue;
+      safeFacts.add(fact);
+    }
+    final Map<String, dynamic> safeSessions = <String, dynamic>{};
+    _sessions.forEach((String key, Map<String, dynamic> session) {
+      final List<dynamic> points = session['points'] is List
+          ? session['points'] as List
+          : const <dynamic>[];
+      final List<String> clean = points
+          .map((Object? e) => e.toString())
+          .where((String e) =>
+              e.trim().isNotEmpty &&
+              !MemorySecretRedactor.containsSecret(e))
+          .take(maxPointsPerSession)
+          .toList();
+      if (clean.isEmpty) return;
+      safeSessions[key] = <String, dynamic>{
+        'points': clean,
+        'turns': session['turns'] is num ? session['turns'] : 0,
+        'updated_at': session['updated_at'] is num
+            ? session['updated_at']
+            : 0.0,
+      };
+    });
+    return <String, dynamic>{
+      'format': 'tangram-memory',
+      'version': 1,
+      'exported_at': DateTime.now().toUtc().toIso8601String(),
+      'learn': _learn,
+      'remember': _remember,
+      'facts': safeFacts.map((MemoryFact f) => f.toJson()).toList(),
+      'sessions': safeSessions,
+    };
+  }
+
+  /// 合并导入并返回真实新增/更新数量。非法格式直接拒绝，不修改现有库。
+  Future<MemoryImportResult> importSnapshot(Object? raw) async {
+    await _load();
+    if (raw is! Map) {
+      return const MemoryImportResult(ok: false, reason: 'invalid-format');
+    }
+    final Map<String, dynamic> doc = raw.map(
+      (Object? k, Object? v) => MapEntry(k.toString(), v),
+    );
+    if (doc['format'] != 'tangram-memory' || doc['version'] != 1) {
+      return const MemoryImportResult(ok: false, reason: 'unsupported-version');
+    }
+    final Object? rawFacts = doc['facts'];
+    if (rawFacts is! List) {
+      return const MemoryImportResult(ok: false, reason: 'invalid-facts');
+    }
+    final List<MemoryFact> incoming = <MemoryFact>[];
+    final Set<String> ids = <String>{};
+    for (final Object? item in rawFacts) {
+      if (item is! Map) continue;
+      try {
+        final MemoryFact fact = MemoryFact.fromJson(
+          item.map((Object? k, Object? v) => MapEntry(k.toString(), v)),
+        );
+        if (fact.id.isEmpty ||
+            fact.text.isEmpty ||
+            fact.text.length > maxFactChars ||
+            MemorySecretRedactor.containsSecret(fact.text) ||
+            !ids.add(fact.id)) {
+          continue;
+        }
+        incoming.add(fact);
+      } on Object {
+        // 单条损坏不阻断其余合法记忆。
+      }
+    }
+
+    // 先在副本上合并；落盘失败时恢复内存，避免 RPC 报错后当前进程仍
+    // 召回并未持久化的导入内容。
+    final List<MemoryFact> factsBefore = List<MemoryFact>.of(_facts);
+    final Map<String, Map<String, dynamic>> sessionsBefore =
+        (jsonDecode(jsonEncode(_sessions)) as Map<String, dynamic>).map(
+      (String key, Object? value) => MapEntry<String, Map<String, dynamic>>(
+        key,
+        (value as Map).cast<String, dynamic>(),
+      ),
+    );
+    int added = 0;
+    int updated = 0;
+    for (final MemoryFact fact in incoming) {
+      final int index = _facts.indexWhere((MemoryFact f) => f.id == fact.id);
+      if (index < 0) {
+        if (_facts.length >= maxFacts) break;
+        _facts.add(fact);
+        added++;
+      } else if (_facts[index].toJson().toString() !=
+          fact.toJson().toString()) {
+        _facts[index] = fact;
+        updated++;
+      }
+    }
+
+    int sessions = 0;
+    final Object? rawSessions = doc['sessions'];
+    if (rawSessions is Map) {
+      rawSessions.forEach((Object? key, Object? value) {
+        if (value is! Map) return;
+        final Object? points = value['points'];
+        if (points is! List) return;
+        final List<String> clean = points
+            .map((Object? e) => e.toString().trim())
+            .where(
+              (String e) =>
+                  e.isNotEmpty && !MemorySecretRedactor.containsSecret(e),
+            )
+            .take(maxPointsPerSession)
+            .toList();
+        if (clean.isEmpty) return;
+        final String sessionKey = key.toString();
+        final Map<String, dynamic> current = _sessions.putIfAbsent(
+          sessionKey,
+          () => <String, dynamic>{
+            'points': <String>[],
+            'turns': 0,
+            'updated_at': 0.0,
+          },
+        );
+        final List<dynamic> previousPoints =
+            current['points'] as List? ?? const [];
+        final bool newPoints = clean.any(
+          (String point) => !previousPoints.contains(point),
+        );
+        final List<String> merged = <String>[
+          ...previousPoints.map((Object? e) => e.toString()),
+          ...clean,
+        ];
+        current['points'] =
+            merged.toSet().toList().take(maxPointsPerSession).toList();
+        if (newPoints) {
+          current['turns'] =
+              (current['turns'] is num ? current['turns'] as num : 0) +
+                  (value['turns'] is num ? value['turns'] as num : 0);
+        }
+        if (newPoints) {
+          current['updated_at'] =
+              DateTime.now().millisecondsSinceEpoch / 1000.0;
+          sessions++;
+        }
+      });
+    }
+    if (added + updated + sessions == 0) {
+      return MemoryImportResult(ok: true, added: 0, updated: 0, sessions: 0);
+    }
+    final bool saved = await _save();
+    if (!saved) {
+      _facts
+        ..clear()
+        ..addAll(factsBefore);
+      _sessions
+        ..clear()
+        ..addAll(sessionsBefore);
+      return const MemoryImportResult(ok: false, reason: 'write-failed');
+    }
+    return MemoryImportResult(
+      ok: true,
+      added: added,
+      updated: updated,
+      sessions: sessions,
+    );
   }
 
   Future<List<String>> sessionSummary(String sessionKey) async {

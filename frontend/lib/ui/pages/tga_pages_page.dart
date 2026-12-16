@@ -226,7 +226,7 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
     return TgaPage(
       title: 'Pages',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           tooltip: '新建 Page',
           onPressed: _create,
           icon: const Icon(Icons.add_rounded),
@@ -332,7 +332,7 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
                 ],
               ),
             ),
-            PopupMenuButton<String>(
+            TgaPopupMenuButton<String>(
               icon: Icon(Icons.more_horiz_rounded, color: Tga.textSub),
               onSelected: (String value) {
                 switch (value) {
@@ -588,7 +588,7 @@ class _TgaPageDetailPageState extends State<TgaPageDetailPage> {
         title: page == null ? 'Page' : '${page['title']}',
         actions: <Widget>[
           if (page != null)
-            IconButton(
+            TgaIconButton(
               tooltip: link ? '改为私有' : '允许链接可见',
               onPressed: () => _setVisibility(
                 link ? PageVisibility.private : PageVisibility.link,
@@ -598,12 +598,12 @@ class _TgaPageDetailPageState extends State<TgaPageDetailPage> {
                 color: link ? Tga.primary : Tga.textSub,
               ),
             ),
-          IconButton(
+          TgaIconButton(
             tooltip: '导出 / 分享 HTML',
             onPressed: _share,
             icon: const Icon(Icons.ios_share_rounded),
           ),
-          IconButton(
+          TgaIconButton(
             tooltip: _editing ? '预览' : '编辑 HTML',
             onPressed: () => setState(() => _editing = !_editing),
             icon: Icon(

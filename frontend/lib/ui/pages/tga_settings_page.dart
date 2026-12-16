@@ -646,7 +646,7 @@ class _SponsorSheet extends StatelessWidget {
                       textAlign: TextAlign.center,
                     ),
                   ),
-                  IconButton(
+                  TgaIconButton(
                     onPressed: () => Navigator.of(ctx).pop(),
                     icon: Icon(Icons.close_rounded, color: Tga.textSub),
                   ),

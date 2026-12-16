@@ -234,12 +234,12 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
     return TgaPage(
       title: '记忆',
       actions: <Widget>[
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _add,
           tooltip: '记住一条事实',
           icon: Icon(Icons.add_rounded, color: Tga.primary),
         ),
-        IconButton(
+        TgaIconButton(
           onPressed: _loading ? null : _load,
           tooltip: '刷新',
           icon: Icon(Icons.refresh_rounded, color: Tga.primary),
@@ -305,7 +305,7 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
                         onSubmitted: (String _) => _searchFacts(),
                       ),
                     ),
-                    IconButton(
+                    TgaIconButton(
                       onPressed: _searchFacts,
                       icon: Icon(Icons.arrow_forward_rounded, color: Tga.primary),
                     ),
@@ -354,7 +354,7 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
                                 ],
                               ),
                             ),
-                            IconButton(
+                            TgaIconButton(
                               icon: Icon(Icons.delete_outline_rounded,
                                   size: 18, color: Tga.red),
                               onPressed: () => _forget(f),

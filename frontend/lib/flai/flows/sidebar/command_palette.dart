@@ -5,6 +5,7 @@ import '../../../design/dsh_tokens.dart';
 import '../../../ui/i18n/tga_strings.dart';
 import 'command_palette_model.dart';
 import 'sidebar_config.dart';
+import 'package:tangram/design/tga_glass.dart';
 import 'package:tangram/design/tga_glass_controls.dart';
 
 class TgaCommandAction {
@@ -154,68 +155,59 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
         backgroundColor: Colors.transparent,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560, maxHeight: 560),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: c.bgLayer1,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: c.borderL2, width: 0.7),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: c.isDark ? 0.45 : 0.18),
-                  blurRadius: 32,
-                  offset: const Offset(0, 16),
-                ),
-              ],
-            ),
+          child: TgaLiquidGlass(
+            radius: 16,
+            padding: EdgeInsets.zero,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-                  child: Container(
-                    height: 40,
+                  child: TgaGlassControlSurface(
+                    radius: 10,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: c.bgModule,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        Icon(
-                          Icons.search_rounded,
-                          size: 17,
-                          color: c.labelTertiary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            key: const ValueKey<String>('command-search'),
-                            controller: _controller,
-                            autofocus: true,
-                            textInputAction: TextInputAction.go,
-                            onChanged: (String v) => setState(() {
-                              _q = v;
-                              _model.setQuery(v);
-                            }),
-                            onSubmitted: (_) => _submitSelected(),
-                            style: DshType.s14.copyWith(color: c.labelPrimary),
-                            decoration: InputDecoration(
-                              isDense: true,
-                              border: InputBorder.none,
-                              hintText: '搜索或跳转…',
-                              hintStyle: DshType.s14.copyWith(
-                                color: c.labelCaption,
+                    child: SizedBox(
+                      height: 40,
+                      child: Row(
+                        children: <Widget>[
+                          Icon(
+                            Icons.search_rounded,
+                            size: 17,
+                            color: c.labelTertiary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              key: const ValueKey<String>('command-search'),
+                              controller: _controller,
+                              autofocus: true,
+                              textInputAction: TextInputAction.go,
+                              onChanged: (String v) => setState(() {
+                                _q = v;
+                                _model.setQuery(v);
+                              }),
+                              onSubmitted: (_) => _submitSelected(),
+                              style: DshType.s14.copyWith(
+                                color: c.labelPrimary,
+                              ),
+                              decoration: InputDecoration(
+                                isDense: true,
+                                border: InputBorder.none,
+                                hintText: '搜索或跳转…',
+                                hintStyle: DshType.s14.copyWith(
+                                  color: c.labelCaption,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        Text(
-                          'esc',
-                          style: DshType.xxxs11m.copyWith(
-                            color: c.labelTertiary,
+                          Text(
+                            'esc',
+                            style: DshType.xxxs11m.copyWith(
+                              color: c.labelTertiary,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

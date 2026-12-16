@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../design/tga_glass_controls.dart';
 import '../../../core/theme/flai_theme.dart';
 
 class AuthTextField extends StatelessWidget {
@@ -56,13 +57,10 @@ class AuthTextField extends StatelessWidget {
             ),
           ),
         // 输入区全宽，最小高度 48（≥44pt）。
-        Container(
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: hasError ? theme.colors.destructive : theme.colors.border,
-            ),
-            borderRadius: BorderRadius.circular(theme.radius.md),
-          ),
+        TgaGlassControlSurface(
+          radius: theme.radius.md,
+          padding: EdgeInsets.zero,
+          borderColor: hasError ? theme.colors.destructive : null,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: TextField(
@@ -97,10 +95,7 @@ class AuthTextField extends StatelessWidget {
           padding: EdgeInsets.only(top: theme.spacing.sm),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: reservedErrorHeight),
-            child: Text(
-              errorText ?? '',
-              style: errorStyle,
-            ),
+            child: Text(errorText ?? '', style: errorStyle),
           ),
         ),
       ],
