@@ -592,8 +592,8 @@ class _MuseHeader extends StatelessWidget {
         DshSpace.x4,
       ),
       child: SizedBox(
-        // 头像 + 紧贴其下缘的名字胶囊，总高约 76，留 4px 余量避免裁剪。
-        height: 80,
+        // 头像 + 紧贴其下缘的名字胶囊，总高约 86，留足余量避免裁剪。
+        height: 90,
         // 顶部对齐：头像顶点、左三杠开关顶点、右「更多」按钮顶点共用一条
         // 水平线（三者均在 padding.top=8 处起排），对齐图一标准。
         child: Row(
@@ -614,14 +614,15 @@ class _MuseHeader extends StatelessWidget {
                   // 起排，与左右按钮顶点保持同一水平线。
                   child: SizedBox(
                     width: double.infinity,
-                    // 头像 58 + 胶囊露出约 22，整体约 76。
-                    height: 76,
+                    // 头像 58 + 胶囊露出约 28，整体约 86。
+                    height: 86,
                     child: Stack(
                       alignment: Alignment.topCenter,
                       children: <Widget>[
-                        // 名字胶囊：下移贴住头像下缘，17 粗体确保可见。
+                        // 名字胶囊：紧贴头像下缘（top 56），头像仅压住胶囊
+                        // 玻璃上缘约 2px，文字不再被遮，17 粗体完整可见。
                         Positioned(
-                          top: 50,
+                          top: 56,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: DshSpace.x14,

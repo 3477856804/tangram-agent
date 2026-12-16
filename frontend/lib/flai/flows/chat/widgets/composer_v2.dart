@@ -670,8 +670,11 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   /// 键盘图标固定在右侧（即麦克风原位），点击就地切回文本输入，不挪到左边。
   Widget _buildHoldToTalkRow(DshPalette c) {
     final bool active = _holdVoiceActive;
+    // 键盘图标槽位宽度：左占位与右键盘等宽，保证中间长按区的中心
+    // 恰好落在整条语音条的中线上，"按住说话"字样真正居中、不被挤偏。
+    const double keyboardSlot = 48;
     // 语音条与键盘图标共用一个玻璃容器：键盘图标直接嵌在右端、无独立圈圈，
-    // 与按住说话条融为一体。左侧长按区与右侧图标点击互不干扰。
+    // 与按住说话条融为一体。左占位/右键盘等宽，长按区与图标点击互不干扰。
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
       child: AnimatedContainer(
@@ -685,6 +688,8 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
         ),
         child: Row(
           children: <Widget>[
+            // 左侧等宽占位，与右侧键盘槽对称，让中间内容视觉居中。
+            const SizedBox(width: keyboardSlot),
             Expanded(
               child: Semantics(
                 button: true,
@@ -749,19 +754,21 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                 ),
               ),
             ),
-            // 键盘图标嵌在语音条右端，无圈圈、无独立底，点击就地切回文本。
-            Semantics(
-              button: true,
-              label: context.t('home.keyboard', zh: '切换键盘'),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _exitVoiceMode,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Icon(
-                    Icons.keyboard_rounded,
-                    size: 20,
-                    color: c.labelPrimary,
+            // 键盘图标嵌在语音条右端槽位，无圈圈、无独立底，点击就地切回文本。
+            SizedBox(
+              width: keyboardSlot,
+              child: Semantics(
+                button: true,
+                label: context.t('home.keyboard', zh: '切换键盘'),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _exitVoiceMode,
+                  child: Center(
+                    child: Icon(
+                      Icons.keyboard_rounded,
+                      size: 20,
+                      color: c.labelPrimary,
+                    ),
                   ),
                 ),
               ),
