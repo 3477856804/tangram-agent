@@ -502,72 +502,60 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
       ),
       body: SafeArea(
         bottom: false,
-        child: Container(
-          color: Colors.transparent,
-          child: _selectedTabKey == 'chat'
-              ? Stack(
-                  children: <Widget>[
-                    // 内容铺满整块：不再用 top:104 的占位把列表起点压下去。
-                    // 顶部留白改由「列表内容自身的 padding」承担，滚动时会
-                    // 随内容一起滚走，因此文字能一路滚到最上方正常显示，
-                    // 不会再出现头像下方那块固定空白把字挡住的问题。
-                    Positioned.fill(
-                      child: hasActiveChat
-                          ? widget.chatContent!
-                          : Column(
-                              children: <Widget>[
-                                Expanded(
-                                  child: FlaiEmptyChatState(
-                                    config: widget.chatExperienceConfig,
-                                    onSuggestion: widget.onSendMessage == null
-                                        ? null
-                                        : (String text) =>
-                                            widget.onSendMessage!(
-                                              text,
-                                              false,
-                                              false,
-                                            ),
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    DshSpace.x16,
-                                    0,
-                                    DshSpace.x16,
-                                    DshSpace.x4,
-                                  ),
-                                  child: _composer(context),
-                                ),
-                              ],
-                            ),
+        child: Column(
+          children: <Widget>[
+            // 头像区改为布局流中的固定头部（不再 Positioned 悬浮覆盖正文），
+            // 正文从头部下方开始、在 Expanded 内独立滚动，因此文字滚到顶也
+            // 只会停在头部下沿，不会被头像 / 三杠 / 三点盖住。
+            if (_selectedTabKey == 'chat')
+              _MuseHeader(
+                name: _agentName(),
+                avatarPath: _avatarPath(),
+                onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                onMore: _openTopMenu,
+                moreKey: _moreKey,
+                moreOpen: _moreOpen,
+                onAvatarTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext _) => const TgaPersonaPage(),
                     ),
-                    // 头像 / 名字悬浮固定在最上层，始终可见；悬浮层不再铺
-                    // 任何背景条或渐隐裙边（透明），聊天文字可以正常从它
-                    // 后面滚到最上方，不会被一块固定空白遮挡。
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: _MuseHeader(
-                        name: _agentName(),
-                        avatarPath: _avatarPath(),
-                        onMenu: () => _scaffoldKey.currentState?.openDrawer(),
-                        onMore: _openTopMenu,
-                        moreKey: _moreKey,
-                        moreOpen: _moreOpen,
-                        onAvatarTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (BuildContext _) =>
-                                  const TgaPersonaPage(),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                )
-              : _buildMuseTabPage(effectiveConfig),
+                  );
+                },
+              ),
+            Expanded(
+              child: _selectedTabKey == 'chat'
+                  ? (hasActiveChat
+                        ? widget.chatContent!
+                        : Column(
+                            children: <Widget>[
+                              Expanded(
+                                child: FlaiEmptyChatState(
+                                  config: widget.chatExperienceConfig,
+                                  onSuggestion: widget.onSendMessage == null
+                                      ? null
+                                      : (String text) => widget.onSendMessage!(
+                                            text,
+                                            false,
+                                            false,
+                                          ),
+                                ),
+                              ),
+                              Padding(
+                                // 与正文输入栏、底部导航统一为 8，三者等宽。
+                                padding: const EdgeInsets.fromLTRB(
+                                  DshSpace.x8,
+                                  0,
+                                  DshSpace.x8,
+                                  DshSpace.x4,
+                                ),
+                                child: _composer(context),
+                              ),
+                            ],
+                          ))
+                  : _buildMuseTabPage(effectiveConfig),
+            ),
+          ],
         ),
       ),
     );
@@ -604,8 +592,8 @@ class _MuseHeader extends StatelessWidget {
         DshSpace.x4,
       ),
       child: SizedBox(
-        // 头像 58 + 间距 2 + 名字胶囊约 28，预留足够高度避免 Column 被裁剪。
-        height: 92,
+        // 头像 + 紧贴其下缘的名字胶囊，总高约 76，留 4px 余量避免裁剪。
+        height: 80,
         // 顶部对齐：头像顶点、左三杠开关顶点、右「更多」按钮顶点共用一条
         // 水平线（三者均在 padding.top=8 处起排），对齐图一标准。
         child: Row(
@@ -621,36 +609,41 @@ class _MuseHeader extends StatelessWidget {
                   header: true,
                   button: true,
                   label: '$name，点击更换形象',
-                  // 用 Column  vertically 顺序排布（头像在上、名字在下），
-                  // 不再用 Stack+Positioned 重叠，彻底避免名字被头像或裁
-                  // 剪遮挡；顶点仍从顶部起排，与左右按钮保持同一水平线。
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      // 头像 58：顶端与左右按钮齐平。
-                      _AgentAvatar(size: 58, avatarPath: avatarPath),
-                      // 紧贴头像下缘（图二效果）。
-                      const SizedBox(height: 2),
-                      // 名字胶囊：独立一行、17 粗体、主题对比色，确保可见。
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: DshSpace.x14,
-                          vertical: 3,
-                        ),
-                        decoration: TgaGlass.panel(context, radius: 999),
-                        child: Text(
-                          name,
-                          style: DshType.subheadline15.copyWith(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: c.labelPrimary,
+                  // 头像在上、名字胶囊在下并紧贴（胶囊上缘被头像盖住一点），
+                  // 还原图二「头像与名字挨在一起」的效果；头像顶端仍从顶部
+                  // 起排，与左右按钮顶点保持同一水平线。
+                  child: SizedBox(
+                    width: double.infinity,
+                    // 头像 58 + 胶囊露出约 22，整体约 76。
+                    height: 76,
+                    child: Stack(
+                      alignment: Alignment.topCenter,
+                      children: <Widget>[
+                        // 名字胶囊：下移贴住头像下缘，17 粗体确保可见。
+                        Positioned(
+                          top: 50,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: DshSpace.x14,
+                              vertical: 3,
+                            ),
+                            decoration: TgaGlass.panel(context, radius: 999),
+                            child: Text(
+                              name,
+                              style: DshType.subheadline15.copyWith(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: c.labelPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                    ],
+                        // 头像 58 画在胶囊之上，顶端与左右按钮齐平，盖住胶囊上缘。
+                        _AgentAvatar(size: 58, avatarPath: avatarPath),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -670,98 +670,104 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   /// 键盘图标固定在右侧（即麦克风原位），点击就地切回文本输入，不挪到左边。
   Widget _buildHoldToTalkRow(DshPalette c) {
     final bool active = _holdVoiceActive;
+    // 语音条与键盘图标共用一个玻璃容器：键盘图标直接嵌在右端、无独立圈圈，
+    // 与按住说话条融为一体。左侧长按区与右侧图标点击互不干扰。
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Semantics(
-              button: true,
-              label: context.t('home.holdToTalk', zh: '按住说话'),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onLongPressStart: _holdStart,
-                onLongPressMoveUpdate: _holdMove,
-                onLongPressEnd: _holdEnd,
-                onTap: () {
-                  // 短按给出提示：请长按说话。
-                  HapticFeedback.selectionClick();
-                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                    SnackBar(
+      child: AnimatedContainer(
+        duration:
+            DshMotion.reduced(context) ? Duration.zero : DshMotion.fast,
+        height: 44,
+        decoration: TgaGlass.surface(
+          context: context,
+          radius: 15,
+          opacity: active ? 0.20 : 0.10,
+        ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Semantics(
+                button: true,
+                label: context.t('home.holdToTalk', zh: '按住说话'),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onLongPressStart: _holdStart,
+                  onLongPressMoveUpdate: _holdMove,
+                  onLongPressEnd: _holdEnd,
+                  onTap: () {
+                    // 短按给出提示：请长按说话。
+                    HapticFeedback.selectionClick();
+                    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                      SnackBar(
                         content: Text(
                           context.t(
                             'home.holdToTalkHint',
                             zh: '请按住说话，松开发送 · 上滑取消 · 下滑转文字',
                           ),
                         ),
-                      duration: const Duration(milliseconds: 1200),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                },
-                child: AnimatedContainer(
-                  duration: DshMotion.reduced(context)
-                      ? Duration.zero
-                      : DshMotion.fast,
-                  height: 38,
-                  alignment: Alignment.center,
-                  child: TgaGlassControlSurface(
-                    radius: 12,
-                    padding: EdgeInsets.zero,
-                    stateLayer: c.labelPrimary.withValues(
-                      alpha: active ? TgaGlass.statePressed : 0,
-                    ),
-                    tint: active ? c.businessTertiary : null,
-                    child: SizedBox(
-                      height: 38,
-                      child: Center(
-                        child: active
-                            ? Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
+                        duration: const Duration(milliseconds: 1200),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  },
+                  child: SizedBox(
+                    height: 44,
+                    child: Center(
+                      child: active
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              child: _InlineWaveform(
+                                color: c.business,
+                                dim: c.labelCaption,
+                                amplitude: widget.amplitude,
+                              ),
+                            )
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Icon(
+                                  Icons.mic_rounded,
+                                  size: 16,
+                                  color: c.labelPrimary,
                                 ),
-                                child: _InlineWaveform(
-                                  color: c.business,
-                                  dim: c.labelCaption,
-                                  amplitude: widget.amplitude,
-                                ),
-                              )
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  Icon(
-                                    Icons.mic_rounded,
-                                    size: 16,
+                                const SizedBox(width: DshSpace.x8),
+                                Text(
+                                  context.t(
+                                    'home.holdToTalk',
+                                    zh: '按住 说话',
+                                  ),
+                                  style: DshType.body15.copyWith(
                                     color: c.labelPrimary,
                                   ),
-                                  const SizedBox(width: DshSpace.x8),
-                                  Text(
-                                    context.t(
-                                      'home.holdToTalk',
-                                      zh: '按住 说话',
-                                    ),
-                                    style: DshType.body15.copyWith(
-                                      color: c.labelPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
+                                ),
+                              ],
+                            ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: DshSpace.x6),
-          // 键盘图标固定在右侧（麦克风原位），点击就地切回文本输入。
-          _roundGlyphButton(
-            c,
-            icon: Icons.keyboard_rounded,
-            label: context.t('home.keyboard', zh: '切换键盘'),
-            onTap: _exitVoiceMode,
-          ),
-        ],
+            // 键盘图标嵌在语音条右端，无圈圈、无独立底，点击就地切回文本。
+            Semantics(
+              button: true,
+              label: context.t('home.keyboard', zh: '切换键盘'),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _exitVoiceMode,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Icon(
+                    Icons.keyboard_rounded,
+                    size: 20,
+                    color: c.labelPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -82,10 +82,11 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
     final bool isDark = c.isDark;
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
     return Padding(
+      // 左右间距与输入框一致（均为 8），让底部导航与上方输入栏等宽。
       padding: EdgeInsets.fromLTRB(
-        DshSpace.x16,
+        DshSpace.x8,
         0,
-        DshSpace.x16,
+        DshSpace.x8,
         bottomInset > 0 ? bottomInset * 0.3 : DshSpace.x6,
       ),
       child: TgaLiquidGlass(

@@ -197,10 +197,9 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
 
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                // 顶部留出悬浮头像 + 名字胶囊的高度，首屏消息不被遮住；
-                // 这是「列表内容自身的 padding」，滚动时会随内容一起滚走，
-                // 因此文字能一路滚到最上方正常显示，不会留下固定空白条。
-                padding: const EdgeInsets.fromLTRB(8, 100, 8, 8),
+                // 头像区已改为布局流中的固定头部，正文在头部下方独立滚动，
+                // 无需再为悬浮头像预留 100px，顶部用正常间距即可。
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                 itemCount:
                     widget.messages.length +
                     (widget.isStreaming && _isWaitingForFirstToken ? 1 : 0),
