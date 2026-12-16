@@ -413,7 +413,9 @@ class _AboutBrandCard extends StatelessWidget {
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: Tga.card,
+          // 外层 showTgaGlassDialog 已是玻璃壳，内层不再铺实底白卡，
+          // 用透明底让玻璃透出，避免「白卡片盖住玻璃」。
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: Tga.divider),
         ),
@@ -552,7 +554,8 @@ class _AboutBrandCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Tga.bgSoft,
+        // 外层弹窗已是玻璃壳，行卡片用透明底 + 细描边分层，不再铺浅灰实底。
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Tga.divider.withValues(alpha: 0.55)),
       ),
@@ -630,7 +633,8 @@ class _SponsorSheet extends StatelessWidget {
         maxChildSize: 0.92,
         builder: (BuildContext ctx, ScrollController ctrl) => Container(
           decoration: BoxDecoration(
-            color: Tga.card,
+            // 外层 showTgaGlassSheet 已是玻璃壳，内层不铺实底白卡，让玻璃透出。
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(20),
           ),
           child: ListView(
