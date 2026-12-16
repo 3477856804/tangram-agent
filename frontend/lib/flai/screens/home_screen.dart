@@ -503,30 +503,14 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
       ),
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: <Widget>[
-            // 头像区改为布局流中的固定头部（不再 Positioned 悬浮覆盖正文），
-            // 正文从头部下方开始、在 Expanded 内独立滚动，因此文字滚到顶也
-            // 只会停在头部下沿，不会被头像 / 三杠 / 三点盖住。
-            if (_selectedTabKey == 'chat')
-              _MuseHeader(
-                name: _agentName(),
-                avatarPath: _avatarPath(),
-                onMenu: () => _scaffoldKey.currentState?.openDrawer(),
-                onMore: _openTopMenu,
-                moreKey: _moreKey,
-                moreOpen: _moreOpen,
-                onAvatarTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (BuildContext _) => const TgaPersonaPage(),
-                    ),
-                  );
-                },
-              ),
-            Expanded(
-              child: _selectedTabKey == 'chat'
-                  ? (hasActiveChat
+        child: _selectedTabKey == 'chat'
+            ? Stack(
+                children: <Widget>[
+                  // 正文铺满整屏：文字可以一路滚到物理顶部。头像悬浮层背景
+                  // 完全透明，滚动文字会从头像 / 名字胶囊后面透出来，不会再
+                  // 出现「一条白线把文字截断、划一半就看不见」的问题。
+                  Positioned.fill(
+                    child: hasActiveChat
                         ? widget.chatContent!
                         : Column(
                             children: <Widget>[
@@ -535,11 +519,12 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
                                   config: widget.chatExperienceConfig,
                                   onSuggestion: widget.onSendMessage == null
                                       ? null
-                                      : (String text) => widget.onSendMessage!(
-                                          text,
-                                          false,
-                                          false,
-                                        ),
+                                      : (String text) =>
+                                          widget.onSendMessage!(
+                                            text,
+                                            false,
+                                            false,
+                                          ),
                                 ),
                               ),
                               Padding(
@@ -553,11 +538,34 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
                                 child: _composer(context),
                               ),
                             ],
-                          ))
-                  : _buildMuseTabPage(effectiveConfig),
-            ),
-          ],
-        ),
+                          ),
+                  ),
+                  // 头像 / 名字悬浮层：只有头像与胶囊本身可见，背后不铺任何
+                  // 白色或玻璃底板（背景透明），因此不遮挡下方滚动文字。
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: _MuseHeader(
+                      name: _agentName(),
+                      avatarPath: _avatarPath(),
+                      onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                      onMore: _openTopMenu,
+                      moreKey: _moreKey,
+                      moreOpen: _moreOpen,
+                      onAvatarTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (BuildContext _) =>
+                                const TgaPersonaPage(),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              )
+            : _buildMuseTabPage(effectiveConfig),
       ),
     );
   }
