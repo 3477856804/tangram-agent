@@ -27,6 +27,16 @@ import 'model_selector_sheet.dart';
 typedef FlaiSendHandler =
     void Function(String text, bool thinking, bool search);
 
+/// 长按语音松手后的收尾动作，决定转写结果回填后如何处理。
+enum _VoiceFinish {
+  /// 普通松手：转文字并发送。
+  send,
+  /// 下滑：转文字仅填入输入框，由用户确认后发送。
+  insert,
+  /// 本轮无需处理（已取消，或已消费过一次转写）。
+  none,
+}
+
 class FlaiComposerV2 extends StatefulWidget {
   final ChatExperienceConfig config;
 
@@ -96,6 +106,14 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   final GlobalKey _modelEntryKey = GlobalKey();
 
   bool _voiceCancelArmed = false;
+
+  /// 下滑转文字：松手后把识别结果填入输入框（不直接发送），供用户确认编辑。
+  bool _voiceTranscribeArmed = false;
+
+  /// 本轮长按松手后的收尾动作。回填转写结果时按此决定「发送 / 仅填入」。
+  /// 默认 none：只有真正长按松手（_holdStart→_holdEnd）才会设为 send/insert，
+  /// 杜绝进入语音模式或启动时的残留转写被误发送。
+  _VoiceFinish _voiceFinish = _VoiceFinish.none;
 
   bool _holdVoiceActive = false;
 
@@ -173,6 +191,14 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
         widget.voiceTranscript != null &&
         widget.voiceTranscript!.isNotEmpty) {
       _appliedTranscriptSeq = widget.voiceTranscriptSeq;
+
+      final _VoiceFinish finish = _voiceFinish;
+      // 每一轮转写只消费一次，避免后续 rebuild 重复发送/回填。
+      _voiceFinish = _VoiceFinish.none;
+
+      // none=本轮已取消或已被消费，绝不能再回填文字（否则取消后输入框凭空多字）。
+      if (finish == _VoiceFinish.none) return;
+
       final String incoming = widget.voiceTranscript!.trim();
       final String existing = _textController.text.trim();
       if (existing.isEmpty) {
@@ -184,8 +210,20 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
         offset: _textController.text.length,
       );
       _hasText.value = true;
-      // 转写结果已回填，退出语音模式回到文本输入，让用户看到/编辑文字。
-      if (_voiceMode) setState(() => _voiceMode = false);
+
+      if (finish == _VoiceFinish.send) {
+        // 普通松手：语音转文字后立刻发送。用 postFrame 确保 _textController
+        // 与 _hasText 已在当前帧同步完成，_handleSend 才能拿到完整文字。
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (_voiceMode) setState(() => _voiceMode = false);
+          _handleSend();
+        });
+      } else {
+        // 下滑转文字：只回填到输入框，退出语音模式让用户确认/编辑后自行发送。
+        if (_voiceMode) setState(() => _voiceMode = false);
+        _focusNode.requestFocus();
+      }
     }
   }
 
@@ -409,34 +447,53 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
 
   void _exitVoiceMode() {
     if (!_voiceMode) return;
+    // 切回键盘时若仍在录音，先取消，避免后台识别残留与误回填。
+    if (widget.isRecording) widget.onVoiceCancel?.call();
+    _voiceFinish = _VoiceFinish.none;
     setState(() => _voiceMode = false);
     _focusNode.requestFocus();
   }
 
   void _holdStart(LongPressStartDetails _) {
     _focusNode.unfocus();
+    _voiceFinish = _VoiceFinish.send;
     setState(() {
       _voiceCancelArmed = false;
+      _voiceTranscribeArmed = false;
       _holdVoiceActive = true;
     });
     if (!widget.isRecording) widget.onVoiceStart?.call();
   }
 
   void _holdMove(LongPressMoveUpdateDetails details) {
-    final bool armed = details.offsetFromOrigin.dy < -64;
-    if (armed == _voiceCancelArmed) return;
+    final double dy = details.offsetFromOrigin.dy;
+    // 上滑取消、下滑转文字，二者互斥。
+    final bool cancelArmed = dy < -64;
+    final bool transcribeArmed = !cancelArmed && dy > 64;
+    if (cancelArmed == _voiceCancelArmed &&
+        transcribeArmed == _voiceTranscribeArmed) {
+      return;
+    }
     HapticFeedback.selectionClick();
-    setState(() => _voiceCancelArmed = armed);
+    setState(() {
+      _voiceCancelArmed = cancelArmed;
+      _voiceTranscribeArmed = transcribeArmed;
+    });
   }
 
   void _holdEnd(LongPressEndDetails _) {
     if (_voiceCancelArmed) {
+      _voiceFinish = _VoiceFinish.none;
       widget.onVoiceCancel?.call();
     } else {
+      _voiceFinish = _voiceTranscribeArmed
+          ? _VoiceFinish.insert
+          : _VoiceFinish.send;
       widget.onVoiceStop?.call();
     }
     setState(() {
       _voiceCancelArmed = false;
+      _voiceTranscribeArmed = false;
       _holdVoiceActive = false;
     });
   }
@@ -595,14 +652,9 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
           : context.t('home.voiceInput', zh: '按住说话'),
       child: TgaGlassIconButton(
         icon: widget.isRecording ? Icons.graphic_eq_rounded : Icons.mic_rounded,
+        // 点击麦克风进入语音模式，完整手势（上滑取消/下滑转文字/松手发送）
+        // 由语音模式的"按住说话"条统一接管，避免这里残缺的长按路径。
         onTap: _handleMicTap,
-        onLongPress: () {
-          if (widget.isRecording) {
-            widget.onVoiceStop?.call();
-          } else {
-            widget.onVoiceStart?.call();
-          }
-        },
         tooltip: null,
         expanded: widget.isRecording,
         size: 32,
@@ -614,20 +666,14 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   }
 
   /// 语音输入模式下的"按住说话"整条按钮：长按显示声纹并开始录音，
-  /// 松手结束（上滑取消），左侧键盘图标切回文本输入。
+  /// 松手结束：上滑取消、下滑转文字、普通松手转文字并发送。
+  /// 键盘图标固定在右侧（即麦克风原位），点击就地切回文本输入，不挪到左边。
   Widget _buildHoldToTalkRow(DshPalette c) {
     final bool active = _holdVoiceActive;
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
       child: Row(
         children: <Widget>[
-          _roundGlyphButton(
-            c,
-            icon: Icons.keyboard_rounded,
-            label: context.t('home.keyboard', zh: '切换键盘'),
-            onTap: _exitVoiceMode,
-          ),
-          const SizedBox(width: DshSpace.x6),
           Expanded(
             child: Semantics(
               button: true,
@@ -642,9 +688,12 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                   HapticFeedback.selectionClick();
                   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                     SnackBar(
-                      content: Text(
-                        context.t('home.holdToTalkHint', zh: '请按住说话，松开发送'),
-                      ),
+                        content: Text(
+                          context.t(
+                            'home.holdToTalkHint',
+                            zh: '请按住说话，松开发送 · 上滑取消 · 下滑转文字',
+                          ),
+                        ),
                       duration: const Duration(milliseconds: 1200),
                       behavior: SnackBarBehavior.floating,
                     ),
@@ -703,6 +752,14 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                 ),
               ),
             ),
+          ),
+          const SizedBox(width: DshSpace.x6),
+          // 键盘图标固定在右侧（麦克风原位），点击就地切回文本输入。
+          _roundGlyphButton(
+            c,
+            icon: Icons.keyboard_rounded,
+            label: context.t('home.keyboard', zh: '切换键盘'),
+            onTap: _exitVoiceMode,
           ),
         ],
       ),
@@ -788,7 +845,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                         child: Semantics(
                           button: true,
                           label: '按住说话',
-                          hint: '按住说话，松开发送，上滑取消',
+                          hint: '按住说话，松开发送，上滑取消，下滑转文字',
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: _focusNode.requestFocus,
@@ -816,9 +873,13 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                               border: Border.all(color: c.borderL2, width: 0.6),
                             ),
                             child: Text(
-                              _voiceCancelArmed ? '松开取消' : '松开发送 · 上滑取消',
+                              _voiceCancelArmed
+                                  ? '松开取消'
+                                  : (_voiceTranscribeArmed
+                                        ? '松开转文字'
+                                        : '松开发送 · 上滑取消 · 下滑转文字'),
                               style: DshType.xxxs11m.copyWith(
-                                color: _voiceCancelArmed
+                                color: _voiceCancelArmed || _voiceTranscribeArmed
                                     ? c.link
                                     : c.labelSecondary,
                               ),

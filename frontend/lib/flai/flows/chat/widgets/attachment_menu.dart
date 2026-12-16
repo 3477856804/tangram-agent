@@ -195,12 +195,7 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
                       Navigator.of(context).pop();
                       widget.onCall!.call();
                     },
-                    child: Container(
-                      decoration: TgaGlass.surface(
-                        context: context,
-                        radius: 15,
-                        opacity: 0.055,
-                      ),
+                    child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 10,
@@ -292,27 +287,26 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(theme.radius.lg),
                   onTap: () => _handleAttachTap(item),
-                  child: Container(
+                  child: SizedBox(
                     height: 88,
-                    decoration: TgaGlass.surface(
-                      context: context,
-                      radius: theme.radius.lg,
-                      opacity: 0.055,
-                    ),
                     child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(item.icon, size: 28, color: theme.colors.foreground),
-                      SizedBox(height: theme.spacing.sm),
-                      Text(
-                        item.label,
-                        style: theme.typography.sm.copyWith(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          item.icon,
+                          size: 28,
                           color: theme.colors.foreground,
-                          fontWeight: FontWeight.w500,
                         ),
-                      ),
-                    ],
-                  ),
+                        SizedBox(height: theme.spacing.sm),
+                        Text(
+                          item.label,
+                          style: theme.typography.sm.copyWith(
+                            color: theme.colors.foreground,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
