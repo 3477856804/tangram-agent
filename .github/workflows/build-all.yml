@@ -61,13 +61,36 @@ jobs:
           sudo mkdir -p /opt/flutter && sudo chown "$USER" /opt/flutter
           bash scripts/install_flutter.sh linux /opt/flutter
           echo /opt/flutter/bin >> "$GITHUB_PATH"
-      - name: Android SDK 36
+      - name: Android SDK 36 (含 NDK 预装)
         run: |
           set -euo pipefail
-          SDKM="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          SDKROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKM="$SDKROOT/cmdline-tools/latest/bin/sdkmanager"
           [ -x "$SDKM" ] || SDKM="$(command -v sdkmanager)"
           yes | "$SDKM" --licenses >/dev/null 2>&1 || true
-          "$SDKM" "platform-tools" "platforms;android-36" "build-tools;36.0.0" 2>&1 | tail -3
+
+          # Gradle 在配置 ':app' 时会按 flutter.ndkVersion 临时调用 sdkmanager 下载 NDK。
+          # 若不在此处预装，网络抖动导致 zip 损坏就会直接 BUILD FAILED（2026-12-15 事故：
+          # "Error reading Zip content from a SeekableByteChannel"，sdkmanager 退出码 1）。
+          # 从 Flutter SDK 源动态读取版本，避免 Flutter 升级后版本漂移；下载失败清缓存重试。
+          NDK_VER="$(grep -oE 'val ndkVersion: String = "[0-9.]+"' \
+            /opt/flutter/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt 2>/dev/null \
+            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+          [ -n "$NDK_VER" ] || NDK_VER="28.2.13676358"
+          echo "==> 预装 NDK 版本: ${NDK_VER}"
+
+          PKGS=("platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;${NDK_VER}")
+          for attempt in 1 2 3; do
+            if "$SDKM" "${PKGS[@]}" 2>&1 | tail -6; then
+              echo "==> SDK/NDK 安装成功（第 ${attempt} 次）"
+              break
+            fi
+            echo "==> SDK/NDK 安装失败（第 ${attempt} 次），清理半下载缓存后重试"
+            rm -rf "$SDKROOT/ndk/${NDK_VER}" "$SDKROOT/.temp" 2>/dev/null || true
+            [ "$attempt" -eq 3 ] && { echo "SDK/NDK 连续 3 次安装失败"; exit 1; }
+          done
+          # 校验 NDK 确实落盘，避免 sdkmanager 假成功导致构建阶段再度下载
+          [ -d "$SDKROOT/ndk/${NDK_VER}" ] || { echo "NDK 目录缺失: $SDKROOT/ndk/${NDK_VER}"; exit 1; }
       - name: Python 构建依赖 (pillow)
         run: |
           python3 -m pip install --quiet --upgrade pillow || python3 -m pip install --quiet --break-system-packages pillow
