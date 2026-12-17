@@ -808,6 +808,9 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                         color: Colors.transparent,
                       ),
                       child: TgaTextField(
+                        // 外层 build() 已有唯一玻璃大框，这里只返回裸输入框，
+                        // 不再画 TgaTextField 自带的那层描边玻璃（避免框中套框）。
+                        borderless: true,
                         controller: _textController,
                         focusNode: _focusNode,
                         maxLines: 8,

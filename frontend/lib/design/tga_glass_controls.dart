@@ -235,6 +235,7 @@ class TgaTextField extends StatefulWidget {
     this.keyboardAppearance,
     this.textAlign = TextAlign.start,
     this.textAlignVertical,
+    this.borderless = false,
   });
 
   final TextEditingController? controller;
@@ -262,6 +263,10 @@ class TgaTextField extends StatefulWidget {
   final Brightness? keyboardAppearance;
   final TextAlign textAlign;
   final TextAlignVertical? textAlignVertical;
+
+  /// 外层已有玻璃容器时置 true：不画自身的描边玻璃层，只返回裸输入框，
+  /// 避免「框里套框」。
+  final bool borderless;
 
   @override
   State<TgaTextField> createState() => _TgaTextFieldState();
@@ -364,7 +369,7 @@ class _TgaTextFieldState extends State<TgaTextField> {
       textAlign: widget.textAlign,
       textAlignVertical: widget.textAlignVertical,
     );
-    if (alreadyGlass) return field;
+    if (alreadyGlass || widget.borderless) return field;
     return AnimatedContainer(
       duration: DshMotion.fast,
       curve: DshMotion.standard,
