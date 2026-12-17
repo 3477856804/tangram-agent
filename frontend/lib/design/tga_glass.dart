@@ -8,11 +8,11 @@ import 'dsh_tokens.dart';
 class TgaGlass {
   const TgaGlass._();
 
-  // 高斯模糊半径越大，GPU 每帧采样成本越高。移动端常见的 28σ 叠加多层
-  // BackdropFilter 时会触发掉帧/闪白；18σ 在保持玻璃质感的同时显著降低
-  // 采样开销。饱和矩阵从 1.7 降到 1.18，避免背景过饱和发浑（图二晶莹感）。
-  static const double defaultBlurSigma = 20;
-  static const double defaultSaturation = 1.12;
+  // 对齐 iOS 高透玻璃参考：背景几乎原样透出、只做轻微提亮 + 中等模糊，
+  // 仍能看清背景形状。σ=16 属中等模糊，既通透又保留厚度感，且比 20σ 更省
+  // GPU 采样。饱和度 1.08 让颜色鲜透不发灰，不做重度增饱和。
+  static const double defaultBlurSigma = 16;
+  static const double defaultSaturation = 1.08;
 
   /// 中性冷白，不使用暖白或背景色叠加；所有层级共用同一色温。
   static const Color clearWhite = Color(0xFFF4F8FF);
@@ -24,7 +24,8 @@ class TgaGlass {
   static const double stateExpanded = 0.10;
   static const double disabledOpacity = 0.42;
 
-  static const double bezelWidth = 1.4;
+  // 参考图是「一道约 1px 的细亮高光内描边」，1.0 比 1.4 更精细。
+  static const double bezelWidth = 1.0;
 
   static const double rimLuminance = 0.92;
 
@@ -128,28 +129,31 @@ class TgaGlass {
             spreadRadius: -1,
           ),
         ],
+        // 参考图只要「极轻外阴影」勾勒厚度，不做浓重投影。
         BoxShadow(
-          color: inkEdge.withValues(alpha: c.isDark ? 0.20 : 0.045),
+          color: inkEdge.withValues(alpha: c.isDark ? 0.16 : 0.03),
           blurRadius: 8,
           offset: const Offset(0, 2),
         ),
         BoxShadow(
-          color: inkEdge.withValues(alpha: c.isDark ? 0.18 : 0.055),
-          blurRadius: 24,
-          offset: const Offset(0, 10),
+          color: inkEdge.withValues(alpha: c.isDark ? 0.14 : 0.035),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
         ),
       ],
     );
   }
 
-  // 更低的填充不透明度让玻璃更通透（对齐图二晶莹质感）。
-  static const double panelOpacityLight = 0.20;
-  static const double panelOpacityDark = 0.075;
-  static const double surfaceBlurSigma = 20;
-  static const double drawerBlurSigma = 20;
-  static const double barBlurSigma = 20;
-  static const double controlFillAlphaLight = 0.055;
-  static const double controlFillAlphaDark = 0.045;
+  // 参考图「背景几乎原样透出、只轻微提亮」：填充降到极低，杜绝奶白蒙层。
+  // 提亮只来自透光 + 细亮高光，不用米色/暖白叠加。
+  static const double panelOpacityLight = 0.10;
+  static const double panelOpacityDark = 0.05;
+  // 全屏所有玻璃共用同一模糊半径，保证色温/透光度/模糊半径一致。
+  static const double surfaceBlurSigma = defaultBlurSigma;
+  static const double drawerBlurSigma = defaultBlurSigma;
+  static const double barBlurSigma = defaultBlurSigma;
+  static const double controlFillAlphaLight = 0.04;
+  static const double controlFillAlphaDark = 0.035;
 
   static BoxDecoration panel(
     BuildContext context, {
@@ -164,7 +168,9 @@ class TgaGlass {
       radius: radius,
       opacity: opacity ?? (c.isDark ? panelOpacityDark : panelOpacityLight),
       tint: tint,
-      borderColor: borderColor ?? (c.isDark ? null : c.borderL2),
+      // 参考图边缘是「细而亮的冷白高光」，不再用灰色 c.borderL2，避免发灰。
+      borderColor: borderColor ??
+          clearWhite.withValues(alpha: c.isDark ? 0.16 : 0.72),
     );
   }
 

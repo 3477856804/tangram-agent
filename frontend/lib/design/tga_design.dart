@@ -315,8 +315,9 @@ class TgaPage extends StatelessWidget {
     Tga.syncFrom(context);
     final DshPalette c = DshPalette.of(context);
     return Scaffold(
-      // 页面底色保持不透明，避免路由切换时透出上一页；顶栏和卡片仍使用
-      // 同一套玻璃材质，滚动内容到顶栏下方时可看到真实模糊。
+      // 高透玻璃主题：c.bgBase 现为 8% 冷白半透明，让 App 根部的
+      // TgaBackgroundLayer 原样透出、只轻微提亮；保留极淡底避免路由切换
+      // 时透出上一页。顶栏和卡片继续用同一套玻璃材质。
       backgroundColor: c.bgBase,
       appBar: AppBar(
         backgroundColor: Colors.transparent,

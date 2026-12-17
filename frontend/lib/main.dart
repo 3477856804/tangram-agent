@@ -219,7 +219,9 @@ class _TangramServicesState extends State<TangramServices> {
       return const MaterialApp(
         debugShowCheckedModeBanner: false,
         home: Scaffold(
-          backgroundColor: Color(0xFFF7F9FC),
+          // 启动页仍是实底（此时背景层尚未建立），但用统一冷白色温，
+          // 避免与进入 App 后的高透玻璃基底出现色温差。
+          backgroundColor: Color(0xFFEAF0F8),
           body: Center(
             child: SizedBox(
               width: 20,

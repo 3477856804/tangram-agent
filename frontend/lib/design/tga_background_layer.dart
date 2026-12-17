@@ -14,7 +14,9 @@ class TgaBackgroundLayer extends StatelessWidget {
         final DshPalette c = DshPalette.of(context);
         return RepaintBoundary(
           child: ColoredBox(
-            color: c.bgBase,
+            // 背景层是整棵玻璃树的透视基底，必须实心：用不透明冷白而非
+            // 半透明 c.bgBase，否则「玻璃透出背景」失去承载、露出系统底色。
+            color: c.isDark ? const Color(0xFF070A0F) : const Color(0xFFEAF0F8),
             child: CustomPaint(
               painter: _AuraPainter(
                 isDark: c.isDark,
