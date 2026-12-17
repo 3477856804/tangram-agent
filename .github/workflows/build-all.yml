@@ -407,7 +407,32 @@ jobs:
           cp -a "$B/." "$AD/"
           cp frontend/assets/logo/tangram_deer_192.png "$AD/tangram.png"
           printf '[Desktop Entry]\nType=Application\nName=TGA tangram-agent\nComment=七域合一 Agent 工作站\nExec=tangram\nIcon=tangram\nTerminal=false\nCategories=Utility;\n' > "$AD/tangram.desktop"
-          printf '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/tangram" "$@"\n' > "$AD/AppRun"
+          # AppRun：内联 NVIDIA EGL 渲染绕开（flutter/flutter#196476）。
+          # Flutter 3.50 Linux 引擎在 NVIDIA EGL + Impeller GL 上会把界面只画在
+          # 窗口左下约四分之一、其余黑屏。已验证：EGL vendor 切到 Mesa 并走 zink
+          # 可修复；两个变量必须同时设置（仅 zink override 无效，仍走 NVIDIA）。
+          # 只在检测到 NVIDIA GPU 且未找到用户自定义 vendor 时注入，避免误伤。
+          cat > "$AD/AppRun" <<'APPRUN_EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          if command -v lspci >/dev/null 2>&1 && lspci 2>/dev/null | grep -qi NVIDIA; then
+            if [ -z "${__EGL_VENDOR_LIBRARY_FILENAMES:-}" ]; then
+              for icd in \
+                /usr/share/glvnd/egl_vendor.d/50_mesa.json \
+                /usr/local/share/glvnd/egl_vendor.d/50_mesa.json \
+                /usr/lib/x86_64-linux-gnu/GL/default/share/glvnd/egl_vendor.d/50_mesa.json \
+                /usr/lib64/glvnd/egl_vendor.d/50_mesa.json; do
+                if [ -f "$icd" ]; then
+                  __EGL_VENDOR_LIBRARY_FILENAMES="$icd"
+                  export __EGL_VENDOR_LIBRARY_FILENAMES
+                  [ -z "${MESA_LOADER_DRIVER_OVERRIDE:-}" ] && MESA_LOADER_DRIVER_OVERRIDE=zink && export MESA_LOADER_DRIVER_OVERRIDE
+                  break
+                fi
+              done
+            fi
+          fi
+          exec "$HERE/tangram" "$@"
+          APPRUN_EOF
           chmod +x "$AD/AppRun"
           curl -fL --retry 3 -o /tmp/appimagetool \
             https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage

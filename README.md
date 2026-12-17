@@ -41,6 +41,26 @@ bash ../scripts/build_frontend.sh android    # 出 APK
 本地模型：`TANGRAM_MODEL=/path/model.gguf python3 backend/main.py --chat`
 推送 `main` 自动触发全平台构建，产物汇总到一个 Release。
 
+### Linux 桌面：NVIDIA 显卡界面只画在左下角 / 大面积黑屏
+
+现象：窗口内容只绘制在左下约四分之一、其余纯黑，文字被裁切。这不是布局问题，
+而是 Flutter 3.50 Linux 引擎在 NVIDIA EGL + Impeller GL 上的已知缺陷
+（flutter/flutter#196476）。官方 AppImage 的 `AppRun` 与源码启动器
+`scripts/tga_linux_launcher.sh` 已内置绕开（自动把 EGL vendor 切到 Mesa 并走 zink）。
+
+若手上是旧版 AppImage，可在启动前手动应用同样设置（两个变量必须同时设置，
+只设 zink 无效）：
+
+```bash
+MESA_LOADER_DRIVER_OVERRIDE=zink \
+__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
+  ./tangram-linux-x64.AppImage
+```
+
+或用源码启动器（自动检测 NVIDIA 并按需注入）：
+`bash scripts/tga_linux_launcher.sh ./tangram`（bundle 内可执行文件）。
+如 ICD 路径不同，用 `find /usr -name 50_mesa.json 2>/dev/null` 定位后替换。
+
 ## 隐私与许可
 
 API Key、凭据、人格仅本机加密存储；对话与轨迹落在 App 私有目录，不上传第三方。
