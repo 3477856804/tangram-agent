@@ -2,7 +2,9 @@ import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'dsh_motion.dart';
 import 'dsh_tokens.dart';
 import 'tga_glass.dart';
 
@@ -197,6 +199,317 @@ class TgaGlassControlSurface extends StatelessWidget {
       tint: tint,
       borderColor: borderColor,
       child: child,
+    );
+  }
+}
+
+/// 全局文本输入入口。
+///
+/// 已位于 TgaLiquidGlass/TgaGlassControlSurface 内时不重复叠加模糊；
+/// 裸 TextField 自动获得同一套真实背景折射、描边与焦点状态。
+class TgaTextField extends StatefulWidget {
+  const TgaTextField({
+    super.key,
+    this.controller,
+    this.focusNode,
+    this.decoration,
+    this.style,
+    this.keyboardType,
+    this.textInputAction,
+    this.textCapitalization = TextCapitalization.none,
+    this.readOnly = false,
+    this.obscureText = false,
+    this.maxLines = 1,
+    this.minLines,
+    this.maxLength,
+    this.expands = false,
+    this.inputFormatters,
+    this.enabled = true,
+    this.autofocus = false,
+    this.onChanged,
+    this.onSubmitted,
+    this.onTap,
+    this.onTapOutside,
+    this.cursorColor,
+    this.cursorWidth = 2.0,
+    this.keyboardAppearance,
+    this.textAlign = TextAlign.start,
+    this.textAlignVertical,
+  });
+
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+  final InputDecoration? decoration;
+  final TextStyle? style;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final TextCapitalization textCapitalization;
+  final bool readOnly;
+  final bool obscureText;
+  final int? maxLines;
+  final int? minLines;
+  final int? maxLength;
+  final bool expands;
+  final List<TextInputFormatter>? inputFormatters;
+  final bool enabled;
+  final bool autofocus;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final VoidCallback? onTap;
+  final TapRegionCallback? onTapOutside;
+  final Color? cursorColor;
+  final double cursorWidth;
+  final Brightness? keyboardAppearance;
+  final TextAlign textAlign;
+  final TextAlignVertical? textAlignVertical;
+
+  @override
+  State<TgaTextField> createState() => _TgaTextFieldState();
+}
+
+class _TgaTextFieldState extends State<TgaTextField> {
+  FocusNode? _ownedFocus;
+  FocusNode get _focus => widget.focusNode ?? (_ownedFocus ??= FocusNode());
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focused = _focus.hasFocus;
+    _focus.addListener(_onFocus);
+  }
+
+  void _onFocus() {
+    if (!mounted || _focused == _focus.hasFocus) return;
+    setState(() => _focused = _focus.hasFocus);
+  }
+
+  @override
+  void didUpdateWidget(covariant TgaTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      oldWidget.focusNode?.removeListener(_onFocus);
+      _ownedFocus?.removeListener(_onFocus);
+      _focus.addListener(_onFocus);
+      _focused = _focus.hasFocus;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.focusNode?.removeListener(_onFocus);
+    _ownedFocus?.removeListener(_onFocus);
+    _ownedFocus?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool alreadyGlass = context
+            .findAncestorWidgetOfExactType<TgaLiquidGlass>() !=
+        null;
+    final DshPalette c = DshPalette.of(context);
+    final InputDecoration base = widget.decoration ?? const InputDecoration();
+    final Color border = widget.decoration?.errorText != null ||
+            widget.decoration?.error != null
+        ? c.error.withValues(alpha: .72)
+        : _focused
+            ? c.brandPrimary.withValues(alpha: .62)
+            : TgaGlass.clearWhite.withValues(alpha: c.isDark ? .18 : .46);
+    final Color secondaryText = c.labelSecondary.withValues(alpha: .88);
+    final InputDecoration decoration = base.copyWith(
+      filled: base.filled ?? !alreadyGlass,
+      fillColor: Colors.transparent,
+      hintStyle: base.hintStyle ??
+          (widget.style ?? const TextStyle()).copyWith(color: secondaryText),
+      labelStyle: base.labelStyle ??
+          (widget.style ?? const TextStyle()).copyWith(color: secondaryText),
+      prefixIconColor: base.prefixIconColor ?? c.labelSecondary,
+      suffixIconColor: base.suffixIconColor ?? c.labelSecondary,
+      border: base.border ?? InputBorder.none,
+      enabledBorder: InputBorder.none,
+      focusedBorder: InputBorder.none,
+      disabledBorder: InputBorder.none,
+      errorBorder: InputBorder.none,
+      focusedErrorBorder: InputBorder.none,
+      contentPadding: base.contentPadding ??
+          (alreadyGlass
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 12, vertical: 11)),
+    );
+    Widget field = TextField(
+      controller: widget.controller,
+      focusNode: _focus,
+      decoration: decoration,
+      style: widget.style,
+      keyboardType: widget.keyboardType,
+      textInputAction: widget.textInputAction,
+      textCapitalization: widget.textCapitalization,
+      readOnly: widget.readOnly,
+      obscureText: widget.obscureText,
+      maxLines: widget.maxLines,
+      minLines: widget.minLines,
+      maxLength: widget.maxLength,
+      expands: widget.expands,
+      inputFormatters: widget.inputFormatters,
+      enabled: widget.enabled,
+      autofocus: widget.autofocus,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      onTap: widget.onTap,
+      onTapOutside: widget.onTapOutside,
+      cursorColor: widget.cursorColor,
+      cursorWidth: widget.cursorWidth,
+      keyboardAppearance: widget.keyboardAppearance,
+      textAlign: widget.textAlign,
+      textAlignVertical: widget.textAlignVertical,
+    );
+    if (alreadyGlass) return field;
+    return AnimatedContainer(
+      duration: DshMotion.fast,
+      curve: DshMotion.standard,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border, width: _focused ? 1.1 : .8),
+      ),
+      child: TgaGlassControlSurface(
+        radius: 12,
+        padding: EdgeInsets.zero,
+        opacity: c.isDark
+            ? TgaGlass.controlFillAlphaDark
+            : TgaGlass.controlFillAlphaLight,
+        borderColor: Colors.transparent,
+        child: field,
+      ),
+    );
+  }
+}
+
+/// 下拉控件统一入口。触发区与弹出层都复用共享玻璃组件，
+/// 不再允许业务页用 dropdownColor 覆盖成实色。
+class TgaDropdownButton<T> extends StatelessWidget {
+  const TgaDropdownButton({
+    super.key,
+    required this.items,
+    required this.onChanged,
+    this.value,
+    this.hint,
+    this.style,
+    this.isExpanded = false,
+    this.isDense = false,
+    this.underline,
+    this.borderRadius,
+    this.icon,
+    this.dropdownColor,
+  });
+
+  final List<DropdownMenuItem<T>>? items;
+  final ValueChanged<T?>? onChanged;
+  final T? value;
+  final Widget? hint;
+  final TextStyle? style;
+  final bool isExpanded;
+  final bool isDense;
+  final Widget? underline;
+  final BorderRadius? borderRadius;
+  final Widget? icon;
+  final Color? dropdownColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool alreadyGlass =
+        context.findAncestorWidgetOfExactType<TgaLiquidGlass>() != null;
+    final DshPalette c = DshPalette.of(context);
+    final DropdownMenuItem<T>? selected = items
+        ?.where((DropdownMenuItem<T> item) => item.value == value)
+        .firstOrNull;
+    final Widget content = Row(
+      mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
+      children: <Widget>[
+        if (isExpanded)
+          Expanded(child: selected?.child ?? hint ?? const SizedBox.shrink())
+        else
+          selected?.child ?? hint ?? const SizedBox.shrink(),
+        const SizedBox(width: 8),
+        icon ??
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 20,
+              color: c.labelTertiary,
+            ),
+      ],
+    );
+    final Widget dropdown = TgaPopupMenuButton<T>(
+      tooltip: hint is Text ? (hint as Text).data : null,
+      enabled: onChanged != null,
+      position: PopupMenuPosition.under,
+      onSelected: onChanged,
+      itemBuilder: (BuildContext context) => <PopupMenuEntry<T>>[
+        for (final DropdownMenuItem<T> item in items ?? const [])
+          PopupMenuItem<T>(
+            value: item.value,
+            enabled: item.enabled,
+            child: item.child,
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: DefaultTextStyle.merge(style: style, child: content),
+      ),
+    );
+    if (alreadyGlass) return dropdown;
+    return TgaGlassControlSurface(
+      radius: 12,
+      padding: EdgeInsets.zero,
+      opacity: c.isDark
+          ? TgaGlass.controlFillAlphaDark
+          : TgaGlass.controlFillAlphaLight,
+      borderColor: TgaGlass.clearWhite.withValues(
+        alpha: c.isDark ? .18 : .46,
+      ),
+      child: dropdown,
+    );
+  }
+}
+
+class TgaDropdownButtonFormField<T> extends StatelessWidget {
+  const TgaDropdownButtonFormField({
+    super.key,
+    required this.items,
+    required this.onChanged,
+    this.value,
+    this.decoration,
+    this.style,
+    this.dropdownColor,
+  });
+
+  final List<DropdownMenuItem<T>>? items;
+  final ValueChanged<T?>? onChanged;
+  final T? value;
+  final InputDecoration? decoration;
+  final TextStyle? style;
+  final Color? dropdownColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final InputDecoration base = decoration ?? const InputDecoration();
+    return InputDecorator(
+      decoration: base.copyWith(
+        filled: false,
+        fillColor: Colors.transparent,
+        border: base.border ?? InputBorder.none,
+        enabledBorder: base.enabledBorder ?? InputBorder.none,
+        focusedBorder: base.focusedBorder ?? InputBorder.none,
+        contentPadding: base.contentPadding ??
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      ),
+      child: TgaDropdownButton<T>(
+        value: value,
+        items: items,
+        onChanged: onChanged,
+        style: style,
+        isExpanded: true,
+      ),
     );
   }
 }
@@ -649,6 +962,7 @@ class TgaGlassTooltip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Color foreground = DshPalette.of(context).labelPrimary;
     return RawTooltip(
       semanticsTooltip: message,
       hoverDelay: const Duration(milliseconds: 350),
@@ -660,8 +974,8 @@ class TgaGlassTooltip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             child: Text(
               message,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: foreground,
                 fontSize: 12,
                 height: 1.25,
               ),

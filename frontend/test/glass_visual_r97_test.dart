@@ -461,6 +461,76 @@ void main() {
       await shot(tester, shotKey, '$mode-command-palette');
     });
 
+    testWidgets('$mode 裸输入框、下拉和禁用态共享冷透玻璃', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = _screen;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final GlobalKey shotKey = GlobalKey();
+      String selected = '本地模型';
+      await tester.pumpWidget(
+        _backdrop(
+          dark: dark,
+          captureKey: shotKey,
+          child: Center(
+            child: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const TgaTextField(
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      labelText: '搜索记忆',
+                      hintText: '输入关键词',
+                      prefixIcon: Icon(Icons.search_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const TgaTextField(
+                    enabled: false,
+                    decoration: InputDecoration(labelText: '禁用输入'),
+                  ),
+                  const SizedBox(height: 12),
+                  TgaDropdownButton<String>(
+                    value: selected,
+                    onChanged: (String? value) {
+                      if (value != null) selected = value;
+                    },
+                    items: const <DropdownMenuItem<String>>[
+                      DropdownMenuItem<String>(
+                        value: '本地模型',
+                        child: Text('本地模型'),
+                      ),
+                      DropdownMenuItem<String>(
+                        value: '云端模型',
+                        child: Text('云端模型'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(TgaLiquidGlass), findsWidgets);
+      await shot(tester, shotKey, '$mode-fields');
+      await tester.tap(find.text('本地模型').last);
+      await tester.pumpAndSettle();
+      expect(find.text('云端模型'), findsOneWidget);
+      final Rect menuRect = tester.getRect(find.byType(TgaLiquidGlass).last);
+      expect(menuRect.right, lessThanOrEqualTo(_screen.width));
+      expect(menuRect.bottom, lessThanOrEqualTo(_screen.height));
+      await shot(tester, shotKey, '$mode-dropdown');
+      await tester.tap(find.text('云端模型'));
+      await tester.pumpAndSettle();
+      expect(selected, '云端模型');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('$mode 旧页面 popup 菜单继承玻璃并真实选中', (
       WidgetTester tester,
     ) async {

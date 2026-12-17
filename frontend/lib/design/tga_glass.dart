@@ -11,8 +11,12 @@ class TgaGlass {
   // 高斯模糊半径越大，GPU 每帧采样成本越高。移动端常见的 28σ 叠加多层
   // BackdropFilter 时会触发掉帧/闪白；18σ 在保持玻璃质感的同时显著降低
   // 采样开销。饱和矩阵从 1.7 降到 1.18，避免背景过饱和发浑（图二晶莹感）。
-  static const double defaultBlurSigma = 18;
-  static const double defaultSaturation = 1.18;
+  static const double defaultBlurSigma = 20;
+  static const double defaultSaturation = 1.12;
+
+  /// 中性冷白，不使用暖白或背景色叠加；所有层级共用同一色温。
+  static const Color clearWhite = Color(0xFFF4F8FF);
+  static const Color inkEdge = Color(0xFF050912);
 
   /// 全平台统一的玻璃状态层，禁止各按钮另调透明度。
   static const double stateHover = 0.06;
@@ -89,14 +93,12 @@ class TgaGlass {
     final DshPalette c = DshPalette.of(context);
     final Color fill =
         tint ??
-        (c.isDark
-            ? Colors.white.withValues(alpha: opacity + 0.04)
-            : Colors.white.withValues(alpha: opacity));
+        clearWhite.withValues(
+          alpha: opacity,
+        );
     final Color hairline =
         borderColor ??
-        (c.isDark
-            ? Colors.white.withValues(alpha: 0.32)
-            : Colors.white.withValues(alpha: 0.78));
+        clearWhite.withValues(alpha: c.isDark ? 0.24 : 0.62);
     return BoxDecoration(
       color: fill,
       borderRadius: BorderRadius.circular(radius),
@@ -105,47 +107,49 @@ class TgaGlass {
         if (innerHighlight) ...<BoxShadow>[
           // 顶部/左侧内高光：玻璃「晶莹」的关键，清晰提亮边缘。
           BoxShadow(
-            color: Colors.white.withValues(
-              alpha: c.isDark ? 0.28 : rimLuminance * 0.82,
+            color: clearWhite.withValues(
+              alpha: c.isDark ? 0.22 : rimLuminance * 0.62,
             ),
             offset: const Offset(0, -1),
             blurRadius: 0,
             spreadRadius: -1,
           ),
           BoxShadow(
-            color: Colors.white.withValues(alpha: c.isDark ? 0.14 : 0.42),
+            color: clearWhite.withValues(alpha: c.isDark ? 0.10 : 0.28),
             offset: const Offset(-1, 0),
             blurRadius: 0,
             spreadRadius: -1,
           ),
           // 底部/右侧内阴影：制造厚度与折射感。
           BoxShadow(
-            color: Colors.black.withValues(alpha: c.isDark ? 0.24 : 0.07),
+            color: inkEdge.withValues(alpha: c.isDark ? 0.20 : 0.045),
             offset: const Offset(1, 1),
             blurRadius: 0,
             spreadRadius: -1,
           ),
         ],
         BoxShadow(
-          color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.07),
-          blurRadius: 6,
+          color: inkEdge.withValues(alpha: c.isDark ? 0.20 : 0.045),
+          blurRadius: 8,
           offset: const Offset(0, 2),
         ),
         BoxShadow(
-          color: Colors.black.withValues(alpha: c.isDark ? 0.18 : 0.08),
-          blurRadius: 20,
-          offset: const Offset(0, 8),
+          color: inkEdge.withValues(alpha: c.isDark ? 0.18 : 0.055),
+          blurRadius: 24,
+          offset: const Offset(0, 10),
         ),
       ],
     );
   }
 
   // 更低的填充不透明度让玻璃更通透（对齐图二晶莹质感）。
-  static const double panelOpacityLight = 0.26;
-  static const double panelOpacityDark = 0.08;
-  static const double surfaceBlurSigma = 18;
-  static const double drawerBlurSigma = 18;
-  static const double barBlurSigma = 18;
+  static const double panelOpacityLight = 0.20;
+  static const double panelOpacityDark = 0.075;
+  static const double surfaceBlurSigma = 20;
+  static const double drawerBlurSigma = 20;
+  static const double barBlurSigma = 20;
+  static const double controlFillAlphaLight = 0.055;
+  static const double controlFillAlphaDark = 0.045;
 
   static BoxDecoration panel(
     BuildContext context, {
@@ -168,7 +172,7 @@ class TgaGlass {
     bool isDark = false,
     double x = 0.28,
   }) {
-    final Color glint = Colors.white.withValues(alpha: isDark ? 0.11 : 0.22);
+    final Color glint = clearWhite.withValues(alpha: isDark ? 0.075 : 0.14);
     final Color clear = Colors.white.withValues(alpha: 0.0);
     return LinearGradient(
       begin: Alignment(x - 0.5, -1),
@@ -277,19 +281,9 @@ class TgaGlassBarBackground extends StatelessWidget {
           decoration: TgaGlass.surface(
             context: context,
             radius: 0,
-            opacity: opacity ?? (c.isDark ? 0.08 : 0.28),
+            opacity: opacity ?? (c.isDark ? 0.075 : 0.20),
           ).copyWith(
             border: Border(bottom: hairline),
-            // 普通页面正文从 AppBar 下方开始，渐变只提供轻微明暗层次；
-            // 若页面自行让内容延伸到顶栏后，可通过 opacity 提高可读性。
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: <Color>[
-                c.bgBase.withValues(alpha: c.isDark ? 0.10 : 0.16),
-                c.bgBase.withValues(alpha: 0.02),
-              ],
-            ),
           ),
         ),
       ),

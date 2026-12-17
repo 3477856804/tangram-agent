@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
+import 'package:tangram/design/tga_glass_controls.dart';
 
 import 'dsh_motion.dart';
 import 'dsh_tokens.dart';
@@ -50,10 +51,10 @@ class TgaTokens {
 
   static const TgaTokens light = TgaTokens(
     // 玻璃化：顶层背景与卡片改为半透明，透出 TgaBackgroundLayer 光晕
-    bg: Color(0xA6FFFFFF),
-    bgSoft: Color(0x8AF2F2F7),
-    card: Color(0xA6FFFFFF),
-    cardAlt: Color(0x99F9F9FB),
+    bg: Color(0xA6F4F8FF),
+    bgSoft: Color(0x8AEEF2F8),
+    card: Color(0x8CF4F8FF),
+    cardAlt: Color(0x99EEF2F8),
     primary: Color(0xFF0064E0),
     primaryDeep: Color(0xFF0040DC),
     groupTitle: Color(0xFF111111),
@@ -97,10 +98,10 @@ class TgaTokens {
 
   static const TgaTokens dark = TgaTokens(
     // 玻璃化：深色令牌同样半透明，透出光晕背景层；保持高不透明度确保白字可读
-    bg: Color(0xD9000000),
-    bgSoft: Color(0xD9000000),
-    card: Color(0xD91C1C1E),
-    cardAlt: Color(0xD92C2C2E),
+    bg: Color(0xB3070A0F),
+    bgSoft: Color(0x99111823),
+    card: Color(0x8C151C26),
+    cardAlt: Color(0x991D2632),
     primary: Color(0xFF0082FB),
     primaryDeep: Color(0xFF6E9BFF),
     groupTitle: Color(0xFFFFFFFF),
@@ -392,20 +393,38 @@ class TgaCard extends StatelessWidget {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final BorderRadius radius = BorderRadius.circular(Tga.rCard);
 
-    // 轻量玻璃卡片：半透明实色 + 高光描边 + 阴影，不使用 BackdropFilter。
-    // 二级页面已有实色底，几十张卡片若各自做全屏模糊会造成严重卡顿/闪白。
+    final bool alreadyGlass =
+        context.findAncestorWidgetOfExactType<TgaLiquidGlass>() != null;
     final DshPalette c = DshPalette.of(context);
-    final Widget inner = Container(
+    final EdgeInsetsGeometry effectivePadding =
+        padding ?? const EdgeInsets.all(16);
+    final Widget content = SizedBox(
       width: double.infinity,
-      padding: padding ?? const EdgeInsets.all(16),
-      decoration: TgaGlass.surface(
-        context: context,
-        radius: Tga.rCard,
-        opacity: isDark ? 0.06 : 0.55,
-        borderColor: isDark ? null : c.borderL2,
-      ),
-      child: SizedBox(width: double.infinity, child: child),
+      child: child,
     );
+    // 列表中的卡片也必须真实透出背景；只有已经位于玻璃容器内的嵌套卡片
+    // 才不再重复 BackdropFilter，避免同一区域多层采样。
+    final Widget inner = alreadyGlass
+        ? Container(
+            width: double.infinity,
+            padding: effectivePadding,
+            decoration: TgaGlass.surface(
+              context: context,
+              radius: Tga.rCard,
+              opacity: isDark ? 0.035 : 0.10,
+              borderColor: isDark ? null : c.borderL2,
+            ),
+            child: content,
+          )
+        : TgaLiquidGlass(
+            radius: Tga.rCard,
+            padding: effectivePadding,
+            opacity: isDark
+                ? TgaGlass.panelOpacityDark
+                : TgaGlass.panelOpacityLight,
+            borderColor: isDark ? null : c.borderL2,
+            child: content,
+          );
     if (onTap == null) return inner;
     return DshPressable(
       onTap: onTap,
@@ -911,7 +930,7 @@ class _TgaSearchFieldState extends State<TgaSearchField> {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: TextField(
+            child: TgaTextField(
               controller: _controller,
               focusNode: _focusNode,
               onChanged: widget.onChanged,

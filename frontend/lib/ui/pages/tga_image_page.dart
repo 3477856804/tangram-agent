@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:tangram/design/tga_glass_controls.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../design/tga_design.dart';
@@ -178,7 +179,7 @@ class _TgaImageStudioPageState extends State<TgaImageStudioPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                TextField(
+                TgaTextField(
                   controller: _prompt,
                   minLines: 3,
                   maxLines: 6,

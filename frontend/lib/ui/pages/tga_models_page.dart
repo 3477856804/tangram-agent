@@ -288,7 +288,7 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
       context: context,
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         title: Text(isKnowledge ? '重命名知识蒸馏包' : '重命名模型'),
-        content: TextField(
+        content: TgaTextField(
           controller: ctrl,
           autofocus: true,
           decoration: InputDecoration(labelText: '新名称（自动补 $ext）'),
@@ -391,7 +391,7 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
                 '切割后原文件保留（确认分卷无误后可在本页删除原文件）。',
                 style: Tga.sub),
             const SizedBox(height: 12),
-            TextField(
+            TgaTextField(
               controller: partsCtrl,
               keyboardType: TextInputType.number,
               autofocus: true,

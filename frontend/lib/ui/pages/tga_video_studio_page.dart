@@ -269,7 +269,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                     children: <Widget>[
                       Text('素材路径（每行一个）', style: Tga.h2),
                       const SizedBox(height: 4),
-                      TextField(
+                      TgaTextField(
                         controller: _assets,
                         minLines: 4,
                         maxLines: 10,
@@ -279,21 +279,21 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      TextField(
+                      TgaTextField(
                         controller: _output,
                         style: TextStyle(color: Tga.text),
                         decoration: const InputDecoration(
                             hintText: '输出路径，如 sandbox/video/final.mp4'),
                       ),
                       const SizedBox(height: 8),
-                      TextField(
+                      TgaTextField(
                         controller: _subtitles,
                         style: TextStyle(color: Tga.text),
                         decoration: const InputDecoration(
                             hintText: 'SRT 字幕路径（可选）'),
                       ),
                       const SizedBox(height: 8),
-                      TextField(
+                      TgaTextField(
                         controller: _music,
                         style: TextStyle(color: Tga.text),
                         decoration: const InputDecoration(
@@ -303,7 +303,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                       Row(
                         children: <Widget>[
                           Expanded(
-                            child: TextField(
+                            child: TgaTextField(
                               controller: _width,
                               keyboardType: TextInputType.number,
                               style: TextStyle(color: Tga.text),
@@ -313,7 +313,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: TextField(
+                            child: TgaTextField(
                               controller: _height,
                               keyboardType: TextInputType.number,
                               style: TextStyle(color: Tga.text),
@@ -323,7 +323,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: TextField(
+                            child: TgaTextField(
                               controller: _fps,
                               keyboardType: TextInputType.number,
                               style: TextStyle(color: Tga.text),

@@ -219,7 +219,7 @@ class _TangramServicesState extends State<TangramServices> {
       return const MaterialApp(
         debugShowCheckedModeBanner: false,
         home: Scaffold(
-          backgroundColor: Color(0xFFF7F9F7),
+          backgroundColor: Color(0xFFF7F9FC),
           body: Center(
             child: SizedBox(
               width: 20,

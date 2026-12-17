@@ -14,7 +14,7 @@ void main() {
     }
     final String model = Platform.environment['TGA_LIVE_MODEL'] ?? 'qwen';
     final Directory root = await Directory.systemTemp.createTemp(
-      'tga-dialogue-r95-',
+      'tga-dialogue-r98-',
     );
     addTearDown(() => root.delete(recursive: true));
     HarnessStore.overrideForTest(root);
@@ -119,7 +119,7 @@ void main() {
       <String, dynamic>{},
     )).payload;
     final Map<String, dynamic> report = <String, dynamic>{
-      'version': 95,
+      'version': 98,
       'model': model,
       'base_url': base,
       'evaluation': '真实模型生成 + 确定性 smoke checks；人工 rubric 评分另列，非盲测。',

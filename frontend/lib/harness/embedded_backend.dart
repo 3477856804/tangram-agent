@@ -922,7 +922,11 @@ class EmbeddedBackend implements QqShellRunner {
         _ => reason,
       };
 
-  Future<String> _layeredMemoryBlock(String query, String session) async {
+  Future<String> _layeredMemoryBlock(
+    String query,
+    String session, {
+    String alreadyInjected = '',
+  }) async {
     try {
       if (!memory.remember) return '';
       // 显式偏好优先；相关事实补足。总量最多 4 条，避免每轮倾倒整个记忆库。
@@ -933,14 +937,20 @@ class EmbeddedBackend implements QqShellRunner {
           preferencePool.reversed.take(2).toList();
       final List<MemoryFact> related = await memory.searchFacts(
         query,
-        limit: 4,
+        limit: 3,
         // 单词命中（尤其“模型/测试”）常把不相干旧决策带进当前回答。
         minScore: 4,
       );
       final List<MemoryFact> selected = <MemoryFact>[];
       final Set<String> seen = <String>{};
+      final String injectedTerms = alreadyInjected.toLowerCase();
       for (final MemoryFact f in <MemoryFact>[...preferences, ...related]) {
         if (!seen.add(f.id) || selected.length >= 4) continue;
+        // 同一事实若已在近期原文或压缩召回中出现，不再换个标题重复注入。
+        if (f.text.length >= 12 &&
+            injectedTerms.contains(f.text.toLowerCase())) {
+          continue;
+        }
         selected.add(f);
       }
       if (selected.isEmpty) return '';
@@ -2727,10 +2737,18 @@ class EmbeddedBackend implements QqShellRunner {
         (ChatTaskRoute.needsHistoryRecall(text) ||
             needsWorkspaceContext ||
             preferenceSave != null)) {
-      effectiveSystem += await _layeredMemoryBlock(text, session);
+      effectiveSystem += await _layeredMemoryBlock(
+        text,
+        session,
+        alreadyInjected: effectiveSystem,
+      );
     } else if (rememberEnabled) {
       // 偏好是“认识用户”的长期背景；事实检索只在回溯/技术任务时进行。
       effectiveSystem += await memory.preferenceBlock();
+    }
+    if (rememberEnabled && history.isEmpty) {
+      // 仅新会话带一条最近进展；后续轮次已有原文，不重复注入。
+      effectiveSystem += await memory.activeProgressBlock(text);
     }
     if (preferenceSave != null) {
       final String feedback = preferenceSave.ok
@@ -2945,6 +2963,9 @@ class EmbeddedBackend implements QqShellRunner {
       try {
         await memory.learnTurn(session, 'user', text);
         await memory.learnTurn(session, 'assistant', reply);
+        if (rememberEnabled && preferenceSave == null) {
+          await memory.rememberProgressFromUser(text);
+        }
       } on Object {}
     }
     await _appendTrace(<String, dynamic>{
@@ -3498,6 +3519,7 @@ class EmbeddedBackend implements QqShellRunner {
     void Function(String delta)? onDelta,
     void Function(Map<String, dynamic> usage)? onUsage,
     int rateLimitRetry = 0,
+    bool allowFrequencyPenalty = true,
   }) async {
     final uri = Uri.parse(
       '${apiBase.replaceAll(RegExp(r'/+$'), '')}/chat/completions',
@@ -3506,6 +3528,9 @@ class EmbeddedBackend implements QqShellRunner {
       'Content-Type': 'application/json',
       if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
     };
+    final bool localEndpoint = RegExp(
+      r'://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?/',
+    ).hasMatch(apiBase);
     final Map<String, dynamic> body = <String, dynamic>{
       'model': model,
       'messages': <Map<String, dynamic>>[
@@ -3517,6 +3542,9 @@ class EmbeddedBackend implements QqShellRunner {
       'temperature': temperature,
       'max_tokens': maxTokens,
       'top_p': topP,
+      // 小模型在长回答里容易反复同一句；仅对本地兼容端点启用温和惩罚，
+      // 避免改变云端请求契约。若服务不支持，会按真实错误回退一次。
+      if (localEndpoint && allowFrequencyPenalty) 'frequency_penalty': 0.15,
       'stream': true,
       'stream_options': <String, dynamic>{'include_usage': true},
     };
@@ -3530,6 +3558,27 @@ class EmbeddedBackend implements QqShellRunner {
             await client.send(req).timeout(const Duration(seconds: 90));
         if (resp.statusCode != 200) {
           final String raw = await utf8.decoder.bind(resp.stream).join();
+
+          if (resp.statusCode == 400 &&
+              allowFrequencyPenalty &&
+              localEndpoint &&
+              raw.toLowerCase().contains('frequency_penalty')) {
+            return await _remoteChat(
+              apiBase: apiBase,
+              apiKey: apiKey,
+              model: model,
+              text: text,
+              system: system,
+              temperature: temperature,
+              maxTokens: maxTokens,
+              topP: topP,
+              history: history,
+              onDelta: onDelta,
+              onUsage: onUsage,
+              rateLimitRetry: rateLimitRetry,
+              allowFrequencyPenalty: false,
+            );
+          }
 
           if (resp.statusCode == 429 && rateLimitRetry < 1) {
             final Duration delay = cloudRateLimitAutoRetryDelay(
@@ -3550,6 +3599,7 @@ class EmbeddedBackend implements QqShellRunner {
               onDelta: onDelta,
               onUsage: onUsage,
               rateLimitRetry: rateLimitRetry + 1,
+              allowFrequencyPenalty: allowFrequencyPenalty,
             );
           }
           return (

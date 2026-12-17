@@ -610,7 +610,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
         children: <Widget>[
           Text('新增 / 更新策略', style: Tga.h2),
           const SizedBox(height: 8),
-          TextField(
+          TgaTextField(
             controller: _newTool,
             style: TextStyle(color: Tga.text),
             decoration: const InputDecoration(
@@ -619,7 +619,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
             ),
           ),
           const SizedBox(height: 8),
-          TextField(
+          TgaTextField(
             controller: _newPath,
             style: TextStyle(color: Tga.text),
             decoration: const InputDecoration(
@@ -628,7 +628,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
             ),
           ),
           const SizedBox(height: 8),
-          TextField(
+          TgaTextField(
             controller: _newArgs,
             style: TextStyle(color: Tga.text),
             decoration: const InputDecoration(
@@ -637,7 +637,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
             ),
           ),
           const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
+          TgaDropdownButtonFormField<String>(
             value: _newDecision,
             dropdownColor: Tga.card,
             style: TextStyle(color: Tga.text),
@@ -653,7 +653,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
             onChanged: (String? v) => setState(() => _newDecision = v ?? 'ask'),
           ),
           const SizedBox(height: 8),
-          TextField(
+          TgaTextField(
             controller: _newNote,
             style: TextStyle(color: Tga.text),
             decoration: const InputDecoration(
@@ -732,7 +732,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
           const SizedBox(height: 4),
           Text('按当前规则真实调用 policy_evaluate，不预判结果。', style: Tga.caption),
           const SizedBox(height: 8),
-          TextField(
+          TgaTextField(
             controller: _evalTool,
             style: TextStyle(color: Tga.text),
             decoration: const InputDecoration(
@@ -741,7 +741,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
             ),
           ),
           const SizedBox(height: 8),
-          TextField(
+          TgaTextField(
             controller: _evalPath,
             style: TextStyle(color: Tga.text),
             decoration: const InputDecoration(
@@ -750,7 +750,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
             ),
           ),
           const SizedBox(height: 8),
-          TextField(
+          TgaTextField(
             controller: _evalArgs,
             style: TextStyle(color: Tga.text),
             decoration: const InputDecoration(
@@ -909,7 +909,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
             content: SizedBox(
               width: 540,
               height: 360,
-              child: TextField(
+              child: TgaTextField(
                 controller: ctrl,
                 readOnly: true,
                 maxLines: null,

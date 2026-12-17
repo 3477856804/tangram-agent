@@ -184,7 +184,7 @@ class _TgaComputePageState extends State<TgaComputePage> {
                 TgaCard(
                   child: Column(
                     children: <Widget>[
-                      TextField(
+                      TgaTextField(
                         controller: _task,
                         style: TextStyle(color: Tga.text),
                         decoration: const InputDecoration(

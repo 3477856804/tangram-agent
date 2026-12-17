@@ -138,7 +138,7 @@ class _Tga3DPageState extends State<Tga3DPage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('导入模型', style: Tga.h2),
-        content: TextField(
+        content: TgaTextField(
           controller: ctrl,
           autofocus: true,
           style: Tga.body,
@@ -199,7 +199,7 @@ class _Tga3DPageState extends State<Tga3DPage> {
               style: Tga.sub,
             ),
             const SizedBox(height: 12),
-            TextField(
+            TgaTextField(
               controller: ctrl,
               autofocus: true,
               maxLines: 3,

@@ -112,7 +112,7 @@ void main() {
       replies.add('那就先歇一会儿，别硬撑。');
       final Map<String, dynamic> ordinary = await chat('今天有点累。');
       expect(ordinary['context_route'], 'ordinary');
-      expect(lastSystem(), contains('像真人一样说话'));
+      expect(lastSystem(), contains('用自然简体中文直接回答'));
       expect(lastSystem(), isNot(contains('【你的 Linux 环境】')));
       expect(lastSystem(), isNot(contains('## 工具与能力')));
 
@@ -121,6 +121,77 @@ void main() {
       expect(technical['context_route'], 'technical');
       expect(lastSystem(), contains('你是 TGA（Tangram Agent）'));
       expect(lastSystem(), contains('【你的 Linux 环境】'));
+    });
+
+    test('本地小模型启用温和重复惩罚，云端请求不增加字段', () async {
+      replies.add('先给结论：可以。');
+      await chat('SQLite 怎么建索引？');
+      expect(requests.single.containsKey('frequency_penalty'), isFalse);
+
+      replies.add('先给结论：可以。');
+      final EmbeddedBackend localBackend = EmbeddedBackend.forTest(
+        store,
+        modelReleaser: () async {},
+      );
+      await localBackend.dispatch('chat', <String, dynamic>{
+        'text': 'SQLite 怎么建索引？',
+        'session_id': 'local-penalty',
+        'api_base': 'http://127.0.0.1:18089/v1',
+        'api_key': '',
+        'free': true,
+        'model': 'qwen',
+        'freehand': false,
+        'max_tokens': 40,
+      });
+      expect(requests.last['frequency_penalty'], 0.15);
+    });
+
+    test('本地服务不支持 frequency_penalty 时无惩罚重试一次', () async {
+      int calls = 0;
+      EmbeddedBackend.httpClientFactory = () => MockClient((
+        http.Request request,
+      ) async {
+        calls++;
+        final Map<String, dynamic> body =
+            jsonDecode(request.body) as Map<String, dynamic>;
+        if (body.containsKey('frequency_penalty')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'error': <String, dynamic>{'message': 'unknown frequency_penalty'},
+            }),
+            400,
+          );
+        }
+        const String content = '可以，先建普通索引。';
+        const String sse = 'data: {"choices":[{"delta":{"content":"$content"},'
+            '"finish_reason":"stop"}]}\n\n'
+            'data: {"choices":[],"usage":{"prompt_tokens":20,"completion_tokens":5}}\n\n'
+            'data: [DONE]\n\n';
+        return http.Response(
+          sse,
+          200,
+          headers: <String, String>{
+            'content-type': 'text/event-stream; charset=utf-8',
+          },
+        );
+      });
+      final EmbeddedBackend backend = EmbeddedBackend.forTest(
+        store,
+        modelReleaser: () async {},
+      );
+      final Map<String, dynamic> response =
+          (await backend.dispatch('chat', <String, dynamic>{
+            'text': 'SQLite 怎么建索引？',
+            'session_id': 'penalty-fallback',
+            'api_base': 'http://127.0.0.1:18089/v1',
+            'api_key': '',
+            'free': true,
+            'model': 'qwen',
+            'freehand': false,
+            'max_tokens': 40,
+          })).payload;
+      expect(response['reply'], contains('索引'));
+      expect(calls, 2);
     });
 
     test('技术请求执行真实 shell，并把退出码与输出回灌模型', () async {

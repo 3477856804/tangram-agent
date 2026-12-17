@@ -578,7 +578,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
                     ),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12),
-                    child: TextField(
+                    child: TgaTextField(
                       controller: _gwCtl,
                       keyboardType: TextInputType.url,
                       style: TextStyle(fontSize: 13, color: Tga.text),
@@ -1149,7 +1149,7 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
       child: Row(
         children: <Widget>[
           Expanded(
-            child: TextField(
+            child: TgaTextField(
               controller: ctl,
               obscureText: obscure,
               keyboardType: keyboard,

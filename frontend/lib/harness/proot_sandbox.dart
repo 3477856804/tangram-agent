@@ -215,12 +215,20 @@ class ProotSandbox {
     return (pipIndex: pip, npmRegistry: npm);
   }
 
-  static String sandboxThreads(Map<String, String> env, int cores) {
+  static String sandboxThreads(
+    Map<String, String> env,
+    int cores, {
+    int? availableCores,
+  }) {
     final int? override = int.tryParse(env['TANGRAM_SANDBOX_THREADS']?.trim() ?? '');
     if (override != null && override > 0 && override <= 0x7fffffff) {
       return override.toString();
     }
-    return '1';
+    // 2 核 x86_64 实测 2 线程较 1 线程 wall 6.71s→3.51s、生成
+    // 8.6→11.8 tok/s，RSS 基本不变。移动端大核/小核调度仍需真机验证，
+    // 因此只在可用 CPU>=2 时放开到 2，不按宿主机核数盲目超订。
+    final int effective = (availableCores ?? cores).clamp(1, 256);
+    return effective >= 2 ? '2' : '1';
   }
 
   static String trainingThreads(
@@ -1163,6 +1171,7 @@ APT::Sandbox::User "root";
       'OMP_NUM_THREADS': sandboxThreads(
         Platform.environment,
         Platform.numberOfProcessors,
+        availableCores: availableCpuCount(),
       ),
       'TANGRAM_SANDBOX_TRAIN_THREADS': trainingThreads(
         Platform.environment,

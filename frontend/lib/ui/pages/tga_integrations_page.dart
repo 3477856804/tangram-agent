@@ -329,13 +329,13 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
                     setState(() => _kind = v.first),
               ),
               const SizedBox(height: 10),
-              TextField(
+              TgaTextField(
                 controller: _name,
                 autofocus: true,
                 style: TextStyle(color: Tga.text),
                 decoration: const InputDecoration(hintText: '名称，如 团队知识服务'),
               ),
-              TextField(
+              TgaTextField(
                 controller: _url,
                 style: TextStyle(color: Tga.text),
                 decoration: InputDecoration(
@@ -345,7 +345,7 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
                 ),
               ),
               if (_kind == 'openapi')
-                TextField(
+                TgaTextField(
                   controller: _specUrl,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(
@@ -353,7 +353,7 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
                   ),
                 ),
               const SizedBox(height: 6),
-              DropdownButtonFormField<String>(
+              TgaDropdownButtonFormField<String>(
                 value: _auth,
                 dropdownColor: Tga.card,
                 style: TextStyle(color: Tga.text),
@@ -367,19 +367,19 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
                 onChanged: (String? v) => setState(() => _auth = v ?? 'none'),
               ),
               if (_auth == 'header')
-                TextField(
+                TgaTextField(
                   controller: _headerName,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(labelText: 'Header 名称'),
                 ),
               if (_auth == 'query')
-                TextField(
+                TgaTextField(
                   controller: _queryName,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(labelText: 'Query 参数名'),
                 ),
               if (_auth != 'none')
-                TextField(
+                TgaTextField(
                   controller: _token,
                   obscureText: true,
                   style: TextStyle(color: Tga.text),
@@ -819,14 +819,14 @@ class _ToolCallDialogState extends State<_ToolCallDialog> {
                   in _fields.entries)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: TextField(
+                  child: TgaTextField(
                     controller: e.value,
                     style: TextStyle(color: Tga.text),
                     decoration: InputDecoration(labelText: e.key),
                   ),
                 ),
               if (graphql) ...<Widget>[
-                TextField(
+                TgaTextField(
                   controller: _query,
                   minLines: 4,
                   maxLines: 8,
@@ -835,7 +835,7 @@ class _ToolCallDialogState extends State<_ToolCallDialog> {
                     labelText: 'GraphQL query（留空则按工具名生成）',
                   ),
                 ),
-                TextField(
+                TgaTextField(
                   controller: _variables,
                   style: TextStyle(color: Tga.text, fontFamily: 'monospace'),
                   decoration: const InputDecoration(labelText: 'variables JSON'),

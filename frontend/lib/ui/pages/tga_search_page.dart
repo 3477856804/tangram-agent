@@ -152,7 +152,7 @@ class _TgaSearchPageState extends State<TgaSearchPage> {
         padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
         children: <Widget>[
           TgaCard(
-            child: TextField(
+            child: TgaTextField(
               controller: _query,
               autofocus: true,
               style: TextStyle(color: Tga.text),

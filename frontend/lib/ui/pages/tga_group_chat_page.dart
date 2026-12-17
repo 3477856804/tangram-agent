@@ -194,7 +194,7 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
           ),
           const SizedBox(height: 10),
           TgaCard(
-            child: TextField(
+            child: TgaTextField(
               controller: _prompt,
               minLines: 4,
               maxLines: 8,

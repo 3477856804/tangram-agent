@@ -497,7 +497,7 @@ class _IdentitySubPageState extends State<_IdentitySubPage> {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Tga.border),
                   ),
-                  child: TextField(
+                  child: TgaTextField(
                     controller: _controllers[_tab],
                     minLines: 8,
                     maxLines: null,
@@ -1402,7 +1402,7 @@ class _TaskEditPageState extends State<_TaskEditPage> {
               children: <Widget>[
                 Text('任务名', style: Tga.body),
                 const SizedBox(height: 6),
-                TextField(
+                TgaTextField(
                   controller: _name,
                   style: Tga.body,
                   decoration: const InputDecoration(
@@ -1431,7 +1431,7 @@ class _TaskEditPageState extends State<_TaskEditPage> {
                 const SizedBox(height: 14),
                 Text('说明（会随任务一起执行）', style: Tga.body),
                 const SizedBox(height: 6),
-                TextField(
+                TgaTextField(
                   controller: _desc,
                   minLines: 3,
                   maxLines: 6,
@@ -1599,7 +1599,7 @@ Future<String?> _promptText(BuildContext context,
     context: context,
     builder: (BuildContext ctx) => TgaGlassAlertDialog(
       title: Text(title, style: Tga.h2),
-      content: TextField(
+      content: TgaTextField(
         controller: controller,
         autofocus: true,
         style: Tga.body,

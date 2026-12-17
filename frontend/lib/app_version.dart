@@ -1,4 +1,4 @@
 const String kAppVersion = String.fromEnvironment(
   'TANGRAM_VERSION',
-  defaultValue: '0.1.5',
+  defaultValue: '0.1.6',
 );

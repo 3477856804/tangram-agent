@@ -699,7 +699,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                     // 短按给出提示：请长按说话。
                     HapticFeedback.selectionClick();
                     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                      SnackBar(
+                      TgaGlassSnackBar(
                         content: Text(
                           context.t(
                             'home.holdToTalkHint',
@@ -807,7 +807,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                       decoration: const BoxDecoration(
                         color: Colors.transparent,
                       ),
-                      child: TextField(
+                      child: TgaTextField(
                         controller: _textController,
                         focusNode: _focusNode,
                         maxLines: 8,

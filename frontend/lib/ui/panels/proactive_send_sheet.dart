@@ -228,7 +228,7 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
                 ],
               ),
             const SizedBox(height: 8),
-            TextField(
+            TgaTextField(
               controller: _manual,
               style: Tga.body,
               onChanged: (_) => setState(() {
@@ -267,7 +267,7 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
               ),
             ],
             const SizedBox(height: 10),
-            TextField(
+            TgaTextField(
               controller: _text,
               style: Tga.body,
               minLines: 2,

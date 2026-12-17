@@ -177,7 +177,7 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: TextField(
+                            child: TgaTextField(
                               key: const ValueKey<String>('command-search'),
                               controller: _controller,
                               autofocus: true,

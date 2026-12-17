@@ -718,7 +718,7 @@ class _CallSheetState extends State<_CallSheet> {
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: TextField(
+                    child: TgaTextField(
                       controller: _typed,
                       style: TextStyle(color: Tga.text),
                       decoration: const InputDecoration(

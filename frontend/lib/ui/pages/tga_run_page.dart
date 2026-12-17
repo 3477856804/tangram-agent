@@ -257,7 +257,7 @@ class _TgaRunPageState extends State<TgaRunPage> {
                     children: <Widget>[
                       Expanded(
                         child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
+                          child: TgaDropdownButton<String>(
                             isExpanded: true,
                             value: selectedId,
                             hint: Text('选择本地模型', style: Tga.sub),

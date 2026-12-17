@@ -325,7 +325,7 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
           if (!_loading && _names.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: TextField(
+              child: TgaTextField(
                 controller: _searchCtl,
                 style: TextStyle(color: Tga.text, fontSize: 13),
                 decoration: InputDecoration(

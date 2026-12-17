@@ -696,7 +696,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                   children: <Widget>[
                     Text('超限动作', style: Tga.sub),
                     const SizedBox(width: 10),
-                    DropdownButton<String>(
+                    TgaDropdownButton<String>(
                       value: _policy,
                       underline: const SizedBox.shrink(),
                       isDense: true,
@@ -993,7 +993,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
             children: <Widget>[
               _LabeledRow(
                 label: '模型厂商',
-                child: DropdownButton<String>(
+                child: TgaDropdownButton<String>(
                   value: _vendor,
                   isExpanded: true,
                   isDense: true,
@@ -1027,7 +1027,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
               _LabeledRow(
                 label: 'API Base URL',
                 child: _InputBox(
-                  child: TextField(
+                  child: TgaTextField(
                     controller: _baseUrl,
                     style: TextStyle(
                         fontSize: 14,
@@ -1045,7 +1045,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                   child: Row(
                     children: <Widget>[
                       Expanded(
-                        child: TextField(
+                        child: TgaTextField(
                           controller: _apiKey,
                           obscureText: !_apiKeyVisible,
                           style: TextStyle(fontSize: 14, color: Tga.text),
@@ -1075,7 +1075,7 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
               _LabeledRow(
                 label: '教师模型',
                 child: _InputBox(
-                  child: TextField(
+                  child: TgaTextField(
                     controller: _teacher,
                     style: TextStyle(
                         fontSize: 14,
@@ -1178,7 +1178,7 @@ class _NumRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(9),
               border: Border.all(color: Tga.border),
             ),
-            child: TextField(
+            child: TgaTextField(
               controller: controller,
               keyboardType: TextInputType.number,
               style: TextStyle(

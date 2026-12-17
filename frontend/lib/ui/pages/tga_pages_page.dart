@@ -77,7 +77,7 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('新建 Page', style: Tga.h2),
-        content: TextField(
+        content: TgaTextField(
           controller: title,
           autofocus: true,
           style: TextStyle(color: Tga.text),
@@ -143,7 +143,7 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('重命名', style: Tga.h2),
-        content: TextField(
+        content: TgaTextField(
           controller: title,
           autofocus: true,
           style: TextStyle(color: Tga.text),
@@ -237,7 +237,7 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(Tga.pagePad, 12, Tga.pagePad, 32),
           children: <Widget>[
-            TextField(
+            TgaTextField(
               controller: _query,
               style: TextStyle(color: Tga.text),
               onChanged: (_) => _load(),
@@ -625,7 +625,7 @@ class _TgaPageDetailPageState extends State<TgaPageDetailPage> {
                     children: <Widget>[
                       Text('版本', style: Tga.caption),
                       const SizedBox(width: 8),
-                      DropdownButton<int>(
+                      TgaDropdownButton<int>(
                         value: _versions.contains(_viewing)
                             ? _viewing
                             : (_versions.isEmpty ? null : _versions.first),
@@ -649,7 +649,7 @@ class _TgaPageDetailPageState extends State<TgaPageDetailPage> {
                   const SizedBox(height: 10),
                   if (_editing)
                     TgaCard(
-                      child: TextField(
+                      child: TgaTextField(
                         controller: _editor,
                         maxLines: 24,
                         minLines: 12,

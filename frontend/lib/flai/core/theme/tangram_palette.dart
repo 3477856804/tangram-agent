@@ -9,11 +9,11 @@ import 'flai_theme.dart';
 class TangramColors {
   TangramColors._();
 
-  static const Color background = Color(0xFFFCFCFC);
-  static const Color backgroundAlt = Color(0xFFF1F4F7);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceHigh = Color(0xFFF2F2F7);
-  static const Color surfaceRaised = Color(0xFFE5E5EA);
+  static const Color background = Color(0xFFF7F9FC);
+  static const Color backgroundAlt = Color(0xFFEEF2F8);
+  static const Color surface = Color(0xFFFBFCFF);
+  static const Color surfaceHigh = Color(0xFFF0F4FA);
+  static const Color surfaceRaised = Color(0xFFE4EBF5);
 
   static const Color textPrimary = Color(0xFF111112);
   static const Color textSecondary = Color(0xFF4B5563);
@@ -50,17 +50,17 @@ class TangramColors {
   static const Color dangerSoft = Color(0xFFFFECEB);
   static const Color idle = Color(0xFFC7C7CC);
 
-  static const Color bubble = Color(0xFFEEEFF0);
+  static const Color bubble = Color(0xFFE9EFF7);
 }
 
 class TangramColorsDark {
   TangramColorsDark._();
 
-  static const Color background = Color(0xFF050505);
-  static const Color backgroundAlt = Color(0xFF1C2B33);
-  static const Color surface = Color(0xFF1C2B33);
-  static const Color surfaceHigh = Color(0xFF2D2E30);
-  static const Color surfaceRaised = Color(0xFF3A3A3C);
+  static const Color background = Color(0xFF070A0F);
+  static const Color backgroundAlt = Color(0xFF111823);
+  static const Color surface = Color(0xFF151C26);
+  static const Color surfaceHigh = Color(0xFF1D2632);
+  static const Color surfaceRaised = Color(0xFF2A3543);
 
   static const Color textPrimary = Color(0xFFFFFFFF);
   static const Color textSecondary = Color(0xFFA1A1AA);
@@ -97,7 +97,7 @@ class TangramColorsDark {
   static const Color dangerSoft = Color(0xFF3B1518);
   static const Color idle = Color(0xFF48484A);
 
-  static const Color bubble = Color(0xFF2D2E30);
+  static const Color bubble = Color(0xFF232D3A);
 }
 
 class TangramGradients {
@@ -289,9 +289,9 @@ class TangramTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         elevation: 0,
-        backgroundColor: TangramColors.backgroundAlt.withValues(alpha: 0.82),
+        backgroundColor: Colors.transparent,
         contentTextStyle: const TextStyle(
-          color: Color(0xFFF1F5F9),
+          color: TangramColors.textPrimary,
           fontSize: 13,
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -408,9 +408,7 @@ class TangramTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         elevation: 0,
-        backgroundColor: TangramColorsDark.backgroundAlt.withValues(
-          alpha: 0.82,
-        ),
+        backgroundColor: Colors.transparent,
         contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

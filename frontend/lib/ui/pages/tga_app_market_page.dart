@@ -160,7 +160,7 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('导入应用包', style: Tga.h2),
-        content: TextField(
+        content: TgaTextField(
           controller: ctrl,
           minLines: 6,
           maxLines: 14,

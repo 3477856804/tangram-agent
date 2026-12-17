@@ -142,19 +142,19 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              TextField(
+              TgaTextField(
                 controller: channel,
                 style: TextStyle(color: Tga.text),
                 decoration: const InputDecoration(
                   hintText: '渠道，如 wechat / feishu / x',
                 ),
               ),
-              TextField(
+              TgaTextField(
                 controller: name,
                 style: TextStyle(color: Tga.text),
                 decoration: const InputDecoration(hintText: '账号名称'),
               ),
-              TextField(
+              TgaTextField(
                 controller: ref,
                 style: TextStyle(color: Tga.text),
                 decoration: const InputDecoration(
@@ -254,7 +254,7 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                DropdownButtonFormField<String>(
+                TgaDropdownButtonFormField<String>(
                   value: accountId,
                   dropdownColor: Tga.card,
                   style: TextStyle(color: Tga.text),
@@ -269,14 +269,14 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                   onChanged: (String? v) =>
                       setLocal(() => accountId = v ?? accountId),
                 ),
-                TextField(
+                TgaTextField(
                   controller: content,
                   minLines: 3,
                   maxLines: 8,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(hintText: '正文内容'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: media,
                   minLines: 2,
                   maxLines: 5,
@@ -284,13 +284,13 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                   decoration: const InputDecoration(
                       hintText: '素材路径，每行一个（可选）'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: target,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(
                       hintText: '发布目标（可选，默认渠道）'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: schedule,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(
@@ -348,7 +348,7 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('驳回草稿', style: Tga.h2),
-        content: TextField(
+        content: TgaTextField(
           controller: reason,
           minLines: 2,
           maxLines: 5,
@@ -416,7 +416,7 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text(title, style: Tga.h2),
-        content: TextField(
+        content: TgaTextField(
           controller: ctrl,
           style: TextStyle(color: Tga.text),
           decoration: InputDecoration(hintText: hint),
@@ -462,7 +462,7 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                DropdownButtonFormField<String>(
+                TgaDropdownButtonFormField<String>(
                   value: accountId.isEmpty ? '' : accountId,
                   dropdownColor: Tga.card,
                   style: TextStyle(color: Tga.text),
@@ -478,18 +478,18 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                   ],
                   onChanged: (String? v) => setLocal(() => accountId = v ?? ''),
                 ),
-                TextField(
+                TgaTextField(
                   controller: channel,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(
                       hintText: '渠道（关联账号时可留空）'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: target,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(hintText: '目标/会话/帖子'),
                 ),
-                DropdownButtonFormField<String>(
+                TgaDropdownButtonFormField<String>(
                   value: direction,
                   dropdownColor: Tga.card,
                   style: TextStyle(color: Tga.text),
@@ -501,7 +501,7 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                   onChanged: (String? v) =>
                       setLocal(() => direction = v ?? 'out'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: summary,
                   minLines: 2,
                   maxLines: 5,
@@ -509,7 +509,7 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                   decoration: const InputDecoration(
                       hintText: '互动摘要（只记业务元数据，不填密钥/隐私正文）'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: statusCtrl,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(hintText: '状态，默认 logged'),
@@ -573,7 +573,7 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                DropdownButtonFormField<String>(
+                TgaDropdownButtonFormField<String>(
                   value: accountId,
                   dropdownColor: Tga.card,
                   style: TextStyle(color: Tga.text),
@@ -588,25 +588,25 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                   onChanged: (String? v) =>
                       setLocal(() => accountId = v ?? accountId),
                 ),
-                TextField(
+                TgaTextField(
                   controller: platformOrderId,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(
                       hintText: '平台订单号（同账号幂等更新）'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: title,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(hintText: '订单标题'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: amount,
                   keyboardType: const TextInputType.numberWithOptions(
                       decimal: true),
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(hintText: '金额，如 99.00'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: status,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(

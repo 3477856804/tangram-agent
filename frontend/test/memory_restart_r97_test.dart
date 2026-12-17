@@ -116,6 +116,37 @@ void main() {
     expect(await newStore.listFacts(), hasLength(1));
   }, timeout: const Timeout(Duration(minutes: 4)));
 
+  test('明确进展跨进程保留并在相关新会话沿用，完成后归档', () async {
+    final MemoryStore store = MemoryStore(root);
+    final MemorySaveResult? saved = await store.rememberProgressFromUser(
+      '我们决定先用 SQLite WAL 完成跨会话记忆，再做摘要压缩。',
+    );
+    expect(saved?.ok, isTrue);
+    expect(await store.listFacts(tags: const <String>['ongoing']), hasLength(1));
+    expect(await store.activeProgressBlock('明天带伞吗'), isEmpty);
+    expect(await store.activeProgressBlock('继续上次的数据库方案'), contains('SQLite WAL'));
+
+    // 普通提问和一次性短指令不应进入长期进展。
+    expect(await store.rememberProgressFromUser('SQLite 以后数据多了怎么办？'), isNull);
+    expect(await store.rememberProgressFromUser('先跑测试'), isNull);
+    expect(
+      await store.rememberProgressFromUser('帮我决定先做缓存还是先做测试。'),
+      isNull,
+    );
+    expect(await store.listFacts(tags: const <String>['ongoing']), hasLength(1));
+
+    final MemoryStore restarted = MemoryStore(root);
+    expect(await restarted.activeProgressBlock('继续记忆项目'), contains('SQLite WAL'));
+    final MemorySaveResult? done = await restarted.rememberProgressFromUser(
+      'SQLite WAL 跨会话记忆已经做完了',
+    );
+    expect(done?.ok, isTrue);
+    expect(done?.reason, 'progress-completed');
+    final MemoryStore afterDone = MemoryStore(root);
+    expect(await afterDone.listFacts(tags: const <String>['ongoing']), isEmpty);
+    expect(await afterDone.activeProgressBlock('继续上次的数据库方案'), isEmpty);
+  });
+
   test('密钥拒存；关闭记忆不保存；写盘失败回滚', () async {
     final MemoryStore store = MemoryStore(root);
     final MemorySaveResult secret = await store.saveFact(

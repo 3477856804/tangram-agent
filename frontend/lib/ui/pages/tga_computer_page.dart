@@ -68,7 +68,7 @@ class _TgaComputerPageState extends State<TgaComputerPage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              TextField(
+              TgaTextField(
                 controller: name,
                 autofocus: true,
                 style: TextStyle(color: Tga.text),
@@ -387,7 +387,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              TextField(
+              TgaTextField(
                 controller: name,
                 autofocus: true,
                 style: TextStyle(color: Tga.text),
@@ -562,7 +562,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                 for (final Map<String, dynamic> f in fields)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: TextField(
+                    child: TgaTextField(
                       controller: controllers['${f['ref']}'],
                       obscureText: '${f['type']}' == 'password',
                       style: TextStyle(color: Tga.text),
@@ -663,13 +663,13 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                TextField(
+                TgaTextField(
                   controller: path,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(hintText: '相对路径，如 docs/plan.md'),
                 ),
                 const SizedBox(height: 8),
-                TextField(
+                TgaTextField(
                   controller: text,
                   minLines: 5,
                   maxLines: 10,
@@ -772,7 +772,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('创建检查点', style: Tga.h2),
-        content: TextField(
+        content: TgaTextField(
           controller: note,
           autofocus: true,
           style: TextStyle(color: Tga.text),
@@ -1019,7 +1019,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              TextField(
+              TgaTextField(
                 controller: _url,
                 style: TextStyle(color: Tga.text),
                 decoration: InputDecoration(

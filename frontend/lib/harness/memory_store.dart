@@ -634,6 +634,119 @@ class MemoryStore {
     return buf.toString();
   }
 
+  /// 从明确的用户表述中提取决定/进行中事项。普通闲聊、提问和模型回答
+  /// 不进入长期记忆；同一事项更新而不是无限追加。
+  Future<MemorySaveResult?> rememberProgressFromUser(String text) async {
+    final String raw = text.trim();
+    if (raw.isEmpty || raw.length > 500 || MemorySecretRedactor.containsSecret(raw)) {
+      return null;
+    }
+    final bool completion = RegExp(
+      r'(?:做完了|已经完成|搞定了|结束了|不用再做|取消这个任务|把.*(?:事项|任务).*归档)',
+    ).hasMatch(raw);
+    if (completion) {
+      final List<MemoryFact> active = await listFacts(tags: const <String>['ongoing']);
+      MemoryFact? matched;
+      int best = 0;
+      for (final MemoryFact fact in active) {
+        final Iterable<String> terms = ContextBudget.termsOf(fact.text)
+            .where((String t) => t.length >= 2);
+        final int score = terms.where(raw.contains).length;
+        if (score > best) {
+          best = score;
+          matched = fact;
+        }
+      }
+      if (matched != null && best >= 2) {
+        final MemoryForgetResult result = await forgetFact(matched.id);
+        final bool removed = result.ok && result.deleted > 0;
+        return MemorySaveResult(
+          ok: removed,
+          reason: removed ? 'progress-completed' : 'write-failed',
+        );
+      }
+      return null;
+    }
+    // “帮我决定/该选哪个”是在征求建议，不是用户已经做出的决定。
+    final bool asksForDecision = RegExp(
+      r'(?:帮我|给我|你|该|应该|怎么|如何|建议|选一)',
+    ).hasMatch(raw) && raw.contains('决定');
+    final bool decision = !asksForDecision && RegExp(
+      r'(?:我们)?(?:决定|说好了|上次说|就按|先(?:用|做|采用)|接下来(?:要|准备|做)|正在(?:做|推进|搞)|计划(?:做|用|采用))',
+    ).hasMatch(raw);
+    final bool explicitPlan = RegExp(r'决定|说好了|正在|计划|接下来').hasMatch(raw);
+    if (!decision ||
+        raw.contains('？') ||
+        raw.contains('?') ||
+        (raw.runes.length < 10 && !explicitPlan)) {
+      return null;
+    }
+    String body = raw
+        .replaceFirst(RegExp(r'^(?:请)?(?:记住|记一下|备忘)[：:，,\s]*'), '')
+        .trim();
+    if (body.length > 180) body = '${body.substring(0, 180)}…';
+    final List<MemoryFact> active = await listFacts(tags: const <String>['ongoing']);
+    for (final MemoryFact fact in active.reversed.take(8)) {
+      final Set<String> oldTerms = ContextBudget.termsOf(fact.text);
+      final Set<String> newTerms = ContextBudget.termsOf(body);
+      final int overlap = oldTerms.where(newTerms.contains).length;
+      if (overlap >= 5 || fact.text == body) {
+        if (fact.text == body) {
+          return MemorySaveResult(ok: true, fact: fact, reason: 'duplicate');
+        }
+        final MemoryFact updated = MemoryFact(
+          id: fact.id,
+          text: body,
+          source: fact.source,
+          scope: fact.scope,
+          tags: fact.tags,
+          createdAt: DateTime.now(),
+          sharedBy: fact.sharedBy,
+          sharedAt: fact.sharedAt,
+        );
+        final int index = _facts.indexWhere((MemoryFact f) => f.id == fact.id);
+        if (index >= 0) _facts[index] = updated;
+        final bool saved = await _save();
+        if (!saved && index >= 0) _facts[index] = fact;
+        return MemorySaveResult(
+          ok: saved,
+          fact: saved ? updated : fact,
+          reason: saved ? 'updated' : 'write-failed',
+        );
+      }
+    }
+    return saveFact(
+      body,
+      source: 'user-progress',
+      tags: const <String>['ongoing', 'decision'],
+    );
+  }
+
+  /// 新会话只带一条最近进展，避免每轮重复注入全部历史决定。
+  Future<String> activeProgressBlock(String query, {int limit = 1}) async {
+    if (!_remember) return '';
+    final List<MemoryFact> facts = await listFacts(tags: const <String>['ongoing']);
+    if (facts.isEmpty) return '';
+    final bool continuation = RegExp(
+      r'继续|接着|上次|之前|前面|那个项目|那件事|还在做',
+    ).hasMatch(query);
+    final Set<String> queryTerms = ContextBudget.termsOf(query)
+        .where((String t) => t.length >= 2)
+        .toSet();
+    final List<MemoryFact> related = facts.where((MemoryFact fact) {
+      if (continuation) return true;
+      final Set<String> terms = ContextBudget.termsOf(fact.text)
+          .where((String t) => t.length >= 2)
+          .toSet();
+      // 至少两个有意义词重叠；“测试/模型”这类单个命中不足以带出旧任务。
+      return terms.where(queryTerms.contains).length >= 3;
+    }).toList();
+    if (related.isEmpty) return '';
+    final Iterable<MemoryFact> selected = related.reversed.take(limit);
+    return '\n\n【正在推进的事（用户此前明确说过；未确认完成，不要重复追问）】\n'
+        '${selected.map((MemoryFact f) => '- ${f.text}').join('\n')}';
+  }
+
   Future<List<MemoryFact>> searchFacts(
     String query, {
     int limit = 6,

@@ -471,7 +471,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                               ),
                               const SizedBox(width: DshSpace.x6),
                               Expanded(
-                                child: TextField(
+                                child: TgaTextField(
                                   controller: _searchController,
                                   autofocus: true,
                                   onChanged: (String v) =>

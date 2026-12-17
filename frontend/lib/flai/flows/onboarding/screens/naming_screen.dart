@@ -109,7 +109,7 @@ class _FlaiNamingScreenState extends State<FlaiNamingScreen> {
                     width: double.infinity,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 48),
-                      child: TextField(
+                      child: TgaTextField(
                         controller: _textController,
                         style: theme.typography.base.copyWith(
                           color: theme.colors.foreground,

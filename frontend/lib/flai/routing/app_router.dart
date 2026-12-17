@@ -280,7 +280,7 @@ class _WiredHomePageState extends State<_WiredHomePage> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
-            TextField(
+            TgaTextField(
               controller: controller,
               autofocus: true,
               decoration: const InputDecoration(

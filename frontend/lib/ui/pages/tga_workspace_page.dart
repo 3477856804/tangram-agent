@@ -443,7 +443,7 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text(title, style: Tga.h2),
-        content: TextField(
+        content: TgaTextField(
           controller: ctrl,
           autofocus: true,
           decoration: InputDecoration(hintText: hint),
@@ -942,7 +942,7 @@ class _SshFormDialogState extends State<_SshFormDialog> {
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
-      child: TextField(
+      child: TgaTextField(
         controller: ctrl,
         keyboardType: keyboard,
         obscureText: obscure,
@@ -978,7 +978,7 @@ class _SshFormDialogState extends State<_SshFormDialog> {
                   children: <Widget>[
                     Text('认证方式', style: Tga.sub),
                     const SizedBox(width: 12),
-                    DropdownButton<String>(
+                    TgaDropdownButton<String>(
                       value: _auth,
                       underline: const SizedBox.shrink(),
                       items: const <DropdownMenuItem<String>>[
@@ -1003,7 +1003,7 @@ class _SshFormDialogState extends State<_SshFormDialog> {
               if (_isKey) ...<Widget>[
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: TextField(
+                  child: TgaTextField(
                     controller: _secret,
                     maxLines: 4,
                     decoration: const InputDecoration(

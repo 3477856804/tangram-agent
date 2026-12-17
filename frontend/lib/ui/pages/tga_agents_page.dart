@@ -94,7 +94,7 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
             width: 560,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 420),
-              child: TextField(
+              child: TgaTextField(
                 controller: ctrl,
                 readOnly: true,
                 maxLines: null,
@@ -147,7 +147,7 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
             width: 560,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 420),
-              child: TextField(
+              child: TgaTextField(
                 controller: ctrl,
                 maxLines: null,
                 style: TextStyle(
@@ -550,7 +550,7 @@ class _AgentFormPageState extends State<_AgentFormPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 _fieldLabel('名称（必填）'),
-                TextField(
+                TgaTextField(
                   controller: _name,
                   maxLength: 30,
                   style: Tga.body,
@@ -561,7 +561,7 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                 ),
                 const SizedBox(height: 14),
                 _fieldLabel('简介'),
-                TextField(
+                TgaTextField(
                   controller: _desc,
                   maxLength: 60,
                   style: Tga.body,
@@ -572,7 +572,7 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                 ),
                 const SizedBox(height: 14),
                 _fieldLabel('系统提示词（人设，「对话注入」开启后生效）'),
-                TextField(
+                TgaTextField(
                   controller: _prompt,
                   maxLines: 8,
                   minLines: 4,
@@ -591,7 +591,7 @@ class _AgentFormPageState extends State<_AgentFormPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 _fieldLabel('角色'),
-                TextField(
+                TgaTextField(
                   controller: _role,
                   style: Tga.body,
                   decoration: const InputDecoration(
@@ -600,7 +600,7 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                 ),
                 const SizedBox(height: 14),
                 _fieldLabel('绑定知识库 id（逗号分隔）'),
-                TextField(
+                TgaTextField(
                   controller: _knowledge,
                   style: Tga.body,
                   decoration: const InputDecoration(
@@ -609,7 +609,7 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                 ),
                 const SizedBox(height: 14),
                 _fieldLabel('最大执行步数（1-20）'),
-                TextField(
+                TgaTextField(
                   controller: _maxSteps,
                   keyboardType: TextInputType.number,
                   inputFormatters: <TextInputFormatter>[
@@ -621,7 +621,7 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                 ),
                 const SizedBox(height: 14),
                 _fieldLabel('偏好模型 id（可留空，留空沿用全局）'),
-                TextField(
+                TgaTextField(
                   controller: _modelId,
                   style: Tga.body,
                   decoration: const InputDecoration(
@@ -662,7 +662,7 @@ class _AgentFormPageState extends State<_AgentFormPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 _fieldLabel('权限 JSON（tools / files 正则 / note）'),
-                TextField(
+                TgaTextField(
                   controller: _permissions,
                   maxLines: 10,
                   minLines: 5,

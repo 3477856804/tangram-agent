@@ -204,7 +204,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
                     letterSpacing: 0,
                     color: _termGreen)),
             Expanded(
-              child: TextField(
+              child: TgaTextField(
                 key: const ValueKey<String>('tga-inline-input'),
                 controller: _input,
                 focusNode: _inputFocus,
@@ -417,7 +417,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
     _refreshDebianStatus();
     showTgaGlassSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF1B2333),
+      backgroundColor: const Color(0x00000000),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (BuildContext ctx) => _DebianSheetBody(
@@ -857,7 +857,7 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
             LinearProgressIndicator(
               value: barValue,
               minHeight: 6,
-              backgroundColor: const Color(0xFF2A3446),
+              backgroundColor: const Color(0x33F4F8FF),
               color: _termGreen,
             ),
             const SizedBox(height: 6),
@@ -895,7 +895,7 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
                   onPressed: () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(
                       foregroundColor: _termDim,
-                      side: const BorderSide(color: Color(0xFF2A3446))),
+                      side: const BorderSide(color: Color(0x33F4F8FF))),
                   child: const Text('关闭'),
                 ),
               ),
@@ -1035,7 +1035,7 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
       {bool obscure = false, TextInputType? keyboard, int maxLines = 1}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: TextField(
+      child: TgaTextField(
         controller: ctrl,
         obscureText: obscure,
         keyboardType: keyboard,
@@ -1078,7 +1078,7 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
                   const Text('认证方式',
                       style: TextStyle(fontSize: 12, color: _termDim)),
                   const SizedBox(width: 12),
-                  DropdownButton<String>(
+                  TgaDropdownButton<String>(
                     value: _auth,
                     dropdownColor: _termBg,
                     style: const TextStyle(fontSize: 13, color: _termFg),

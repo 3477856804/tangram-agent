@@ -63,7 +63,7 @@ class AuthTextField extends StatelessWidget {
           borderColor: hasError ? theme.colors.destructive : null,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
-            child: TextField(
+            child: TgaTextField(
               controller: controller,
               obscureText: obscureText,
               readOnly: readOnly,

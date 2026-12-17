@@ -349,7 +349,7 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
                   onChanged: (int km) => setState(() => _targetKm = km),
                 ),
                 const SizedBox(height: 14),
-                TextField(
+                TgaTextField(
                   controller: _paceController,
                   keyboardType: TextInputType.number,
                   style: TextStyle(fontSize: 13.5, color: Tga.text),

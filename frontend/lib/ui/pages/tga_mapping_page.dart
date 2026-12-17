@@ -122,7 +122,7 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(dir, style: Tga.caption, maxLines: 2),
-              TextField(
+              TgaTextField(
                 controller: name,
                 style: TextStyle(color: Tga.text),
                 decoration: const InputDecoration(hintText: '映射名称'),

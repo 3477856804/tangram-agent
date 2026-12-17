@@ -103,7 +103,7 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('运行「${wf['name']}」', style: Tga.h2),
-        content: TextField(
+        content: TgaTextField(
           controller: input,
           minLines: 3,
           maxLines: 8,
@@ -284,7 +284,7 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('导入工作流 JSON', style: Tga.h2),
-        content: TextField(
+        content: TgaTextField(
           controller: ctrl,
           minLines: 6,
           maxLines: 14,
@@ -613,13 +613,13 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                TextField(
+                TgaTextField(
                   controller: name,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(hintText: '步骤名称'),
                 ),
                 const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
+                TgaDropdownButtonFormField<String>(
                   value: type,
                   dropdownColor: Tga.card,
                   style: TextStyle(color: Tga.text),
@@ -632,7 +632,7 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
                   onChanged: (String? v) => setLocal(() => type = v ?? 'prompt'),
                 ),
                 const SizedBox(height: 8),
-                TextField(
+                TgaTextField(
                   controller: input,
                   minLines: 3,
                   maxLines: 8,
@@ -642,7 +642,7 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                TextField(
+                TgaTextField(
                   controller: saveAs,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(hintText: '保存为变量名（可选）'),
@@ -704,17 +704,17 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
           TgaCard(
             child: Column(
               children: <Widget>[
-                TextField(
+                TgaTextField(
                   controller: _name,
                   style: TextStyle(color: Tga.text, fontWeight: FontWeight.w600),
                   decoration: const InputDecoration(hintText: '工作流名称'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: _desc,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(hintText: '用途说明（可选）'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: _schedule,
                   style: TextStyle(color: Tga.text),
                   keyboardType: TextInputType.datetime,

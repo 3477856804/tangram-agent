@@ -338,7 +338,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
               int maxLines = 1,
               TextInputType? keyboard,
             }) {
-              return TextField(
+              return TgaTextField(
                 controller: controller,
                 minLines: minLines,
                 maxLines: maxLines,
@@ -363,7 +363,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
                   Row(
                     children: <Widget>[
                       Expanded(
-                        child: DropdownButton<int>(
+                        child: TgaDropdownButton<int>(
                           value: intervalN,
                           isExpanded: true,
                           items: cronIntervalAmounts(unit).map((int n) {
@@ -380,7 +380,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: DropdownButton<CronUnit>(
+                        child: TgaDropdownButton<CronUnit>(
                           value: unit,
                           isExpanded: true,
                           items: CronUnit.values.map((CronUnit u) {
@@ -517,7 +517,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
                               ),
                             ),
                         const SizedBox(height: 4),
-                        DropdownButton<CronFreq>(
+                        TgaDropdownButton<CronFreq>(
                           value: freq,
                           isExpanded: true,
                           items: const <CronFreq>[
@@ -548,7 +548,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
                       const SizedBox(height: 12),
                       Text('时区', style: Tga.body),
                       const SizedBox(height: 6),
-                      DropdownButton<String>(
+                      TgaDropdownButton<String>(
                         value: RoutineZone.isSupported(timezone)
                             ? timezone
                             : 'local',

@@ -69,7 +69,7 @@ class _TgaSnapshotPageState extends State<TgaSnapshotPage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              TextField(
+              TgaTextField(
                 controller: label,
                 autofocus: true,
                 style: TextStyle(color: Tga.text),

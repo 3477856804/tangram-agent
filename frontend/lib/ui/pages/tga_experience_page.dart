@@ -130,31 +130,31 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              TextField(
+              TgaTextField(
                 controller: name,
                 style: TextStyle(color: Tga.text),
                 decoration: const InputDecoration(hintText: '经验名称'),
               ),
-              TextField(
+              TgaTextField(
                 controller: task,
                 minLines: 2,
                 maxLines: 4,
                 style: TextStyle(color: Tga.text),
                 decoration: const InputDecoration(hintText: '原场景 / 问题'),
               ),
-              TextField(
+              TgaTextField(
                 controller: approach,
                 minLines: 3,
                 maxLines: 8,
                 style: TextStyle(color: Tga.text),
                 decoration: const InputDecoration(hintText: '当时真实有效的方案'),
               ),
-              TextField(
+              TgaTextField(
                 controller: tags,
                 style: TextStyle(color: Tga.text),
                 decoration: const InputDecoration(hintText: '标签，用逗号分隔（可选）'),
               ),
-              TextField(
+              TgaTextField(
                 controller: steps,
                 minLines: 2,
                 maxLines: 6,
@@ -206,7 +206,7 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('迁移「${pattern['name']}」', style: Tga.h2),
-        content: TextField(
+        content: TgaTextField(
           controller: task,
           minLines: 3,
           maxLines: 8,
@@ -325,7 +325,7 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
                 onChanged: (bool v) => setLocal(() => success = v),
                 title: Text(success ? '本次迁移成功' : '本次迁移失败', style: Tga.body),
               ),
-              TextField(
+              TgaTextField(
                 controller: notes,
                 minLines: 2,
                 maxLines: 5,

@@ -110,7 +110,7 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                TextField(
+                TgaTextField(
                   controller: text,
                   autofocus: true,
                   minLines: 2,
@@ -118,12 +118,12 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(hintText: '要长期记住的事实'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: source,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(labelText: '来源'),
                 ),
-                TextField(
+                TgaTextField(
                   controller: tags,
                   style: TextStyle(color: Tga.text),
                   decoration: const InputDecoration(
@@ -294,7 +294,7 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
                 Row(
                   children: <Widget>[
                     Expanded(
-                      child: TextField(
+                      child: TgaTextField(
                         controller: _search,
                         style: TextStyle(color: Tga.text),
                         decoration: const InputDecoration(
@@ -371,7 +371,7 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
                       Row(
                         children: <Widget>[
                           Expanded(
-                            child: TextField(
+                            child: TgaTextField(
                               controller: _session,
                               style: TextStyle(color: Tga.text),
                               decoration: const InputDecoration(

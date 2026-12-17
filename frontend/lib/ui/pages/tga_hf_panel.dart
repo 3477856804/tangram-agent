@@ -324,8 +324,8 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
           for (final Map<String, dynamic> m in _models)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Card(
-                color: Tga.card,
+              child: TgaCard(
+                padding: EdgeInsets.zero,
                 child: ListTile(
                   title: Text((m['id'] ?? '').toString(), style: Tga.body),
                   subtitle: Text(

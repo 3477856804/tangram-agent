@@ -65,13 +65,13 @@ class _TgaTeamPageState extends State<TgaTeamPage> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            TextField(
+            TgaTextField(
               controller: name,
               autofocus: true,
               style: TextStyle(color: Tga.text),
               decoration: const InputDecoration(hintText: '空间名称'),
             ),
-            TextField(
+            TgaTextField(
               controller: desc,
               style: TextStyle(color: Tga.text),
               decoration: const InputDecoration(hintText: '用途说明（可选）'),
@@ -286,13 +286,13 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              TextField(
+              TgaTextField(
                 controller: name,
                 autofocus: true,
                 style: TextStyle(color: Tga.text),
                 decoration: const InputDecoration(hintText: '成员名称'),
               ),
-              DropdownButtonFormField<String>(
+              TgaDropdownButtonFormField<String>(
                 value: role,
                 dropdownColor: Tga.card,
                 style: TextStyle(color: Tga.text),
@@ -371,13 +371,13 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            TextField(
+            TgaTextField(
               controller: path,
               style: TextStyle(color: Tga.text),
               decoration: const InputDecoration(hintText: '相对路径，如 docs/plan.md'),
             ),
             const SizedBox(height: 8),
-            TextField(
+            TgaTextField(
               controller: text,
               minLines: 5,
               maxLines: 10,
@@ -485,7 +485,7 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
+                    child: TgaDropdownButton<String>(
                       isExpanded: true,
                       value: _actor,
                       dropdownColor: Tga.card,
@@ -531,7 +531,7 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
                     Icon(Icons.person_outline_rounded, size: 17, color: Tga.textSub),
                     const SizedBox(width: 8),
                     Expanded(child: Text(m['name'].toString(), style: Tga.body)),
-                    DropdownButton<String>(
+                    TgaDropdownButton<String>(
                       value: (m['role'] ?? 'viewer').toString(),
                       underline: const SizedBox.shrink(),
                       dropdownColor: Tga.card,

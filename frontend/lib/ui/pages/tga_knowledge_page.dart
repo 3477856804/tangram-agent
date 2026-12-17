@@ -110,14 +110,14 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            TextField(
+            TgaTextField(
               controller: name,
               autofocus: true,
               style: TextStyle(color: Tga.text),
               decoration: const InputDecoration(hintText: '名称，例如：产品手册'),
             ),
             const SizedBox(height: 10),
-            TextField(
+            TgaTextField(
               controller: desc,
               style: TextStyle(color: Tga.text),
               decoration: const InputDecoration(hintText: '用途说明（可选）'),
@@ -257,13 +257,13 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              TextField(
+              TgaTextField(
                 controller: name,
                 style: TextStyle(color: Tga.text),
                 decoration: const InputDecoration(hintText: '文档标题'),
               ),
               const SizedBox(height: 10),
-              TextField(
+              TgaTextField(
                 controller: text,
                 minLines: 6,
                 maxLines: 12,
@@ -315,7 +315,7 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('抓取网页入库', style: Tga.h2),
-        content: TextField(
+        content: TgaTextField(
           controller: url,
           autofocus: true,
           style: TextStyle(color: Tga.text),
@@ -478,7 +478,7 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      TextField(
+                      TgaTextField(
                         controller: _search,
                         textInputAction: TextInputAction.search,
                         onSubmitted: (_) => _searchRun(),
