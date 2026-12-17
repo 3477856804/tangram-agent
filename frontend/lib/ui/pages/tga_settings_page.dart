@@ -5,6 +5,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../design/dsh_tokens.dart';
 import '../../design/tga_design.dart';
+import '../../design/tga_glass.dart';
 import '../../services/background_store.dart';
 import '../../services/cache_cleaner.dart';
 import '../../services/persona_store.dart';
@@ -443,11 +444,11 @@ class _AboutBrandCard extends StatelessWidget {
                   Container(
                     width: 88,
                     height: 88,
-                    decoration: BoxDecoration(
-
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Tga.primary, width: 2),
+                    decoration: TgaGlass.panel(
+                      context,
+                      radius: 999,
+                      borderColor: Tga.primary,
+                    ).copyWith(
                       boxShadow: <BoxShadow>[Tga.softShadow],
                     ),
                     child: Padding(
