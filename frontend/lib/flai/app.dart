@@ -158,7 +158,7 @@ class _FlaiAppState extends State<FlaiApp> {
         localizationsDelegates: TgaL10n.delegates,
         supportedLocales: TgaL10n.supported,
         home: Scaffold(
-          backgroundColor: theme.colors.background,
+          backgroundColor: Colors.transparent,
           body: Center(
             child: CircularProgressIndicator(
               color: theme.colors.accent,

@@ -21,7 +21,7 @@ class FlaiForgotPassword extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         return Scaffold(
-          backgroundColor: theme.colors.background,
+          backgroundColor: Colors.transparent,
           body: SafeArea(
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: theme.spacing.lg),

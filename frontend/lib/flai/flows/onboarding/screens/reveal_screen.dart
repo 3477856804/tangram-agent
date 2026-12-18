@@ -87,7 +87,7 @@ class _FlaiRevealScreenState extends State<FlaiRevealScreen>
         _DefaultRevealLogo(gradient: config.revealGradient);
 
     return Scaffold(
-      backgroundColor: theme.colors.background,
+      backgroundColor: Colors.transparent,
       body: Center(
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: theme.spacing.xl),

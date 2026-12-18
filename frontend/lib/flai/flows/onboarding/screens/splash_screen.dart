@@ -51,7 +51,7 @@ class _FlaiSplashScreenState extends State<FlaiSplashScreen>
     final theme = FlaiTheme.of(context);
 
     return Scaffold(
-      backgroundColor: theme.colors.background,
+      backgroundColor: Colors.transparent,
       body: Center(
         child: ScaleTransition(
           scale: _pulseAnimation,

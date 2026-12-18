@@ -39,7 +39,7 @@ class _FlaiEmailEntryState extends State<FlaiEmailEntry> {
     final config = widget.controller.config;
 
     return Scaffold(
-      backgroundColor: theme.colors.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: theme.spacing.lg),

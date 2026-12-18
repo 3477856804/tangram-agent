@@ -257,7 +257,9 @@ class TangramTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: scheme,
-      scaffoldBackgroundColor: TangramColors.background,
+      // 全局视觉对齐：scaffold 透明，让根 Stack 的 TgaBackgroundLayer 冷白
+      // 光晕透出；否则半透明玻璃卡片叠在不透明白底上会发白、失去通透感。
+      scaffoldBackgroundColor: Colors.transparent,
       splashFactory: InkSparkle.splashFactory,
     );
     return base.copyWith(
@@ -376,7 +378,8 @@ class TangramTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: TangramColorsDark.background,
+      // 深色同样透明，透出 TgaBackgroundLayer 深色光晕，避免实色盖住玻璃层。
+      scaffoldBackgroundColor: Colors.transparent,
       splashFactory: InkSparkle.splashFactory,
     );
     return base.copyWith(

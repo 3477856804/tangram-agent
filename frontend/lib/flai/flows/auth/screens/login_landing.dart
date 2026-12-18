@@ -20,7 +20,7 @@ class FlaiLoginLanding extends StatelessWidget {
     final config = controller.config;
 
     return Scaffold(
-      backgroundColor: theme.colors.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Stack(
           children: [
