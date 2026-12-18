@@ -31,8 +31,8 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
 
-  /// 滑块当前所在的连续位置（浮点 index），驱动图标缩放/拉扯。
-  double _pos = 0;
+  /// 滑块起点/终点（浮点 index）。当前位置由 _ctrl.value 派生，不再用字段
+  /// + setState 每帧重建整棵树——那是「一点就卡」的根因。
   double _from = 0;
   double _to = 0;
 
@@ -41,19 +41,20 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
     return i < 0 ? 0 : i;
   }
 
+  /// 当前滑块连续位置：easeOutBack 轻微回弹，灵动跟手且幅度可控。
+  double get _pos {
+    final double eased = Curves.easeOutBack.transform(_ctrl.value);
+    return _from + (_to - _from) * eased;
+  }
+
   @override
   void initState() {
     super.initState();
-    _pos = _indexOf(widget.selectedKey).toDouble();
-    _from = _pos;
-    _to = _pos;
-    _ctrl = AnimationController(vsync: this, duration: DshMotion.fast)
-      ..addListener(() {
-        // easeOutBack 的轻微回弹让滑块经过选项时灵动跟手（超调幅度可控）。
-        final double eased = Curves.easeOutBack.transform(_ctrl.value);
-        final double next = _from + (_to - _from) * eased;
-        if (next != _pos) setState(() => _pos = next);
-      });
+    final double initial = _indexOf(widget.selectedKey).toDouble();
+    _from = initial;
+    _to = initial;
+    // 静止在终点（value=1），_pos 即 _to。不挂 addListener/setState。
+    _ctrl = AnimationController(vsync: this, duration: DshMotion.fast, value: 1);
   }
 
   @override
@@ -63,7 +64,7 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
       _from = _pos;
       _to = _indexOf(widget.selectedKey).toDouble();
       if (DshMotion.reduced(context)) {
-        _pos = _to;
+        _ctrl.value = 1;
       } else {
         _ctrl.forward(from: 0);
       }
@@ -89,6 +90,8 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
         DshSpace.x8,
         bottomInset > 0 ? bottomInset * 0.3 : DshSpace.x6,
       ),
+      // 玻璃外壳作为 child 只构建一次：动画每帧只重建下方的滑块与图标变换，
+      // 不再逐帧重建 BackdropFilter（σ18 模糊 + 饱和滤镜），这是流畅的关键。
       child: TgaLiquidGlass(
         radius: 28,
         blurSigma: 18,
@@ -98,56 +101,67 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
             : TgaGlass.panelOpacityLight,
         borderColor: isDark ? null : c.borderL2,
         padding: const EdgeInsets.symmetric(horizontal: DshSpace.x8),
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            final int count = kMuseTabs.length;
-            // 滑块比单格左右各多 bleed；Row 同步内缩 bleed，保证滑块在首尾时
-            // 图标恰好居中（图二/图三的边缘错位问题）。
-            // 图一标准：5 格后单格更宽，滑块左右 bleed 放大到 10，让选中
-            // 胶囊更饱满地托住图标，视觉重量与图一一致。
-            const double bleed = 10;
-            final double innerW = constraints.maxWidth - bleed * 2;
-            final double slot = innerW / count;
-            final double indicatorW = slot + bleed * 2;
-            // left=i*slot 时滑块中心 = bleed+(i+0.5)*slot，与内缩后的图标中心
-            // 完全重合；首尾滑块恰贴玻璃边缘。clamp 仅防回弹超调。
-            final double left = (_pos * slot).clamp(
-              0.0,
-              constraints.maxWidth - indicatorW,
-            );
+        child: AnimatedBuilder(
+          animation: _ctrl,
+          builder: (BuildContext context, Widget? _) {
+            return LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final int count = kMuseTabs.length;
+                // 滑块比单格左右各多 bleed；Row 同步内缩 bleed，保证滑块在首尾时
+                // 图标恰好居中（图二/图三的边缘错位问题）。
+                // 图一标准：5 格后单格更宽，滑块左右 bleed 放大到 10，让选中
+                // 胶囊更饱满地托住图标，视觉重量与图一一致。
+                const double bleed = 10;
+                final double innerW = constraints.maxWidth - bleed * 2;
+                final double slot = innerW / count;
+                final double indicatorW = slot + bleed * 2;
+                // left=i*slot 时滑块中心 = bleed+(i+0.5)*slot，与内缩后的图标中心
+                // 完全重合；首尾滑块恰贴玻璃边缘。clamp 仅防回弹超调。
+                final double left = (_pos * slot).clamp(
+                  0.0,
+                  constraints.maxWidth - indicatorW,
+                );
 
-            // 图一：滑块更高更饱满——容器 60、上下留 6、圆角 20。
-            return SizedBox(
-              height: 60,
-              child: Stack(
-                children: <Widget>[
-                  Positioned(
-                    left: left,
-                    top: 6,
-                    bottom: 6,
-                    width: indicatorW,
-                    child: DecoratedBox(
-                      decoration: TgaGlass.panel(context, radius: 20),
-                    ),
+                // 图一：滑块更高更饱满——容器 60、上下留 6、圆角 20。
+                return SizedBox(
+                  height: 60,
+                  child: Stack(
+                    children: <Widget>[
+                      Positioned(
+                        left: left,
+                        top: 6,
+                        bottom: 6,
+                        width: indicatorW,
+                        child: DecoratedBox(
+                          decoration: TgaGlass.panel(context, radius: 20),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: bleed),
+                        child: Row(
+                          children: <Widget>[
+                            for (int i = 0; i < count; i++)
+                              Expanded(
+                                // 每个图标独立绘制边界：滑块每帧位移时只重绘这
+                                // 一格 Transform，不牵连相邻图标与玻璃外壳。
+                                child: RepaintBoundary(
+                                  child: _NavIcon(
+                                    tab: kMuseTabs[i],
+                                    selected:
+                                        widget.selectedKey == kMuseTabs[i].key,
+                                    distance: i - _pos,
+                                    onTap: () =>
+                                        widget.onSelect(kMuseTabs[i].key),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: bleed),
-                    child: Row(
-                      children: <Widget>[
-                        for (int i = 0; i < count; i++)
-                          Expanded(
-                            child: _NavIcon(
-                              tab: kMuseTabs[i],
-                              selected: widget.selectedKey == kMuseTabs[i].key,
-                              distance: i - _pos,
-                              onTap: () => widget.onSelect(kMuseTabs[i].key),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                );
+              },
             );
           },
         ),
