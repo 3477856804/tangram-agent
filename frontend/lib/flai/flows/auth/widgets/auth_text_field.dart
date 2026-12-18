@@ -38,15 +38,13 @@ class AuthTextField extends StatelessWidget {
     final errorStyle = theme.typography.sm.copyWith(
       color: theme.colors.destructive,
     );
-    // 预留一行错误位（随字号放大），避免错误出现时下方内容跳动。
-    final reservedErrorHeight = (errorStyle.fontSize ?? 13) * 1.5;
+        final reservedErrorHeight = (errorStyle.fontSize ?? 13) * 1.5;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 名称在上：label 作为输入框上方的独立一行。
-        if (label != null)
+                if (label != null)
           Padding(
             padding: EdgeInsets.only(bottom: theme.spacing.sm),
             child: Text(
@@ -56,8 +54,7 @@ class AuthTextField extends StatelessWidget {
               ),
             ),
           ),
-        // 输入区全宽，最小高度 48（≥44pt）。
-        TgaGlassControlSurface(
+                TgaGlassControlSurface(
           radius: theme.radius.md,
           padding: EdgeInsets.zero,
           borderColor: hasError ? theme.colors.destructive : null,
@@ -89,9 +86,7 @@ class AuthTextField extends StatelessWidget {
             ),
           ),
         ),
-        // 错误提示：top=8 与输入框分隔，预留固定最小高度、不设 maxLines，
-        // 允许长文本换行，出现/消失时布局不跳动。
-        Padding(
+                        Padding(
           padding: EdgeInsets.only(top: theme.spacing.sm),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: reservedErrorHeight),

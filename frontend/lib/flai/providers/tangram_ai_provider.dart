@@ -218,10 +218,7 @@ class TangramAiProvider implements AiProvider {
 
           final runes = reply.runes.toList();
 
-          // 非流式兜底：一次性吐出，不再人为逐字延迟（旧版 24 字/3ms
-          // 会让长回复凭空多耗数百毫秒甚至数秒）。流式由后端 stream_token
-          // 推送，天然实时，这里只处理后端一次性返回整段的场景。
-          const int chunk = 512;
+                                        const int chunk = 512;
           for (var i = 0; i < runes.length; i += chunk) {
             if (closed || _cancelled) break;
             final end = (i + chunk > runes.length) ? runes.length : i + chunk;

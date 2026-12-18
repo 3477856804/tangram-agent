@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'tga_design.dart';
 import 'tga_glass.dart';
 
-/// 训练任务的统一玻璃反馈：只呈现后端真实返回的结果或错误。
 class TgaTrainingFeedback extends StatelessWidget {
   const TgaTrainingFeedback.success({
     super.key,

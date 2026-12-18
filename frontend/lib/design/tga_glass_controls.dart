@@ -8,10 +8,6 @@ import 'dsh_motion.dart';
 import 'dsh_tokens.dart';
 import 'tga_glass.dart';
 
-/// Material AlertDialog 的玻璃内容实现。
-///
-/// 它不再创建第二层 Dialog；路由、居中和材质由 [showTgaGlassDialog] 统一处理。
-/// 保留常用参数，业务页无需关心尺寸、裁切和背景。
 class TgaGlassAlertDialog extends StatelessWidget {
   const TgaGlassAlertDialog({
     super.key,
@@ -45,8 +41,7 @@ class TgaGlassAlertDialog extends StatelessWidget {
   final MainAxisAlignment? actionsAlignment;
   final bool scrollable;
 
-  // 这些 Material 外观参数由统一玻璃接管；保留字段以兼容现有调用。
-  final Color? backgroundColor;
+    final Color? backgroundColor;
   final Color? surfaceTintColor;
   final double? elevation;
   final ShapeBorder? shape;
@@ -129,7 +124,6 @@ class TgaGlassAlertDialog extends StatelessWidget {
   }
 }
 
-/// SimpleDialog 的统一玻璃内容版本。
 class TgaGlassSimpleDialog extends StatelessWidget {
   const TgaGlassSimpleDialog({
     super.key,
@@ -166,9 +160,6 @@ class TgaGlassSimpleDialog extends StatelessWidget {
   }
 }
 
-/// 输入框、工具条、选中行等紧凑表面。
-///
-/// 与面板共享 blur/saturation/hairline；仅阴影更轻，避免列表里层层投影。
 class TgaGlassControlSurface extends StatelessWidget {
   const TgaGlassControlSurface({
     super.key,
@@ -203,10 +194,6 @@ class TgaGlassControlSurface extends StatelessWidget {
   }
 }
 
-/// 全局文本输入入口。
-///
-/// 已位于 TgaLiquidGlass/TgaGlassControlSurface 内时不重复叠加模糊；
-/// 裸 TextField 自动获得同一套真实背景折射、描边与焦点状态。
 class TgaTextField extends StatefulWidget {
   const TgaTextField({
     super.key,
@@ -264,9 +251,7 @@ class TgaTextField extends StatefulWidget {
   final TextAlign textAlign;
   final TextAlignVertical? textAlignVertical;
 
-  /// 外层已有玻璃容器时置 true：不画自身的描边玻璃层，只返回裸输入框，
-  /// 避免「框里套框」。
-  final bool borderless;
+      final bool borderless;
 
   @override
   State<TgaTextField> createState() => _TgaTextFieldState();
@@ -390,8 +375,6 @@ class _TgaTextFieldState extends State<TgaTextField> {
   }
 }
 
-/// 下拉控件统一入口。触发区与弹出层都复用共享玻璃组件，
-/// 不再允许业务页用 dropdownColor 覆盖成实色。
 class TgaDropdownButton<T> extends StatelessWidget {
   const TgaDropdownButton({
     super.key,
@@ -519,10 +502,6 @@ class TgaDropdownButtonFormField<T> extends StatelessWidget {
   }
 }
 
-/// Material 按钮的统一玻璃外壳。
-///
-/// 保留原生 ButtonStyle、焦点、禁用语义和 onPressed；只移除默认实色底，
-/// 避免业务页各自复制一套 BackdropFilter。
 enum TgaGlassButtonKind { filled, elevated, outlined, text }
 
 class TgaGlassButton extends StatelessWidget {
@@ -723,10 +702,6 @@ class TgaGlassButton extends StatelessWidget {
   }
 }
 
-/// 兼容 Material [IconButton] 常用参数的玻璃图标按钮。
-///
-/// 旧页面可直接把 IconButton 换成 TgaIconButton；背景、描边、折射、
-/// 悬停/按下/选中/禁用状态和 tooltip 均由共享 token 与组件提供。
 class TgaIconButton extends StatelessWidget {
   const TgaIconButton({
     super.key,
@@ -836,7 +811,6 @@ class TgaIconButton extends StatelessWidget {
   }
 }
 
-/// 所有图标按钮共用同一玻璃材质、状态层与动效，不复制私有装饰。
 class TgaGlassIconButton extends StatefulWidget {
   const TgaGlassIconButton({
     super.key,
@@ -864,12 +838,10 @@ class TgaGlassIconButton extends StatefulWidget {
   final double size;
   final double iconSize;
 
-  /// 默认圆形；通用顶栏可传 DshR.sm，不复制玻璃实现。
-  final double? radius;
+    final double? radius;
   final Color? foreground;
 
-  /// 仅用于录音停止等语义色；仍保留统一高光与状态层。
-  final Color? background;
+    final Color? background;
 
   @override
   State<TgaGlassIconButton> createState() => _TgaGlassIconButtonState();
@@ -953,8 +925,6 @@ class _TgaGlassIconButtonState extends State<TgaGlassIconButton> {
   }
 }
 
-/// 所有 Tooltip 共用同一玻璃气泡。使用 RawTooltip 保留悬停、长按、键盘和
-/// 语义行为，同时避免 Material Tooltip 默认实色 decoration。
 class TgaGlassTooltip extends StatelessWidget {
   const TgaGlassTooltip({
     super.key,
@@ -993,7 +963,6 @@ class TgaGlassTooltip extends StatelessWidget {
   }
 }
 
-/// SnackBar 自身的 Material 背景保持透明，实际模糊由共享玻璃内容承担。
 class TgaGlassSnackBar extends SnackBar {
   TgaGlassSnackBar({
     super.key,
@@ -1025,10 +994,6 @@ class TgaGlassSnackBar extends SnackBar {
        );
 }
 
-/// 旧版 PopupMenuButton 的玻璃兼容入口。
-///
-/// 保留 PopupMenuItem、分割线、选中值、取消回调和锚点位置；只把触发区与
-/// 弹出容器替换为统一玻璃，禁止业务页再用 color: Tga.card 覆盖实色底。
 class TgaPopupMenuButton<T> extends StatelessWidget {
   const TgaPopupMenuButton({
     super.key,
@@ -1068,8 +1033,7 @@ class TgaPopupMenuButton<T> extends StatelessWidget {
   final PopupMenuPosition? position;
   final BoxConstraints? constraints;
 
-  // 这些外观参数保留用于兼容旧调用，实际由 TgaLiquidGlass 统一接管。
-  final Color? color;
+    final Color? color;
   final double? elevation;
   final Color? shadowColor;
   final Color? surfaceTintColor;
@@ -1101,7 +1065,7 @@ class TgaPopupMenuButton<T> extends StatelessWidget {
       barrierDismissible: true,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: Colors.black26,
-      transitionDuration: const Duration(milliseconds: 160),
+      transitionDuration: const Duration(milliseconds: 110),
       pageBuilder: (BuildContext ctx, Animation<double> animation,
           Animation<double> secondary) {
         final double maxHeight = math.max(

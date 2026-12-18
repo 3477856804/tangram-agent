@@ -101,8 +101,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
 
   String _selectedTabKey = 'chat';
 
-  // ── 固定在左上角的侧栏开关浮层 ──────────────────────────────
-  final ValueNotifier<bool> _drawerOpenNotifier = ValueNotifier<bool>(false);
+    final ValueNotifier<bool> _drawerOpenNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _toggleVisibleNotifier = ValueNotifier<bool>(true);
   OverlayEntry? _sidebarToggleEntry;
 
@@ -112,15 +111,13 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
     _initVoiceController();
     final ModalRoute<dynamic>? route = ModalRoute.of(context);
     if (route is ModalRoute<void>) {
-      // didChangeDependencies 可能多次触发，先退订避免重复订阅。
-      appRouteObserver.unsubscribe(this);
+            appRouteObserver.unsubscribe(this);
       appRouteObserver.subscribe(this, route);
     }
     _installSidebarToggle();
   }
 
-  // RouteAware：被二级页面覆盖时隐藏开关，返回主页时恢复。
-  @override
+    @override
   void didPushNext() {
     if (!mounted) return;
     _toggleVisibleNotifier.value = false;
@@ -506,10 +503,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
         child: _selectedTabKey == 'chat'
             ? Stack(
                 children: <Widget>[
-                  // 正文铺满整屏：文字可以一路滚到物理顶部。头像悬浮层背景
-                  // 完全透明，滚动文字会从头像 / 名字胶囊后面透出来，不会再
-                  // 出现「一条白线把文字截断、划一半就看不见」的问题。
-                  Positioned.fill(
+                                                                        Positioned.fill(
                     child: hasActiveChat
                         ? widget.chatContent!
                         : Column(
@@ -528,8 +522,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
                                 ),
                               ),
                               Padding(
-                                // 与正文输入栏、底部导航统一为 8，三者等宽。
-                                padding: const EdgeInsets.fromLTRB(
+                                                                padding: const EdgeInsets.fromLTRB(
                                   DshSpace.x8,
                                   0,
                                   DshSpace.x8,
@@ -540,9 +533,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
                             ],
                           ),
                   ),
-                  // 头像 / 名字悬浮层：只有头像与胶囊本身可见，背后不铺任何
-                  // 白色或玻璃底板（背景透明），因此不遮挡下方滚动文字。
-                  Positioned(
+                                                      Positioned(
                     top: 0,
                     left: 0,
                     right: 0,
@@ -601,16 +592,11 @@ class _MuseHeader extends StatelessWidget {
         DshSpace.x4,
       ),
       child: SizedBox(
-        // 头像 + 紧贴其下缘的名字胶囊，总高约 86，留足余量避免裁剪。
-        height: 90,
-        // 顶部对齐：头像顶点、左三杠开关顶点、右「更多」按钮顶点共用一条
-        // 水平线（三者均在 padding.top=8 处起排），对齐图一标准。
-        child: Row(
+                height: 90,
+                        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            // 侧栏开关已提升为固定在窗口左上角的浮层，此处保留等宽等高占位，
-            // 让浮层开关与本行左右按钮顶端严丝合缝地对齐。
-            const SizedBox(width: DshDs.minTap, height: DshDs.minTap),
+                                    const SizedBox(width: DshDs.minTap, height: DshDs.minTap),
             Expanded(
               child: GestureDetector(
                 onTap: onAvatarTap,
@@ -618,20 +604,13 @@ class _MuseHeader extends StatelessWidget {
                   header: true,
                   button: true,
                   label: '$name，点击更换形象',
-                  // 头像在上、名字胶囊在下并紧贴（胶囊上缘被头像盖住一点），
-                  // 还原图二「头像与名字挨在一起」的效果；头像顶端仍从顶部
-                  // 起排，与左右按钮顶点保持同一水平线。
-                  child: SizedBox(
+                                                                        child: SizedBox(
                     width: double.infinity,
-                    // 头像 58 + 胶囊露出约 28，整体约 86。
-                    height: 86,
+                                        height: 86,
                     child: Stack(
                       alignment: Alignment.topCenter,
                       children: <Widget>[
-                        // 名字胶囊：恢复上一版「头像压住名字位置」的效果
-                        // （top 50）。外层容器已加大到 86/90，胶囊底部不再
-                        // 被裁切，17 粗体文字完整可见。
-                        Positioned(
+                                                                                                Positioned(
                           top: 50,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -651,8 +630,7 @@ class _MuseHeader extends StatelessWidget {
                             ),
                           ),
                         ),
-                        // 头像 58 画在胶囊之上，顶端与左右按钮齐平，盖住胶囊上缘。
-                        _AgentAvatar(size: 58, avatarPath: avatarPath),
+                                                _AgentAvatar(size: 58, avatarPath: avatarPath),
                       ],
                     ),
                   ),

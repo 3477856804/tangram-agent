@@ -22,7 +22,7 @@ class PillChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+        duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutBack,
         padding: EdgeInsets.symmetric(
           horizontal: theme.spacing.md,

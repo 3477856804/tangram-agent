@@ -257,9 +257,7 @@ class TangramTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: scheme,
-      // 全局视觉对齐：scaffold 透明，让根 Stack 的 TgaBackgroundLayer 冷白
-      // 光晕透出；否则半透明玻璃卡片叠在不透明白底上会发白、失去通透感。
-      scaffoldBackgroundColor: Colors.transparent,
+                  scaffoldBackgroundColor: Colors.transparent,
       splashFactory: InkSparkle.splashFactory,
     );
     return base.copyWith(
@@ -299,8 +297,7 @@ class TangramTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       ),
-      // 实际玻璃气泡由 TgaGlassTooltip 构建；这里不再覆盖实色 decoration。
-      tooltipTheme: const TooltipThemeData(
+            tooltipTheme: const TooltipThemeData(
         waitDuration: Duration(milliseconds: 350),
         textStyle: TextStyle(color: Colors.white, fontSize: 12),
       ),
@@ -378,8 +375,7 @@ class TangramTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: scheme,
-      // 深色同样透明，透出 TgaBackgroundLayer 深色光晕，避免实色盖住玻璃层。
-      scaffoldBackgroundColor: Colors.transparent,
+            scaffoldBackgroundColor: Colors.transparent,
       splashFactory: InkSparkle.splashFactory,
     );
     return base.copyWith(
@@ -509,19 +505,6 @@ class TangramTheme {
       );
 }
 
-/// 页面转场：新页整页滑入 + 极轻微缩放，旧页不再叠加半透明层。
-///
-/// 旧版对新页做整页 Fade + 大幅 Scale(0.96→1)，同时把旧页保留在
-/// 0.97 不透明度并施加位移。结果在转场中间态出现「两层页面同时可见、
-/// 互相透视」的半透明叠加（设置页叠在聊天/侧栏之上），并且整页 opacity
-/// 与 BackdropFilter 每帧重算，触发闪白与卡顿。
-///
-/// 现版本：
-///  - 去掉旧页的 opacity/slide 动画：MaterialRoute 默认 opaque，旧页由
-///    系统遮挡，无需再绘制一层 0.97 的半透明内容。
-///  - 新页只做水平位移 + 轻微缩放（0.985→1），全部落在合成层，
-///    不改动整页 opacity，避免与玻璃背景叠加重算。
-///  - RepaintBoundary 隔离转场层，防止动画波及兄弟节点的重绘。
 class DshElasticPageTransitions extends PageTransitionsBuilder {
   const DshElasticPageTransitions();
 

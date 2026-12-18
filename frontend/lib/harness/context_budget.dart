@@ -37,8 +37,6 @@ class ContextBudgetResult {
   };
 }
 
-/// 当前会话只保留近期原文；较早内容按相关性少量召回，避免把整段历史
-/// 与“记忆摘要”重复塞进每一次请求。
 abstract final class ContextBudget {
   static const int keepMessages = 8;
   static const int maxHistoryChars = 6000;
@@ -55,9 +53,7 @@ abstract final class ContextBudget {
     bool learn = true,
     int keep = keepMessages,
   }) {
-    // 压缩比分母必须是裁剪前的原始消息；若先截断单条长消息再计算，
-    // 会把“截断收益”漏掉并得到虚高的 1.0。
-    final int before = _tokens(source);
+            final int before = _tokens(source);
     final List<Map<String, dynamic>> normalized = <Map<String, dynamic>>[];
     for (final Map<String, dynamic> message in source) {
       final String role = message['role'] == 'user' ? 'user' : 'assistant';
@@ -199,8 +195,7 @@ abstract final class ContextBudget {
     return terms;
   }
 
-  /// 工具输出保留头尾，避免一条长日志挤掉全部对话上下文。
-  static String toolOutput(
+    static String toolOutput(
     String input, {
     int maxChars = 6000,
     int headChars = 3600,

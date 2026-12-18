@@ -6,26 +6,23 @@ import 'tga_glass_controls.dart';
 class DshMotion {
   const DshMotion._();
 
-  static const Duration instant = Duration(milliseconds: 110);
+      static const Duration instant = Duration(milliseconds: 80);
 
-  static const Duration fast = Duration(milliseconds: 180);
+  static const Duration fast = Duration(milliseconds: 120);
 
-  static const Duration normal = Duration(milliseconds: 260);
+  static const Duration normal = Duration(milliseconds: 170);
 
-  static const Duration entrance = Duration(milliseconds: 420);
+  static const Duration entrance = Duration(milliseconds: 280);
 
   static const Curve standard = Curves.easeOutCubic;
 
   static const Curve gentle = Curves.easeInOutCubic;
 
-  /// 衔接/弹层进入弹性曲线：轻微超调回弹，与底栏滑块手感一致。
-  static const Curve spring = Curves.easeOutBack;
+    static const Curve spring = Curves.easeOutBack;
 
-  /// 弹层退出弹性曲线：先轻微回缩蓄力再归零，做到「从哪里来回哪里去」。
-  static Curve get springReverse => Curves.easeInBack;
+    static Curve get springReverse => Curves.easeInBack;
 
-  /// 弹簧按压曲线：按下带回弹手感。
-  static const Curve pressSpring = Curves.easeOutBack;
+    static const Curve pressSpring = Curves.easeOutBack;
 
   static const double pressScale = 0.965;
 
@@ -64,8 +61,7 @@ class DshFadeSlideIn extends StatelessWidget {
       curve: Interval(start, 1.0, curve: curve),
       child: child,
       builder: (BuildContext context, double t, Widget? cached) {
-        // 弹性曲线会超调到 >1，Opacity 必须钳制在 [0,1]，否则运行时断言报错。
-        return Opacity(
+                return Opacity(
           opacity: t.clamp(0.0, 1.0),
           child: Transform.translate(
             offset: Offset(0, offsetY * (1 - t)),
@@ -149,8 +145,7 @@ class _DshPressableState extends State<DshPressable> {
         ),
         child: AnimatedScale(
           scale: _pressed && allowScale ? widget.scale : 1.0,
-          // 松开时用弹性曲线回弹到 1.0，做到「按压有反馈、松手回弹」。
-          duration: reduced ? Duration.zero : DshMotion.fast,
+                    duration: reduced ? Duration.zero : DshMotion.fast,
           curve: DshMotion.pressSpring,
           child: widget.child,
         ),

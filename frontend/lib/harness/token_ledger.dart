@@ -128,8 +128,7 @@ class TokenLedger {
         }
       }
     } on FileSystemException {
-      // 账本不可读不能影响聊天；RPC 会明确返回零值与 read_error。
-    }
+          }
 
     int input = 0;
     int output = 0;

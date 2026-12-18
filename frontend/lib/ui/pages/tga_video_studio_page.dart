@@ -79,9 +79,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
             : <String, dynamic>{'ok': false, 'exit_code': 1, 'error': '返回格式异常'});
   }
 
-  /// 开箱即用：进入页面即在内置沙箱准备 ffmpeg/ffprobe/python3。
-  /// 沙箱尚未安装时不阻塞页面，best-effort 后台执行。
-  Future<void> _provisionVideo() async {
+      Future<void> _provisionVideo() async {
     try {
       final BackendClient backend = context.read<BackendClient>();
       final dynamic env = await backend.sendControl('code_task', <String, dynamic>{
@@ -93,8 +91,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
         setState(() => _videoProvision = ok ? '视频工具已就绪' : '');
       }
     } on Object catch (_) {
-      // 沙箱不可用时保持静默，用户仍可查看任务与命令预览。
-    }
+          }
   }
 
   Future<void> _init() async {

@@ -393,9 +393,7 @@ class _CallSheetState extends State<_CallSheet> {
     await _voice.stopConversation();
   }
 
-  /// 实时通话：LLM 逐 token 流式上屏，并按句切分做串行 TTS，
-  /// 使「说话→听到回复」不再等整段生成完毕（原实现为一次性请求/响应）。
-  Future<void> _send(String text) async {
+      Future<void> _send(String text) async {
     final String value = text.trim();
     if (value.isEmpty || _thinking || _ended) return;
     final String now = DateTime.now().toIso8601String();
@@ -405,8 +403,7 @@ class _CallSheetState extends State<_CallSheet> {
         'text': value,
         'ts': now,
       });
-      // 先插入一条空的 bot 条目，随后逐 token 追加，屏幕上实时成文。
-      _entries.add(<String, dynamic>{
+            _entries.add(<String, dynamic>{
         'speaker': 'bot',
         'text': '',
         'ts': DateTime.now().toIso8601String(),
@@ -420,8 +417,7 @@ class _CallSheetState extends State<_CallSheet> {
 
     final StringBuffer reply = StringBuffer();
     final StringBuffer spoken = StringBuffer();
-    // 按句边界切分：遇到句末标点就把已完成的一句送 TTS，边生成边朗读。
-    void flushSentence({bool force = false}) {
+        void flushSentence({bool force = false}) {
       final String pending = reply.toString().substring(spoken.length);
       if (pending.trim().isEmpty) return;
       final int boundary = _lastSentenceBoundary(pending);
@@ -481,8 +477,7 @@ class _CallSheetState extends State<_CallSheet> {
     });
   }
 
-  /// 返回字符串中最靠后的句末标点下标（. 。! ！? ？；;），没有返回 -1。
-  static int _lastSentenceBoundary(String s) {
+    static int _lastSentenceBoundary(String s) {
     const String marks = '。！？!?；;';
     for (int i = s.length - 1; i >= 0; i--) {
       if (marks.contains(s[i])) return i;
@@ -499,8 +494,7 @@ class _CallSheetState extends State<_CallSheet> {
       );
       if (!mounted || _ended) return;
       await _player.stop();
-      // 等待本句真正播完再返回，供流式 TTS 队列串行播放，避免后句切掉前句。
-      final Completer<void> done = Completer<void>();
+            final Completer<void> done = Completer<void>();
       late final StreamSubscription<void> completeSub;
       completeSub = _player.onPlayerComplete.listen((_) {
         completeSub.cancel();

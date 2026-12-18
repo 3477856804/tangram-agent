@@ -160,11 +160,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
   }
 
   void _recomputePreviousUsers() {
-    // 缓存键用「消息条数 + 末尾消息 id」，而不是末尾内容：流式输出时每个
-    // token 都会改 content，若用内容做键会让每条 token 都触发 O(n) 重算并
-    // 全量重建列表，是聊天卡顿的主因之一。previousUsers 映射只与消息角色
-    // 序列有关，流式追加 token（id 不变、条数不变）时完全可以跳过。
-    final int n = widget.messages.length;
+                    final int n = widget.messages.length;
     final String tail = n == 0 ? '' : widget.messages.last.id;
     if (n == _previousUsersLen && tail == _previousUsersTail) return;
     _previousUsersLen = n;
@@ -200,11 +196,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
 
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                // 顶部这段是「列表内容自身的 padding」，随内容一起滚动：
-                // 首屏首条消息不被悬浮的头像 / 名字盖住；向上滚动时它会跟着
-                // 滚走，文字滑到头像后面因悬浮层背景透明而依旧可见，不会
-                // 出现固定空白条把字截断的情况。
-                padding: const EdgeInsets.fromLTRB(8, 104, 8, 8),
+                                                                                padding: const EdgeInsets.fromLTRB(8, 104, 8, 8),
                 itemCount:
                     widget.messages.length +
                     (widget.isStreaming && _isWaitingForFirstToken ? 1 : 0),

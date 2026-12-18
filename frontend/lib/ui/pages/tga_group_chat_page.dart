@@ -8,8 +8,7 @@ import '../../services/model_registry.dart';
 import '../../design/tga_glass_controls.dart';
 
 class TgaGroupChatPage extends StatefulWidget {
-  /// 传入后从 GroupChatStore 恢复参与模型，并把最近一次提问写回会话。
-  final String? sessionId;
+    final String? sessionId;
 
   const TgaGroupChatPage({super.key, this.sessionId});
 

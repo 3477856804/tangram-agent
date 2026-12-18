@@ -1,7 +1,3 @@
-/// 区分“建议/计划”与“已经替用户做完”的声明。
-///
-/// 小模型常会为了迎合而声称已发送、已整理、已安装。只有本轮存在真实
-/// 工具成功回执时才允许完成态；该类只做语言判定，不判断工具是否真的成功。
 abstract final class CompletionEvidence {
   static const List<String> _actionWords = <String>[
     '整理',
@@ -29,12 +25,10 @@ abstract final class CompletionEvidence {
   static bool claimsCompleted(String reply) {
     final String text = reply.replaceAll(RegExp(r'\s+'), '');
     if (text.isEmpty) return false;
-    // 明确的未来、能力、询问或条件句，不是完成声明。
-    if (RegExp(
+        if (RegExp(
       r'(可以|能够|我会|我可以|需要我吗|要我吗|接下来|稍后|正在|准备|计划|建议|如果|是否|吗[？?]|么[？?])',
     ).hasMatch(text)) {
-      // “已经完成了吗”是在询问，不应因“已经”误判；但“是的，已经…”仍需拦截。
-      final bool startsConfirmation = RegExp(
+            final bool startsConfirmation = RegExp(
         r'^(是的|对|嗯|没错|已经|已|完成了|搞定了|办好了)',
       ).hasMatch(text);
       if (!startsConfirmation) return false;

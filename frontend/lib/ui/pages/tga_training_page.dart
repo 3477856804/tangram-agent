@@ -1468,7 +1468,7 @@ class _SegTab extends StatelessWidget {
               child: GestureDetector(
                 onTap: () => onChanged(it),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
+                  duration: const Duration(milliseconds: 110),
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: BoxDecoration(
                     color: it == value ? Tga.card : Colors.transparent,

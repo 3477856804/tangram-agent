@@ -224,10 +224,7 @@ class ProotSandbox {
     if (override != null && override > 0 && override <= 0x7fffffff) {
       return override.toString();
     }
-    // 2 核 x86_64 实测 2 线程较 1 线程 wall 6.71s→3.51s、生成
-    // 8.6→11.8 tok/s，RSS 基本不变。移动端大核/小核调度仍需真机验证，
-    // 因此只在可用 CPU>=2 时放开到 2，不按宿主机核数盲目超订。
-    final int effective = (availableCores ?? cores).clamp(1, 256);
+                final int effective = (availableCores ?? cores).clamp(1, 256);
     return effective >= 2 ? '2' : '1';
   }
 
@@ -239,16 +236,14 @@ class ProotSandbox {
     final int? override = int.tryParse(
       env['TANGRAM_SANDBOX_TRAIN_THREADS']?.trim() ?? '',
     );
-    // 外部恢复的配置也不能把任意字符串拼进 shell。
-    if (override != null && override > 0 && override <= 64) {
+        if (override != null && override > 0 && override <= 64) {
       return '$override';
     }
     final int effective = (availableCores ?? cores).clamp(1, 256);
     return effective <= 2 ? '1' : '${(effective - 2).clamp(1, 4).toInt()}';
   }
 
-  /// cgroup v2/v1 配额对应的可用 CPU 数；小数配额向下取整且至少为 1。
-  static int? cgroupCpuLimit({String root = '/sys/fs/cgroup'}) {
+    static int? cgroupCpuLimit({String root = '/sys/fs/cgroup'}) {
     int? quota;
     int? period;
     try {
@@ -259,8 +254,7 @@ class ProotSandbox {
         period = int.tryParse(fields[1]);
       }
     } on Object {
-      // 继续尝试 cgroup v1。
-    }
+          }
     if (quota == null || period == null || period <= 0 || quota <= 0) {
       try {
         quota = int.tryParse(
@@ -279,8 +273,7 @@ class ProotSandbox {
     return (quota / period).floor().clamp(1, 256);
   }
 
-  /// 综合报告核心数、CPU 亲和性与 cgroup 配额，避免按宿主机总核心数超订。
-  static int availableCpuCount({
+    static int availableCpuCount({
     int? reportedCores,
     String procRoot = '/proc',
     String cgroupRoot = '/sys/fs/cgroup',
@@ -309,8 +302,7 @@ class ProotSandbox {
         }
       }
     } on Object {
-      // 非 Linux 或隐藏 /proc 时使用报告核心数。
-    }
+          }
     final int? quota = cgroupCpuLimit(root: cgroupRoot);
     if (quota != null) available = math.min(available, quota);
     return available.clamp(1, 256);
@@ -550,9 +542,7 @@ class ProotSandbox {
       final File rootfsTmp =
           File('${extDir.path}/${rootfsArchiveFor(profile)}');
 
-      // 开箱即用优先：随 App 内置的沙箱资源免联网直接落地（SHA256 校验）。
-      // 仅当内置资源缺失或校验失败时才回退到镜像下载。
-      final bool bundled = await _loadBundledSandboxAssets(
+                  final bool bundled = await _loadBundledSandboxAssets(
         profile: profile,
         rootfsTmp: rootfsTmp,
       );
@@ -639,10 +629,7 @@ class ProotSandbox {
     }
   }
 
-  /// 尝试从随 App 打进来的 assets/sandbox/ 资源落地沙箱运行时，全程离线。
-  /// 三者（proot / libtalloc / rootfs）齐全且 SHA256 全部匹配才返回 true；
-  /// 任一缺失或不匹配则返回 false，由调用方回退镜像下载。
-  Future<bool> _loadBundledSandboxAssets({
+        Future<bool> _loadBundledSandboxAssets({
     required String profile,
     required File rootfsTmp,
   }) async {
@@ -692,8 +679,7 @@ class ProotSandbox {
       }
       return true;
     } on Object {
-      // 内置资源不存在（未随包分发）或读取失败：回退网络下载。
-      return false;
+            return false;
     }
   }
 
@@ -1045,8 +1031,7 @@ APT::Sandbox::User "root";
     if (needed.every((String n) => File('${bin.path}/$n').existsSync())) {
 
       try {
-        // 所有发行版都检查版本，避免 Alpine 已有旧 shim 时永不启用缓存。
-        final String body = await File('${bin.path}/pkg').readAsString();
+                final String body = await File('${bin.path}/pkg').readAsString();
         final String expectedVersion = p == 'ubuntu' ? '2' : '3';
         if (!body.contains('TGA_SHIM_VERSION=$expectedVersion') ||
             (p == 'alpine' && !body.contains('--cache-dir "\$cache"'))) {
@@ -1339,9 +1324,7 @@ APT::Sandbox::User "root";
     return _jsResult(r);
   }
 
-  /// 视频工作室开箱即用：在沙箱内安装 ffmpeg/ffprobe/python3。
-  /// 与 JS 运行时一样在 bootstrap 阶段预置，命令真实在 proot 内执行。
-  Future<Map<String, dynamic>> provisionVideo({String? profile}) async {
+      Future<Map<String, dynamic>> provisionVideo({String? profile}) async {
     final String p = normalizeProfile(profile ?? this.profile);
     const String marker = 'video-ready';
     final String check =
@@ -1392,8 +1375,7 @@ APT::Sandbox::User "root";
     };
   }
 
-  /// 确保视频工具就绪：已装则直接返回，未装则现场安装。
-  Future<Map<String, dynamic>> ensureVideo() async {
+    Future<Map<String, dynamic>> ensureVideo() async {
     if (!installed) {
       return <String, dynamic>{
         'ok': false,

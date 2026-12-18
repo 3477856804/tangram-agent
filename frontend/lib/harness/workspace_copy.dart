@@ -2,10 +2,6 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-/// 工作区内置 shell 的安全复制实现。
-///
-/// 不调用宿主 `cp`，因此在没有真实 shell 的兜底路径上也能复制目录。
-/// 符号链接一律拒绝：既避免读到工作区外的文件，也避免链接环导致递归失控。
 abstract final class WorkspaceCopy {
   static Future<Map<String, dynamic>> copy({
     required String root,

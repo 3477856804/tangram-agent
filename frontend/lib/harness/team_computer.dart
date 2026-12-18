@@ -8,7 +8,6 @@ import 'package:crypto/crypto.dart';
 
 import 'browser_session.dart';
 
-/// 电脑内命令执行的回调签名；由宿主注入，实际在内置沙箱中运行。
 typedef ComputerShell = Future<Map<String, dynamic>> Function(
   String command,
   String cwd,
@@ -18,8 +17,7 @@ class TeamComputerService {
   TeamComputerService(Directory root, {this.shell})
       : _base = Directory('${root.path}/computer');
 
-  /// 注入的沙箱 shell。为 null 时 shell 动作如实报告未连接，绝不伪造输出。
-  final ComputerShell? shell;
+    final ComputerShell? shell;
 
   final Directory _base;
   final Map<String, BrowserSession> _sessions = <String, BrowserSession>{};
@@ -941,9 +939,7 @@ class TeamComputerService {
     return '${uri.scheme}://${uri.host}$path';
   }
 
-  /// 在内置沙箱中执行真实命令（cwd 默认该电脑的 shared 目录）。
-  /// 未注入 shell 时如实返回，不伪造任何输出。
-  Future<Map<String, dynamic>> _shell(Map<String, dynamic> p) async {
+      Future<Map<String, dynamic>> _shell(Map<String, dynamic> p) async {
     final ComputerShell? runner = shell;
     if (runner == null) {
       return <String, dynamic>{

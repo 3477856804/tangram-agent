@@ -111,9 +111,7 @@ class DshPalette {
     labelCaption: Color(0xFF6B7280),
     labelDimmed: Color(0xFF8E8E93),
     labelOnPrimary: Color(0xFFFFFFFF),
-    // 高透玻璃主题：全部改为低 alpha 冷白（与 TgaGlass.clearWhite 同色温），
-    // 让底层 TgaBackgroundLayer 原样透出，只轻微提亮，杜绝奶白/发黄蒙层。
-    bgBase: Color(0x14F4F8FF),
+            bgBase: Color(0x14F4F8FF),
     bgLayer1: Color(0x10F4F8FF),
     bgLayer2: Color(0x0AF4F8FF),
     bgLayer3: Color(0x1CF4F8FF),
@@ -524,8 +522,7 @@ class DshMuse {
   static const double switchThumb = 24;
   static const double switchTrack = 39;
 
-  // 图一标准：5 格底栏图标放大到 24（原 7 格时缩到 17 塞下）。
-  static const double navGlyph = 24;
+    static const double navGlyph = 24;
   static const double navSlotWidth = 64;
   static const double navRailWidth = 56;
   static const double navSlotHeight = 52;
@@ -553,31 +550,20 @@ class DshMuse {
   static const double toastPaddingV = 8;
 }
 
-/// 统一设计系统刻度（Design System Scale）。
-///
-/// 约束：
-/// - 尺寸收敛到 16 / 24 / 32 / 40 四档，同类图标与头像共用同一容器尺寸；
-/// - 间距为 4 或 8 的倍数，同级元素等距（组间松、组内紧）；
-/// - 同心圆角：内圆角 = max(0, 外圆角 - 内边距)（等价于 外圆角 = 内圆角 + 内边距）；
-/// - 文字无衬线（系统默认），数字启用等宽 tabular figures；
-/// - 单一主色突出层级，其余为中性灰阶；层级靠结构与留白表达，不依赖渐变/玻璃/3D。
 class DshDs {
   const DshDs._();
 
-  // 尺寸档位
-  static const double s16 = 16;
+    static const double s16 = 16;
   static const double s24 = 24;
   static const double s32 = 32;
   static const double s40 = 40;
 
-  // 图标容器比同级正文小一档：图标略小于文字
-  static const double iconBox = s24;
+    static const double iconBox = s24;
   static const double iconGlyph = s16;
   static const double avatarBox = s32;
   static const double avatarGlyph = s24;
 
-  // 间距档位（4 的倍数，主流 4/8）
-  static const double gap4 = 4;
+    static const double gap4 = 4;
   static const double gap8 = 8;
   static const double gap12 = 12;
   static const double gap16 = 16;
@@ -585,19 +571,15 @@ class DshDs {
   static const double gap32 = 32;
   static const double gap40 = 40;
 
-  // 组间（松）与组内（紧）：组间距约为行间距的 4 倍
-  static const double groupGap = gap24;
+    static const double groupGap = gap24;
   static const double rowGap = gap4;
 
-  // 最小点击区域：≥ 44pt（同时满足 Android 48dp 建议）
-  static const double minTap = s40;
+    static const double minTap = s40;
 
-  /// 同心圆角：内圆角 = max(0, 外圆角 - 内边距)。
-  static double insetRadius(double outer, double padding) =>
+    static double insetRadius(double outer, double padding) =>
       (outer - padding) > 0 ? outer - padding : 0.0;
 
-  /// 把偏离规范的数值吸附到最近的间距档位。
-  static double snap(double value) {
+    static double snap(double value) {
     const List<double> steps = <double>[4, 8, 12, 16, 24, 32, 40];
     double best = steps.first;
     for (final double s in steps) {
@@ -607,7 +589,6 @@ class DshDs {
   }
 }
 
-/// 等宽数字：仅对数字启用 tabular figures，文字保持系统无衬线。
 List<FontFeature> dshTabularFigures() => <FontFeature>[
       FontFeature.tabularFigures(),
     ];

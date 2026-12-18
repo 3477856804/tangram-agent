@@ -75,8 +75,7 @@ class _FlaiNamingScreenState extends State<FlaiNamingScreen> {
                         color: theme.colors.foreground,
                       ),
                       padding: EdgeInsets.zero,
-                      // 保持紧凑视觉，但点击区域不小于 44pt。
-                      constraints: const BoxConstraints(
+                                            constraints: const BoxConstraints(
                         minWidth: 44,
                         minHeight: 44,
                       ),
@@ -104,8 +103,7 @@ class _FlaiNamingScreenState extends State<FlaiNamingScreen> {
 
                   SizedBox(height: theme.spacing.xl),
 
-                  // 输入区全宽，最小高度 48（≥44pt）。
-                  SizedBox(
+                                    SizedBox(
                     width: double.infinity,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 48),
@@ -151,8 +149,7 @@ class _FlaiNamingScreenState extends State<FlaiNamingScreen> {
                               horizontal: theme.spacing.md,
                               vertical: theme.spacing.xs,
                             ),
-                            // 建议 chip 点击区域不小于 44pt。
-                            constraints: const BoxConstraints(minHeight: 44),
+                                                        constraints: const BoxConstraints(minHeight: 44),
                             decoration: BoxDecoration(
                               borderRadius:
                                   BorderRadius.circular(theme.radius.full),

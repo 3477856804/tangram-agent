@@ -1,4 +1,3 @@
-/// 只捕获用户明确表达的长期偏好，不把普通愿望、疑问或情绪当成事实。
 class PreferenceCapture {
   const PreferenceCapture._();
 

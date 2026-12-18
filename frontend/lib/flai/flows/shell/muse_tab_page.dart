@@ -33,8 +33,7 @@ class MuseTabPage extends StatelessWidget {
         )
         .toList(growable: false);
 
-    // 四宫格（聚合多组）与主分组为资源库的页都用宫格布局。
-    final bool grid = tab.groups.length > 1 || tab.group == MuseTabGroup.library;
+        final bool grid = tab.groups.length > 1 || tab.group == MuseTabGroup.library;
     const double horizontalPadding = DshSpace.x16 * 2;
     const double gridSpacing = DshSpace.x12;
 
@@ -150,9 +149,7 @@ class _PageHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
 
-          // 侧栏开关已提升为固定在窗口左上角的浮层，此处保留等宽占位，
-          // 让标题与浮层开关共用同一条左对齐线，展开/收起时点击区域不移动。
-          const SizedBox(width: DshDs.s40, height: DshDs.s40),
+                              const SizedBox(width: DshDs.s40, height: DshDs.s40),
           const SizedBox(height: DshSpace.x12),
           Text(
             tab.label,

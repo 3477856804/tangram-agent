@@ -8,31 +8,22 @@ import 'dsh_tokens.dart';
 class TgaGlass {
   const TgaGlass._();
 
-  // 对齐 iOS 高透玻璃参考：背景几乎原样透出、只做轻微提亮 + 中等模糊，
-  // 仍能看清背景形状。σ=16 属中等模糊，既通透又保留厚度感，且比 20σ 更省
-  // GPU 采样。饱和度 1.08 让颜色鲜透不发灰，不做重度增饱和。
-  static const double defaultBlurSigma = 16;
+        static const double defaultBlurSigma = 16;
   static const double defaultSaturation = 1.08;
 
-  /// 中性冷白，不使用暖白或背景色叠加；所有层级共用同一色温。
-  static const Color clearWhite = Color(0xFFF4F8FF);
+    static const Color clearWhite = Color(0xFFF4F8FF);
   static const Color inkEdge = Color(0xFF050912);
 
-  /// 全平台统一的玻璃状态层，禁止各按钮另调透明度。
-  static const double stateHover = 0.06;
+    static const double stateHover = 0.06;
   static const double statePressed = 0.14;
   static const double stateExpanded = 0.10;
   static const double disabledOpacity = 0.42;
 
-  // 参考图是「一道约 1px 的细亮高光内描边」，1.0 比 1.4 更精细。
-  static const double bezelWidth = 1.0;
+    static const double bezelWidth = 1.0;
 
   static const double rimLuminance = 0.92;
 
-  // ImageFilter / ColorFilter 是不可变对象，可安全复用。此前每次 build 都
-  // 重新 compose（尤其 BackdropFilter 逐帧重建）会造成明显掉帧/停顿。这里按
-  // 参数缓存，实际取值只有有限几组，命中率极高，显著降低 GPU/CPU 分配开销。
-  static final Map<double, ImageFilter> _blurCache = <double, ImageFilter>{};
+        static final Map<double, ImageFilter> _blurCache = <double, ImageFilter>{};
   static final Map<double, ColorFilter> _saturateCache =
       <double, ColorFilter>{};
   static final Map<String, ImageFilter> _glassCache = <String, ImageFilter>{};
@@ -106,8 +97,7 @@ class TgaGlass {
       border: Border.all(color: hairline, width: 1),
       boxShadow: <BoxShadow>[
         if (innerHighlight) ...<BoxShadow>[
-          // 顶部/左侧内高光：玻璃「晶莹」的关键，清晰提亮边缘。
-          BoxShadow(
+                    BoxShadow(
             color: clearWhite.withValues(
               alpha: c.isDark ? 0.22 : rimLuminance * 0.62,
             ),
@@ -121,16 +111,14 @@ class TgaGlass {
             blurRadius: 0,
             spreadRadius: -1,
           ),
-          // 底部/右侧内阴影：制造厚度与折射感。
-          BoxShadow(
+                    BoxShadow(
             color: inkEdge.withValues(alpha: c.isDark ? 0.20 : 0.045),
             offset: const Offset(1, 1),
             blurRadius: 0,
             spreadRadius: -1,
           ),
         ],
-        // 参考图只要「极轻外阴影」勾勒厚度，不做浓重投影。
-        BoxShadow(
+                BoxShadow(
           color: inkEdge.withValues(alpha: c.isDark ? 0.16 : 0.03),
           blurRadius: 8,
           offset: const Offset(0, 2),
@@ -144,12 +132,9 @@ class TgaGlass {
     );
   }
 
-  // 参考图「背景几乎原样透出、只轻微提亮」：填充降到极低，杜绝奶白蒙层。
-  // 提亮只来自透光 + 细亮高光，不用米色/暖白叠加。
-  static const double panelOpacityLight = 0.10;
+      static const double panelOpacityLight = 0.10;
   static const double panelOpacityDark = 0.05;
-  // 全屏所有玻璃共用同一模糊半径，保证色温/透光度/模糊半径一致。
-  static const double surfaceBlurSigma = defaultBlurSigma;
+    static const double surfaceBlurSigma = defaultBlurSigma;
   static const double drawerBlurSigma = defaultBlurSigma;
   static const double barBlurSigma = defaultBlurSigma;
   static const double controlFillAlphaLight = 0.04;
@@ -168,8 +153,7 @@ class TgaGlass {
       radius: radius,
       opacity: opacity ?? (c.isDark ? panelOpacityDark : panelOpacityLight),
       tint: tint,
-      // 参考图边缘是「细而亮的冷白高光」，不再用灰色 c.borderL2，避免发灰。
-      borderColor: borderColor ??
+            borderColor: borderColor ??
           clearWhite.withValues(alpha: c.isDark ? 0.16 : 0.72),
     );
   }
@@ -236,9 +220,7 @@ class TgaLiquidGlass extends StatelessWidget {
         child: content,
       );
     }
-    // 不使用 Positioned.fill 的 Stack：在无固定高度的 Dialog 中它会把
-    // 玻璃撑满可用高度。代理结构始终由 child 决定尺寸。
-    return CustomPaint(
+            return CustomPaint(
       foregroundPainter: _RimPainter(radius: radius),
       child: ClipRRect(
         borderRadius: shape,
@@ -261,8 +243,6 @@ class TgaLiquidGlass extends StatelessWidget {
   }
 }
 
-/// 顶栏、状态栏和底部工具条的统一背景。只模糊自己背后的内容，不继承
-/// 各页面的私有透明度；普通页面可直接放在 AppBar.flexibleSpace。
 class TgaGlassBarBackground extends StatelessWidget {
   const TgaGlassBarBackground({super.key, this.opacity});
 

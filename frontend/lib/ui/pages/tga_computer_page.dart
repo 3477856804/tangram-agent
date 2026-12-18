@@ -504,9 +504,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
     }
   }
 
-  /// 同步画面：在网址下方渲染页面的可视画面，与 HTTP 文本快照并排呈现。
-  /// WebView 只做可视化，交互/自动化仍走上方沙箱浏览器会话（真实 Cookie）。
-  Future<void> _loadSyncPreview(String url) async {
+      Future<void> _loadSyncPreview(String url) async {
     _syncWeb ??= WebViewController()
       ..setJavaScriptMode(JavaScriptMode.disabled)
       ..setBackgroundColor(Tga.card);

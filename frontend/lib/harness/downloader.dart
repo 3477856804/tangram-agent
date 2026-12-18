@@ -18,8 +18,6 @@ Future<String> sha256OfFile(File file) async {
   return digest.toString();
 }
 
-/// 一条下载通道：一个可达的镜像 URL + 实测吞吐（字节/秒）。
-/// 竞速阶段并发探测各通道，随后把分片优先分配给快通道。
 class DownloadChannel {
   DownloadChannel(this.url, {this.label = '', this.speed = 0});
 
@@ -52,8 +50,7 @@ class DownloadJob {
   final int totalBytes;
   final bool resumable;
 
-  /// 参与竞速的通道；第一个为主 URL，始终存在。
-  final List<DownloadChannel> channels;
+    final List<DownloadChannel> channels;
 
   String status = 'running';
   String? error;
@@ -121,12 +118,7 @@ class DownloadManager {
     };
   }
 
-  /// 开始下载。
-  ///
-  /// [urls] 为可选镜像列表（可与 [url] 不同源），竞速阶段并发探测每条通道的
-  /// 实测吞吐，随后按速度加权把分片分配给快通道，实现「多通道竞速 + 分片
-  /// 聚合 + 断点续传」。未传 [urls] 时行为与旧版单 URL 完全一致。
-  Future<DownloadJob> start(
+            Future<DownloadJob> start(
     String url, {
     String? filename,
     int chunks = 4,
@@ -161,10 +153,7 @@ class DownloadManager {
       expected = normalized;
     }
 
-    // 自动镜像推导：HuggingFace 官方 ↔ hf-mirror 国内镜像互为候选，
-    // ModelScope 的 www 变体互为候选。仅在默认 urls 未显式给出时补充，
-    // 这样所有模型下载入口无需改动即可获得多通道竞速能力。
-    final List<String> autoMirrors = race.deriveMirrors(url);
+                final List<String> autoMirrors = race.deriveMirrors(url);
     final List<String> rawUrls = <String>[
       url,
       ...autoMirrors,
@@ -201,9 +190,7 @@ class DownloadManager {
 
     }
 
-    // 多通道竞速：并发探测每条可达通道的实测吞吐，快的通道优先参与分片。
-    // HEAD 拿不到长度时，用 Range 探测从第一条可用通道补回真实总长。
-    if (candidates.length > 1) {
+            if (candidates.length > 1) {
       await _raceChannels(candidates, total);
       final fastest = candidates.where((DownloadChannel c) => c.speed > 0).toList()
         ..sort((DownloadChannel a, DownloadChannel b) =>
@@ -213,8 +200,7 @@ class DownloadManager {
         if (probed > 0) total = probed;
         if (total > 0 && expectedBytes <= 0) resumable = true;
       }
-      // 只保留可用通道；主 URL 即使探测失败也保留作为最后兜底。
-      final List<DownloadChannel> alive = <DownloadChannel>[
+            final List<DownloadChannel> alive = <DownloadChannel>[
         ...fastest,
         if (!fastest.any((DownloadChannel c) => c.url == url))
           candidates.first,
@@ -256,9 +242,7 @@ class DownloadManager {
   String? _lastProbeError;
   String? get lastProbeError => _lastProbeError;
 
-  /// 并发探测每条通道的实测吞吐（字节/秒）。探测失败或明显不可达的通道
-  /// speed 保持 0，后续分片分配会自动跳过。
-  static const int _probeBytes = 128 * 1024;
+      static const int _probeBytes = 128 * 1024;
 
   Future<void> _raceChannels(List<DownloadChannel> channels, int total) async {
     await Future.wait<void>(channels.map(
@@ -292,14 +276,12 @@ class DownloadManager {
         c.speed = got * 1000000 / sw.elapsedMicroseconds;
       }
     } on Object {
-      // 探测失败即视为该通道不可用（speed = 0）。
-    } finally {
+          } finally {
       client.close(force: true);
     }
   }
 
-  /// 用 Range: bytes=0-0 从 Content-Range 解析真实总长，避免 HEAD 被拦。
-  Future<int> _probeTotal(String url) async {
+    Future<int> _probeTotal(String url) async {
     final HttpClient client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 8);
     try {
@@ -322,10 +304,7 @@ class DownloadManager {
     }
   }
 
-  /// 按实测速度把 n 个分片分配到通道：快通道保底 1 片，其余按速度占比
-  /// 加权；不可达通道不参与。单通道时全部落在该通道，行为兼容旧版。
-  /// 具体分配算法在 download_race_core.dart，可脱离 Flutter 独立测试。
-  static List<DownloadChannel> assignChannels(
+        static List<DownloadChannel> assignChannels(
     List<DownloadChannel> pool,
     int n,
   ) {
@@ -382,8 +361,7 @@ class DownloadManager {
       } else {
         final futures = <Future<void>>[];
         final size = job.totalBytes ~/ job.chunks;
-        // 按竞速结果把分片加权分配到各通道；快通道承担更多字节。
-        final List<DownloadChannel> assign = assignChannels(job.channels, job.chunks);
+                final List<DownloadChannel> assign = assignChannels(job.channels, job.chunks);
         for (var i = 0; i < job.chunks; i++) {
           final start = i * size;
           final end = (i == job.chunks - 1) ? job.totalBytes - 1 : (start + size - 1);
@@ -505,8 +483,7 @@ class DownloadManager {
   }
 
   Future<void> _downloadWhole(DownloadJob job) async {
-    // 单分片也优先走竞速最快的通道，失败再回退主 URL。
-    final List<DownloadChannel> ranked = job.channels
+        final List<DownloadChannel> ranked = job.channels
         .where((DownloadChannel c) => c.speed > 0)
         .toList()
       ..sort((DownloadChannel a, DownloadChannel b) =>
@@ -575,9 +552,7 @@ class DownloadManager {
       }
     }
 
-    // 轮转通道：首选竞速分配给本片的快通道，失败则切到其它镜像。
-    // 每条通道最多重试 2 次，避免单源抖动拖垮整片。
-    final List<DownloadChannel> rotation = <DownloadChannel>[
+            final List<DownloadChannel> rotation = <DownloadChannel>[
       primary,
       ...job.channels.where(
         (DownloadChannel c) => c.url != primary.url && c.speed > 0,
@@ -604,9 +579,7 @@ class DownloadManager {
               uri: Uri.parse(channel.url));
         }
 
-        // 服务端忽略 Range 返回整段（200）时，必须从分片起点重写，
-        // 否则续传会把整文件追加到已有分片之后造成长度错误。
-        if (resp.statusCode == 200 && offset > start) {
+                        if (resp.statusCode == 200 && offset > start) {
           offset = start;
           if (part.existsSync()) await part.delete();
         }
@@ -633,9 +606,7 @@ class DownloadManager {
         if (job.status == 'cancelled') {
           _throwIfCancelled(job);
         }
-        // 切换通道后立即重试，无需退避（换源已规避同一故障点）。
-        // 只有把所有通道都轮过一遍后，才做指数退避。
-        if (attempt >= rotation.length - 1) {
+                        if (attempt >= rotation.length - 1) {
           final int backoff = 1 << (attempt - rotation.length + 1);
           await Future<void>.delayed(Duration(seconds: backoff));
         }
@@ -643,8 +614,7 @@ class DownloadManager {
         client.close(force: true);
         _unregisterClient(job, client);
       }
-      // 重新读取断点，下一轮从新通道续传。
-      final existing = part.existsSync() ? part.lengthSync() : 0;
+            final existing = part.existsSync() ? part.lengthSync() : 0;
       if (existing == expectedBytes) return;
       if (existing > expectedBytes) await part.delete();
       offset = start + (existing > expectedBytes ? 0 : existing);
@@ -689,6 +659,5 @@ class DownloadManager {
     return cleaned.isEmpty ? 'model.gguf' : cleaned;
   }
 
-  /// 从主 URL 推导同构镜像（委托至 download_race_core.dart）。
-  static List<String> deriveMirrors(String url) => race.deriveMirrors(url);
+    static List<String> deriveMirrors(String url) => race.deriveMirrors(url);
 }

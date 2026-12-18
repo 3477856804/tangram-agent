@@ -8,10 +8,6 @@ import 'package:tangram/ui/pages/tga_training_page.dart';
 import '../../../core/theme/flai_theme.dart';
 import '../chat_experience_config.dart';
 
-/// 从模型入口按钮附近弹出的紧凑选择窗（而非全屏底部 sheet）。
-///
-/// [anchor] 是触发按钮在屏幕中的矩形；弹窗右边缘对齐按钮、在其上方弹出，
-/// 上方空间不足时改为向下。为空时回退到底部偏右，兼容快捷键等无点击位置场景。
 Future<ModelOption?> showModelSelector({
   required BuildContext context,
   required List<ModelOption> models,
@@ -21,8 +17,7 @@ Future<ModelOption?> showModelSelector({
   final MediaQueryData media = MediaQuery.of(context);
   final NavigatorState navigator = Navigator.of(context);
 
-  // 横向压缩：固定上限宽度，比全屏窄
-  const double maxPanelWidth = 352.0;
+    const double maxPanelWidth = 352.0;
   final double width = (media.size.width - 24).clamp(240.0, maxPanelWidth);
 
   double right = 12;
@@ -30,14 +25,12 @@ Future<ModelOption?> showModelSelector({
   double? bottom = 88;
 
   if (anchor != null) {
-    // 右边缘对齐触发按钮，但不越出屏幕左右边距
-    final double rightEdge = anchor.right.clamp(
+        final double rightEdge = anchor.right.clamp(
       width + 12.0,
       media.size.width - 12.0,
     );
     right = media.size.width - rightEdge;
-    // 优先在按钮上方弹出（上方需留出至少 210 的高度）
-    final double above = anchor.top - media.padding.top - 16;
+        final double above = anchor.top - media.padding.top - 16;
     if (above >= 210) {
       top = null;
       bottom = media.size.height - anchor.top + 8;
@@ -55,8 +48,8 @@ Future<ModelOption?> showModelSelector({
       opaque: false,
       barrierDismissible: true,
       barrierColor: Colors.black.withValues(alpha: 0.22),
-      transitionDuration: const Duration(milliseconds: 190),
-      reverseTransitionDuration: const Duration(milliseconds: 140),
+      transitionDuration: const Duration(milliseconds: 120),
+      reverseTransitionDuration: const Duration(milliseconds: 90),
       pageBuilder: (_, __, ___) => _ModelSelectorPopup(
         models: models,
         currentModelId: currentModelId,
@@ -133,8 +126,7 @@ class _ModelSelectorPopup extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            // 标题（纵向压缩：去掉拖拽条，收紧上下留白）
-            Padding(
+                        Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
               child: Text(
                 '选择模型',
@@ -234,7 +226,7 @@ class _ModelSelectorPopup extends StatelessWidget {
             borderRadius: BorderRadius.circular(11),
             onTap: () => Navigator.of(context).pop(model),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
+              duration: const Duration(milliseconds: 110),
               height: 46,
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: TgaGlass.surface(

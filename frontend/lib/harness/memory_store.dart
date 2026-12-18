@@ -319,9 +319,7 @@ class MemoryStore {
     return true;
   }
 
-  /// 可迁移的记忆快照。只包含用户明确保存的事实、偏好和会话要点，
-  /// 不包含 API key；导入时按 id 合并，避免换机覆盖已有记忆。
-  Future<Map<String, dynamic>> exportSnapshot() async {
+      Future<Map<String, dynamic>> exportSnapshot() async {
     await _load();
     final List<MemoryFact> safeFacts = <MemoryFact>[];
     for (final MemoryFact fact in _facts) {
@@ -360,8 +358,7 @@ class MemoryStore {
     };
   }
 
-  /// 合并导入并返回真实新增/更新数量。非法格式直接拒绝，不修改现有库。
-  Future<MemoryImportResult> importSnapshot(Object? raw) async {
+    Future<MemoryImportResult> importSnapshot(Object? raw) async {
     await _load();
     if (raw is! Map) {
       return const MemoryImportResult(ok: false, reason: 'invalid-format');
@@ -393,13 +390,10 @@ class MemoryStore {
         }
         incoming.add(fact);
       } on Object {
-        // 单条损坏不阻断其余合法记忆。
-      }
+              }
     }
 
-    // 先在副本上合并；落盘失败时恢复内存，避免 RPC 报错后当前进程仍
-    // 召回并未持久化的导入内容。
-    final List<MemoryFact> factsBefore = List<MemoryFact>.of(_facts);
+            final List<MemoryFact> factsBefore = List<MemoryFact>.of(_facts);
     final Map<String, Map<String, dynamic>> sessionsBefore =
         (jsonDecode(jsonEncode(_sessions)) as Map<String, dynamic>).map(
       (String key, Object? value) => MapEntry<String, Map<String, dynamic>>(
@@ -618,8 +612,7 @@ class MemoryStore {
     }).toList();
   }
 
-  /// 每轮必带的少量明确偏好；不做全量事实倾倒。
-  Future<String> preferenceBlock({int limit = 2}) async {
+    Future<String> preferenceBlock({int limit = 2}) async {
     if (!_remember) return '';
     final List<MemoryFact> pool = await listFacts(
       tags: const <String>['preference'],
@@ -634,9 +627,7 @@ class MemoryStore {
     return buf.toString();
   }
 
-  /// 从明确的用户表述中提取决定/进行中事项。普通闲聊、提问和模型回答
-  /// 不进入长期记忆；同一事项更新而不是无限追加。
-  Future<MemorySaveResult?> rememberProgressFromUser(String text) async {
+      Future<MemorySaveResult?> rememberProgressFromUser(String text) async {
     final String raw = text.trim();
     if (raw.isEmpty || raw.length > 500 || MemorySecretRedactor.containsSecret(raw)) {
       return null;
@@ -667,8 +658,7 @@ class MemoryStore {
       }
       return null;
     }
-    // “帮我决定/该选哪个”是在征求建议，不是用户已经做出的决定。
-    final bool asksForDecision = RegExp(
+        final bool asksForDecision = RegExp(
       r'(?:帮我|给我|你|该|应该|怎么|如何|建议|选一)',
     ).hasMatch(raw) && raw.contains('决定');
     final bool decision = !asksForDecision && RegExp(
@@ -722,8 +712,7 @@ class MemoryStore {
     );
   }
 
-  /// 新会话只带一条最近进展，避免每轮重复注入全部历史决定。
-  Future<String> activeProgressBlock(String query, {int limit = 1}) async {
+    Future<String> activeProgressBlock(String query, {int limit = 1}) async {
     if (!_remember) return '';
     final List<MemoryFact> facts = await listFacts(tags: const <String>['ongoing']);
     if (facts.isEmpty) return '';
@@ -738,8 +727,7 @@ class MemoryStore {
       final Set<String> terms = ContextBudget.termsOf(fact.text)
           .where((String t) => t.length >= 2)
           .toSet();
-      // 至少两个有意义词重叠；“测试/模型”这类单个命中不足以带出旧任务。
-      return terms.where(queryTerms.contains).length >= 3;
+            return terms.where(queryTerms.contains).length >= 3;
     }).toList();
     if (related.isEmpty) return '';
     final Iterable<MemoryFact> selected = related.reversed.take(limit);

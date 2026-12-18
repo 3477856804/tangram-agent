@@ -89,9 +89,7 @@ class _TangramServicesState extends State<TangramServices> {
   }
 
   Future<void> _init() async {
-    // 启动提速：以下 store 的加载彼此独立，改为并行发起，避免串行 await
-    // 累加磁盘 IO 延迟（Windows 上尤为明显）。
-    unawaited(_background.load());
+            unawaited(_background.load());
     unawaited(_pet.load());
 
     final Future<UiCustomizationStore> uiFuture = _loadUiCustomization();
@@ -108,8 +106,7 @@ class _TangramServicesState extends State<TangramServices> {
       }
     }();
 
-    // 后端端口启动与 store 加载并行，不互相依赖。
-    final Future<void> portFuture = () async {
+        final Future<void> portFuture = () async {
       try {
         await _port.start();
         _chat.init();
@@ -121,8 +118,7 @@ class _TangramServicesState extends State<TangramServices> {
       }
     }();
 
-    // 等待首帧渲染所需的 store（persona/registry/ui）先就绪。
-    final PersonaStore persona = await personaFuture;
+        final PersonaStore persona = await personaFuture;
     final ModelRegistry registry = await registryFuture;
     final UiCustomizationStore ui = await uiFuture;
 
@@ -147,8 +143,7 @@ class _TangramServicesState extends State<TangramServices> {
     _ai.presence = presence;
     _groupChatStore = await groupChatFuture;
 
-    // 等待后端端口就绪后再放行首帧，避免用户过早操作读到未加载状态。
-    await portFuture;
+        await portFuture;
     unawaited(runtime.probe());
     final TaskScheduler scheduler = TaskScheduler(
       backend: _backend,
@@ -157,8 +152,7 @@ class _TangramServicesState extends State<TangramServices> {
     _scheduler = scheduler;
     scheduler.start();
 
-    // 此时 build 所需的全部 store 均已就绪，再放行首帧（避免空断言崩溃）。
-    if (mounted) setState(() => _ready = true);
+        if (mounted) setState(() => _ready = true);
   }
 
   Future<UiCustomizationStore> _loadUiCustomization() async {
@@ -219,9 +213,7 @@ class _TangramServicesState extends State<TangramServices> {
       return const MaterialApp(
         debugShowCheckedModeBanner: false,
         home: Scaffold(
-          // 启动页仍是实底（此时背景层尚未建立），但用统一冷白色温，
-          // 避免与进入 App 后的高透玻璃基底出现色温差。
-          backgroundColor: Color(0xFFEAF0F8),
+                              backgroundColor: Color(0xFFEAF0F8),
           body: Center(
             child: SizedBox(
               width: 20,

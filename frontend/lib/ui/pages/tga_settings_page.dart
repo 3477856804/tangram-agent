@@ -90,9 +90,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
     final BackgroundStore bg = context.watch<BackgroundStore>();
     final PetStore pet = _petOf(context);
 
-    // 设置项平铺成一行：左侧名称、右侧控件；组间松、组内用细分隔线收紧。
-    // 不使用外层卡片框，页面直接铺在实色底上。
-    Widget row({
+            Widget row({
       required IconData icon,
       required String title,
       String? subtitle,
@@ -133,8 +131,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
           DshDs.gap40,
         ),
         children: <Widget>[
-          // ── 常规 ─────────────────────────────────────────────
-          TgaGroupTitle(context.t('settings.general')),
+                    TgaGroupTitle(context.t('settings.general')),
           row(
             icon: Icons.notifications_none_rounded,
             title: context.t('settings.notifications'),
@@ -185,8 +182,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             ),
           ),
 
-          // ── 外观 ─────────────────────────────────────────────
-          TgaGroupTitle(context.t('settings.appearance', zh: '外观')),
+                    TgaGroupTitle(context.t('settings.appearance', zh: '外观')),
           row(
             icon: Icons.wallpaper_rounded,
             iconBg: Tga.iconCyanBg,
@@ -244,8 +240,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             ),
           ],
 
-          // ── 模型服务 ─────────────────────────────────────────
-          TgaGroupTitle(context.t('settings.modelService')),
+                    TgaGroupTitle(context.t('settings.modelService')),
           row(
             icon: Icons.hub_outlined,
             iconBg: Tga.iconPurpleBg,
@@ -283,8 +278,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             ),
           ),
 
-          // ── 数据 ─────────────────────────────────────────────
-          TgaGroupTitle(context.t('settings.data')),
+                    TgaGroupTitle(context.t('settings.data')),
           row(
             icon: Icons.storage_outlined,
             iconBg: Tga.iconGoldBg,
@@ -305,8 +299,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             onTap: _checkUpdate,
           ),
 
-          // ── 维护（删除类操作单独成组） ─────────────────────────
-          TgaGroupTitle(context.t('settings.maintenance', zh: '维护')),
+                    TgaGroupTitle(context.t('settings.maintenance', zh: '维护')),
           row(
             icon: Icons.cleaning_services_outlined,
             iconBg: Tga.iconRedBg,
@@ -317,8 +310,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             onTap: _clearCache,
           ),
 
-          // ── 关于 ─────────────────────────────────────────────
-          TgaGroupTitle(context.t('settings.about')),
+                    TgaGroupTitle(context.t('settings.about')),
           row(
             icon: Icons.tag_rounded,
             iconBg: Tga.iconCyanBg,
@@ -414,9 +406,7 @@ class _AboutBrandCard extends StatelessWidget {
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          // 外层 showTgaGlassDialog 已是玻璃壳，内层不再铺实底白卡，
-          // 用透明底让玻璃透出，避免「白卡片盖住玻璃」。
-          color: Colors.transparent,
+                              color: Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: Tga.divider),
         ),
@@ -555,8 +545,7 @@ class _AboutBrandCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        // 外层弹窗已是玻璃壳，行卡片用透明底 + 细描边分层，不再铺浅灰实底。
-        color: Colors.transparent,
+                color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Tga.divider.withValues(alpha: 0.55)),
       ),
@@ -634,8 +623,7 @@ class _SponsorSheet extends StatelessWidget {
         maxChildSize: 0.92,
         builder: (BuildContext ctx, ScrollController ctrl) => Container(
           decoration: BoxDecoration(
-            // 外层 showTgaGlassSheet 已是玻璃壳，内层不铺实底白卡，让玻璃透出。
-            color: Colors.transparent,
+                        color: Colors.transparent,
             borderRadius: BorderRadius.circular(20),
           ),
           child: ListView(

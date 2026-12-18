@@ -27,16 +27,12 @@ import 'model_selector_sheet.dart';
 typedef FlaiSendHandler =
     void Function(String text, bool thinking, bool search);
 
-/// 长按语音松手后的收尾动作，决定转写结果回填后如何处理。
 enum _VoiceFinish {
-  /// 普通松手：转文字并发送。
-  send,
+    send,
 
-  /// 下滑：转文字仅填入输入框，由用户确认后发送。
-  insert,
+    insert,
 
-  /// 本轮无需处理（已取消，或已消费过一次转写）。
-  none,
+    none,
 }
 
 class FlaiComposerV2 extends StatefulWidget {
@@ -104,23 +100,17 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   final FocusNode _focusNode = FocusNode();
   bool _focused = false;
 
-  // 模型入口按钮的锚点：让选择器从按钮附近弹出，而非全屏底部 sheet
-  final GlobalKey _modelEntryKey = GlobalKey();
+    final GlobalKey _modelEntryKey = GlobalKey();
 
   bool _voiceCancelArmed = false;
 
-  /// 下滑转文字：松手后把识别结果填入输入框（不直接发送），供用户确认编辑。
-  bool _voiceTranscribeArmed = false;
+    bool _voiceTranscribeArmed = false;
 
-  /// 本轮长按松手后的收尾动作。回填转写结果时按此决定「发送 / 仅填入」。
-  /// 默认 none：只有真正长按松手（_holdStart→_holdEnd）才会设为 send/insert，
-  /// 杜绝进入语音模式或启动时的残留转写被误发送。
-  _VoiceFinish _voiceFinish = _VoiceFinish.none;
+        _VoiceFinish _voiceFinish = _VoiceFinish.none;
 
   bool _holdVoiceActive = false;
 
-  /// 语音输入模式：点击麦克风后输入栏切换为"按住说话"按钮。
-  bool _voiceMode = false;
+    bool _voiceMode = false;
 
   int _appliedTranscriptSeq = 0;
 
@@ -191,11 +181,9 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       _appliedTranscriptSeq = widget.voiceTranscriptSeq;
 
       final _VoiceFinish finish = _voiceFinish;
-      // 每一轮转写只消费一次，避免后续 rebuild 重复发送/回填。
-      _voiceFinish = _VoiceFinish.none;
+            _voiceFinish = _VoiceFinish.none;
 
-      // none=本轮已取消或已被消费，绝不能再回填文字（否则取消后输入框凭空多字）。
-      if (finish == _VoiceFinish.none) return;
+            if (finish == _VoiceFinish.none) return;
 
       final String incoming = widget.voiceTranscript!.trim();
       final String existing = _textController.text.trim();
@@ -210,16 +198,13 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       _hasText.value = true;
 
       if (finish == _VoiceFinish.send) {
-        // 普通松手：语音转文字后立刻发送。用 postFrame 确保 _textController
-        // 与 _hasText 已在当前帧同步完成，_handleSend 才能拿到完整文字。
-        WidgetsBinding.instance.addPostFrameCallback((_) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           if (_voiceMode) setState(() => _voiceMode = false);
           _handleSend();
         });
       } else {
-        // 下滑转文字：只回填到输入框，退出语音模式让用户确认/编辑后自行发送。
-        if (_voiceMode) setState(() => _voiceMode = false);
+                if (_voiceMode) setState(() => _voiceMode = false);
         _focusNode.requestFocus();
       }
     }
@@ -410,8 +395,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     await registry.refresh();
     if (!mounted) return;
 
-    // 取模型入口按钮在屏幕中的位置作为弹窗锚点
-    Rect? anchor;
+        Rect? anchor;
     final RenderBox? box =
         _modelEntryKey.currentContext?.findRenderObject() as RenderBox?;
     if (box != null && box.hasSize) {
@@ -436,17 +420,14 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   }
 
   void _handleMicTap() {
-    // 点击麦克风：切换到"按住说话"模式（而非点一下就开始录音）。
-    // 进入时收起键盘、清空焦点，让长按手势能稳定接管整个输入栏。
-    HapticFeedback.selectionClick();
+            HapticFeedback.selectionClick();
     _focusNode.unfocus();
     setState(() => _voiceMode = true);
   }
 
   void _exitVoiceMode() {
     if (!_voiceMode) return;
-    // 切回键盘时若仍在录音，先取消，避免后台识别残留与误回填。
-    if (widget.isRecording) widget.onVoiceCancel?.call();
+        if (widget.isRecording) widget.onVoiceCancel?.call();
     _voiceFinish = _VoiceFinish.none;
     setState(() => _voiceMode = false);
     _focusNode.requestFocus();
@@ -465,8 +446,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
 
   void _holdMove(LongPressMoveUpdateDetails details) {
     final double dy = details.offsetFromOrigin.dy;
-    // 上滑取消、下滑转文字，二者互斥。
-    final bool cancelArmed = dy < -64;
+        final bool cancelArmed = dy < -64;
     final bool transcribeArmed = !cancelArmed && dy > 64;
     if (cancelArmed == _voiceCancelArmed &&
         transcribeArmed == _voiceTranscribeArmed) {
@@ -647,9 +627,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
           : context.t('home.voiceInput', zh: '按住说话'),
       child: TgaGlassIconButton(
         icon: widget.isRecording ? Icons.graphic_eq_rounded : Icons.mic_rounded,
-        // 点击麦克风进入语音模式，完整手势（上滑取消/下滑转文字/松手发送）
-        // 由语音模式的"按住说话"条统一接管，避免这里残缺的长按路径。
-        onTap: _handleMicTap,
+                        onTap: _handleMicTap,
         tooltip: null,
         expanded: widget.isRecording,
         size: 32,
@@ -660,32 +638,21 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     );
   }
 
-  /// 语音输入模式下的"按住说话"整条按钮：长按显示声纹并开始录音，
-  /// 松手结束：上滑取消、下滑转文字、普通松手转文字并发送。
-  /// 键盘图标固定在右侧（即麦克风原位），点击就地切回文本输入，不挪到左边。
-  Widget _buildHoldToTalkRow(DshPalette c) {
+        Widget _buildHoldToTalkRow(DshPalette c) {
     final bool active = _holdVoiceActive;
-    // 键盘图标槽位宽度：左占位与右键盘等宽，保证中间长按区的中心
-    // 恰好落在整条语音条的中线上，"按住说话"字样真正居中、不被挤偏。
-    const double keyboardSlot = 48;
-    // 语音条与键盘图标共用一个玻璃容器：键盘图标直接嵌在右端、无独立圈圈，
-    // 与按住说话条融为一体。左占位/右键盘等宽，长按区与图标点击互不干扰。
-    return Padding(
+            const double keyboardSlot = 48;
+            return Padding(
       padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
       child: AnimatedContainer(
         duration: DshMotion.reduced(context) ? Duration.zero : DshMotion.fast,
         height: 44,
-        // 外层 build() 已有唯一的 TgaGlass.panel 玻璃大框，这里不能再画
-        // 带描边 / 阴影的 surface，否则语音条会出现「里一层外一层」双框。
-        // 只保留一个极淡的按压态底色，与文本输入模式（透明内层）一致。
-        decoration: BoxDecoration(
+                                decoration: BoxDecoration(
           color: active ? c.brandPrimary.withValues(alpha: 0.10) : null,
           borderRadius: BorderRadius.circular(15),
         ),
         child: Row(
           children: <Widget>[
-            // 左侧等宽占位，与右侧键盘槽对称，让中间内容视觉居中。
-            const SizedBox(width: keyboardSlot),
+                        const SizedBox(width: keyboardSlot),
             Expanded(
               child: Semantics(
                 button: true,
@@ -696,8 +663,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                   onLongPressMoveUpdate: _holdMove,
                   onLongPressEnd: _holdEnd,
                   onTap: () {
-                    // 短按给出提示：请长按说话。
-                    HapticFeedback.selectionClick();
+                                        HapticFeedback.selectionClick();
                     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                       TgaGlassSnackBar(
                         content: Text(
@@ -747,8 +713,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                 ),
               ),
             ),
-            // 键盘图标嵌在语音条右端槽位，无圈圈、无独立底，点击就地切回文本。
-            SizedBox(
+                        SizedBox(
               width: keyboardSlot,
               child: Semantics(
                 button: true,
@@ -808,9 +773,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                         color: Colors.transparent,
                       ),
                       child: TgaTextField(
-                        // 外层 build() 已有唯一玻璃大框，这里只返回裸输入框，
-                        // 不再画 TgaTextField 自带的那层描边玻璃（避免框中套框）。
-                        borderless: true,
+                                                                        borderless: true,
                         controller: _textController,
                         focusNode: _focusNode,
                         maxLines: 8,
@@ -1183,16 +1146,11 @@ class _InlineWaveformState extends State<_InlineWaveform>
     super.initState();
     widget.amplitude?.addListener(_onAmplitude);
 
-    // 部分 Android 识别器不回调 onSoundLevelChange，导致真实振幅恒为 0、
-    // 波形是一条死直线（截图里表现为「振幅未接入」）。这里用持续动画驱动
-    // 重绘：无真实振幅时显示平滑的呼吸波形，保证「看得见波浪」。
-    _pulse = AnimationController(
+                _pulse = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat();
-    // 不再给 controller 挂 setState 监听：呼吸波形改由 CustomPaint.repaint
-    // 直接按帧重绘画布，避免每秒 20 次重建整个 Row / Text（那是卡顿来源）。
-
+        
     _timerTick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() => _elapsedSeconds++);
@@ -1238,9 +1196,7 @@ class _InlineWaveformState extends State<_InlineWaveform>
 
   @override
   Widget build(BuildContext context) {
-    // 有真实振幅时用采样数据；否则交给 painter 按 _pulse 相位实时生成呼吸
-    // 波形。两种情况都不再在动画回调里 setState，只重绘这块 20px 画布。
-    final bool useRealSamples = _samples.isNotEmpty;
+            final bool useRealSamples = _samples.isNotEmpty;
     return Row(
       children: <Widget>[
         Expanded(
@@ -1253,9 +1209,7 @@ class _InlineWaveformState extends State<_InlineWaveform>
                   samples: useRealSamples ? _samples : null,
                   pulse: useRealSamples ? null : _pulse,
                   maxSamples: _maxSamples,
-                  // 无真实振幅时由动画逐帧驱动重绘；有振幅时由 _onAmplitude
-                  // 的 setState 驱动，无需 repaint 监听。
-                  repaint: useRealSamples ? null : _pulse,
+                                                      repaint: useRealSamples ? null : _pulse,
                 ),
               ),
             ),
@@ -1278,13 +1232,11 @@ class _WaveformPainter extends CustomPainter {
   });
 
   final Color color;
-  // 有真实设备振幅时为采样值；为 null 时按 pulse 相位生成呼吸波形。
-  final List<double>? samples;
+    final List<double>? samples;
   final Animation<double>? pulse;
   final int maxSamples;
 
-  /// 无设备振幅时生成的平滑呼吸波形（相位滚动 + 自然起伏）。
-  List<double> _breathSamples() {
+    List<double> _breathSamples() {
     final double phase = (pulse?.value ?? 0) * 2 * math.pi;
     return List<double>.generate(maxSamples, (int i) {
       final double envelope = 0.5 + 0.5 * math.sin(phase + i * 0.45);
@@ -1329,9 +1281,7 @@ class _WaveformPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WaveformPainter oldDelegate) {
-    // 呼吸波形由 CustomPaint.repaint(pulse) 逐帧驱动，这里返回 false 即可；
-    // 真实振幅变化时 _onAmplitude 会 setState 用新 painter 重建。
-    if (pulse != null) return false;
+            if (pulse != null) return false;
     return oldDelegate.color != color || oldDelegate.samples != samples;
   }
 }

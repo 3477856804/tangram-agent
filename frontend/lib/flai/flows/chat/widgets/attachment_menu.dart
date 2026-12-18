@@ -393,7 +393,7 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
               return Padding(
                 padding: EdgeInsets.only(right: theme.spacing.xs),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 130),
                   child: GestureDetector(
                     onTap: () {
                       setState(() {

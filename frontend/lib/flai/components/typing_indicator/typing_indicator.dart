@@ -27,7 +27,7 @@ class _FlaiTypingIndicatorState extends State<FlaiTypingIndicator>
 
   static const _dotCount = 3;
   static const _animationDuration = Duration(milliseconds: 600);
-  static const _staggerDelay = Duration(milliseconds: 180);
+  static const _staggerDelay = Duration(milliseconds: 120);
 
   @override
   void initState() {

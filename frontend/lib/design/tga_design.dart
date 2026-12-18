@@ -50,8 +50,7 @@ class TgaTokens {
   });
 
   static const TgaTokens light = TgaTokens(
-    // 玻璃化：顶层背景与卡片改为半透明，透出 TgaBackgroundLayer 光晕
-    bg: Color(0xA6F4F8FF),
+        bg: Color(0xA6F4F8FF),
     bgSoft: Color(0x8AEEF2F8),
     card: Color(0x8CF4F8FF),
     cardAlt: Color(0x99EEF2F8),
@@ -97,8 +96,7 @@ class TgaTokens {
   );
 
   static const TgaTokens dark = TgaTokens(
-    // 玻璃化：深色令牌同样半透明，透出光晕背景层；保持高不透明度确保白字可读
-    bg: Color(0xB3070A0F),
+        bg: Color(0xB3070A0F),
     bgSoft: Color(0x99111823),
     card: Color(0x8C151C26),
     cardAlt: Color(0x991D2632),
@@ -315,10 +313,7 @@ class TgaPage extends StatelessWidget {
     Tga.syncFrom(context);
     final DshPalette c = DshPalette.of(context);
     return Scaffold(
-      // 高透玻璃主题：c.bgBase 现为 8% 冷白半透明，让 App 根部的
-      // TgaBackgroundLayer 原样透出、只轻微提亮；保留极淡底避免路由切换
-      // 时透出上一页。顶栏和卡片继续用同一套玻璃材质。
-      backgroundColor: c.bgBase,
+                        backgroundColor: c.bgBase,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -403,9 +398,7 @@ class TgaCard extends StatelessWidget {
       width: double.infinity,
       child: child,
     );
-    // 列表中的卡片也必须真实透出背景；只有已经位于玻璃容器内的嵌套卡片
-    // 才不再重复 BackdropFilter，避免同一区域多层采样。
-    final Widget inner = alreadyGlass
+            final Widget inner = alreadyGlass
         ? Container(
             width: double.infinity,
             padding: effectivePadding,
@@ -545,8 +538,7 @@ class TgaSegmented<T> extends StatelessWidget {
   final String Function(T) labelOf;
   final ValueChanged<T> onChanged;
 
-  /// 紧凑档：用于设置项右侧行内布局，pill 高度收敛到 40 档位。
-  final bool compact;
+    final bool compact;
 
   @override
   Widget build(BuildContext context) {

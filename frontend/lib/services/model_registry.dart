@@ -92,11 +92,6 @@ final ModelEntry kBuiltinEngine = const ModelEntry(
   builtin: true,
 );
 
-// 内置免费模型取自 Kilo 网关 /api/gateway/models 中实际存在的 :free 条目。
-// 2026-12-13 实测：以下 ID 均为 HTTP 200 且支持匿名调用（:free 免费路由，
-// 每 IP 200 次/小时）；此前列表中的 liquid/lfm-3-1.7b、baidu/ernie-5.5、
-// cohere/north-mini-code、particle-ai/particle-1 均已被网关返回 model_not_found。
-// 免费模型会随网关动态调整，失效时以 models 端点为准更新此处。
 final List<ModelEntry> kBuiltinFreeModels = <ModelEntry>[
   const ModelEntry(
     id: 'kilo-free:kilo-auto/free',
@@ -224,8 +219,7 @@ class ModelRegistry extends ChangeNotifier {
     return null;
   }
 
-  /// 最近一次本地切换前的模型；文件已消失、损坏或不是主模型时不提供回滚。
-  ModelEntry? get rollbackModel =>
+    ModelEntry? get rollbackModel =>
       _previousLocalValid ? _previousEntry() : null;
 
   Future<void> refresh() async {

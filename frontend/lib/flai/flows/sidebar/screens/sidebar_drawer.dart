@@ -277,9 +277,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Padding(
-                    // 左侧留出开关浮层的宽度 + 间距，标题与浮层不重叠；
-                    // 侧栏收起按钮已统一为窗口左上角的固定开关，此处不再重复。
-                    padding: const EdgeInsets.fromLTRB(
+                                                            padding: const EdgeInsets.fromLTRB(
                       DshDs.s40 + DshDs.gap16,
                       DshSpace.x12,
                       DshSpace.x16,
@@ -316,8 +314,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                   ),
                   if (widget.config.onNewGroupChat != null)
                     Padding(
-                      // 与上方「新旁聊」留出间隙，避免两个黑色按钮紧贴成一块
-                      padding: const EdgeInsets.fromLTRB(
+                                            padding: const EdgeInsets.fromLTRB(
                         DshSpace.x12,
                         DshSpace.x8,
                         DshSpace.x12,
@@ -833,8 +830,7 @@ class _NavRow extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(DshR.md),
           child: Container(
-            // ≥44pt 点击区；图标 16 略小于正文 14 的视觉块，图文间距统一 12。
-            height: DshDs.minTap,
+                        height: DshDs.minTap,
             margin: const EdgeInsets.symmetric(horizontal: DshDs.gap8),
             padding: const EdgeInsets.symmetric(horizontal: DshDs.gap12),
             child: Row(

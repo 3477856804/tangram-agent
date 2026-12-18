@@ -929,8 +929,7 @@ class EmbeddedBackend implements QqShellRunner {
   }) async {
     try {
       if (!memory.remember) return '';
-      // 显式偏好优先；相关事实补足。总量最多 4 条，避免每轮倾倒整个记忆库。
-      final List<MemoryFact> preferencePool = await memory.listFacts(
+            final List<MemoryFact> preferencePool = await memory.listFacts(
         tags: const <String>['preference'],
       );
       final List<MemoryFact> preferences =
@@ -938,16 +937,14 @@ class EmbeddedBackend implements QqShellRunner {
       final List<MemoryFact> related = await memory.searchFacts(
         query,
         limit: 3,
-        // 单词命中（尤其“模型/测试”）常把不相干旧决策带进当前回答。
-        minScore: 4,
+                minScore: 4,
       );
       final List<MemoryFact> selected = <MemoryFact>[];
       final Set<String> seen = <String>{};
       final String injectedTerms = alreadyInjected.toLowerCase();
       for (final MemoryFact f in <MemoryFact>[...preferences, ...related]) {
         if (!seen.add(f.id) || selected.length >= 4) continue;
-        // 同一事实若已在近期原文或压缩召回中出现，不再换个标题重复注入。
-        if (f.text.length >= 12 &&
+                if (f.text.length >= 12 &&
             injectedTerms.contains(f.text.toLowerCase())) {
           continue;
         }
@@ -2708,8 +2705,7 @@ class EmbeddedBackend implements QqShellRunner {
       }
     }
 
-    // 所有模型路径共用：近期原文 + 少量相关旧片段 + 明确长期偏好。
-    contextBudget = ContextBudget.compactHistory(
+        contextBudget = ContextBudget.compactHistory(
       history,
       query: text,
       learn: learnEnabled,
@@ -2743,12 +2739,10 @@ class EmbeddedBackend implements QqShellRunner {
         alreadyInjected: effectiveSystem,
       );
     } else if (rememberEnabled) {
-      // 偏好是“认识用户”的长期背景；事实检索只在回溯/技术任务时进行。
-      effectiveSystem += await memory.preferenceBlock();
+            effectiveSystem += await memory.preferenceBlock();
     }
     if (rememberEnabled && history.isEmpty) {
-      // 仅新会话带一条最近进展；后续轮次已有原文，不重复注入。
-      effectiveSystem += await memory.activeProgressBlock(text);
+            effectiveSystem += await memory.activeProgressBlock(text);
     }
     if (preferenceSave != null) {
       final String feedback = preferenceSave.ok
@@ -2763,12 +2757,10 @@ class EmbeddedBackend implements QqShellRunner {
     String reply;
     String engine;
     if (secretMemoryRequest) {
-      // 凭据不进入长期记忆，也不转发给外部模型。
-      reply = '这属于密钥或凭据，我不会写进长期记忆，也不会把它发到对话模型。';
+            reply = '这属于密钥或凭据，我不会写进长期记忆，也不会把它发到对话模型。';
       engine = 'secret-memory-guard';
     } else if (preferenceSave != null) {
-      // 保存结果已经确定，无需再让模型猜测“是否记住”，也不消耗输出 token。
-      reply = switch (preferenceSave.reason) {
+            reply = switch (preferenceSave.reason) {
         'remember-off' => '长期记忆现在关着，所以我没有保存。需要的话，先在记忆设置里打开。',
         'write-failed' => '这次没能写入本机记忆文件，请检查存储空间或目录权限；我不会假装已经记住。',
         'duplicate' => '这条偏好之前已经保存过了，之后我会直接沿用。',
@@ -2892,10 +2884,7 @@ class EmbeddedBackend implements QqShellRunner {
         reply = local.text;
         engine = 'local-cancelled';
       } else if (local.ok) {
-        // 本地模型同样支持通过 tga-shell 代码块调用沙箱工具：
-        // 首次补全里若含工具调用块，执行并把真实输出回灌本地模型继续推理，
-        // 与云端 _resolveShellLoops 对齐（工具审计走同一 tools.run）。
-        final (String answer, int evidence) = await _resolveLocalShellLoops(
+                                final (String answer, int evidence) = await _resolveLocalShellLoops(
           first: local.text,
           localPath: localPath,
           localSystem: localSystem,
@@ -3184,10 +3173,7 @@ class EmbeddedBackend implements QqShellRunner {
     caseSensitive: false,
   );
 
-  /// 本地模型版工具循环：解析首次补全里的 tga-shell 代码块，真实执行后
-  /// 把 stdout/stderr 回灌本地模型继续推理，直到无工具块或到达轮次上限。
-  /// 工具执行与审计复用全局 [tools]，与云端/内置引擎完全一致。
-  Future<(String, int)> _resolveLocalShellLoops({
+        Future<(String, int)> _resolveLocalShellLoops({
     required String first,
     required String localPath,
     required String localSystem,
@@ -3542,9 +3528,7 @@ class EmbeddedBackend implements QqShellRunner {
       'temperature': temperature,
       'max_tokens': maxTokens,
       'top_p': topP,
-      // 小模型在长回答里容易反复同一句；仅对本地兼容端点启用温和惩罚，
-      // 避免改变云端请求契约。若服务不支持，会按真实错误回退一次。
-      if (localEndpoint && allowFrequencyPenalty) 'frequency_penalty': 0.15,
+                  if (localEndpoint && allowFrequencyPenalty) 'frequency_penalty': 0.15,
       'stream': true,
       'stream_options': <String, dynamic>{'include_usage': true},
     };
@@ -3765,9 +3749,7 @@ class EmbeddedBackend implements QqShellRunner {
   }) async {
     if (usage.calls.isEmpty) {
       final Map<String, dynamic> result = <String, dynamic>{
-        // 本地确定性轮次也记一条零用量账本，便于统计全部用户消息；
-        // 不伪造 estimated/engine token，也不保存正文。
-        'recorded': true,
+                        'recorded': true,
         'session_id': session,
         'engine': engine,
         'model_calls': 0,

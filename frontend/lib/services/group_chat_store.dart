@@ -2,11 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../harness/store.dart';
 
-/// 一次多模型群聊会话的持久化描述。
-///
-/// 群聊正文沿用后端 `model_group` 的一次性裁决结果（不逐轮落库），
-/// 这里只持久化会话元信息：参与模型、标题、最近一次提问与更新时间，
-/// 使群聊会话能像普通会话一样出现在侧边栏并可恢复参与模型。
 class GroupChatSession {
   final String id;
   final String title;
@@ -55,7 +50,6 @@ class GroupChatSession {
   }
 }
 
-/// 群聊会话列表状态，落在 HarnessStore 的 group_chats.json。
 class GroupChatStore extends ChangeNotifier {
   GroupChatStore(this._harness);
 

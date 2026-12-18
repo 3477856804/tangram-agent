@@ -437,7 +437,7 @@ class _ThinkingBlockState extends State<_ThinkingBlock>
   void initState() {
     super.initState();
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 200),
+      duration: const Duration(milliseconds: 130),
       vsync: this,
     );
 

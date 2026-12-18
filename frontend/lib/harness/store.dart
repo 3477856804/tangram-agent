@@ -13,8 +13,7 @@ class HarnessStore {
   static Future<HarnessStore> instance() async {
     final existing = _instance;
     if (existing != null) return existing;
-    // 并发调用共享同一次初始化，避免启动期竞态重复建目录。
-    final Future<HarnessStore>? pending = _initializing;
+        final Future<HarnessStore>? pending = _initializing;
     if (pending != null) return pending;
     final Future<HarnessStore> init = _createInstance();
     _initializing = init;

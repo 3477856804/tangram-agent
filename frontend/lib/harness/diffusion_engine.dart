@@ -265,10 +265,7 @@ class DiffusionEngine {
       final Uint8List raw = Uint8List.fromList(
         _tensorData(tensor).asTypedList(bytes),
       );
-      // stable-diffusion.cpp 图像张量 shape 为 [channels, width, height]，
-      // 维度按“最连续→最不连续”排列，且通道为交错(interleaved)存放：
-      // 偏移 = c + channels * (x + width * y)，即每个像素 RGB 三字节相邻。
-      final img.Image out = img.Image(width: w, height: h);
+                        final img.Image out = img.Image(width: w, height: h);
       for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
           final int base = channels * (x + w * y);

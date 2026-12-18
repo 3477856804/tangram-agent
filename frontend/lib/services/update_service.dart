@@ -574,23 +574,13 @@ class UpdateService {
     'https://ghproxy.net/',
   ];
 
-  /// 官网边缘节点（Cloudflare Pages Functions /dl/*）。
-  ///
-  /// 这是国内最快的通道：CF 边缘就近回源 GitHub，实测 ~2.9 MB/s，
-  /// 而直连 GitHub release 资源只有 ~32 KB/s（差约 90 倍）。
-  /// 这里只是候选之一，任一通道失败都会自动降级到其它通道。
-  static const String _edgeBase = 'https://xiaoling-4o6.pages.dev/dl/';
+            static const String _edgeBase = 'https://xiaoling-4o6.pages.dev/dl/';
 
-  /// 统一的浏览器 UA。
-  ///
-  /// Cloudflare 边缘会对部分非浏览器 UA（脚本工具默认 UA）返回 403，
-  /// App 内 Dart HttpClient 必须带 UA 才能正常取到文件。
-  static const String _browserUA =
+          static const String _browserUA =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
-  /// 根据安装包名推导官网 /dl/ 的平台键。
-  static String? _edgePlatformKey(String assetName) {
+    static String? _edgePlatformKey(String assetName) {
     final String n = assetName.toLowerCase();
     if (n.contains('android')) return 'android';
     if (n.contains('windows')) return 'windows';
@@ -600,8 +590,7 @@ class UpdateService {
     return null;
   }
 
-  /// 构造候选通道：官网边缘 + 直连 + 三个镜像。
-  static List<_Channel> _channelsFor(String originalUrl, String assetName) {
+    static List<_Channel> _channelsFor(String originalUrl, String assetName) {
     final List<_Channel> list = <_Channel>[];
     final String? key = _edgePlatformKey(assetName);
     if (key != null) {
@@ -615,22 +604,12 @@ class UpdateService {
     return list;
   }
 
-  /// 并发探测所有通道是否可用，并记录实测吞吐。
-  ///
-  /// 旧实现只判断「能否拿到 256KB」，慢通道同样会被选中，
-  /// 随后所有分片都压在同一条慢链路上——并发再高也无济于事。
-  ///
-  /// 注意样本量的取舍：小样本（192KB）会被边缘节点的冷启动开销严重
-  /// 拉低——实测 192KB 探到 0.067 MB/s，而整段实测有 12 MB/s，
-  /// 所以探测只用来判断「通不通」，真正的快慢靠下载过程实测。
-  Future<List<_Channel>> _raceChannels(List<_Channel> channels) async {
+                  Future<List<_Channel>> _raceChannels(List<_Channel> channels) async {
     await Future.wait(channels.map((_Channel c) => _probeChannel(c)));
     final List<_Channel> alive = channels
         .where((_Channel c) => c.speed > 0)
         .toList(growable: false);
-    // 官网边缘通道固定优先：它命中 CF 缓存时单连接即可跑满，
-    // 是唯一能稳定提供 10MB+ 吞吐的通道。
-    alive.sort((_Channel a, _Channel b) {
+            alive.sort((_Channel a, _Channel b) {
       if (a.name == 'edge') return -1;
       if (b.name == 'edge') return 1;
       return b.speed.compareTo(a.speed);
@@ -646,8 +625,7 @@ class UpdateService {
     try {
       final HttpClientRequest req = await c.openUrl('GET', Uri.parse(channel.url));
       req.headers.set('Range', 'bytes=0-${probeBytes - 1}');
-      // 边缘节点会对部分非浏览器 UA 返回 403，统一带上浏览器 UA
-      req.headers.set('User-Agent', _browserUA);
+            req.headers.set('User-Agent', _browserUA);
       if (githubToken.isNotEmpty && channel.name == 'direct') {
         req.headers.set('Authorization', 'Bearer $githubToken');
       }
@@ -669,8 +647,7 @@ class UpdateService {
         channel.speed = got / (sw.elapsedMilliseconds / 1000);
       }
     } on Object {
-      // 探测失败即该通道不可用，speed 保持 0
-    } finally {
+          } finally {
       c.close(force: true);
     }
   }
@@ -688,13 +665,7 @@ class UpdateService {
       throw StateError('所有下载通道均不可用（官网边缘 + 直连 + 3 个加速镜像）');
     }
     Object? lastError;
-    // 逐条通道尝试（按实测速度从快到慢）。
-    //
-    // 关键：官网边缘通道命中 CF 缓存后单连接就能跑满带宽
-    //（实测 81MB / 6.7s ≈ 12 MB/s），此时分片并发反而会互相抢带宽
-    //（实测 4 路并发只有 3.2 MB/s），所以边缘通道走整段单连接下载。
-    // 直连/镜像通道单连接很慢，才用分片并发聚合带宽。
-    for (final _Channel ch in alive) {
+                            for (final _Channel ch in alive) {
       final List<_Channel> pool = <_Channel>[
         ch,
         for (final _Channel other in alive)
@@ -714,11 +685,7 @@ class UpdateService {
     throw StateError('所有下载通道均失败（官网边缘 + 直连 + 3 个加速镜像）：$lastError');
   }
 
-  /// 整段单连接下载（支持 Range 断点续传）。
-  ///
-  /// 官网边缘命中缓存后这条路径最快：实测 81MB / 6.7s ≈ 12 MB/s，
-  /// 而分片并发只有 3.2 MB/s——并发在缓存命中的单源上是负优化。
-  Future<void> _downloadWhole({
+          Future<void> _downloadWhole({
     required String url,
     required File file,
     void Function(int received, int total)? onProgress,
@@ -726,8 +693,7 @@ class UpdateService {
     final HttpClient client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10);
     try {
-      // 断点续传：已有部分文件时从当前长度继续
-      final int have = file.existsSync() ? file.lengthSync() : 0;
+            final int have = file.existsSync() ? file.lengthSync() : 0;
       final HttpClientRequest req =
           await client.openUrl('GET', Uri.parse(url));
       req.headers.set('User-Agent', _browserUA);
@@ -783,9 +749,7 @@ class UpdateService {
       int total = expectedSize ?? 0;
       bool rangeOk = true;
       if (total <= 0) {
-        // 不用 HEAD 探测大小：部分边缘节点对 HEAD 不走下载函数，会返回 HTML 页面。
-        // 改用 Range: bytes=0-0 探测，从 Content-Range 里解析真实总长。
-        final HttpClientRequest probeSize =
+                        final HttpClientRequest probeSize =
             await client.openUrl('GET', Uri.parse(pool.first.url));
         probeSize.headers.set('Range', 'bytes=0-0');
         probeSize.headers.set('User-Agent', _browserUA);
@@ -826,8 +790,7 @@ class UpdateService {
       final List<Future<void>> jobs = <Future<void>>[];
       final List<File> parts = <File>[];
 
-      // 按通道速度加权分配分片：快通道多分片，整体吞吐≈各通道之和。
-      final List<_Channel> assign = _assignChannels(pool, kChunks);
+            final List<_Channel> assign = _assignChannels(pool, kChunks);
 
       final List<int> received = <int>[];
       void report() => onProgress?.call(
@@ -872,11 +835,7 @@ class UpdateService {
     }
   }
 
-  /// 按通道速度把 kChunks 个分片分配到各通道。
-  ///
-  /// 分配规则：按速度占比给每条通道至少 1 片，余下按占比补齐，
-  /// 慢通道最多 1 片（避免它拖慢整体）。
-  static List<_Channel> _assignChannels(List<_Channel> pool, int kChunks) {
+          static List<_Channel> _assignChannels(List<_Channel> pool, int kChunks) {
     final List<_Channel> out = List<_Channel>.filled(kChunks, pool.first);
     if (pool.length == 1) return out;
 
@@ -884,14 +843,12 @@ class UpdateService {
         pool.fold<double>(0, (double s, _Channel c) => s + c.speed);
     if (totalSpeed <= 0) return out;
 
-    // 先给每条通道保底 1 片
-    int assigned = 0;
+        int assigned = 0;
     for (final _Channel c in pool) {
       if (assigned >= kChunks) break;
       out[assigned++] = c;
     }
-    // 余下的按速度占比分配（最大权重优先，慢通道不再追加）
-    final List<_Channel> fastOnly = pool
+        final List<_Channel> fastOnly = pool
         .where((_Channel c) => c.speed > 0 && c.speed >= pool.first.speed * 0.25)
         .toList(growable: false);
     if (fastOnly.isEmpty) fastOnly.add(pool.first);
@@ -999,13 +956,11 @@ class UpdateService {
   }
 }
 
-/// 一条下载通道（顶层类，供 UpdateService 内部各下载方法共享）。
 class _Channel {
   _Channel(this.name, this.url);
 
   final String name;
   final String url;
 
-  /// 探测得到的吞吐（字节/秒），0 表示不可用。
-  double speed = 0;
+    double speed = 0;
 }

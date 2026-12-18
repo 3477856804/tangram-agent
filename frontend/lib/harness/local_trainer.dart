@@ -396,8 +396,7 @@ echo TGA_TRAINER_READY
               tokenCountSource = 'content_cache';
             }
           } on Object {
-            // 损坏/不可读索引只触发真实计数，cacheKey 仍用于成功后修复。
-            tokens = null;
+                        tokens = null;
           }
         }
       } else {
@@ -613,12 +612,10 @@ echo TGA_TRAINER_READY
         try {
           await entry.delete();
         } on Object {
-          // 淘汰失败只留下旧缓存，不影响本次训练或后续正确性。
-        }
+                  }
       }
     } on Object {
-      // 缓存是加速层；磁盘满或只读时继续真实 tokenizer/训练流程。
-    }
+          }
   }
 
   Future<bool> markActivated({

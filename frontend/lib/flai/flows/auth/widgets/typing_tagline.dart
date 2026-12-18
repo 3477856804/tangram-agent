@@ -10,7 +10,7 @@ class TypingTagline extends StatefulWidget {
     required this.taglines,
     this.typingSpeed = const Duration(milliseconds: 60),
     this.pauseDuration = const Duration(seconds: 2),
-    this.fadeDuration = const Duration(milliseconds: 400),
+    this.fadeDuration = const Duration(milliseconds: 260),
   });
 
   final List<String> taglines;
