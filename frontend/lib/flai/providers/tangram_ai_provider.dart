@@ -48,7 +48,8 @@ class TangramAiProvider implements AiProvider {
   String _textOf(dynamic payload) {
     if (payload is String) return payload;
     if (payload is Map) {
-      final dynamic value = payload['token'] ??
+      final dynamic value =
+          payload['token'] ??
           payload['text'] ??
           payload['reply'] ??
           payload['answer'] ??
@@ -68,45 +69,41 @@ class TangramAiProvider implements AiProvider {
   String _friendlyCloudError(String raw) => friendlyCloudError(raw);
 
   Map<String, dynamic> _payload(ChatRequest request, String system) {
-
     final Map<String, dynamic> modelParams =
         registry?.chatParams() ?? <String, dynamic>{};
     return <String, dynamic>{
-    'action': 'chat',
-    'text': _promptOf(request),
-    'model': request.model ?? '',
-    'stream': request.stream ?? true,
+      'action': 'chat',
+      'text': _promptOf(request),
+      'model': request.model ?? '',
+      'stream': request.stream ?? true,
 
-    'thinking': request.thinking,
-    'search': request.search,
-    'messages': request.messages
-        .map(
-          (Message m) => <String, dynamic>{
-            'id': m.id,
-            'role': m.role.name,
-            'content': m.content,
-            'timestamp': m.timestamp.toIso8601String(),
-          },
-        )
-        .toList(growable: false),
-    'tools': (request.tools ?? <ToolDefinition>[])
-        .map(
-          (ToolDefinition t) => <String, dynamic>{
-            'name': t.name,
-            'description': t.description,
-            'parameters': t.parameters,
-          },
-        )
-        .toList(growable: false),
-    'temperature': persona?.temperature ?? request.temperature ?? 0.7,
-    'max_tokens': persona?.maxTokens ?? request.maxTokens ?? 2048,
-    'top_p': persona?.topP ?? 0.9,
-    'system': system,
-    'metadata': <String, dynamic>{
-      ...?request.metadata,
-      'seq': _sequence++,
-    },
-    ...modelParams,
+      'thinking': request.thinking,
+      'search': request.search,
+      'messages': request.messages
+          .map(
+            (Message m) => <String, dynamic>{
+              'id': m.id,
+              'role': m.role.name,
+              'content': m.content,
+              'timestamp': m.timestamp.toIso8601String(),
+            },
+          )
+          .toList(growable: false),
+      'tools': (request.tools ?? <ToolDefinition>[])
+          .map(
+            (ToolDefinition t) => <String, dynamic>{
+              'name': t.name,
+              'description': t.description,
+              'parameters': t.parameters,
+            },
+          )
+          .toList(growable: false),
+      'temperature': persona?.temperature ?? request.temperature ?? 0.7,
+      'max_tokens': persona?.maxTokens ?? request.maxTokens ?? 2048,
+      'top_p': persona?.topP ?? 0.9,
+      'system': system,
+      'metadata': <String, dynamic>{...?request.metadata, 'seq': _sequence++},
+      ...modelParams,
     };
   }
 
@@ -174,20 +171,22 @@ class TangramAiProvider implements AiProvider {
                 }
               }
             }
-            emit(SearchStatus(
-              phase: phase,
-              query: p['query']?.toString(),
-              results: results,
-              points: p['points']?.toString(),
-            ));
+            emit(
+              SearchStatus(
+                phase: phase,
+                query: p['query']?.toString(),
+                results: results,
+                points: p['points']?.toString(),
+              ),
+            );
           }
           return;
         }
         if (env.topic != 'stream_token') return;
         final String token = _textOf(env.payload);
         if (token.isEmpty) return;
-        final bool thinking = env.payload is Map &&
-            env.payload['thinking'] == true;
+        final bool thinking =
+            env.payload is Map && env.payload['thinking'] == true;
         if (thinking) {
           emit(ThinkingDelta(token));
           return;
@@ -198,19 +197,27 @@ class TangramAiProvider implements AiProvider {
       });
       _active = subscription;
       try {
-        final Map<String, dynamic> payload =
-            _payload(request, await _systemWithAgents());
+        final Map<String, dynamic> payload = _payload(
+          request,
+          await _systemWithAgents(),
+        );
         final BridgeEnvelope response = await client
             .sendControl('agent_command', payload)
             .timeout(timeout);
         if (_cancelled || closed) return;
         if (!emitted) {
-          final Map<String, dynamic>? payloadMap =
-              response.payload is Map ? response.payload as Map<String, dynamic> : null;
+          final Map<String, dynamic>? payloadMap = response.payload is Map
+              ? response.payload as Map<String, dynamic>
+              : null;
 
           if (payloadMap != null && payloadMap['ok'] == false) {
             final err = (payloadMap['error'] ?? '后端返回失败').toString();
-            emit(ChatError(StateError(_friendlyCloudError(err)), StackTrace.current));
+            emit(
+              ChatError(
+                StateError(_friendlyCloudError(err)),
+                StackTrace.current,
+              ),
+            );
             await finish();
             return;
           }
@@ -218,7 +225,7 @@ class TangramAiProvider implements AiProvider {
 
           final runes = reply.runes.toList();
 
-                                        const int chunk = 512;
+          const int chunk = 512;
           for (var i = 0; i < runes.length; i += chunk) {
             if (closed || _cancelled) break;
             final end = (i + chunk > runes.length) ? runes.length : i + chunk;
@@ -235,7 +242,9 @@ class TangramAiProvider implements AiProvider {
         await finish();
       } catch (error, stack) {
         if (_cancelled || closed) return;
-        emit(ChatError(StateError(_friendlyCloudError(error.toString())), stack));
+        emit(
+          ChatError(StateError(_friendlyCloudError(error.toString())), stack),
+        );
         await finish();
       }
     }
@@ -275,27 +284,26 @@ class TangramAiProvider implements AiProvider {
     final bool firstCancel = !_cancelled;
     _cancelled = true;
     if (firstCancel) {
-
       final Future<BridgeEnvelope> request = client.sendControl(
         'generation_cancel',
         const <String, dynamic>{},
       );
-      unawaited(request.catchError((Object _) {
-
-        return BridgeEnvelope.control(
-          'generation_cancel',
-          const <String, dynamic>{'ok': false},
-          '',
-          '',
-        );
-      }));
+      unawaited(
+        request.catchError((Object _) {
+          return BridgeEnvelope.control(
+            'generation_cancel',
+            const <String, dynamic>{'ok': false},
+            '',
+            '',
+          );
+        }),
+      );
     }
     await _active?.cancel();
     _active = null;
     final StreamController<ChatEvent>? controller = _activeController;
     _activeController = null;
     if (controller != null && !controller.isClosed) {
-
       await controller.close();
     }
   }

@@ -75,7 +75,7 @@ class _FlaiNamingScreenState extends State<FlaiNamingScreen> {
                         color: theme.colors.foreground,
                       ),
                       padding: EdgeInsets.zero,
-                                            constraints: const BoxConstraints(
+                      constraints: const BoxConstraints(
                         minWidth: 44,
                         minHeight: 44,
                       ),
@@ -103,7 +103,7 @@ class _FlaiNamingScreenState extends State<FlaiNamingScreen> {
 
                   SizedBox(height: theme.spacing.xl),
 
-                                    SizedBox(
+                  SizedBox(
                     width: double.infinity,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 48),
@@ -118,9 +118,7 @@ class _FlaiNamingScreenState extends State<FlaiNamingScreen> {
                             color: theme.colors.mutedForeground,
                           ),
                           enabledBorder: UnderlineInputBorder(
-                            borderSide: BorderSide(
-                              color: theme.colors.border,
-                            ),
+                            borderSide: BorderSide(color: theme.colors.border),
                           ),
                           focusedBorder: UnderlineInputBorder(
                             borderSide: BorderSide(
@@ -149,13 +147,12 @@ class _FlaiNamingScreenState extends State<FlaiNamingScreen> {
                               horizontal: theme.spacing.md,
                               vertical: theme.spacing.xs,
                             ),
-                                                        constraints: const BoxConstraints(minHeight: 44),
+                            constraints: const BoxConstraints(minHeight: 44),
                             decoration: BoxDecoration(
-                              borderRadius:
-                                  BorderRadius.circular(theme.radius.full),
-                              border: Border.all(
-                                color: theme.colors.border,
+                              borderRadius: BorderRadius.circular(
+                                theme.radius.full,
                               ),
+                              border: Border.all(color: theme.colors.border),
                             ),
                             child: Text(
                               name,
@@ -183,10 +180,7 @@ class _FlaiNamingScreenState extends State<FlaiNamingScreen> {
                               minimumSize: const Size(0, 48),
                               foregroundColor: theme.colors.mutedForeground,
                             ),
-                            child: Text(
-                              '跳过',
-                              style: theme.typography.sm,
-                            ),
+                            child: Text('跳过', style: theme.typography.sm),
                           ),
                         ),
 

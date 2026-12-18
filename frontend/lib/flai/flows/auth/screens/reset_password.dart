@@ -6,10 +6,7 @@ import '../widgets/auth_text_field.dart';
 import '../../../../design/tga_glass_controls.dart';
 
 class FlaiResetPassword extends StatefulWidget {
-  const FlaiResetPassword({
-    super.key,
-    required this.controller,
-  });
+  const FlaiResetPassword({super.key, required this.controller});
 
   final AuthController controller;
 
@@ -81,9 +78,8 @@ class _FlaiResetPasswordState extends State<FlaiResetPassword> {
                         else
                           const SizedBox(width: 24),
                         TgaIconButton(
-                          onPressed: () => widget.controller.goTo(
-                            AuthScreen.loginLanding,
-                          ),
+                          onPressed: () =>
+                              widget.controller.goTo(AuthScreen.loginLanding),
                           icon: Icon(
                             Icons.close,
                             color: theme.colors.mutedForeground,
@@ -154,8 +150,7 @@ class _FlaiResetPasswordState extends State<FlaiResetPassword> {
                     height: 48,
                     child: TgaGlassButton(
                       kind: TgaGlassButtonKind.text,
-                      onPressed:
-                          widget.controller.isLoading ? null : _submit,
+                      onPressed: widget.controller.isLoading ? null : _submit,
                       style: TextButton.styleFrom(
                         backgroundColor: theme.colors.foreground,
                         foregroundColor: theme.colors.background,

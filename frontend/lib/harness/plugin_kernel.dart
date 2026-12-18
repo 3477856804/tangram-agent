@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -26,22 +25,20 @@ class FileKernelPersistence implements KernelPersistence {
 
   @override
   Future<void> appendEvent(Map<String, dynamic> event) {
-
-    _writeChain = _writeChain.then((_) async {
-      if (!await dir.exists()) await dir.create(recursive: true);
-      final IOSink sink = _eventsFile.openWrite(mode: FileMode.append);
-      sink.writeln(jsonEncode(event));
-      await sink.flush();
-      await sink.close();
-    }).catchError((Object _) {
-
-    });
+    _writeChain = _writeChain
+        .then((_) async {
+          if (!await dir.exists()) await dir.create(recursive: true);
+          final IOSink sink = _eventsFile.openWrite(mode: FileMode.append);
+          sink.writeln(jsonEncode(event));
+          await sink.flush();
+          await sink.close();
+        })
+        .catchError((Object _) {});
     return _writeChain;
   }
 
   @override
   Future<void> flush() async {
-
     await _writeChain;
   }
 
@@ -57,9 +54,7 @@ class FileKernelPersistence implements KernelPersistence {
       try {
         final dynamic d = jsonDecode(line);
         if (d is Map) out.add(Map<String, dynamic>.from(d));
-      } on Object {
-
-      }
+      } on Object {}
     }
     return out;
   }
@@ -79,9 +74,7 @@ class FileKernelPersistence implements KernelPersistence {
     try {
       final dynamic d = jsonDecode(await f.readAsString());
       if (d is Map) return Map<String, dynamic>.from(d);
-    } on Object {
-
-    }
+    } on Object {}
     return <String, dynamic>{};
   }
 }
@@ -96,13 +89,12 @@ class MemoryKernelPersistence implements KernelPersistence {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> readEvents() async =>
-      _events.map((Map<String, dynamic> e) => Map<String, dynamic>.from(e)).toList();
+  Future<List<Map<String, dynamic>>> readEvents() async => _events
+      .map((Map<String, dynamic> e) => Map<String, dynamic>.from(e))
+      .toList();
 
   @override
-  Future<void> flush() async {
-
-  }
+  Future<void> flush() async {}
 
   @override
   Future<void> writeConfig(Map<String, dynamic> config) async {
@@ -114,11 +106,14 @@ class MemoryKernelPersistence implements KernelPersistence {
       Map<String, dynamic>.from(_config);
 }
 
-typedef SeamInvoke = Future<Map<String, dynamic>> Function(
-    String method, Map<String, dynamic> args);
+typedef SeamInvoke =
+    Future<Map<String, dynamic>> Function(
+      String method,
+      Map<String, dynamic> args,
+    );
 
-typedef KernelControlAction = Future<Map<String, dynamic>> Function(
-    Map<String, dynamic> payload);
+typedef KernelControlAction =
+    Future<Map<String, dynamic>> Function(Map<String, dynamic> payload);
 
 typedef PromptSectionBuilder = String Function();
 
@@ -134,23 +129,26 @@ class CapabilitySeam {
   CapabilitySeam(this.name, this.definition);
   final String name;
   final String definition;
-  final Map<String, SeamProviderEntry> providers = <String, SeamProviderEntry>{};
+  final Map<String, SeamProviderEntry> providers =
+      <String, SeamProviderEntry>{};
   final List<String> consumers = <String>[];
   String activeProviderId = '';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'name': name,
-        'definition': definition,
-        'active_provider': activeProviderId,
-        'providers': providers.values
-            .map((SeamProviderEntry p) => <String, dynamic>{
-                  'id': p.id,
-                  'description': p.description,
-                  'owner': p.ownerPlugin,
-                })
-            .toList(),
-        'consumers': List<String>.of(consumers),
-      };
+    'name': name,
+    'definition': definition,
+    'active_provider': activeProviderId,
+    'providers': providers.values
+        .map(
+          (SeamProviderEntry p) => <String, dynamic>{
+            'id': p.id,
+            'description': p.description,
+            'owner': p.ownerPlugin,
+          },
+        )
+        .toList(),
+    'consumers': List<String>.of(consumers),
+  };
 }
 
 class KernelEvent {
@@ -162,22 +160,22 @@ class KernelEvent {
   final Map<String, dynamic> data;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'seq': seq,
-        'topic': topic,
-        'source': source,
-        'ts': ts,
-        'data': data,
-      };
+    'seq': seq,
+    'topic': topic,
+    'source': source,
+    'ts': ts,
+    'data': data,
+  };
 
   static KernelEvent fromJson(Map<String, dynamic> m) => KernelEvent(
-        (m['seq'] as num?)?.toInt() ?? 0,
-        (m['topic'] ?? '').toString(),
-        (m['source'] ?? '').toString(),
-        (m['ts'] ?? '').toString(),
-        m['data'] is Map
-            ? Map<String, dynamic>.from(m['data'] as Map)
-            : <String, dynamic>{},
-      );
+    (m['seq'] as num?)?.toInt() ?? 0,
+    (m['topic'] ?? '').toString(),
+    (m['source'] ?? '').toString(),
+    (m['ts'] ?? '').toString(),
+    m['data'] is Map
+        ? Map<String, dynamic>.from(m['data'] as Map)
+        : <String, dynamic>{},
+  );
 }
 
 typedef KernelEventHandler = void Function(KernelEvent event);
@@ -197,16 +195,24 @@ class KernelEventBus {
   int countFor(String owner) =>
       _subs.values.where((_Sub s) => s.owner == owner).length;
 
-  KernelEvent emit(String topic, String source, Map<String, dynamic> data, int seq) {
+  KernelEvent emit(
+    String topic,
+    String source,
+    Map<String, dynamic> data,
+    int seq,
+  ) {
     final KernelEvent ev = KernelEvent(
-        seq, topic, source, DateTime.now().toIso8601String(), data);
+      seq,
+      topic,
+      source,
+      DateTime.now().toIso8601String(),
+      data,
+    );
     for (final _Sub s in List<_Sub>.of(_subs.values)) {
       if (s.topic == topic || s.topic == '*') {
         try {
           s.handler(ev);
-        } on Object {
-
-        }
+        } on Object {}
       }
     }
     return ev;
@@ -229,17 +235,21 @@ class KernelPage {
   final String owner;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'meta': Map<String, dynamic>.from(meta),
-        'owner': owner,
-      };
+    'id': id,
+    'meta': Map<String, dynamic>.from(meta),
+    'owner': owner,
+  };
 }
 
 class PluginContext {
-  PluginContext._(this._kernel, this._effects, this.pluginId,
-      {List<String>? caps, PluginTier tier = PluginTier.official})
-      : _declaredCaps = caps,
-        _declaredTier = tier;
+  PluginContext._(
+    this._kernel,
+    this._effects,
+    this.pluginId, {
+    List<String>? caps,
+    PluginTier tier = PluginTier.official,
+  }) : _declaredCaps = caps,
+       _declaredTier = tier;
   final PluginKernel _kernel;
   final List<Disposable>? _effects;
   final String pluginId;
@@ -285,8 +295,12 @@ class PluginContext {
   SeamView seam(String name, String definition) =>
       SeamView.of(_kernel._ensureSeam(name, definition));
 
-  void provideSeamProvider(String seamName, String id, String description,
-      SeamInvoke invoke) {
+  void provideSeamProvider(
+    String seamName,
+    String id,
+    String description,
+    SeamInvoke invoke,
+  ) {
     final CapabilitySeam s = _kernel._ensureSeam(seamName, '');
     final SeamProviderEntry? previous = s.providers[id];
     s.providers[id] = SeamProviderEntry(id, description, invoke, pluginId);
@@ -306,14 +320,16 @@ class PluginContext {
   }
 
   void consumeSeam(String seamName, String consumerName) {
-
     final Plugin? registered = _kernel.pluginOf(pluginId);
     final List<String> caps =
         _declaredCaps ?? registered?.caps ?? const <String>[];
     final PluginTier tier = registered?.tier ?? _declaredTier;
     if (!seamAllowed(tier, caps, seamName)) {
       throw CapabilityDenied(
-          pluginId, seamName, 'caps 未声明该接缝（tier=${tier.wire}）');
+        pluginId,
+        seamName,
+        'caps 未声明该接缝（tier=${tier.wire}）',
+      );
     }
     final CapabilitySeam s = _kernel._ensureSeam(seamName, '');
     if (!s.consumers.contains(consumerName)) s.consumers.add(consumerName);
@@ -373,8 +389,11 @@ class PluginContext {
   Disposable registerPage(String id, Map<String, dynamic> meta) {
     final int idx = _kernel._pages.indexWhere((KernelPage p) => p.id == id);
     final KernelPage? previous = idx >= 0 ? _kernel._pages[idx] : null;
-    final KernelPage next =
-        KernelPage(id, Map<String, dynamic>.from(meta), pluginId);
+    final KernelPage next = KernelPage(
+      id,
+      Map<String, dynamic>.from(meta),
+      pluginId,
+    );
     if (idx >= 0) {
       _kernel._pages[idx] = next;
     } else {
@@ -413,7 +432,9 @@ class PluginContext {
 
   Disposable registerTextOverride(String locale, String key, String value) {
     final Map<String, String> byKey = _kernel._textOverrides.putIfAbsent(
-        locale, () => <String, String>{});
+      locale,
+      () => <String, String>{},
+    );
     final String? previous = byKey[key];
     byKey[key] = value;
     void undo() {
@@ -450,22 +471,29 @@ class PluginContext {
 }
 
 class SeamView {
-  SeamView(this.name, this.definition, this.activeProviderId, this.providers,
-      this.consumers);
+  SeamView(
+    this.name,
+    this.definition,
+    this.activeProviderId,
+    this.providers,
+    this.consumers,
+  );
 
   factory SeamView.of(CapabilitySeam s) => SeamView(
-        s.name,
-        s.definition,
-        s.activeProviderId,
-        s.providers.values
-            .map((SeamProviderEntry p) => <String, dynamic>{
-                  'id': p.id,
-                  'description': p.description,
-                  'owner': p.ownerPlugin,
-                })
-            .toList(),
-        List<String>.of(s.consumers),
-      );
+    s.name,
+    s.definition,
+    s.activeProviderId,
+    s.providers.values
+        .map(
+          (SeamProviderEntry p) => <String, dynamic>{
+            'id': p.id,
+            'description': p.description,
+            'owner': p.ownerPlugin,
+          },
+        )
+        .toList(),
+    List<String>.of(s.consumers),
+  );
 
   final String name;
   final String definition;
@@ -474,12 +502,12 @@ class SeamView {
   final List<String> consumers;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'name': name,
-        'definition': definition,
-        'active_provider': activeProviderId,
-        'providers': providers,
-        'consumers': consumers,
-      };
+    'name': name,
+    'definition': definition,
+    'active_provider': activeProviderId,
+    'providers': providers,
+    'consumers': consumers,
+  };
 }
 
 class PluginKernelFacade {
@@ -490,8 +518,10 @@ class PluginKernelFacade {
   final List<String> _caps;
 
   Future<Map<String, dynamic>> invoke(
-          String seam, String method, Map<String, dynamic> args) =>
-      _kernel.invoke(seam, method, args, caller: _pluginId);
+    String seam,
+    String method,
+    Map<String, dynamic> args,
+  ) => _kernel.invoke(seam, method, args, caller: _pluginId);
 
   void emit(String topic, Map<String, dynamic> data) {
     if (!pluginEmitAllowed(topic)) {
@@ -501,22 +531,22 @@ class PluginKernelFacade {
   }
 
   Map<String, dynamic> describe() => <String, dynamic>{
-        'ok': true,
-        'booted': _kernel._booted,
-        'profile': _kernel._profile.id,
-        'mode': _kernel._profile.mode.label,
-        'mounted': _kernel.mountedCount,
-        'seams': _kernel._seams.length,
-        'services': _kernel._services.length,
-        'control_actions': _kernel._controlActions.length,
-        'prompt_sections': _kernel._promptSections.length,
-        'event_seq': _kernel._seq,
-        'restore_dirty': _kernel._restoreDirty,
-        'restore_dirty_reason': _kernel._restoreDirtyReason,
-        'restore_dirty_at': _kernel._restoreDirtyAt,
-        'restore_dirty_phase': _kernel._restoreDirtyPhase,
-        'restore_journal': _kernel._restoreJournalSummary(),
-      };
+    'ok': true,
+    'booted': _kernel._booted,
+    'profile': _kernel._profile.id,
+    'mode': _kernel._profile.mode.label,
+    'mounted': _kernel.mountedCount,
+    'seams': _kernel._seams.length,
+    'services': _kernel._services.length,
+    'control_actions': _kernel._controlActions.length,
+    'prompt_sections': _kernel._promptSections.length,
+    'event_seq': _kernel._seq,
+    'restore_dirty': _kernel._restoreDirty,
+    'restore_dirty_reason': _kernel._restoreDirtyReason,
+    'restore_dirty_at': _kernel._restoreDirtyAt,
+    'restore_dirty_phase': _kernel._restoreDirtyPhase,
+    'restore_journal': _kernel._restoreJournalSummary(),
+  };
 
   Future<List<KernelEvent>> replay({int? fromSeq, String? topic}) =>
       _kernel.replay(fromSeq: fromSeq, topic: topic);
@@ -617,21 +647,21 @@ class PluginNode {
   String mountedAt = '';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': plugin.id,
-        'name': plugin.name,
-        'version': plugin.version,
-        'description': plugin.description,
-        'parent': parentId,
-        'children': List<String>.of(children),
-        'source': source,
-        'config_layer': configLayer,
-        'state': state.name,
-        'error': error,
-        'effects': effects.length,
-        'provides_seams': plugin.providesSeams,
-        'requires': plugin.requires,
-        'mounted_at': mountedAt,
-      };
+    'id': plugin.id,
+    'name': plugin.name,
+    'version': plugin.version,
+    'description': plugin.description,
+    'parent': parentId,
+    'children': List<String>.of(children),
+    'source': source,
+    'config_layer': configLayer,
+    'state': state.name,
+    'error': error,
+    'effects': effects.length,
+    'provides_seams': plugin.providesSeams,
+    'requires': plugin.requires,
+    'mounted_at': mountedAt,
+  };
 }
 
 class Bundle {
@@ -642,22 +672,22 @@ class Bundle {
   final Map<String, dynamic> patch;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'plugins': pluginIds,
-        'patch': patch,
-      };
+    'id': id,
+    'name': name,
+    'plugins': pluginIds,
+    'patch': patch,
+  };
 
   static Bundle fromJson(Map<String, dynamic> m) => Bundle(
-        (m['id'] ?? '').toString(),
-        (m['name'] ?? '').toString(),
-        (m['plugins'] is List)
-            ? (m['plugins'] as List).map((dynamic e) => e.toString()).toList()
-            : <String>[],
-        m['patch'] is Map
-            ? Map<String, dynamic>.from(m['patch'] as Map)
-            : <String, dynamic>{},
-      );
+    (m['id'] ?? '').toString(),
+    (m['name'] ?? '').toString(),
+    (m['plugins'] is List)
+        ? (m['plugins'] as List).map((dynamic e) => e.toString()).toList()
+        : <String>[],
+    m['patch'] is Map
+        ? Map<String, dynamic>.from(m['patch'] as Map)
+        : <String, dynamic>{},
+  );
 }
 
 class ConfigEntry {
@@ -666,33 +696,33 @@ class ConfigEntry {
   final Object? value;
   final String layer;
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'key': key,
-        'value': value,
-        'layer': layer,
-      };
+    'key': key,
+    'value': value,
+    'layer': layer,
+  };
 }
 
 enum RunMode { standard, ptc, minimal, creator }
 
 extension RunModeX on RunMode {
   String get label => switch (this) {
-        RunMode.standard => 'standard',
-        RunMode.ptc => 'ptc',
-        RunMode.minimal => 'minimal',
-        RunMode.creator => 'creator',
-      };
+    RunMode.standard => 'standard',
+    RunMode.ptc => 'ptc',
+    RunMode.minimal => 'minimal',
+    RunMode.creator => 'creator',
+  };
   String get description => switch (this) {
-        RunMode.standard => '完整工具组合，日常默认',
-        RunMode.ptc => '程序化工具调用：一段代码组合多轮调用',
-        RunMode.minimal => '只留 shell + 文件编辑，最小能力环境',
-        RunMode.creator => '内存试验插件、组合新模式',
-      };
+    RunMode.standard => '完整工具组合，日常默认',
+    RunMode.ptc => '程序化工具调用：一段代码组合多轮调用',
+    RunMode.minimal => '只留 shell + 文件编辑，最小能力环境',
+    RunMode.creator => '内存试验插件、组合新模式',
+  };
   static RunMode parse(String s) => switch (s) {
-        'ptc' => RunMode.ptc,
-        'minimal' => RunMode.minimal,
-        'creator' => RunMode.creator,
-        _ => RunMode.standard,
-      };
+    'ptc' => RunMode.ptc,
+    'minimal' => RunMode.minimal,
+    'creator' => RunMode.creator,
+    _ => RunMode.standard,
+  };
 }
 
 class RuntimeProfile {
@@ -704,12 +734,12 @@ class RuntimeProfile {
   final Map<String, dynamic> patch;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'mode': mode.label,
-        'bundles': bundles.map((Bundle b) => b.toJson()).toList(),
-        'patch': patch,
-      };
+    'id': id,
+    'name': name,
+    'mode': mode.label,
+    'bundles': bundles.map((Bundle b) => b.toJson()).toList(),
+    'patch': patch,
+  };
 }
 
 class PluginKernel {
@@ -726,7 +756,8 @@ class PluginKernel {
 
   final void Function(String topic, Map<String, dynamic> data)? onHotEvent;
 
-  Future<void> Function(String pluginId, Map<String, dynamic> info)? onBeforeMount;
+  Future<void> Function(String pluginId, Map<String, dynamic> info)?
+  onBeforeMount;
 
   InvokeGuard? invokeGuard;
 
@@ -774,8 +805,9 @@ class PluginKernel {
 
   bool get booted => _booted;
   RuntimeProfile get profile => _profile;
-  int get mountedCount =>
-      _nodes.values.where((PluginNode n) => n.state == PluginNodeState.mounted).length;
+  int get mountedCount => _nodes.values
+      .where((PluginNode n) => n.state == PluginNodeState.mounted)
+      .length;
   int get seamCount => _seams.length;
   int get eventSeq => _seq;
 
@@ -800,9 +832,7 @@ class PluginKernel {
   Future<void> _persistEvent(Map<String, dynamic> json) async {
     try {
       await persistence.appendEvent(json);
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> boot({
@@ -826,8 +856,9 @@ class PluginKernel {
         .map(KernelEvent.fromJson)
         .toList();
     if (past.isNotEmpty) {
-      _seq = past.map((KernelEvent e) => e.seq).reduce(
-          (int a, int b) => a > b ? a : b);
+      _seq = past
+          .map((KernelEvent e) => e.seq)
+          .reduce((int a, int b) => a > b ? a : b);
     }
     _booted = true;
     emit('kernel.boot', 'kernel', <String, dynamic>{
@@ -843,7 +874,8 @@ class PluginKernel {
     await _persistSnapshotsBestEffort();
     final Map<String, dynamic> deps = verifyDependencies();
     final Map<String, dynamic> preflight = _preflightSnapshot(
-        KernelSnapshot.fromJson(bootSnapJson));
+      KernelSnapshot.fromJson(bootSnapJson),
+    );
     _markBootDirtyIfNeeded(
       applied: applied,
       deps: deps,
@@ -895,7 +927,8 @@ class PluginKernel {
     }
     if (idsDamaged) {
       emit('kernel.dirty_record_ignored', 'kernel', <String, dynamic>{
-        'detail': 'restore_dirty 的 target_snapshot/pre_restore_snapshot 非字符串，按空处理',
+        'detail':
+            'restore_dirty 的 target_snapshot/pre_restore_snapshot 非字符串，按空处理',
       });
     }
     _restoreJournal = <String, dynamic>{
@@ -927,7 +960,8 @@ class PluginKernel {
       if (item is! Map) continue;
       try {
         final KernelSnapshot snap = KernelSnapshot.fromJson(
-            Map<String, dynamic>.from(item));
+          Map<String, dynamic>.from(item),
+        );
         if (snap.id.isEmpty) continue;
         restored.add(snap);
       } on Object {
@@ -966,26 +1000,30 @@ class PluginKernel {
             .toList();
     final List<String> bootErrors = <String>[];
     if (preflight['ok'] != true) {
-      bootErrors.addAll(((preflight['errors'] as List?) ?? const <dynamic>[])
-          .map((dynamic e) => e.toString()));
+      bootErrors.addAll(
+        ((preflight['errors'] as List?) ?? const <dynamic>[]).map(
+          (dynamic e) => e.toString(),
+        ),
+      );
     }
     if (deps['ok'] != true) {
-      for (final Map b in ((deps['broken'] as List?) ?? const <dynamic>[])
-          .whereType<Map>()) {
-        bootErrors.add('插件 ${b['plugin']} 依赖服务 ${b['missing_service']} '
-            '在启动后核查中缺失');
+      for (final Map b
+          in ((deps['broken'] as List?) ?? const <dynamic>[])
+              .whereType<Map>()) {
+        bootErrors.add(
+          '插件 ${b['plugin']} 依赖服务 ${b['missing_service']} '
+          '在启动后核查中缺失',
+        );
       }
     }
-    if (failedMounts.isEmpty &&
-        failedUnmounts.isEmpty &&
-        bootErrors.isEmpty) {
+    if (failedMounts.isEmpty && failedUnmounts.isEmpty && bootErrors.isEmpty) {
       return;
     }
 
     final String failedPhase =
         failedMounts.isNotEmpty || failedUnmounts.isNotEmpty
-            ? 'boot_apply'
-            : 'boot_verify';
+        ? 'boot_apply'
+        : 'boot_verify';
     String failedPlugin = '';
     if (failedMounts.isNotEmpty) {
       failedPlugin = (failedMounts.first['plugin'] ?? '').toString();
@@ -995,18 +1033,19 @@ class PluginKernel {
       final List<dynamic> broken =
           (deps['broken'] as List?) ?? const <dynamic>[];
       if (broken.isNotEmpty && broken.first is Map) {
-        failedPlugin =
-            ((broken.first as Map)['plugin'] ?? '').toString();
+        failedPlugin = ((broken.first as Map)['plugin'] ?? '').toString();
       }
     }
     final List<String> reasons = <String>[];
     if (failedMounts.isNotEmpty) {
-      reasons.add('启动挂载失败：${failedMounts.map(
-          (Map<String, dynamic> m) => '${m['plugin']}（${m['error']}）').join('；')}');
+      reasons.add(
+        '启动挂载失败：${failedMounts.map((Map<String, dynamic> m) => '${m['plugin']}（${m['error']}）').join('；')}',
+      );
     }
     if (failedUnmounts.isNotEmpty) {
-      reasons.add('启动卸载失败：${failedUnmounts.map(
-          (Map<String, dynamic> m) => '${m['plugin']}（${m['error']}）').join('；')}');
+      reasons.add(
+        '启动卸载失败：${failedUnmounts.map((Map<String, dynamic> m) => '${m['plugin']}（${m['error']}）').join('；')}',
+      );
     }
     if (bootErrors.isNotEmpty) {
       reasons.add('启动预检失败：${bootErrors.join('；')}');
@@ -1045,20 +1084,24 @@ class PluginKernel {
         'dirty': true,
       });
     }
-
   }
 
   RuntimeProfile _profileFromConfig(
-      Map<String, dynamic> saved, RuntimeProfile fallback) {
+    Map<String, dynamic> saved,
+    RuntimeProfile fallback,
+  ) {
     if (saved['profile'] is Map) {
-      final Map<String, dynamic> p =
-          Map<String, dynamic>.from(saved['profile'] as Map);
+      final Map<String, dynamic> p = Map<String, dynamic>.from(
+        saved['profile'] as Map,
+      );
       final List<Bundle> bundles = (p['bundles'] is List)
           ? (p['bundles'] as List)
-              .whereType<Map>()
-              .map((Map<dynamic, dynamic> m) =>
-                  Bundle.fromJson(Map<String, dynamic>.from(m)))
-              .toList()
+                .whereType<Map>()
+                .map(
+                  (Map<dynamic, dynamic> m) =>
+                      Bundle.fromJson(Map<String, dynamic>.from(m)),
+                )
+                .toList()
           : fallback.bundles;
       return RuntimeProfile(
         (p['id'] ?? fallback.id).toString(),
@@ -1075,16 +1118,16 @@ class PluginKernel {
 
   Future<Map<String, dynamic>> _applyProfile({required bool reset}) async {
     final List<Map<String, dynamic>> failedMounts = <Map<String, dynamic>>[];
-    final List<Map<String, dynamic>> failedUnmounts =
-        <Map<String, dynamic>>[];
+    final List<Map<String, dynamic>> failedUnmounts = <Map<String, dynamic>>[];
     if (reset) {
       for (final String id in List<String>.of(_nodes.keys)) {
-
         if (!_nodes.containsKey(id)) continue;
         final Map<String, dynamic> r = await unmount(id, reason: 'reset');
         if (r['ok'] != true) {
-          failedUnmounts.add(
-              <String, dynamic>{'plugin': id, 'error': r['error']});
+          failedUnmounts.add(<String, dynamic>{
+            'plugin': id,
+            'error': r['error'],
+          });
         }
       }
     }
@@ -1099,8 +1142,10 @@ class PluginKernel {
           configLayer: 'bundle',
         );
         if (r['ok'] != true) {
-          failedMounts.add(
-              <String, dynamic>{'plugin': pid, 'error': r['error']});
+          failedMounts.add(<String, dynamic>{
+            'plugin': pid,
+            'error': r['error'],
+          });
         }
       }
     }
@@ -1108,13 +1153,16 @@ class PluginKernel {
     if (allowed != null) {
       for (final String id in List<String>.of(_nodes.keys)) {
         if (!allowed.contains(id)) {
-
           if (!_nodes.containsKey(id)) continue;
-          final Map<String, dynamic> r =
-              await unmount(id, reason: 'mode:${_profile.mode.label}');
+          final Map<String, dynamic> r = await unmount(
+            id,
+            reason: 'mode:${_profile.mode.label}',
+          );
           if (r['ok'] != true) {
-            failedUnmounts.add(
-                <String, dynamic>{'plugin': id, 'error': r['error']});
+            failedUnmounts.add(<String, dynamic>{
+              'plugin': id,
+              'error': r['error'],
+            });
           }
         }
       }
@@ -1168,31 +1216,27 @@ class PluginKernel {
         'reason': _restoreDirtyReason,
         'at': _restoreDirtyAt,
         'phase': _restoreDirtyPhase,
-        'target_snapshot':
-            (_restoreJournal['target_snapshot'] ?? '').toString(),
-        'pre_restore_snapshot':
-            (_restoreJournal['pre_restore_snapshot'] ?? '').toString(),
+        'target_snapshot': (_restoreJournal['target_snapshot'] ?? '')
+            .toString(),
+        'pre_restore_snapshot': (_restoreJournal['pre_restore_snapshot'] ?? '')
+            .toString(),
       };
     }
     await persistence.writeConfig(config);
   }
 
-  Future<Map<String, dynamic>> mount(String pluginId,
-      {String? parentId,
-      String source = 'runtime',
-      String configLayer = 'runtime'}) async {
+  Future<Map<String, dynamic>> mount(
+    String pluginId, {
+    String? parentId,
+    String source = 'runtime',
+    String configLayer = 'runtime',
+  }) async {
     final Plugin? plugin = _registry[pluginId];
     if (plugin == null) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '插件 $pluginId 未注册到内核目录',
-      };
+      return <String, dynamic>{'ok': false, 'error': '插件 $pluginId 未注册到内核目录'};
     }
     if (_nodes.containsKey(pluginId)) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '插件 $pluginId 已挂载',
-      };
+      return <String, dynamic>{'ok': false, 'error': '插件 $pluginId 已挂载'};
     }
 
     for (final String dep in plugin.requires) {
@@ -1223,7 +1267,8 @@ class PluginKernel {
         };
       }
     }
-    final Future<void> Function(String, Map<String, dynamic>)? before = onBeforeMount;
+    final Future<void> Function(String, Map<String, dynamic>)? before =
+        onBeforeMount;
     if (before != null && !_restoring) {
       try {
         await before(pluginId, <String, dynamic>{
@@ -1237,10 +1282,14 @@ class PluginKernel {
       }
     }
     final List<Disposable> effects = <Disposable>[];
-    final PluginContext scope = PluginContext._(this, effects, pluginId,
-        caps: plugin.caps, tier: plugin.tier);
-    final PluginNode node =
-        PluginNode(plugin, parentId, source, configLayer);
+    final PluginContext scope = PluginContext._(
+      this,
+      effects,
+      pluginId,
+      caps: plugin.caps,
+      tier: plugin.tier,
+    );
+    final PluginNode node = PluginNode(plugin, parentId, source, configLayer);
     try {
       await plugin.apply(scope);
       node.effects.addAll(effects);
@@ -1261,13 +1310,10 @@ class PluginKernel {
         'effects': effects.length,
       };
     } on Object catch (e) {
-
       for (final Disposable d in effects.reversed) {
         try {
           d();
-        } on Object {
-
-        }
+        } on Object {}
       }
       node.state = PluginNodeState.failed;
       node.error = '$e';
@@ -1279,8 +1325,10 @@ class PluginKernel {
     }
   }
 
-  Future<Map<String, dynamic>> unmount(String pluginId,
-      {String reason = 'user'}) async {
+  Future<Map<String, dynamic>> unmount(
+    String pluginId, {
+    String reason = 'user',
+  }) async {
     final PluginNode? node = _nodes[pluginId];
     if (node == null) {
       return <String, dynamic>{'ok': false, 'error': '插件 $pluginId 未挂载'};
@@ -1288,19 +1336,20 @@ class PluginKernel {
     for (final String child in List<String>.of(node.children)) {
       await unmount(child, reason: 'parent:$pluginId');
     }
-    final PluginContext scope = PluginContext._(this, null, pluginId,
-        caps: node.plugin.caps, tier: node.plugin.tier);
+    final PluginContext scope = PluginContext._(
+      this,
+      null,
+      pluginId,
+      caps: node.plugin.caps,
+      tier: node.plugin.tier,
+    );
     try {
       await node.plugin.dispose(scope);
-    } on Object {
-
-    }
+    } on Object {}
     for (final Disposable d in List<Disposable>.of(node.effects).reversed) {
       try {
         d();
-      } on Object {
-
-      }
+      } on Object {}
     }
     final String? parentId = node.parentId;
     if (parentId != null && _nodes[parentId] != null) {
@@ -1316,13 +1365,12 @@ class PluginKernel {
   }
 
   Future<Map<String, dynamic>> hotSwap(
-      String pluginId, Plugin replacement) async {
+    String pluginId,
+    Plugin replacement,
+  ) async {
     final PluginNode? old = _nodes[pluginId];
     if (old == null) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '插件 $pluginId 未挂载，无法热替换',
-      };
+      return <String, dynamic>{'ok': false, 'error': '插件 $pluginId 未挂载，无法热替换'};
     }
     if (replacement.id != pluginId) {
       return <String, dynamic>{
@@ -1335,7 +1383,10 @@ class PluginKernel {
     final String layer = old.configLayer;
     final Plugin previous = old.plugin;
 
-    final Map<String, dynamic> off = await unmount(pluginId, reason: 'hot-swap');
+    final Map<String, dynamic> off = await unmount(
+      pluginId,
+      reason: 'hot-swap',
+    );
     if (off['ok'] != true) {
       return <String, dynamic>{'ok': false, 'error': '卸载旧插件失败：${off['error']}'};
     }
@@ -1401,7 +1452,9 @@ class PluginKernel {
   }
 
   Future<Map<String, dynamic>> setProvider(
-      String seamName, String providerId) async {
+    String seamName,
+    String providerId,
+  ) async {
     final CapabilitySeam? s = _seams[seamName];
     if (s == null) {
       return <String, dynamic>{'ok': false, 'error': '接缝 $seamName 不存在'};
@@ -1430,17 +1483,22 @@ class PluginKernel {
     };
   }
 
-  Future<Map<String, dynamic>> invoke(String seamName, String method,
-      Map<String, dynamic> args,
-      {String caller = kRootCaller, List<String> caps = const <String>[],
-      bool trustedRoot = false}) async {
+  Future<Map<String, dynamic>> invoke(
+    String seamName,
+    String method,
+    Map<String, dynamic> args, {
+    String caller = kRootCaller,
+    List<String> caps = const <String>[],
+    bool trustedRoot = false,
+  }) async {
     final CapabilitySeam? s = _seams[seamName];
     if (s == null) {
       return <String, dynamic>{'ok': false, 'error': '接缝 $seamName 不存在'};
     }
 
-    final String effectiveCaller =
-        (caller == kRootCaller && !trustedRoot) ? kUntrustedCaller : caller;
+    final String effectiveCaller = (caller == kRootCaller && !trustedRoot)
+        ? kUntrustedCaller
+        : caller;
 
     if (effectiveCaller != kRootCaller) {
       final Plugin? registered = _nodes[effectiveCaller]?.plugin;
@@ -1457,8 +1515,9 @@ class PluginKernel {
       }
       final List<String> need = seamCaps[seamName] ?? const <String>[];
       final List<String> effectiveCaps = registered.caps;
-      final List<String> missing =
-          need.where((String c) => !effectiveCaps.contains(c)).toList();
+      final List<String> missing = need
+          .where((String c) => !effectiveCaps.contains(c))
+          .toList();
       if (registered.tier == PluginTier.thirdParty && effectiveCaps.isEmpty) {
         emit('seam.denied', 'kernel', <String, dynamic>{
           'seam': seamName,
@@ -1538,9 +1597,7 @@ class PluginKernel {
       try {
         final String text = e.value();
         if (text.trim().isNotEmpty) buf.writeln(text.trim());
-      } on Object {
-
-      }
+      } on Object {}
     }
     return buf.toString().trim();
   }
@@ -1552,6 +1609,7 @@ class PluginKernel {
         out[k] = ConfigEntry(k, v, name);
       });
     }
+
     for (final Bundle b in _profile.bundles) {
       layer('bundle:${b.id}', b.patch);
     }
@@ -1562,29 +1620,29 @@ class PluginKernel {
   }
 
   Map<String, dynamic> dumpConfig() => <String, dynamic>{
-        'profile': _profile.toJson(),
-        'home_patch': _homePatch,
-        'runtime_patch': _runtimePatch,
-        'mode': _profile.mode.label,
-        'layers': <String>[
-          ..._profile.bundles.map((Bundle b) => 'bundle:${b.id}'),
-          'profile:${_profile.id}',
-          'home',
-          'runtime',
-        ],
-        'entries': composeConfig()
-            .map((ConfigEntry e) => e.toJson())
-            .toList(),
-      };
+    'profile': _profile.toJson(),
+    'home_patch': _homePatch,
+    'runtime_patch': _runtimePatch,
+    'mode': _profile.mode.label,
+    'layers': <String>[
+      ..._profile.bundles.map((Bundle b) => 'bundle:${b.id}'),
+      'profile:${_profile.id}',
+      'home',
+      'runtime',
+    ],
+    'entries': composeConfig().map((ConfigEntry e) => e.toJson()).toList(),
+  };
 
   Future<List<KernelEvent>> replay({int? fromSeq, String? topic}) async {
     final List<KernelEvent> all = (await persistence.readEvents())
         .map(KernelEvent.fromJson)
         .toList();
     return all
-        .where((KernelEvent e) =>
-            (fromSeq == null || e.seq >= fromSeq) &&
-            (topic == null || e.topic == topic))
+        .where(
+          (KernelEvent e) =>
+              (fromSeq == null || e.seq >= fromSeq) &&
+              (topic == null || e.topic == topic),
+        )
         .toList();
   }
 
@@ -1592,9 +1650,11 @@ class PluginKernel {
     final List<KernelEvent> all = await replay();
     final String q = query.toLowerCase();
     return all
-        .where((KernelEvent e) =>
-            e.topic.toLowerCase().contains(q) ||
-            jsonEncode(e.data).toLowerCase().contains(q))
+        .where(
+          (KernelEvent e) =>
+              e.topic.toLowerCase().contains(q) ||
+              jsonEncode(e.data).toLowerCase().contains(q),
+        )
         .toList();
   }
 
@@ -1608,16 +1668,22 @@ class PluginKernel {
   List<Map<String, dynamic>> listPages() =>
       _pages.map((KernelPage p) => p.toJson()).toList();
 
-  Map<String, dynamic> addPage(String id, Map<String, dynamic> meta,
-      {String owner = 'runtime'}) {
+  Map<String, dynamic> addPage(
+    String id,
+    Map<String, dynamic> meta, {
+    String owner = 'runtime',
+  }) {
     if (id.isEmpty) {
       return <String, dynamic>{'ok': false, 'error': '页面 id 不能为空'};
     }
     if (_pages.any((KernelPage p) => p.id == id)) {
       return <String, dynamic>{'ok': false, 'error': '页面 $id 已存在'};
     }
-    final KernelPage page =
-        KernelPage(id, Map<String, dynamic>.from(meta), owner);
+    final KernelPage page = KernelPage(
+      id,
+      Map<String, dynamic>.from(meta),
+      owner,
+    );
     _pages.add(page);
     emit('kernel.page_added', 'kernel', <String, dynamic>{'page': id});
     return <String, dynamic>{'ok': true, 'page': page.toJson()};
@@ -1653,14 +1719,19 @@ class PluginKernel {
   }
 
   List<Map<String, dynamic>> listWidgetSlots() => _widgetSlots.entries
-      .map((MapEntry<String, Map<String, dynamic>> e) => <String, dynamic>{
-            'id': e.key,
-            'meta': Map<String, dynamic>.from(e.value),
-          })
+      .map(
+        (MapEntry<String, Map<String, dynamic>> e) => <String, dynamic>{
+          'id': e.key,
+          'meta': Map<String, dynamic>.from(e.value),
+        },
+      )
       .toList();
 
   Map<String, dynamic> setTextOverride(
-      String locale, String key, String value) {
+    String locale,
+    String key,
+    String value,
+  ) {
     if (locale.isEmpty || key.isEmpty) {
       return <String, dynamic>{'ok': false, 'error': 'locale 与 key 不能为空'};
     }
@@ -1682,14 +1753,20 @@ class PluginKernel {
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
     _textOverrides.forEach((String locale, Map<String, String> byKey) {
       byKey.forEach((String key, String value) {
-        out.add(<String, dynamic>{'locale': locale, 'key': key, 'value': value});
+        out.add(<String, dynamic>{
+          'locale': locale,
+          'key': key,
+          'value': value,
+        });
       });
     });
     return out;
   }
 
   Map<String, dynamic> setPermissionPolicy(
-      String id, Map<String, dynamic> policy) {
+    String id,
+    Map<String, dynamic> policy,
+  ) {
     if (id.isEmpty) {
       return <String, dynamic>{'ok': false, 'error': '权限策略 id 不能为空'};
     }
@@ -1704,13 +1781,15 @@ class PluginKernel {
     };
   }
 
-  List<Map<String, dynamic>> listPermissionPolicies() =>
-      _permissionPolicies.entries
-          .map((MapEntry<String, Map<String, dynamic>> e) => <String, dynamic>{
-                'id': e.key,
-                'policy': Map<String, dynamic>.from(e.value),
-              })
-          .toList();
+  List<Map<String, dynamic>> listPermissionPolicies() => _permissionPolicies
+      .entries
+      .map(
+        (MapEntry<String, Map<String, dynamic>> e) => <String, dynamic>{
+          'id': e.key,
+          'policy': Map<String, dynamic>.from(e.value),
+        },
+      )
+      .toList();
 
   static const Set<String> _mutationActions = <String>{
     'mount',
@@ -1735,8 +1814,11 @@ class PluginKernel {
     if (_mutationActions.contains(action)) return true;
     switch (action) {
       case 'pages':
-        return <String>{'add', 'remove', 'reorder'}
-            .contains((p['op'] ?? 'list').toString());
+        return <String>{
+          'add',
+          'remove',
+          'reorder',
+        }.contains((p['op'] ?? 'list').toString());
       case 'text_overrides':
         return (p['op'] ?? 'list').toString() == 'set';
       case 'permission_policies':
@@ -1755,13 +1837,16 @@ class PluginKernel {
       case 'invoke':
         return false;
       default:
-
         return true;
     }
   }
 
-  bool _mutationAllowed(String action, Map<String, dynamic> p,
-      bool trustedRoot, String? pluginId) {
+  bool _mutationAllowed(
+    String action,
+    Map<String, dynamic> p,
+    bool trustedRoot,
+    String? pluginId,
+  ) {
     if (trustedRoot) return true;
     if (pluginId == null || pluginId.isEmpty) return false;
     if (_ownerAllowedActions.contains(action)) {
@@ -1774,7 +1859,10 @@ class PluginKernel {
   }
 
   bool _ownsMutationTarget(
-      String action, Map<String, dynamic> p, String pluginId) {
+    String action,
+    Map<String, dynamic> p,
+    String pluginId,
+  ) {
     switch (action) {
       case 'pages':
         final String op = (p['op'] ?? 'list').toString();
@@ -1799,9 +1887,12 @@ class PluginKernel {
     }
   }
 
-  Future<Map<String, dynamic>> handle(String action, Map<String, dynamic> p,
-      {bool trustedRoot = false, String? pluginId}) async {
-
+  Future<Map<String, dynamic>> handle(
+    String action,
+    Map<String, dynamic> p, {
+    bool trustedRoot = false,
+    String? pluginId,
+  }) async {
     if (_isMutation(action, p) &&
         !_mutationAllowed(action, p, trustedRoot, pluginId)) {
       emit('seam.denied', 'kernel', <String, dynamic>{
@@ -1811,7 +1902,8 @@ class PluginKernel {
       });
       return <String, dynamic>{
         'ok': false,
-        'error': '改动类动作 $action 须由 UI（root）发起，或由动作 owner 插件自身在 allowlist 内发起；未表明身份的调用方无权执行',
+        'error':
+            '改动类动作 $action 须由 UI（root）发起，或由动作 owner 插件自身在 allowlist 内发起；未表明身份的调用方无权执行',
       };
     }
 
@@ -1826,7 +1918,8 @@ class PluginKernel {
       });
       return <String, dynamic>{
         'ok': false,
-        'error': '内核处于回退脏态，改动类动作 $action 被拒绝：$_restoreDirtyReason。'
+        'error':
+            '内核处于回退脏态，改动类动作 $action 被拒绝：$_restoreDirtyReason。'
             '请先 rollback（重试同一快照或回滚到备份）或 resolve_dirty 显式确认接受',
         'dirty': true,
         'restore_dirty': true,
@@ -1871,29 +1964,35 @@ class PluginKernel {
           'ok': true,
           'active': _profile.mode.label,
           'modes': RunMode.values
-              .map((RunMode m) => <String, dynamic>{
-                    'id': m.label,
-                    'description': m.description,
-                  })
+              .map(
+                (RunMode m) => <String, dynamic>{
+                  'id': m.label,
+                  'description': m.description,
+                },
+              )
               .toList(),
         };
       case 'dump_config':
         return <String, dynamic>{'ok': true, ...dumpConfig()};
       case 'set_provider':
         return await setProvider(
-            (p['seam'] ?? '').toString(), (p['provider'] ?? '').toString());
+          (p['seam'] ?? '').toString(),
+          (p['provider'] ?? '').toString(),
+        );
       case 'verify_deps':
-
         return verifyDependencies();
       case 'invoke':
         final Map<String, dynamic> args = p['args'] is Map
             ? Map<String, dynamic>.from(p['args'] as Map)
             : <String, dynamic>{};
 
-        return await invoke((p['seam'] ?? '').toString(),
-            (p['method'] ?? '').toString(), args,
-            caller: (p['caller'] ?? kUntrustedCaller).toString(),
-            trustedRoot: trustedRoot);
+        return await invoke(
+          (p['seam'] ?? '').toString(),
+          (p['method'] ?? '').toString(),
+          args,
+          caller: (p['caller'] ?? kUntrustedCaller).toString(),
+          trustedRoot: trustedRoot,
+        );
       case 'set_mode':
         return await _setMode((p['mode'] ?? '').toString());
       case 'set_patch':
@@ -1919,14 +2018,18 @@ class PluginKernel {
             : 0;
         final String? topic = p['topic']?.toString();
         final List<KernelEvent> evs = await replay(
-            fromSeq: from > 0 ? from : null, topic: topic);
+          fromSeq: from > 0 ? from : null,
+          topic: topic,
+        );
         return <String, dynamic>{
           'ok': true,
           'events': evs.map((KernelEvent e) => e.toJson()).toList(),
           'count': evs.length,
         };
       case 'search':
-        final List<KernelEvent> evs = await search((p['query'] ?? '').toString());
+        final List<KernelEvent> evs = await search(
+          (p['query'] ?? '').toString(),
+        );
         return <String, dynamic>{
           'ok': true,
           'events': evs.map((KernelEvent e) => e.toJson()).toList(),
@@ -1942,8 +2045,9 @@ class PluginKernel {
       case 'unmount':
         return await unmount((p['plugin'] ?? '').toString());
       case 'snapshot':
-        final Map<String, dynamic> snapJson =
-            captureSnapshot((p['label'] ?? '').toString());
+        final Map<String, dynamic> snapJson = captureSnapshot(
+          (p['label'] ?? '').toString(),
+        );
 
         final bool persisted = await _persistSnapshotsBestEffort();
         return <String, dynamic>{
@@ -1961,7 +2065,6 @@ class PluginKernel {
       case 'rollback':
         return await restoreSnapshot((p['id'] ?? '').toString());
       case 'resolve_dirty':
-
         if (!_restoreDirty) {
           return <String, dynamic>{
             'ok': false,
@@ -1974,8 +2077,7 @@ class PluginKernel {
             'error': 'resolve_dirty 须显式传 accept: true，确认接受当前半回退状态',
           };
         }
-        final Map<String, dynamic> resolvedJournal =
-            _restoreJournalSummary();
+        final Map<String, dynamic> resolvedJournal = _restoreJournalSummary();
         _restoreDirty = false;
         _restoreDirtyReason = '';
         _restoreDirtyAt = '';
@@ -1993,7 +2095,6 @@ class PluginKernel {
           'journal': resolvedJournal,
         };
       default:
-
         final _ControlEntry? entry = _controlActions[action];
         if (entry != null) {
           try {
@@ -2002,10 +2103,7 @@ class PluginKernel {
             return <String, dynamic>{'ok': false, 'error': '$e'};
           }
         }
-        return <String, dynamic>{
-          'ok': false,
-          'error': '未知内核动作：$action',
-        };
+        return <String, dynamic>{'ok': false, 'error': '未知内核动作：$action'};
     }
   }
 
@@ -2015,20 +2113,24 @@ class PluginKernel {
       label: label.isEmpty ? '内核快照' : label,
       at: DateTime.now().toIso8601String(),
       nodes: _nodes.values
-          .map((PluginNode n) => <String, dynamic>{
-                'id': n.plugin.id,
-                'parent': n.parentId,
-                'source': n.source,
-                'config_layer': n.configLayer,
-                'tier': n.plugin.tier.wire,
-              })
+          .map(
+            (PluginNode n) => <String, dynamic>{
+              'id': n.plugin.id,
+              'parent': n.parentId,
+              'source': n.source,
+              'config_layer': n.configLayer,
+              'tier': n.plugin.tier.wire,
+            },
+          )
           .toList(),
       seams: _seams.values
-          .map((CapabilitySeam sm) => <String, dynamic>{
-                'name': sm.name,
-                'active': sm.activeProviderId,
-                'providers': sm.providers.keys.toList(),
-              })
+          .map(
+            (CapabilitySeam sm) => <String, dynamic>{
+              'name': sm.name,
+              'active': sm.activeProviderId,
+              'providers': sm.providers.keys.toList(),
+            },
+          )
           .toList(),
       services: _services.keys.toList(),
       mode: _booted ? _profile.mode.label : '',
@@ -2066,8 +2168,10 @@ class PluginKernel {
       if (plugin == null) continue;
       for (final String dep in plugin.requires) {
         if (!snapServices.contains(dep)) {
-          errors.add('插件 $pid 依赖服务 $dep 在快照服务集内不存在，'
-              '回退后无法满足');
+          errors.add(
+            '插件 $pid 依赖服务 $dep 在快照服务集内不存在，'
+            '回退后无法满足',
+          );
         }
       }
     }
@@ -2082,42 +2186,51 @@ class PluginKernel {
       if (entry == null) continue;
       final String owner = entry.ownerPlugin;
       if (!snapIds.contains(owner) && !_nodes.containsKey(owner)) {
-        errors.add('接缝 $name 目标 provider $active 的 owner $owner '
-            '既不在快照集内也未挂载，回退后会被卸载');
+        errors.add(
+          '接缝 $name 目标 provider $active 的 owner $owner '
+          '既不在快照集内也未挂载，回退后会被卸载',
+        );
       }
     }
     if (snap.mode.isNotEmpty &&
-        !<String>{'standard', 'ptc', 'minimal', 'creator'}
-            .contains(snap.mode)) {
+        !<String>{
+          'standard',
+          'ptc',
+          'minimal',
+          'creator',
+        }.contains(snap.mode)) {
       errors.add('快照模式 ${snap.mode} 无法解析');
     }
     return <String, dynamic>{'ok': errors.isEmpty, 'errors': errors};
   }
 
   Map<String, dynamic> _restoreJournalSummary() => <String, dynamic>{
-        'target_snapshot': _restoreJournal['target_snapshot'],
-        'pre_restore_snapshot': _restoreJournal['pre_restore_snapshot'],
-        'phase': _restoreJournal['phase'],
-        'failed_phase': _restoreJournal['failed_phase'],
-        'failed_plugin': _restoreJournal['failed_plugin'],
-        'done_unmounts': List<String>.from(
-            (_restoreJournal['done_unmounts'] as List?) ?? const <String>[]),
-        'done_mounts': List<String>.from(
-            (_restoreJournal['done_mounts'] as List?) ?? const <String>[]),
-        'failed_mounts': ((_restoreJournal['failed_mounts'] as List?) ??
-                const <dynamic>[])
+    'target_snapshot': _restoreJournal['target_snapshot'],
+    'pre_restore_snapshot': _restoreJournal['pre_restore_snapshot'],
+    'phase': _restoreJournal['phase'],
+    'failed_phase': _restoreJournal['failed_phase'],
+    'failed_plugin': _restoreJournal['failed_plugin'],
+    'done_unmounts': List<String>.from(
+      (_restoreJournal['done_unmounts'] as List?) ?? const <String>[],
+    ),
+    'done_mounts': List<String>.from(
+      (_restoreJournal['done_mounts'] as List?) ?? const <String>[],
+    ),
+    'failed_mounts':
+        ((_restoreJournal['failed_mounts'] as List?) ?? const <dynamic>[])
             .whereType<Map>()
             .map((Map m) => Map<String, dynamic>.from(m))
             .toList(),
-        'failed_unmounts': ((_restoreJournal['failed_unmounts'] as List?) ??
-                const <dynamic>[])
+    'failed_unmounts':
+        ((_restoreJournal['failed_unmounts'] as List?) ?? const <dynamic>[])
             .whereType<Map>()
             .map((Map m) => Map<String, dynamic>.from(m))
             .toList(),
-        'boot_errors': List<String>.from(
-            (_restoreJournal['boot_errors'] as List?) ?? const <String>[]),
-        'at': _restoreJournal['at'],
-      };
+    'boot_errors': List<String>.from(
+      (_restoreJournal['boot_errors'] as List?) ?? const <String>[],
+    ),
+    'at': _restoreJournal['at'],
+  };
 
   Future<Map<String, dynamic>> _failRestore({
     required String phase,
@@ -2135,10 +2248,9 @@ class PluginKernel {
     _restoreJournal['failed_plugin'] = failedPlugin;
     _restoreJournal['done_unmounts'] = List<String>.from(doneUnmounts);
     _restoreJournal['done_mounts'] = List<String>.from(doneMounts);
-    final String target =
-        (_restoreJournal['target_snapshot'] ?? '').toString();
-    final String pre =
-        (_restoreJournal['pre_restore_snapshot'] ?? '').toString();
+    final String target = (_restoreJournal['target_snapshot'] ?? '').toString();
+    final String pre = (_restoreJournal['pre_restore_snapshot'] ?? '')
+        .toString();
     _restoreDirtyReason = '回退到快照 $target 在 $phase 阶段失败：$error';
     final Map<String, dynamic> result = <String, dynamic>{
       'ok': false,
@@ -2152,10 +2264,7 @@ class PluginKernel {
         'unmounted': List<String>.from(doneUnmounts),
         'mounted': List<String>.from(doneMounts),
       },
-      'resume': <String, dynamic>{
-        'retry_same': target,
-        'restore_pre': pre,
-      },
+      'resume': <String, dynamic>{'retry_same': target, 'restore_pre': pre},
       'journal': _restoreJournalSummary(),
     };
     if (extra != null) result.addAll(extra);
@@ -2189,8 +2298,7 @@ class PluginKernel {
         'snapshot': id,
       };
     }
-    final Map<String, dynamic> preSnap =
-        captureSnapshot('回退前自动备份');
+    final Map<String, dynamic> preSnap = captureSnapshot('回退前自动备份');
     final String preSnapId = (preSnap['id'] ?? '').toString();
 
     await _persistSnapshotsBestEffort();
@@ -2210,14 +2318,12 @@ class PluginKernel {
       'at': DateTime.now().toIso8601String(),
     };
     try {
-
       final Set<String> keep = snap.nodeIds;
       for (final String pid in List<String>.of(_nodes.keys)) {
         if (!keep.contains(pid)) {
           if (!_nodes.containsKey(pid)) continue;
           final Set<String> before = _nodes.keys.toSet();
-          final Map<String, dynamic> r =
-              await unmount(pid, reason: 'rollback');
+          final Map<String, dynamic> r = await unmount(pid, reason: 'rollback');
           doneUnmounts.addAll(before.difference(_nodes.keys.toSet()));
           _restoreJournal['done_unmounts'] = List<String>.from(doneUnmounts);
           if (r['ok'] != true) {
@@ -2316,7 +2422,9 @@ class PluginKernel {
     final RunMode next = RunModeX.parse(mode);
     final RunMode prev = _profile.mode;
     _profile.mode = next;
-    emit('kernel.mode_changed', 'kernel', <String, dynamic>{'mode': next.label});
+    emit('kernel.mode_changed', 'kernel', <String, dynamic>{
+      'mode': next.label,
+    });
 
     Map<String, dynamic>? applied;
     Object? applyError;
@@ -2345,8 +2453,7 @@ class PluginKernel {
     Map<String, dynamic> rollback = <String, dynamic>{'ok': false};
     try {
       _profile.mode = prev;
-      final Map<String, dynamic> reapplied =
-          await _applyProfile(reset: false);
+      final Map<String, dynamic> reapplied = await _applyProfile(reset: false);
       if (reapplied['ok'] == true) {
         rollback = <String, dynamic>{'ok': true};
       } else {
@@ -2361,7 +2468,6 @@ class PluginKernel {
       rollback = <String, dynamic>{'ok': false, 'error': '$e'};
     }
     if (rollback['ok'] != true) {
-
       _restoreDirty = true;
       _restoreDirtyAt = DateTime.now().toIso8601String();
       _restoreDirtyReason =
@@ -2379,7 +2485,9 @@ class PluginKernel {
       'rollback_ok': rollback['ok'] == true,
     });
 
-    emit('kernel.mode_changed', 'kernel', <String, dynamic>{'mode': prev.label});
+    emit('kernel.mode_changed', 'kernel', <String, dynamic>{
+      'mode': prev.label,
+    });
     return <String, dynamic>{
       'ok': false,
       'error': error,
@@ -2391,8 +2499,7 @@ class PluginKernel {
     };
   }
 
-  Map<String, dynamic> _pagesAction(Map<String, dynamic> p,
-      {String? owner}) {
+  Map<String, dynamic> _pagesAction(Map<String, dynamic> p, {String? owner}) {
     final String op = (p['op'] ?? 'list').toString();
     switch (op) {
       case 'list':
@@ -2408,9 +2515,11 @@ class PluginKernel {
       case 'remove':
         return removePage((p['id'] ?? '').toString());
       case 'reorder':
-        return reorderPages(p['ids'] is List
-            ? (p['ids'] as List).map((dynamic e) => e.toString()).toList()
-            : <String>[]);
+        return reorderPages(
+          p['ids'] is List
+              ? (p['ids'] as List).map((dynamic e) => e.toString()).toList()
+              : <String>[],
+        );
       default:
         return <String, dynamic>{
           'ok': false,
@@ -2479,7 +2588,8 @@ class PluginKernel {
     }
     String effectiveLayer = layer;
     if (layer == 'bundle' || layer.startsWith('bundle:')) {
-      final String bid = bundleId ??
+      final String bid =
+          bundleId ??
           (layer.contains(':') ? layer.substring(layer.indexOf(':') + 1) : '');
       Bundle? target;
       for (final Bundle b in _profile.bundles) {
@@ -2491,7 +2601,8 @@ class PluginKernel {
       if (target == null) {
         return <String, dynamic>{
           'ok': false,
-          'error': '未知 bundle：$bid（当前 bundles: '
+          'error':
+              '未知 bundle：$bid（当前 bundles: '
               '${_profile.bundles.map((Bundle b) => b.id).join(', ')}）',
         };
       }
@@ -2525,8 +2636,10 @@ class PluginKernel {
     return <String, dynamic>{
       'ok': true,
       'entry': composeConfig()
-          .firstWhere((ConfigEntry e) => e.key == key,
-              orElse: () => ConfigEntry(key, value, effectiveLayer))
+          .firstWhere(
+            (ConfigEntry e) => e.key == key,
+            orElse: () => ConfigEntry(key, value, effectiveLayer),
+          )
           .toJson(),
     };
   }

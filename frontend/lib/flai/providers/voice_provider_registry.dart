@@ -1,4 +1,3 @@
-
 library;
 
 import 'package:http/http.dart' as http;
@@ -58,6 +57,7 @@ class VoiceProviderRegistry {
     }
     return provider;
   }
+
   VoiceProviderKind get currentKind => current.kind;
 
   Future<Map<VoiceProviderKind, bool>> availability() async {

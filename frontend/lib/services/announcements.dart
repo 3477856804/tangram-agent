@@ -19,11 +19,11 @@ class TgaMessage {
   final String time;
 
   factory TgaMessage.fromJson(Map<String, dynamic> m) => TgaMessage(
-        id: (m['id'] ?? '').toString(),
-        title: (m['title'] ?? '').toString(),
-        body: (m['body'] ?? '').toString(),
-        time: (m['time'] ?? '').toString(),
-      );
+    id: (m['id'] ?? '').toString(),
+    title: (m['title'] ?? '').toString(),
+    body: (m['body'] ?? '').toString(),
+    time: (m['time'] ?? '').toString(),
+  );
 }
 
 class Announcements {
@@ -38,9 +38,11 @@ class Announcements {
     final http.Client client = http.Client();
     try {
       final http.Response res = await client
-          .get(Uri.parse(feedUrl), headers: <String, String>{
-        'Accept': 'application/json',
-      }).timeout(_timeout);
+          .get(
+            Uri.parse(feedUrl),
+            headers: <String, String>{'Accept': 'application/json'},
+          )
+          .timeout(_timeout);
       if (res.statusCode != 200) {
         throw StateError('HTTP ${res.statusCode}');
       }
@@ -50,9 +52,14 @@ class Announcements {
       if (list is! List) return <TgaMessage>[];
       return list
           .whereType<Map>()
-          .map((Map<dynamic, dynamic> m) => TgaMessage.fromJson(
-              m.map((dynamic k, dynamic v) =>
-                  MapEntry<String, dynamic>(k.toString(), v))))
+          .map(
+            (Map<dynamic, dynamic> m) => TgaMessage.fromJson(
+              m.map(
+                (dynamic k, dynamic v) =>
+                    MapEntry<String, dynamic>(k.toString(), v),
+              ),
+            ),
+          )
           .toList();
     } finally {
       client.close();
@@ -88,9 +95,7 @@ class Announcements {
       final Set<String> ids = await readIds();
       if (!ids.add(id)) return;
       await f.writeAsString(jsonEncode(ids.toList()), flush: true);
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   static Future<int> unreadCount() async {

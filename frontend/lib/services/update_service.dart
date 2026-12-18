@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -47,16 +46,16 @@ class UpdateInfo {
   final String? error;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'available': available,
-        'current': current,
-        'latest': latest,
-        'apk_url': apkUrl,
-        'asset_name': assetName,
-        'size': size,
-        'sha256': sha256,
-        'notes': notes,
-        'error': error,
-      };
+    'available': available,
+    'current': current,
+    'latest': latest,
+    'apk_url': apkUrl,
+    'asset_name': assetName,
+    'size': size,
+    'sha256': sha256,
+    'notes': notes,
+    'error': error,
+  };
 }
 
 class InstallOutcome {
@@ -82,8 +81,10 @@ class UpdateService {
 
   static const String repoName = 'tangram-agent-releases';
 
-  static const String githubToken =
-      String.fromEnvironment('TANGRAM_GITHUB_TOKEN', defaultValue: '');
+  static const String githubToken = String.fromEnvironment(
+    'TANGRAM_GITHUB_TOKEN',
+    defaultValue: '',
+  );
 
   static const String releaseNotes = '已修复已知问题';
 
@@ -94,9 +95,7 @@ class UpdateService {
       final PackageInfo info = await PackageInfo.fromPlatform();
       final String v = info.version.trim();
       if (v.isNotEmpty) return v.split('+').first;
-    } on Object {
-
-    }
+    } on Object {}
     return fallbackVersion;
   }
 
@@ -107,7 +106,8 @@ class UpdateService {
   static const String _autoKey = 'tangram.auto_update_check';
 
   Uri get _latestReleaseUri => Uri.parse(
-      'https://api.github.com/repos/$repoOwner/$repoName/releases/latest');
+    'https://api.github.com/repos/$repoOwner/$repoName/releases/latest',
+  );
 
   Future<UpdateInfo> checkLatest() async {
     final String current = await installedVersion();
@@ -119,30 +119,38 @@ class UpdateService {
         'X-GitHub-Api-Version': '2022-11-28',
         if (githubToken.isNotEmpty) 'Authorization': 'Bearer $githubToken',
       };
-      final http.Response resp =
-          await client.get(_latestReleaseUri, headers: headers)
-              .timeout(const Duration(seconds: 15));
+      final http.Response resp = await client
+          .get(_latestReleaseUri, headers: headers)
+          .timeout(const Duration(seconds: 15));
       if (resp.statusCode == 404) {
         return UpdateInfo(
-            available: false,
-            current: current,
-            error: '仓库 $repoOwner/$repoName 尚无已发布的 Release（API 404）');
+          available: false,
+          current: current,
+          error: '仓库 $repoOwner/$repoName 尚无已发布的 Release（API 404）',
+        );
       }
       if (resp.statusCode != 200) {
         return UpdateInfo(
-            available: false,
-            current: current,
-            error: 'GitHub Releases API 返回 HTTP ${resp.statusCode}');
+          available: false,
+          current: current,
+          error: 'GitHub Releases API 返回 HTTP ${resp.statusCode}',
+        );
       }
       final dynamic decoded = jsonDecode(utf8.decode(resp.bodyBytes));
       if (decoded is! Map) {
         return UpdateInfo(
-            available: false, current: current, error: 'Releases API 响应结构异常');
+          available: false,
+          current: current,
+          error: 'Releases API 响应结构异常',
+        );
       }
       final String tag = (decoded['tag_name'] ?? '').toString();
       if (tag.isEmpty) {
         return UpdateInfo(
-            available: false, current: current, error: '最新 Release 缺少 tag_name');
+          available: false,
+          current: current,
+          error: '最新 Release 缺少 tag_name',
+        );
       }
       final String latest = tag.replaceFirst(RegExp(r'^[vV]'), '');
       String? apkUrl;
@@ -198,17 +206,18 @@ class UpdateService {
       );
     } on TimeoutException {
       return UpdateInfo(
-          available: false,
-          current: current,
-          error: '检查更新超时（15s）：网络不可达或 GitHub 响应缓慢');
+        available: false,
+        current: current,
+        error: '检查更新超时（15s）：网络不可达或 GitHub 响应缓慢',
+      );
     } on http.ClientException catch (e) {
-      return UpdateInfo(
-          available: false, current: current, error: '网络请求失败：$e');
+      return UpdateInfo(available: false, current: current, error: '网络请求失败：$e');
     } on Object catch (e) {
       return UpdateInfo(
-          available: false,
-          current: current,
-          error: '检查更新失败：${e.runtimeType}: $e');
+        available: false,
+        current: current,
+        error: '检查更新失败：${e.runtimeType}: $e',
+      );
     } finally {
       client?.close();
     }
@@ -218,7 +227,8 @@ class UpdateService {
     final String n = name.toLowerCase();
     if (Platform.isAndroid) return n.endsWith('.apk');
     if (Platform.isWindows) {
-      return n.contains('windows') && (n.endsWith('.exe') || n.endsWith('.zip'));
+      return n.contains('windows') &&
+          (n.endsWith('.exe') || n.endsWith('.zip'));
     }
     if (Platform.isLinux) {
       return n.contains('linux') &&
@@ -227,7 +237,8 @@ class UpdateService {
               n.endsWith('.tar.gz'));
     }
     if (Platform.isMacOS) {
-      return n.contains('macos') && (n.endsWith('.dmg') || n.endsWith('.tar.gz'));
+      return n.contains('macos') &&
+          (n.endsWith('.dmg') || n.endsWith('.tar.gz'));
     }
     return false;
   }
@@ -235,7 +246,8 @@ class UpdateService {
   static String? _sha256FromNotes(String? notes, String? assetName) {
     if (notes == null || assetName == null) return null;
     final RegExp line = RegExp(
-        r'([0-9a-f]{64})\s+\S*' + RegExp.escape(assetName) + r'\S*');
+      r'([0-9a-f]{64})\s+\S*' + RegExp.escape(assetName) + r'\S*',
+    );
     final RegExpMatch? m = line.firstMatch(notes);
     return m?.group(1);
   }
@@ -247,11 +259,14 @@ class UpdateService {
     final String? url = info.apkUrl;
     if (url == null || url.isEmpty) {
       return const InstallOutcome(
-          ok: false, error: '没有可用的安装包下载链接（Release 未附带本平台资产）');
+        ok: false,
+        error: '没有可用的安装包下载链接（Release 未附带本平台资产）',
+      );
     }
     try {
       final Directory dir = await _otaDir();
-      final String fileName = info.assetName ??
+      final String fileName =
+          info.assetName ??
           (Platform.isAndroid
               ? 'tangram-v${info.latest ?? 'latest'}.apk'
               : 'tangram-update-v${info.latest ?? 'latest'}');
@@ -262,7 +277,6 @@ class UpdateService {
         if (expected != null && expected > 0 && file.lengthSync() == expected) {
           alreadyComplete = true;
         } else {
-
           await file.delete();
         }
       }
@@ -271,21 +285,28 @@ class UpdateService {
         onProgress?.call(len, expected ?? len);
       } else {
         await _downloadResilient(
-            url, file, expected, onProgress, info.assetName);
+          url,
+          file,
+          expected,
+          onProgress,
+          info.assetName,
+        );
       }
 
       if (!await _looksLikeApk(file)) {
         try {
           await file.delete();
-        } on Object {
-
-        }
+        } on Object {}
         return const InstallOutcome(
-            ok: false, error: '安装包不是有效 APK（可能下载到错误页面或被截断），请重试');
+          ok: false,
+          error: '安装包不是有效 APK（可能下载到错误页面或被截断），请重试',
+        );
       }
 
       String? verifyError = await _verifyAgainstExpected(
-          info.sha256 ?? _sha256FromNotes(info.notes, info.assetName), file);
+        info.sha256 ?? _sha256FromNotes(info.notes, info.assetName),
+        file,
+      );
       if (verifyError == null &&
           info.sumsUrl != null &&
           info.sumsUrl!.isNotEmpty) {
@@ -294,22 +315,17 @@ class UpdateService {
       if (verifyError != null) {
         try {
           await file.delete();
-        } on Object {
-
-        }
+        } on Object {}
         return InstallOutcome(ok: false, error: verifyError);
       }
       if (!Platform.isAndroid) {
         return await _applyDesktopUpdate(file);
       }
-      final Map<Object?, Object?>? res =
-          await _channel.invokeMethod<Map<Object?, Object?>>(
-        'installApk',
-        <String, Object>{
-          'filePath': file.path,
-          'fileType': 'application/vnd.android.package-archive',
-        },
-      );
+      final Map<Object?, Object?>? res = await _channel
+          .invokeMethod<Map<Object?, Object?>>('installApk', <String, Object>{
+            'filePath': file.path,
+            'fileType': 'application/vnd.android.package-archive',
+          });
       final bool pending = res?['pendingPermission'] == true;
       final bool started = res?['ok'] == true;
       if (!started && !pending) {
@@ -320,11 +336,15 @@ class UpdateService {
         );
       }
       return InstallOutcome(
-          ok: started, pendingPermission: pending, apkPath: file.path);
+        ok: started,
+        pendingPermission: pending,
+        apkPath: file.path,
+      );
     } on MissingPluginException {
       return const InstallOutcome(
-          ok: false,
-          error: '当前平台未实现 installApk（MethodChannel tangram/update 仅 Android）');
+        ok: false,
+        error: '当前平台未实现 installApk（MethodChannel tangram/update 仅 Android）',
+      );
     } on Object catch (e) {
       return InstallOutcome(ok: false, error: describeInstallError(e));
     }
@@ -381,13 +401,17 @@ class UpdateService {
   }
 
   Future<String?> _verifySha256(
-      String sumsUrl, String assetName, File file) async {
+    String sumsUrl,
+    String assetName,
+    File file,
+  ) async {
     try {
       final http.Client c = http.Client();
       String sums;
       try {
-        final http.Response r =
-            await c.get(Uri.parse(sumsUrl)).timeout(const Duration(seconds: 20));
+        final http.Response r = await c
+            .get(Uri.parse(sumsUrl))
+            .timeout(const Duration(seconds: 20));
         if (r.statusCode != 200) return '无法获取校验清单（HTTP ${r.statusCode}）';
         sums = utf8.decode(r.bodyBytes);
       } finally {
@@ -396,7 +420,8 @@ class UpdateService {
       String? want;
       for (final String line in sums.split('\n')) {
         final List<String> parts = line.trim().split(RegExp(r'\s+'));
-        if (parts.length >= 2 && parts.sublist(1).join(' ').contains(assetName)) {
+        if (parts.length >= 2 &&
+            parts.sublist(1).join(' ').contains(assetName)) {
           want = parts[0].toLowerCase();
           break;
         }
@@ -409,7 +434,6 @@ class UpdateService {
       }
       return null;
     } on Object {
-
       return null;
     }
   }
@@ -431,8 +455,8 @@ class UpdateService {
       final String installStep = portable
           ? '"$v"\r\n'
           : 'rmdir /s /q "$tmp" >nul 2>&1\r\n'
-              'powershell -NoProfile -Command "Expand-Archive -LiteralPath \'$v\' -DestinationPath \'$tmp\' -Force"\r\n'
-              'robocopy "$tmp" "$appDir" /E /IS /IT >nul\r\n';
+                'powershell -NoProfile -Command "Expand-Archive -LiteralPath \'$v\' -DestinationPath \'$tmp\' -Force"\r\n'
+                'robocopy "$tmp" "$appDir" /E /IS /IT >nul\r\n';
       File(script).writeAsStringSync(
         '@echo off\r\n'
         'timeout /t 3 /nobreak >nul\r\n'
@@ -450,7 +474,6 @@ class UpdateService {
       String unpack;
       if (Platform.isLinux) {
         if (lower.endsWith('.appimage')) {
-
           unpack = 'chmod +x "$v"\n';
           relaunch = '"$v" >/dev/null 2>&1 &\n';
           target = '';
@@ -459,21 +482,21 @@ class UpdateService {
           relaunch = '"$exe"';
           unpack = lower.endsWith('.deb')
               ? '(cd "$tmp" && ar x "$v")\n'
-                  'tar -xf "$tmp"/data.tar.* -C "$tmp"\n'
-                  'cp -a "$tmp"/opt/tangram/. "$target/"\n'
-              : 'tar -xzf "$v" -C "$tmp"\n' 'cp -a "$tmp"/. "$target/"\n';
+                    'tar -xf "$tmp"/data.tar.* -C "$tmp"\n'
+                    'cp -a "$tmp"/opt/tangram/. "$target/"\n'
+              : 'tar -xzf "$v" -C "$tmp"\n'
+                    'cp -a "$tmp"/. "$target/"\n';
         }
       } else {
-
         target = File(exe).parent.parent.parent.parent.path;
         relaunch = 'open "$target/tangram.app"';
         unpack = lower.endsWith('.dmg')
             ? 'hdiutil attach "$v" -nobrowse -mountpoint "$tmp/mnt" >/dev/null\n'
-                'rm -rf "$target/tangram.app"\n'
-                'cp -R "$tmp/mnt/tangram.app" "$target/"\n'
-                'hdiutil detach "$tmp/mnt" >/dev/null || true\n'
+                  'rm -rf "$target/tangram.app"\n'
+                  'cp -R "$tmp/mnt/tangram.app" "$target/"\n'
+                  'hdiutil detach "$tmp/mnt" >/dev/null || true\n'
             : 'tar -xzf "$v" -C "$tmp"\n'
-                'rm -rf "$target/tangram.app" && mv "$tmp/tangram.app" "$target/"\n';
+                  'rm -rf "$target/tangram.app" && mv "$tmp/tangram.app" "$target/"\n';
       }
       File(script).writeAsStringSync(
         '#!/bin/sh\n'
@@ -494,11 +517,7 @@ class UpdateService {
     );
 
     Future<void>.delayed(const Duration(seconds: 2), () => exit(0));
-    return InstallOutcome(
-      ok: true,
-      apkPath: pkg.path,
-      error: null,
-    );
+    return InstallOutcome(ok: true, apkPath: pkg.path, error: null);
   }
 
   Future<bool> loadAutoCheck() async {
@@ -506,7 +525,6 @@ class UpdateService {
       final String? v = await _secure.read(key: _autoKey);
       return v == '1' || v == 'true';
     } on Object {
-
       return false;
     }
   }
@@ -545,7 +563,6 @@ class UpdateService {
   }
 
   Future<Directory> _otaDir() async {
-
     Directory? ext;
     if (Platform.isAndroid) {
       try {
@@ -574,13 +591,13 @@ class UpdateService {
     'https://ghproxy.net/',
   ];
 
-            static const String _edgeBase = 'https://xiaoling-4o6.pages.dev/dl/';
+  static const String _edgeBase = 'https://xiaoling-4o6.pages.dev/dl/';
 
-          static const String _browserUA =
+  static const String _browserUA =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
-    static String? _edgePlatformKey(String assetName) {
+  static String? _edgePlatformKey(String assetName) {
     final String n = assetName.toLowerCase();
     if (n.contains('android')) return 'android';
     if (n.contains('windows')) return 'windows';
@@ -590,7 +607,7 @@ class UpdateService {
     return null;
   }
 
-    static List<_Channel> _channelsFor(String originalUrl, String assetName) {
+  static List<_Channel> _channelsFor(String originalUrl, String assetName) {
     final List<_Channel> list = <_Channel>[];
     final String? key = _edgePlatformKey(assetName);
     if (key != null) {
@@ -604,12 +621,12 @@ class UpdateService {
     return list;
   }
 
-                  Future<List<_Channel>> _raceChannels(List<_Channel> channels) async {
+  Future<List<_Channel>> _raceChannels(List<_Channel> channels) async {
     await Future.wait(channels.map((_Channel c) => _probeChannel(c)));
     final List<_Channel> alive = channels
         .where((_Channel c) => c.speed > 0)
         .toList(growable: false);
-            alive.sort((_Channel a, _Channel b) {
+    alive.sort((_Channel a, _Channel b) {
       if (a.name == 'edge') return -1;
       if (b.name == 'edge') return 1;
       return b.speed.compareTo(a.speed);
@@ -623,22 +640,27 @@ class UpdateService {
       ..connectionTimeout = const Duration(seconds: 5);
     final Stopwatch sw = Stopwatch()..start();
     try {
-      final HttpClientRequest req = await c.openUrl('GET', Uri.parse(channel.url));
+      final HttpClientRequest req = await c.openUrl(
+        'GET',
+        Uri.parse(channel.url),
+      );
       req.headers.set('Range', 'bytes=0-${probeBytes - 1}');
-            req.headers.set('User-Agent', _browserUA);
+      req.headers.set('User-Agent', _browserUA);
       if (githubToken.isNotEmpty && channel.name == 'direct') {
         req.headers.set('Authorization', 'Bearer $githubToken');
       }
-      final HttpClientResponse resp =
-          await req.close().timeout(const Duration(seconds: 7));
+      final HttpClientResponse resp = await req.close().timeout(
+        const Duration(seconds: 7),
+      );
       if (resp.statusCode != HttpStatus.partialContent &&
           resp.statusCode != HttpStatus.ok) {
         await resp.drain<void>();
         return;
       }
       int got = 0;
-      await for (final List<int> chunk
-          in resp.timeout(const Duration(seconds: 7))) {
+      await for (final List<int> chunk in resp.timeout(
+        const Duration(seconds: 7),
+      )) {
         got += chunk.length;
         if (got >= probeBytes) break;
       }
@@ -647,7 +669,7 @@ class UpdateService {
         channel.speed = got / (sw.elapsedMilliseconds / 1000);
       }
     } on Object {
-          } finally {
+    } finally {
       c.close(force: true);
     }
   }
@@ -665,7 +687,7 @@ class UpdateService {
       throw StateError('所有下载通道均不可用（官网边缘 + 直连 + 3 个加速镜像）');
     }
     Object? lastError;
-                            for (final _Channel ch in alive) {
+    for (final _Channel ch in alive) {
       final List<_Channel> pool = <_Channel>[
         ch,
         for (final _Channel other in alive)
@@ -685,7 +707,7 @@ class UpdateService {
     throw StateError('所有下载通道均失败（官网边缘 + 直连 + 3 个加速镜像）：$lastError');
   }
 
-          Future<void> _downloadWhole({
+  Future<void> _downloadWhole({
     required String url,
     required File file,
     void Function(int received, int total)? onProgress,
@@ -693,9 +715,8 @@ class UpdateService {
     final HttpClient client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10);
     try {
-            final int have = file.existsSync() ? file.lengthSync() : 0;
-      final HttpClientRequest req =
-          await client.openUrl('GET', Uri.parse(url));
+      final int have = file.existsSync() ? file.lengthSync() : 0;
+      final HttpClientRequest req = await client.openUrl('GET', Uri.parse(url));
       req.headers.set('User-Agent', _browserUA);
       if (have > 0) {
         req.headers.set('Range', 'bytes=$have-');
@@ -704,8 +725,9 @@ class UpdateService {
         req.headers.set('Authorization', 'Bearer $githubToken');
         req.headers.set('Accept', 'application/octet-stream');
       }
-      final HttpClientResponse resp =
-          await req.close().timeout(const Duration(seconds: 40));
+      final HttpClientResponse resp = await req.close().timeout(
+        const Duration(seconds: 40),
+      );
       if (resp.statusCode != HttpStatus.ok &&
           resp.statusCode != HttpStatus.partialContent) {
         await resp.drain<void>();
@@ -713,9 +735,10 @@ class UpdateService {
       }
       final int total = resp.contentLength;
       final IOSink sink = file.openWrite(
-          mode: have > 0 && resp.statusCode == HttpStatus.partialContent
-              ? FileMode.append
-              : FileMode.write);
+        mode: have > 0 && resp.statusCode == HttpStatus.partialContent
+            ? FileMode.append
+            : FileMode.write,
+      );
       var received = have;
       try {
         await resp.timeout(const Duration(seconds: 60)).map((List<int> chunk) {
@@ -745,19 +768,21 @@ class UpdateService {
     final HttpClient client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 8);
     try {
-
       int total = expectedSize ?? 0;
       bool rangeOk = true;
       if (total <= 0) {
-                        final HttpClientRequest probeSize =
-            await client.openUrl('GET', Uri.parse(pool.first.url));
+        final HttpClientRequest probeSize = await client.openUrl(
+          'GET',
+          Uri.parse(pool.first.url),
+        );
         probeSize.headers.set('Range', 'bytes=0-0');
         probeSize.headers.set('User-Agent', _browserUA);
         if (githubToken.isNotEmpty && pool.first.name == 'direct') {
           probeSize.headers.set('Authorization', 'Bearer $githubToken');
         }
-        final HttpClientResponse probeResp =
-            await probeSize.close().timeout(const Duration(seconds: 10));
+        final HttpClientResponse probeResp = await probeSize.close().timeout(
+          const Duration(seconds: 10),
+        );
         await probeResp.drain<void>();
         final String range = probeResp.headers.value('content-range') ?? '';
         final Match? m = RegExp(r'/(\d+)\s*$').firstMatch(range);
@@ -769,12 +794,15 @@ class UpdateService {
       }
       if (total <= 0) rangeOk = false;
       if (rangeOk) {
-        final HttpClientRequest probe =
-            await client.openUrl('GET', Uri.parse(pool.first.url));
+        final HttpClientRequest probe = await client.openUrl(
+          'GET',
+          Uri.parse(pool.first.url),
+        );
         probe.headers.set('Range', 'bytes=0-0');
         probe.headers.set('User-Agent', _browserUA);
-        final HttpClientResponse probeResp =
-            await probe.close().timeout(const Duration(seconds: 8));
+        final HttpClientResponse probeResp = await probe.close().timeout(
+          const Duration(seconds: 8),
+        );
         rangeOk = probeResp.statusCode == HttpStatus.partialContent;
         await probeResp.drain<void>();
       }
@@ -790,11 +818,13 @@ class UpdateService {
       final List<Future<void>> jobs = <Future<void>>[];
       final List<File> parts = <File>[];
 
-            final List<_Channel> assign = _assignChannels(pool, kChunks);
+      final List<_Channel> assign = _assignChannels(pool, kChunks);
 
       final List<int> received = <int>[];
       void report() => onProgress?.call(
-          math.min(received.fold<int>(0, (int s, int n) => s + n), total), total);
+        math.min(received.fold<int>(0, (int s, int n) => s + n), total),
+        total,
+      );
       for (int i = 0; i < kChunks; i++) {
         final int start = i * chunkSize;
         if (start >= total) break;
@@ -802,10 +832,12 @@ class UpdateService {
         final File part = File('${dir.path}/$base.part$i');
         parts.add(part);
         received.add(part.existsSync() ? part.lengthSync() : 0);
-        jobs.add(_fetchRange(client, assign[i], part, start, end, (int n) {
-          received[i] += n;
-          report();
-        }));
+        jobs.add(
+          _fetchRange(client, assign[i], part, start, end, (int n) {
+            received[i] += n;
+            report();
+          }),
+        );
       }
       report();
       await Future.wait(jobs);
@@ -822,38 +854,41 @@ class UpdateService {
       for (final File p in parts) {
         try {
           await p.delete();
-        } on Object {
-
-        }
+        } on Object {}
       }
       if (file.lengthSync() != total) {
-        throw StateError(
-            '下载不完整：${file.lengthSync()}/$total 字节（连接中断），请重试');
+        throw StateError('下载不完整：${file.lengthSync()}/$total 字节（连接中断），请重试');
       }
     } finally {
       client.close(force: true);
     }
   }
 
-          static List<_Channel> _assignChannels(List<_Channel> pool, int kChunks) {
+  static List<_Channel> _assignChannels(List<_Channel> pool, int kChunks) {
     final List<_Channel> out = List<_Channel>.filled(kChunks, pool.first);
     if (pool.length == 1) return out;
 
-    final double totalSpeed =
-        pool.fold<double>(0, (double s, _Channel c) => s + c.speed);
+    final double totalSpeed = pool.fold<double>(
+      0,
+      (double s, _Channel c) => s + c.speed,
+    );
     if (totalSpeed <= 0) return out;
 
-        int assigned = 0;
+    int assigned = 0;
     for (final _Channel c in pool) {
       if (assigned >= kChunks) break;
       out[assigned++] = c;
     }
-        final List<_Channel> fastOnly = pool
-        .where((_Channel c) => c.speed > 0 && c.speed >= pool.first.speed * 0.25)
+    final List<_Channel> fastOnly = pool
+        .where(
+          (_Channel c) => c.speed > 0 && c.speed >= pool.first.speed * 0.25,
+        )
         .toList(growable: false);
     if (fastOnly.isEmpty) fastOnly.add(pool.first);
-    final double fastSpeed =
-        fastOnly.fold<double>(0, (double s, _Channel c) => s + c.speed);
+    final double fastSpeed = fastOnly.fold<double>(
+      0,
+      (double s, _Channel c) => s + c.speed,
+    );
     while (assigned < kChunks) {
       double acc = 0;
       _Channel chosen = fastOnly.first;
@@ -869,34 +904,45 @@ class UpdateService {
     return out;
   }
 
-  Future<void> _fetchRange(HttpClient client, _Channel channel, File part,
-      int start, int end, void Function(int n) onBytes) async {
+  Future<void> _fetchRange(
+    HttpClient client,
+    _Channel channel,
+    File part,
+    int start,
+    int end,
+    void Function(int n) onBytes,
+  ) async {
     Object? lastError;
     for (int attempt = 0; attempt < 3; attempt++) {
       try {
         final int have = part.existsSync() ? part.lengthSync() : 0;
         final int from = start + have;
         if (from > end) return;
-        final HttpClientRequest req =
-            await client.openUrl('GET', Uri.parse(channel.url));
+        final HttpClientRequest req = await client.openUrl(
+          'GET',
+          Uri.parse(channel.url),
+        );
         req.headers.set('Range', 'bytes=$from-$end');
         req.headers.set('User-Agent', _browserUA);
         if (githubToken.isNotEmpty && channel.name == 'direct') {
           req.headers.set('Authorization', 'Bearer $githubToken');
         }
-        final HttpClientResponse resp =
-            await req.close().timeout(const Duration(seconds: 20));
+        final HttpClientResponse resp = await req.close().timeout(
+          const Duration(seconds: 20),
+        );
         if (resp.statusCode != HttpStatus.partialContent) {
           await resp.drain<void>();
           throw StateError(
-              '分片请求未得到 206（HTTP ${resp.statusCode}，通道 ${channel.name}）');
+            '分片请求未得到 206（HTTP ${resp.statusCode}，通道 ${channel.name}）',
+          );
         }
-        final IOSink sink =
-            part.openWrite(mode: have > 0 ? FileMode.append : FileMode.write);
+        final IOSink sink = part.openWrite(
+          mode: have > 0 ? FileMode.append : FileMode.write,
+        );
         try {
-          await resp
-              .timeout(const Duration(seconds: 30))
-              .map((List<int> chunk) {
+          await resp.timeout(const Duration(seconds: 30)).map((
+            List<int> chunk,
+          ) {
             sink.add(chunk);
             onBytes(chunk.length);
             return chunk;
@@ -923,15 +969,15 @@ class UpdateService {
     File file,
     void Function(int received, int total)? onProgress,
   ) async {
-    final HttpClientRequest req =
-        await client.openUrl('GET', Uri.parse(url));
+    final HttpClientRequest req = await client.openUrl('GET', Uri.parse(url));
     req.headers.set('User-Agent', _browserUA);
     if (githubToken.isNotEmpty && url.startsWith('https://github.com/')) {
       req.headers.set('Authorization', 'Bearer $githubToken');
       req.headers.set('Accept', 'application/octet-stream');
     }
-    final HttpClientResponse resp =
-        await req.close().timeout(const Duration(seconds: 30));
+    final HttpClientResponse resp = await req.close().timeout(
+      const Duration(seconds: 30),
+    );
     if (resp.statusCode != HttpStatus.ok) {
       await resp.drain<void>();
       throw StateError('下载失败：HTTP ${resp.statusCode}（$url）');
@@ -962,5 +1008,5 @@ class _Channel {
   final String name;
   final String url;
 
-    double speed = 0;
+  double speed = 0;
 }

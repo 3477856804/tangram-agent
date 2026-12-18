@@ -89,7 +89,7 @@ class _TangramServicesState extends State<TangramServices> {
   }
 
   Future<void> _init() async {
-            unawaited(_background.load());
+    unawaited(_background.load());
     unawaited(_pet.load());
 
     final Future<UiCustomizationStore> uiFuture = _loadUiCustomization();
@@ -106,7 +106,7 @@ class _TangramServicesState extends State<TangramServices> {
       }
     }();
 
-        final Future<void> portFuture = () async {
+    final Future<void> portFuture = () async {
       try {
         await _port.start();
         _chat.init();
@@ -118,7 +118,7 @@ class _TangramServicesState extends State<TangramServices> {
       }
     }();
 
-        final PersonaStore persona = await personaFuture;
+    final PersonaStore persona = await personaFuture;
     final ModelRegistry registry = await registryFuture;
     final UiCustomizationStore ui = await uiFuture;
 
@@ -143,7 +143,7 @@ class _TangramServicesState extends State<TangramServices> {
     _ai.presence = presence;
     _groupChatStore = await groupChatFuture;
 
-        await portFuture;
+    await portFuture;
     unawaited(runtime.probe());
     final TaskScheduler scheduler = TaskScheduler(
       backend: _backend,
@@ -152,7 +152,7 @@ class _TangramServicesState extends State<TangramServices> {
     _scheduler = scheduler;
     scheduler.start();
 
-        if (mounted) setState(() => _ready = true);
+    if (mounted) setState(() => _ready = true);
   }
 
   Future<UiCustomizationStore> _loadUiCustomization() async {
@@ -160,7 +160,6 @@ class _TangramServicesState extends State<TangramServices> {
     try {
       harness = await HarnessStore.instance();
     } on Object {
-
       HarnessStore.overrideForTest(Directory.systemTemp);
       harness = await HarnessStore.instance();
     }
@@ -179,7 +178,6 @@ class _TangramServicesState extends State<TangramServices> {
   Future<PresenceStore> _loadPresence() async {
     final HarnessStore harness = await HarnessStore.instance();
     try {
-
       return await PresenceStore.load(
         harness,
       ).timeout(const Duration(seconds: 3));
@@ -213,7 +211,7 @@ class _TangramServicesState extends State<TangramServices> {
       return const MaterialApp(
         debugShowCheckedModeBanner: false,
         home: Scaffold(
-                              backgroundColor: Color(0xFFEAF0F8),
+          backgroundColor: Color(0xFFEAF0F8),
           body: Center(
             child: SizedBox(
               width: 20,

@@ -50,11 +50,13 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
 
   void _toast(String msg, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(
-      content: Text(msg),
-      backgroundColor: error ? Tga.red : null,
-      duration: const Duration(seconds: 2),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      TgaGlassSnackBar(
+        content: Text(msg),
+        backgroundColor: error ? Tga.red : null,
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -74,11 +76,13 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
         final dynamic own = data['own_models'];
         _ownModels = own is List
             ? own
-                .whereType<Map>()
-                .map((Map<dynamic, dynamic> m) => m.map(
+                  .whereType<Map>()
+                  .map(
+                    (Map<dynamic, dynamic> m) => m.map(
                       (dynamic k, dynamic v) => MapEntry(k.toString(), v),
-                    ))
-                .toList()
+                    ),
+                  )
+                  .toList()
             : <Map<String, dynamic>>[];
       } else {
         _ownModels = <Map<String, dynamic>>[];
@@ -93,8 +97,7 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     if (mounted) setState(() => _loading = false);
   }
 
-  static String _nameOf(Map<String, dynamic> m) =>
-      (m['name'] ?? '').toString();
+  static String _nameOf(Map<String, dynamic> m) => (m['name'] ?? '').toString();
   static String _pathOf(Map<String, dynamic> m) => (m['path'] ?? '').toString();
   static int _sizeOf(Map<String, dynamic> m) =>
       m['size'] is num ? (m['size'] as num).toInt() : 0;
@@ -138,8 +141,9 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
                 .take(5)
                 .map((dynamic t) {
                   final Map<String, dynamic> tm = t is Map
-                      ? t.map((dynamic k, dynamic v) =>
-                          MapEntry(k.toString(), v))
+                      ? t.map(
+                          (dynamic k, dynamic v) => MapEntry(k.toString(), v),
+                        )
                       : <String, dynamic>{};
                   return '${tm['keyword'] ?? '?'}(${tm['count'] ?? 0})';
                 })
@@ -147,14 +151,16 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
             lines.add('高频话题：$top');
           }
           lines.add(
-              '问答对：${stats is Map ? stats['qa_pairs_extracted'] ?? 0 : 0} 条');
+            '问答对：${stats is Map ? stats['qa_pairs_extracted'] ?? 0 : 0} 条',
+          );
           if (stats is Map) {
-            lines.add('蒸馏语料：${stats['paired_turns'] ?? 0} 轮 '
-                '（对话记录 ${stats['turn_records'] ?? 0} 条）');
+            lines.add(
+              '蒸馏语料：${stats['paired_turns'] ?? 0} 轮 '
+              '（对话记录 ${stats['turn_records'] ?? 0} 条）',
+            );
             lines.add('token 估算：${stats['estimated_tokens'] ?? 0}');
             final dynamic range = stats['time_range'];
-            if (range is Map &&
-                (range['from'] ?? '').toString().isNotEmpty) {
+            if (range is Map && (range['from'] ?? '').toString().isNotEmpty) {
               lines.add('语料时间：${range['from']} ~ ${range['to']}');
             }
           }
@@ -170,7 +176,8 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     String fileText = '文件不存在：$path';
     if (f.existsSync()) {
       final FileStat stat = f.statSync();
-      fileText = '路径：$path\n'
+      fileText =
+          '路径：$path\n'
           '大小：${_sizeTextAuto(stat.size)}（${stat.size} 字节）\n'
           '修改时间：${stat.modified.toString()}';
     }
@@ -196,9 +203,10 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('关闭')),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('关闭'),
+          ),
         ],
       ),
     );
@@ -236,15 +244,14 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
         }
         harnessText = lines.join('\n');
       }
-    } on Object {
-
-    }
+    } on Object {}
 
     final File f = File(path);
     String fileText = '权重文件不存在或不可读：$path';
     if (f.existsSync()) {
       final FileStat stat = f.statSync();
-      fileText = '路径：$path\n'
+      fileText =
+          '路径：$path\n'
           '大小：${_sizeText(stat.size)}（${stat.size} 字节）\n'
           '修改时间：${stat.modified.toString()}';
     }
@@ -270,9 +277,10 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('关闭')),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('关闭'),
+          ),
         ],
       ),
     );
@@ -283,7 +291,8 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     final bool isKnowledge = (m['kind'] ?? '').toString() == 'knowledge';
     final String ext = isKnowledge ? '.json' : '.gguf';
     final TextEditingController ctrl = TextEditingController(
-        text: oldName.replaceAll(RegExp(r'\.(gguf|json)$'), ''));
+      text: oldName.replaceAll(RegExp(r'\.(gguf|json)$'), ''),
+    );
     final String? input = await showTgaGlassDialog<String>(
       context: context,
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
@@ -295,8 +304,10 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('取消'),
+          ),
           TgaGlassButton(
             kind: TgaGlassButtonKind.text,
             onPressed: () {
@@ -311,8 +322,9 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     final String? next = input;
     ctrl.dispose();
     if (next == null || !mounted) return;
-    final String newName =
-        next.toLowerCase().endsWith(ext) ? next : '$next$ext';
+    final String newName = next.toLowerCase().endsWith(ext)
+        ? next
+        : '$next$ext';
     try {
       final BackendClient backend = context.read<BackendClient>();
       final BridgeEnvelope env = await backend.sendControl(
@@ -328,8 +340,10 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
         _toast('已重命名为 $newName');
         await _load();
       } else {
-        _toast('重命名失败：${payload is Map ? payload['error'] : '后端返回异常'}',
-            error: true);
+        _toast(
+          '重命名失败：${payload is Map ? payload['error'] : '后端返回异常'}',
+          error: true,
+        );
       }
     } on Object catch (e) {
       _toast('重命名失败：$e', error: true);
@@ -343,18 +357,22 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
       context: context,
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         title: Text(isKnowledge ? '删除知识蒸馏包' : '删除蒸馏模型'),
-        content: Text(isKnowledge
-            ? '确认删除「$name」？知识蒸馏包文件将从磁盘真实移除。'
-            : '确认删除「$name」？权重文件将从磁盘真实移除。'),
+        content: Text(
+          isKnowledge
+              ? '确认删除「$name」？知识蒸馏包文件将从磁盘真实移除。'
+              : '确认删除「$name」？权重文件将从磁盘真实移除。',
+        ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('取消')),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text('删除', style: TextStyle(color: Tga.red))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('删除', style: TextStyle(color: Tga.red)),
+          ),
         ],
       ),
     );
@@ -370,8 +388,10 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
         _toast('已删除「$name」');
         await _load();
       } else {
-        _toast('删除失败：${payload is Map ? payload['error'] : '后端返回异常'}',
-            error: true);
+        _toast(
+          '删除失败：${payload is Map ? payload['error'] : '后端返回异常'}',
+          error: true,
+        );
       }
     } on Object catch (e) {
       _toast('删除失败：$e', error: true);
@@ -387,9 +407,11 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('把权重按字节切成 N 卷，产出 xxx.gguf.part1..N。\n'
-                '切割后原文件保留（确认分卷无误后可在本页删除原文件）。',
-                style: Tga.sub),
+            Text(
+              '把权重按字节切成 N 卷，产出 xxx.gguf.part1..N。\n'
+              '切割后原文件保留（确认分卷无误后可在本页删除原文件）。',
+              style: Tga.sub,
+            ),
             const SizedBox(height: 12),
             TgaTextField(
               controller: partsCtrl,
@@ -401,8 +423,10 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('取消'),
+          ),
           TgaGlassButton(
             kind: TgaGlassButtonKind.text,
             onPressed: () {
@@ -424,7 +448,6 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
     }
     _toast('开始切割为 $n 卷…');
     try {
-
       final List<String> outPaths = await compute(
         _splitFileIsolate,
         <String, dynamic>{'path': path, 'parts': n},
@@ -444,9 +467,10 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
           ),
           actions: <Widget>[
             TgaGlassButton(
-                kind: TgaGlassButtonKind.text,
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('关闭')),
+              kind: TgaGlassButtonKind.text,
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('关闭'),
+            ),
           ],
         ),
       );
@@ -475,8 +499,9 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
           },
         );
         final dynamic payload = env.payload;
-        final String engine =
-            payload is Map ? (payload['engine'] ?? '').toString() : '';
+        final String engine = payload is Map
+            ? (payload['engine'] ?? '').toString()
+            : '';
         final String reply = payload is Map
             ? (payload['reply'] ?? payload['text'] ?? '').toString()
             : '';
@@ -515,38 +540,46 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text('得分：$hits / ${_kBenchQuestions.length}（$score 分）',
-                    style: Tga.h2),
+                Text(
+                  '得分：$hits / ${_kBenchQuestions.length}（$score 分）',
+                  style: Tga.h2,
+                ),
                 const SizedBox(height: 4),
-                Text('按关键词命中率计分；推理失败的题记 0 分，不编造结果。',
-                    style: Tga.caption),
+                Text('按关键词命中率计分；推理失败的题记 0 分，不编造结果。', style: Tga.caption),
                 const SizedBox(height: 12),
-                ...rows.map((Map<String, String> r) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text('${r['r']}　${r['q']}',
-                              style: Tga.body,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis),
-                          const SizedBox(height: 2),
-                          Text('${r['a']}',
-                              style: Tga.sub,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis),
-                        ],
-                      ),
-                    )),
+                ...rows.map(
+                  (Map<String, String> r) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          '${r['r']}　${r['q']}',
+                          style: Tga.body,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${r['a']}',
+                          style: Tga.sub,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('关闭')),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('关闭'),
+          ),
         ],
       ),
     );
@@ -569,95 +602,119 @@ class _TgaModelsPageState extends State<TgaModelsPage> {
                 width: 22,
                 height: 22,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Tga.primary),
+                  strokeWidth: 2,
+                  color: Tga.primary,
+                ),
               ),
             )
           : _error != null
-              ? ListView(
-                  padding:
-                      const EdgeInsets.fromLTRB(Tga.pagePad, 24, Tga.pagePad, 24),
-                  children: <Widget>[
-                    TgaCard(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: <Widget>[
-                          Icon(Icons.cloud_off_rounded,
-                              size: 30, color: Tga.orange),
-                          const SizedBox(height: 10),
-                          Text(_error!, style: Tga.sub,
-                              textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          TgaButton(label: '重试', onTap: _load),
-                        ],
+          ? ListView(
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                24,
+                Tga.pagePad,
+                24,
+              ),
+              children: <Widget>[
+                TgaCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: <Widget>[
+                      Icon(
+                        Icons.cloud_off_rounded,
+                        size: 30,
+                        color: Tga.orange,
                       ),
-                    ),
-                  ],
-                )
-              : _ownModels.isEmpty
-                  ? ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                          Tga.pagePad, 24, Tga.pagePad, 24),
-                      children: <Widget>[
-                        TgaCard(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            children: <Widget>[
-                              Icon(Icons.local_florist_outlined,
-                                  size: 34, color: Tga.textDim),
-                              const SizedBox(height: 10),
-                              Text(
-                                '还没有蒸馏产物。\n'
-                                '去「训练设置」点「开始蒸馏」，从你的真实对话里'
-                                '蒸馏出知识包；也可下载基底 GGUF 权重。\n'
-                                '产出后会出现在这里。',
-                                style: Tga.sub,
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 14),
-                              TgaButton(
-                                label: '去训练设置',
-                                icon: Icons.tune_outlined,
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (BuildContext _) =>
-                                        const TgaTrainingPage(),
-                                  ),
-                                ),
-                              ),
-                            ],
+                      const SizedBox(height: 10),
+                      Text(
+                        _error!,
+                        style: Tga.sub,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      TgaButton(label: '重试', onTap: _load),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          : _ownModels.isEmpty
+          ? ListView(
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                24,
+                Tga.pagePad,
+                24,
+              ),
+              children: <Widget>[
+                TgaCard(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: <Widget>[
+                      Icon(
+                        Icons.local_florist_outlined,
+                        size: 34,
+                        color: Tga.textDim,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        '还没有蒸馏产物。\n'
+                        '去「训练设置」点「开始蒸馏」，从你的真实对话里'
+                        '蒸馏出知识包；也可下载基底 GGUF 权重。\n'
+                        '产出后会出现在这里。',
+                        style: Tga.sub,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 14),
+                      TgaButton(
+                        label: '去训练设置',
+                        icon: Icons.tune_outlined,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (BuildContext _) =>
+                                const TgaTrainingPage(),
                           ),
                         ),
-                      ],
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                          Tga.pagePad, 6, Tga.pagePad, 24),
-                      children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4, bottom: 10),
-                          child: Text(
-                            '${_ownModels.length} 个蒸馏/本地模型'
-                            '（知识蒸馏包 ${_ownModels.where((Map<String, dynamic> m) => (m['kind'] ?? '').toString() == 'knowledge').length} 个 · '
-                            '权重 ${_ownModels.where((Map<String, dynamic> m) => (m['kind'] ?? '').toString() != 'knowledge').length} 个） · '
-                            '共 ${_sizeText(_ownModels.fold<int>(
-                                0, (int s, Map<String, dynamic> m) => s + _sizeOf(m)))}',
-                            style: Tga.sub,
-                          ),
-                        ),
-                        ..._ownModels.map((Map<String, dynamic> m) => Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: _DistillModelCard(
-                                model: m,
-                                benching: _benchRunning == _nameOf(m),
-                                onDetail: () => _showDetail(m),
-                                onRename: () => _renameModel(m),
-                                onDelete: () => _deleteModel(m),
-                                onSplit: () => _splitModel(m),
-                                onBench: () => _benchModel(m),
-                              ),
-                            )),
-                      ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                6,
+                Tga.pagePad,
+                24,
+              ),
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 10),
+                  child: Text(
+                    '${_ownModels.length} 个蒸馏/本地模型'
+                    '（知识蒸馏包 ${_ownModels.where((Map<String, dynamic> m) => (m['kind'] ?? '').toString() == 'knowledge').length} 个 · '
+                    '权重 ${_ownModels.where((Map<String, dynamic> m) => (m['kind'] ?? '').toString() != 'knowledge').length} 个） · '
+                    '共 ${_sizeText(_ownModels.fold<int>(0, (int s, Map<String, dynamic> m) => s + _sizeOf(m)))}',
+                    style: Tga.sub,
+                  ),
+                ),
+                ..._ownModels.map(
+                  (Map<String, dynamic> m) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _DistillModelCard(
+                      model: m,
+                      benching: _benchRunning == _nameOf(m),
+                      onDetail: () => _showDetail(m),
+                      onRename: () => _renameModel(m),
+                      onDelete: () => _deleteModel(m),
+                      onSplit: () => _splitModel(m),
+                      onBench: () => _benchModel(m),
                     ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -726,14 +783,16 @@ class _DistillModelCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                    color: isKnowledge ? Tga.iconGoldBg : Tga.iconPurpleBg,
-                    borderRadius: BorderRadius.circular(11)),
+                  color: isKnowledge ? Tga.iconGoldBg : Tga.iconPurpleBg,
+                  borderRadius: BorderRadius.circular(11),
+                ),
                 child: Icon(
-                    isKnowledge
-                        ? Icons.auto_stories_outlined
-                        : Icons.psychology_outlined,
-                    size: 20,
-                    color: isKnowledge ? Tga.iconGold : Tga.iconPurple),
+                  isKnowledge
+                      ? Icons.auto_stories_outlined
+                      : Icons.psychology_outlined,
+                  size: 20,
+                  color: isKnowledge ? Tga.iconGold : Tga.iconPurple,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -744,10 +803,12 @@ class _DistillModelCard extends StatelessWidget {
                     Row(
                       children: <Widget>[
                         Flexible(
-                          child: Text(name,
-                              style: Tga.body,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            name,
+                            style: Tga.body,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                         if (isKnowledge) ...<Widget>[
                           const SizedBox(width: 8),
@@ -756,16 +817,20 @@ class _DistillModelCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 3),
-                    Text(path,
-                        style: Tga.caption,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
+                    Text(
+                      path,
+                      style: Tga.caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              TgaTag(_TgaModelsPageState._sizeTextAuto(size),
-                  color: Tga.textSub),
+              TgaTag(
+                _TgaModelsPageState._sizeTextAuto(size),
+                color: Tga.textSub,
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -773,14 +838,26 @@ class _DistillModelCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: <Widget>[
-              TgaButton(label: '详情', filled: false, onTap: onDetail,
-                  icon: Icons.info_outline_rounded),
-              TgaButton(label: '重命名', filled: false, onTap: onRename,
-                  icon: Icons.drive_file_rename_outline_rounded),
+              TgaButton(
+                label: '详情',
+                filled: false,
+                onTap: onDetail,
+                icon: Icons.info_outline_rounded,
+              ),
+              TgaButton(
+                label: '重命名',
+                filled: false,
+                onTap: onRename,
+                icon: Icons.drive_file_rename_outline_rounded,
+              ),
 
               if (!isKnowledge) ...<Widget>[
-                TgaButton(label: '切割', filled: false, onTap: onSplit,
-                    icon: Icons.content_cut_rounded),
+                TgaButton(
+                  label: '切割',
+                  filled: false,
+                  onTap: onSplit,
+                  icon: Icons.content_cut_rounded,
+                ),
                 TgaButton(
                   label: benching ? '跑分中…' : '跑分',
                   filled: false,
@@ -788,8 +865,12 @@ class _DistillModelCard extends StatelessWidget {
                   icon: Icons.speed_outlined,
                 ),
               ],
-              TgaButton(label: '删除', color: Tga.red, onTap: onDelete,
-                  icon: Icons.delete_outline_rounded),
+              TgaButton(
+                label: '删除',
+                color: Tga.red,
+                onTap: onDelete,
+                icon: Icons.delete_outline_rounded,
+              ),
             ],
           ),
         ],

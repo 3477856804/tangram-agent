@@ -65,7 +65,9 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
     try {
       final BackendClient backend = context.read<BackendClient>();
       final BridgeEnvelope env = await backend.sendControl(
-          'im_event', <String, dynamic>{'action': 'send_targets'});
+        'im_event',
+        <String, dynamic>{'action': 'send_targets'},
+      );
       final dynamic p = env.payload;
       final Map<String, List<Map<String, dynamic>>> book =
           <String, List<Map<String, dynamic>>>{};
@@ -85,7 +87,8 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
       setState(() {
         _targets = book;
         _loading = false;
-        final List<Map<String, dynamic>> mine = book[_channel] ?? <Map<String, dynamic>>[];
+        final List<Map<String, dynamic>> mine =
+            book[_channel] ?? <Map<String, dynamic>>[];
         if (mine.isNotEmpty) _target = (mine.first['id'] ?? '').toString();
       });
     } on Object catch (e) {
@@ -113,7 +116,9 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
 
   Future<void> _send() async {
     final String text = _text.text.trim();
-    final String to = _manual.text.trim().isNotEmpty ? _manual.text.trim() : _target;
+    final String to = _manual.text.trim().isNotEmpty
+        ? _manual.text.trim()
+        : _target;
     if (text.isEmpty) {
       setState(() {
         _ok = false;
@@ -134,18 +139,20 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
     });
     try {
       final BackendClient backend = context.read<BackendClient>();
-      final BridgeEnvelope env = await backend.sendControl('im_event', <String, dynamic>{
-        'action': 'send',
-        'connector': _channel,
-        'to': to,
-        'text': text,
-        'scope': _channel == 'feishu'
-            ? (_scope == 'groups' ? 'chat_id' : 'open_id')
-            : _scope,
-      });
+      final BridgeEnvelope env = await backend
+          .sendControl('im_event', <String, dynamic>{
+            'action': 'send',
+            'connector': _channel,
+            'to': to,
+            'text': text,
+            'scope': _channel == 'feishu'
+                ? (_scope == 'groups' ? 'chat_id' : 'open_id')
+                : _scope,
+          });
       final dynamic p = env.payload;
-      final Map<String, dynamic> payload =
-          p is Map ? p.map((k, v) => MapEntry(k.toString(), v)) : <String, dynamic>{};
+      final Map<String, dynamic> payload = p is Map
+          ? p.map((k, v) => MapEntry(k.toString(), v))
+          : <String, dynamic>{};
       if (!mounted) return;
       final bool ok = payload['ok'] == true;
       setState(() {
@@ -185,10 +192,7 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
                 ),
               ],
             ),
-            Text(
-              '只对已授权的渠道发送；目标来自真实会话记录，或手填官方 id。',
-              style: Tga.caption,
-            ),
+            Text('只对已授权的渠道发送；目标来自真实会话记录，或手填官方 id。', style: Tga.caption),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -205,8 +209,7 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
             if (_loading)
               Text('读取目标…', style: Tga.caption)
             else if (targets.isEmpty)
-              Text('这个渠道还没有收到过消息：请手填 id，或先在对应平台发一条给机器人。',
-                  style: Tga.caption)
+              Text('这个渠道还没有收到过消息：请手填 id，或先在对应平台发一条给机器人。', style: Tga.caption)
             else
               Wrap(
                 spacing: 8,
@@ -239,8 +242,8 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
                 labelText: _channel == 'feishu'
                     ? 'open_id / chat_id（可留空用上方目标）'
                     : _channel == 'qq'
-                        ? 'openid / group_openid（可留空用上方目标）'
-                        : 'to_user_id（可留空用上方目标）',
+                    ? 'openid / group_openid（可留空用上方目标）'
+                    : 'to_user_id（可留空用上方目标）',
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -253,11 +256,13 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
                   SegmentedButton<String>(
                     segments: <ButtonSegment<String>>[
                       ButtonSegment<String>(
-                          value: 'users',
-                          label: Text(_channel == 'feishu' ? 'open_id' : '单聊')),
+                        value: 'users',
+                        label: Text(_channel == 'feishu' ? 'open_id' : '单聊'),
+                      ),
                       ButtonSegment<String>(
-                          value: 'groups',
-                          label: Text(_channel == 'feishu' ? 'chat_id' : '群')),
+                        value: 'groups',
+                        label: Text(_channel == 'feishu' ? 'chat_id' : '群'),
+                      ),
                     ],
                     selected: <String>{_scope},
                     onSelectionChanged: (Set<String> s) =>
@@ -296,9 +301,7 @@ class _ProactiveSendBodyState extends State<_ProactiveSendBody> {
               Text(
                 _result,
                 style: Tga.caption.copyWith(
-                  color: _sending
-                      ? Tga.textSub
-                      : (_ok ? Tga.green : Tga.red),
+                  color: _sending ? Tga.textSub : (_ok ? Tga.green : Tga.red),
                 ),
               ),
             ],

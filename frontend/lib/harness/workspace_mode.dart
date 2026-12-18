@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:io';
@@ -6,7 +5,6 @@ import 'dart:io';
 import 'store.dart';
 
 enum WorkspaceMode {
-
   sandbox('sandbox', '内置 Linux 沙箱'),
 
   localComputer('local', '本机电脑');
@@ -43,7 +41,6 @@ class WorkspaceModeStore {
       try {
         return WorkspaceMode.parse(saved);
       } on FormatException {
-
         return WorkspaceMode.sandbox;
       }
     } on Object {

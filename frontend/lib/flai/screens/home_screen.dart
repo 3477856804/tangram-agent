@@ -101,7 +101,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
 
   String _selectedTabKey = 'chat';
 
-    final ValueNotifier<bool> _drawerOpenNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _drawerOpenNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _toggleVisibleNotifier = ValueNotifier<bool>(true);
   OverlayEntry? _sidebarToggleEntry;
 
@@ -111,13 +111,13 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
     _initVoiceController();
     final ModalRoute<dynamic>? route = ModalRoute.of(context);
     if (route is ModalRoute<void>) {
-            appRouteObserver.unsubscribe(this);
+      appRouteObserver.unsubscribe(this);
       appRouteObserver.subscribe(this, route);
     }
     _installSidebarToggle();
   }
 
-    @override
+  @override
   void didPushNext() {
     if (!mounted) return;
     _toggleVisibleNotifier.value = false;
@@ -503,7 +503,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
         child: _selectedTabKey == 'chat'
             ? Stack(
                 children: <Widget>[
-                                                                        Positioned.fill(
+                  Positioned.fill(
                     child: hasActiveChat
                         ? widget.chatContent!
                         : Column(
@@ -513,16 +513,15 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
                                   config: widget.chatExperienceConfig,
                                   onSuggestion: widget.onSendMessage == null
                                       ? null
-                                      : (String text) =>
-                                          widget.onSendMessage!(
-                                            text,
-                                            false,
-                                            false,
-                                          ),
+                                      : (String text) => widget.onSendMessage!(
+                                          text,
+                                          false,
+                                          false,
+                                        ),
                                 ),
                               ),
                               Padding(
-                                                                padding: const EdgeInsets.fromLTRB(
+                                padding: const EdgeInsets.fromLTRB(
                                   DshSpace.x8,
                                   0,
                                   DshSpace.x8,
@@ -533,7 +532,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
                             ],
                           ),
                   ),
-                                                      Positioned(
+                  Positioned(
                     top: 0,
                     left: 0,
                     right: 0,
@@ -547,8 +546,7 @@ class _FlaiHomeScreenState extends State<FlaiHomeScreen> with RouteAware {
                       onAvatarTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (BuildContext _) =>
-                                const TgaPersonaPage(),
+                            builder: (BuildContext _) => const TgaPersonaPage(),
                           ),
                         );
                       },
@@ -592,11 +590,11 @@ class _MuseHeader extends StatelessWidget {
         DshSpace.x4,
       ),
       child: SizedBox(
-                height: 90,
-                        child: Row(
+        height: 90,
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-                                    const SizedBox(width: DshDs.minTap, height: DshDs.minTap),
+            const SizedBox(width: DshDs.minTap, height: DshDs.minTap),
             Expanded(
               child: GestureDetector(
                 onTap: onAvatarTap,
@@ -604,13 +602,13 @@ class _MuseHeader extends StatelessWidget {
                   header: true,
                   button: true,
                   label: '$name，点击更换形象',
-                                                                        child: SizedBox(
+                  child: SizedBox(
                     width: double.infinity,
-                                        height: 86,
+                    height: 86,
                     child: Stack(
                       alignment: Alignment.topCenter,
                       children: <Widget>[
-                                                                                                Positioned(
+                        Positioned(
                           top: 50,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -630,7 +628,7 @@ class _MuseHeader extends StatelessWidget {
                             ),
                           ),
                         ),
-                                                _AgentAvatar(size: 58, avatarPath: avatarPath),
+                        _AgentAvatar(size: 58, avatarPath: avatarPath),
                       ],
                     ),
                   ),
@@ -664,7 +662,7 @@ class _AgentAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      color: const Color(0xFFF2E4CE),
+      decoration: TgaGlass.panel(context, radius: size / 2),
       child: Padding(
         padding: EdgeInsets.all(size * 0.06),
         child: const Image(

@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:convert';
@@ -82,12 +81,15 @@ class OutboundCallRequest {
   static OutboundCallRequest? tryParse(Map raw) {
     final String id = '${raw['id'] ?? ''}';
     final String botName = '${raw['bot_name'] ?? ''}'.trim();
-    final DateTime? scheduledAt =
-        DateTime.tryParse('${raw['scheduled_at'] ?? ''}');
-    final int maxAttempts =
-        raw['max_attempts'] is num ? (raw['max_attempts'] as num).toInt() : 0;
-    final int attempts =
-        raw['attempts'] is num ? (raw['attempts'] as num).toInt() : 0;
+    final DateTime? scheduledAt = DateTime.tryParse(
+      '${raw['scheduled_at'] ?? ''}',
+    );
+    final int maxAttempts = raw['max_attempts'] is num
+        ? (raw['max_attempts'] as num).toInt()
+        : 0;
+    final int attempts = raw['attempts'] is num
+        ? (raw['attempts'] as num).toInt()
+        : 0;
     final String status = '${raw['status'] ?? ''}';
     if (id.isEmpty || botName.isEmpty || scheduledAt == null) return null;
     if (!statuses.contains(status)) return null;
@@ -113,20 +115,20 @@ class OutboundCallRequest {
     bool clearNextAttempt = false,
     String? status,
     String? lastNote,
-  }) =>
-      OutboundCallRequest(
-        id: id,
-        botName: botName,
-        reason: reason,
-        scheduledAt: scheduledAt,
-        maxAttempts: maxAttempts,
-        attempts: attempts ?? this.attempts,
-        nextAttemptAt:
-            clearNextAttempt ? null : (nextAttemptAt ?? this.nextAttemptAt),
-        status: status ?? this.status,
-        createdAt: createdAt,
-        lastNote: lastNote ?? this.lastNote,
-      );
+  }) => OutboundCallRequest(
+    id: id,
+    botName: botName,
+    reason: reason,
+    scheduledAt: scheduledAt,
+    maxAttempts: maxAttempts,
+    attempts: attempts ?? this.attempts,
+    nextAttemptAt: clearNextAttempt
+        ? null
+        : (nextAttemptAt ?? this.nextAttemptAt),
+    status: status ?? this.status,
+    createdAt: createdAt,
+    lastNote: lastNote ?? this.lastNote,
+  );
 }
 
 class MissedCallCallback {
@@ -144,11 +146,7 @@ class MissedCallCallback {
   final DateTime createdAt;
   final DateTime? doneAt;
 
-  static const Set<String> statuses = <String>{
-    'pending',
-    'done',
-    'skipped',
-  };
+  static const Set<String> statuses = <String>{'pending', 'done', 'skipped'};
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'call_id': callId,
@@ -168,7 +166,8 @@ class MissedCallCallback {
       callId: callId,
       botName: botName,
       status: status,
-      createdAt: DateTime.tryParse('${raw['created_at'] ?? ''}') ?? DateTime.now(),
+      createdAt:
+          DateTime.tryParse('${raw['created_at'] ?? ''}') ?? DateTime.now(),
       doneAt: DateTime.tryParse('${raw['done_at'] ?? ''}'),
     );
   }
@@ -185,8 +184,8 @@ class MissedCallCallback {
 
 class CallStore {
   CallStore(Directory root)
-      : _file = File('${root.path}/calls.json'),
-        _outboundFile = File('${root.path}/outbound_calls.json');
+    : _file = File('${root.path}/calls.json'),
+      _outboundFile = File('${root.path}/outbound_calls.json');
 
   final File _file;
   final File _outboundFile;
@@ -230,9 +229,7 @@ class CallStore {
             .where((Map<String, dynamic> e) => '${e['id'] ?? ''}'.isNotEmpty)
             .toList();
       }
-    } on Object {
-
-    }
+    } on Object {}
     await _loadOutbound();
   }
 
@@ -248,21 +245,23 @@ class CallStore {
         _outbound = (decoded['outbound'] as List)
             .whereType<Map>()
             .map((Map e) => Map<String, dynamic>.from(e))
-            .where((Map<String, dynamic> e) =>
-                OutboundCallRequest.tryParse(e) != null)
+            .where(
+              (Map<String, dynamic> e) =>
+                  OutboundCallRequest.tryParse(e) != null,
+            )
             .toList();
       }
       if (decoded['callbacks'] is List) {
         _callbacks = (decoded['callbacks'] as List)
             .whereType<Map>()
             .map((Map e) => Map<String, dynamic>.from(e))
-            .where((Map<String, dynamic> e) =>
-                MissedCallCallback.tryParse(e) != null)
+            .where(
+              (Map<String, dynamic> e) =>
+                  MissedCallCallback.tryParse(e) != null,
+            )
             .toList();
       }
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _saveOutbound() async {
@@ -321,9 +320,7 @@ class CallStore {
     }
   }
 
-  Future<List<OutboundCallRequest>> dueOutboundCalls({
-    DateTime? now,
-  }) async {
+  Future<List<OutboundCallRequest>> dueOutboundCalls({DateTime? now}) async {
     await _ensureInit();
     final DateTime at = now ?? DateTime.now();
     final List<OutboundCallRequest> out = <OutboundCallRequest>[];
@@ -333,15 +330,16 @@ class CallStore {
       final DateTime dueAt = req.nextAttemptAt ?? req.scheduledAt;
       if (!dueAt.isAfter(at)) out.add(req);
     }
-    out.sort((OutboundCallRequest a, OutboundCallRequest b) =>
-        (a.nextAttemptAt ?? a.scheduledAt)
-            .compareTo(b.nextAttemptAt ?? b.scheduledAt));
+    out.sort(
+      (OutboundCallRequest a, OutboundCallRequest b) =>
+          (a.nextAttemptAt ?? a.scheduledAt).compareTo(
+            b.nextAttemptAt ?? b.scheduledAt,
+          ),
+    );
     return out;
   }
 
-  Future<Map<String, dynamic>> _scheduleOutbound(
-    Map<String, dynamic> p,
-  ) async {
+  Future<Map<String, dynamic>> _scheduleOutbound(Map<String, dynamic> p) async {
     final String botName = (p['bot_name'] ?? '').toString().trim();
     if (botName.isEmpty) {
       return <String, dynamic>{'ok': false, 'error': '外呼对象不能为空'};
@@ -354,8 +352,9 @@ class CallStore {
     if (scheduledAt == null) {
       return <String, dynamic>{'ok': false, 'error': '约定时间格式无效'};
     }
-    final int maxAttempts =
-        p['max_attempts'] is num ? (p['max_attempts'] as num).toInt() : 3;
+    final int maxAttempts = p['max_attempts'] is num
+        ? (p['max_attempts'] as num).toInt()
+        : 3;
     if (maxAttempts < 1 || maxAttempts > 5) {
       return <String, dynamic>{'ok': false, 'error': '最多重试只能是 1~5 次'};
     }
@@ -373,15 +372,18 @@ class CallStore {
       status: 'scheduled',
       createdAt: DateTime.now(),
     );
-    final int idx = _outbound
-        .indexWhere((Map<String, dynamic> r) => '${r['id']}' == id);
+    final int idx = _outbound.indexWhere(
+      (Map<String, dynamic> r) => '${r['id']}' == id,
+    );
     if (idx >= 0) {
       _outbound[idx] = req.toJson();
     } else {
       _outbound.add(req.toJson());
     }
-    _outbound.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        '${a['scheduled_at']}'.compareTo('${b['scheduled_at']}'));
+    _outbound.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          '${a['scheduled_at']}'.compareTo('${b['scheduled_at']}'),
+    );
     while (_outbound.length > maxOutbound) {
       _outbound.removeLast();
     }
@@ -409,8 +411,7 @@ class CallStore {
   Future<Map<String, dynamic>> _dueOutbound(Map<String, dynamic> p) async {
     final DateTime now =
         DateTime.tryParse('${p['now'] ?? ''}') ?? DateTime.now();
-    final List<OutboundCallRequest> due =
-        await dueOutboundCalls(now: now);
+    final List<OutboundCallRequest> due = await dueOutboundCalls(now: now);
     return <String, dynamic>{
       'ok': true,
       'due': due.map((OutboundCallRequest r) => r.toJson()).toList(),
@@ -418,13 +419,12 @@ class CallStore {
     };
   }
 
-  Future<Map<String, dynamic>> _cancelOutbound(
-    Map<String, dynamic> p,
-  ) async {
+  Future<Map<String, dynamic>> _cancelOutbound(Map<String, dynamic> p) async {
     final String id = (p['id'] ?? '').toString();
     for (int i = 0; i < _outbound.length; i++) {
-      final OutboundCallRequest? req =
-          OutboundCallRequest.tryParse(_outbound[i]);
+      final OutboundCallRequest? req = OutboundCallRequest.tryParse(
+        _outbound[i],
+      );
       if (req == null || req.id != id) continue;
       if (req.status != 'scheduled') {
         return <String, dynamic>{
@@ -432,8 +432,10 @@ class CallStore {
           'error': '只有待执行的外呼可以取消（当前：${req.status}）',
         };
       }
-      final OutboundCallRequest cancelled =
-          req.copyWith(status: 'cancelled', clearNextAttempt: true);
+      final OutboundCallRequest cancelled = req.copyWith(
+        status: 'cancelled',
+        clearNextAttempt: true,
+      );
       _outbound[i] = cancelled.toJson();
       await _saveOutbound();
       return <String, dynamic>{'ok': true, 'outbound': cancelled.toJson()};
@@ -453,8 +455,9 @@ class CallStore {
     final DateTime now =
         DateTime.tryParse('${p['now'] ?? ''}') ?? DateTime.now();
     for (int i = 0; i < _outbound.length; i++) {
-      final OutboundCallRequest? req =
-          OutboundCallRequest.tryParse(_outbound[i]);
+      final OutboundCallRequest? req = OutboundCallRequest.tryParse(
+        _outbound[i],
+      );
       if (req == null || req.id != id) continue;
       if (req.status != 'scheduled') {
         return <String, dynamic>{
@@ -479,8 +482,11 @@ class CallStore {
             lastNote: note,
           );
         } else {
-          final Duration backoff = outboundRetryBackoff[
-              (attempts - 1).clamp(0, outboundRetryBackoff.length - 1)];
+          final Duration backoff =
+              outboundRetryBackoff[(attempts - 1).clamp(
+                0,
+                outboundRetryBackoff.length - 1,
+              )];
           updated = req.copyWith(
             attempts: attempts,
             nextAttemptAt: now.add(backoff),
@@ -495,19 +501,18 @@ class CallStore {
     return <String, dynamic>{'ok': false, 'error': '外呼请求不存在'};
   }
 
-  Future<void> _ensureMissedCallback(
-    String callId,
-    String botName,
-  ) async {
+  Future<void> _ensureMissedCallback(String callId, String botName) async {
     for (final Map<String, dynamic> raw in _callbacks) {
       if ('${raw['call_id']}' == callId) return;
     }
-    _callbacks.add(MissedCallCallback(
-      callId: callId,
-      botName: botName,
-      status: 'pending',
-      createdAt: DateTime.now(),
-    ).toJson());
+    _callbacks.add(
+      MissedCallCallback(
+        callId: callId,
+        botName: botName,
+        status: 'pending',
+        createdAt: DateTime.now(),
+      ).toJson(),
+    );
     while (_callbacks.length > maxCallbacks) {
       _callbacks.removeAt(0);
     }
@@ -529,16 +534,11 @@ class CallStore {
   Future<Map<String, dynamic>> _markCallback(Map<String, dynamic> p) async {
     final String callId = (p['call_id'] ?? '').toString();
     final String status = (p['status'] ?? '').toString();
-    if (!MissedCallCallback.statuses.contains(status) ||
-        status == 'pending') {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '回拨状态只能是 done / skipped',
-      };
+    if (!MissedCallCallback.statuses.contains(status) || status == 'pending') {
+      return <String, dynamic>{'ok': false, 'error': '回拨状态只能是 done / skipped'};
     }
     for (int i = 0; i < _callbacks.length; i++) {
-      final MissedCallCallback? cb =
-          MissedCallCallback.tryParse(_callbacks[i]);
+      final MissedCallCallback? cb = MissedCallCallback.tryParse(_callbacks[i]);
       if (cb == null || cb.callId != callId) continue;
       if (cb.status != 'pending') {
         return <String, dynamic>{
@@ -546,8 +546,10 @@ class CallStore {
           'error': '该回拨已处理（当前：${cb.status}）',
         };
       }
-      final MissedCallCallback updated =
-          cb.copyWith(status: status, doneAt: DateTime.now());
+      final MissedCallCallback updated = cb.copyWith(
+        status: status,
+        doneAt: DateTime.now(),
+      );
       _callbacks[i] = updated.toJson();
       await _saveOutbound();
       return <String, dynamic>{'ok': true, 'callback': updated.toJson()};
@@ -630,15 +632,18 @@ class CallStore {
       'transcript': entries.map((CallEntry e) => e.toJson()).toList(),
       'note': (p['note'] ?? '').toString(),
     };
-    final int idx =
-        _records!.indexWhere((Map<String, dynamic> r) => '${r['id']}' == id);
+    final int idx = _records!.indexWhere(
+      (Map<String, dynamic> r) => '${r['id']}' == id,
+    );
     if (idx >= 0) {
       _records![idx] = record;
     } else {
       _records!.add(record);
     }
-    _records!.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        '${b['started_at']}'.compareTo('${a['started_at']}'));
+    _records!.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          '${b['started_at']}'.compareTo('${a['started_at']}'),
+    );
     while (_records!.length > maxCalls) {
       _records!.removeLast();
     }
@@ -707,7 +712,10 @@ class CallStore {
     final dynamic raw = record['transcript'];
     copy['entry_count'] = raw is List ? raw.length : 0;
     copy['transcript'] = raw is List
-        ? raw.whereType<Map>().map((Map e) => Map<String, dynamic>.from(e)).toList()
+        ? raw
+              .whereType<Map>()
+              .map((Map e) => Map<String, dynamic>.from(e))
+              .toList()
         : <dynamic>[];
     return copy;
   }

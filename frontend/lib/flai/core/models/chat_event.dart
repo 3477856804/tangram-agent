@@ -85,9 +85,9 @@ class SearchStatus extends ChatEvent {
   });
 
   ProcessStatus toProcessStatus() => ProcessStatus(
-        phase: phase,
-        query: query,
-        results: results,
-        points: points,
-      );
+    phase: phase,
+    query: query,
+    results: results,
+    points: points,
+  );
 }

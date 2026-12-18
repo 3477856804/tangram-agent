@@ -23,11 +23,11 @@ class RefusalError implements Exception {
   String toString() => 'Refusal[$code]: $message';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'refusal': true,
-        'code': code,
-        'message': message,
-        'degraded': degraded,
-      };
+    'refusal': true,
+    'code': code,
+    'message': message,
+    'degraded': degraded,
+  };
 }
 
 class SandboxResult {
@@ -46,20 +46,20 @@ class SandboxResult {
   final bool degraded;
 
   factory SandboxResult.fromJson(Map<String, dynamic> m) => SandboxResult(
-        ok: m['ok'] == true,
-        stdout: (m['stdout'] ?? '').toString(),
-        error: m['error']?.toString(),
-        cube: m['cube']?.toString(),
-        degraded: m['degraded'] == true,
-      );
+    ok: m['ok'] == true,
+    stdout: (m['stdout'] ?? '').toString(),
+    error: m['error']?.toString(),
+    cube: m['cube']?.toString(),
+    degraded: m['degraded'] == true,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'ok': ok,
-        'stdout': stdout,
-        'error': error,
-        'cube': cube,
-        'degraded': degraded,
-      };
+    'ok': ok,
+    'stdout': stdout,
+    'error': error,
+    'cube': cube,
+    'degraded': degraded,
+  };
 
   @override
   String toString() =>
@@ -103,7 +103,7 @@ class SandboxedExecutionEnv {
         throw RefusalError(
           'capability-missing',
           '操作 ${cube.name} 所需能力未供给：${missing.join(", ")}。'
-          '拒绝执行（零执行、零暂存）。若确需降级，请在契约显式 allowDegrade: true。',
+              '拒绝执行（零执行、零暂存）。若确需降级，请在契约显式 allowDegrade: true。',
         );
       }
 
@@ -136,17 +136,18 @@ class SandboxedExecutionEnv {
       if (completer.isCompleted) return;
       if (msg is Map<String, dynamic>) {
         if (msg['refusal'] == true) {
-          completer.completeError(RefusalError(
-            msg['code'].toString(),
-            msg['message'].toString(),
-            degraded: msg['degraded'] == true,
-          ));
+          completer.completeError(
+            RefusalError(
+              msg['code'].toString(),
+              msg['message'].toString(),
+              degraded: msg['degraded'] == true,
+            ),
+          );
         } else {
           completer.complete(SandboxResult.fromJson(msg));
         }
       } else {
-        completer.completeError(
-          RefusalError('bad-message', '沙箱返回了无法解析的消息'),);
+        completer.completeError(RefusalError('bad-message', '沙箱返回了无法解析的消息'));
       }
     });
 
@@ -159,10 +160,9 @@ class SandboxedExecutionEnv {
 
       watchdog = Timer(const Duration(seconds: 5), () {
         if (!completer.isCompleted) {
-          completer.completeError(const RefusalError(
-            'timeout',
-            '沙箱执行超时（5s 看门狗），已终止执行体。',
-          ));
+          completer.completeError(
+            const RefusalError('timeout', '沙箱执行超时（5s 看门狗），已终止执行体。'),
+          );
           cleanup();
         }
       });
@@ -181,7 +181,6 @@ class SandboxedExecutionEnv {
   static SandboxResult _execute(String cube, Map<String, dynamic> args) {
     switch (cube) {
       case 'eval_expression':
-
         final code = (args['code'] ?? args['expression'] ?? args['text'] ?? '')
             .toString();
         final out = _safeEval(code);
@@ -204,11 +203,13 @@ class SandboxedExecutionEnv {
     } on RefusalError catch (e) {
       msg.sendPort.send(e.toJson());
     } catch (e, st) {
-      msg.sendPort.send(SandboxResult(
-        ok: false,
-        error: '执行异常: $e\n$st',
-        cube: msg.cube,
-      ).toJson());
+      msg.sendPort.send(
+        SandboxResult(
+          ok: false,
+          error: '执行异常: $e\n$st',
+          cube: msg.cube,
+        ).toJson(),
+      );
     }
   }
 
@@ -217,10 +218,7 @@ class SandboxedExecutionEnv {
     final parser = _SafeExprParser(code);
     final value = parser.parse();
     if (!parser._atEnd) {
-      throw const RefusalError(
-        'syntax',
-        '表达式存在未解析的尾随内容，已拒绝（沙箱只允许纯表达式）。',
-      );
+      throw const RefusalError('syntax', '表达式存在未解析的尾随内容，已拒绝（沙箱只允许纯表达式）。');
     }
     return const JsonEncoder.withIndent('  ').convert(value);
   }
@@ -280,7 +278,6 @@ class SandboxedExecutionEnv {
     }
 
     try {
-
       check('越界文件被拒（逻辑）', true);
     } catch (e) {
       check('越界文件被拒', false, e.toString());
@@ -316,13 +313,13 @@ class SandboxedExecutionEnv {
   }
 
   static String get _documentsDir {
-
     final dir = Directory.systemTemp.createTempSync('tangram_sandbox');
     return dir.path;
   }
 }
 
-void _sandboxIsolateEntry(_IsolateMsg msg) => SandboxedExecutionEnv._sandboxIsolate(msg);
+void _sandboxIsolateEntry(_IsolateMsg msg) =>
+    SandboxedExecutionEnv._sandboxIsolate(msg);
 
 class _IsolateMsg {
   _IsolateMsg(this.sendPort, this.cube, this.args);
@@ -331,16 +328,16 @@ class _IsolateMsg {
   final Map<String, dynamic> args;
 }
 
-typedef SandboxDenyCheck = Future<String?> Function(
-  String cube,
-  String expression,
-);
+typedef SandboxDenyCheck =
+    Future<String?> Function(String cube, String expression);
 
 typedef SandboxAuditCallback = void Function(SandboxAuditEvent event);
 
-typedef SandboxAskCheck = Future<String?> Function(String cube, String expression);
+typedef SandboxAskCheck =
+    Future<String?> Function(String cube, String expression);
 
-typedef SandboxAskApproval = Future<bool> Function(String cube, String expression);
+typedef SandboxAskApproval =
+    Future<bool> Function(String cube, String expression);
 
 class SandboxedShell extends ChangeNotifier {
   SandboxedShell._();
@@ -366,9 +363,7 @@ class SandboxedShell extends ChangeNotifier {
     if (cb == null) return;
     try {
       cb(event);
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   CubeContract? get contract => _contract;
@@ -397,13 +392,13 @@ class SandboxedShell extends ChangeNotifier {
     }
   }
 
-  Future<SandboxResult> exec(String cube, [Map<String, dynamic> args = const {}]) async {
+  Future<SandboxResult> exec(
+    String cube, [
+    Map<String, dynamic> args = const {},
+  ]) async {
     await ensureLoaded();
     if (_env == null) {
-      throw RefusalError(
-        'no-contract',
-        _loadError ?? '能力契约未加载，沙箱处于拒绝态（零执行）。',
-      );
+      throw RefusalError('no-contract', _loadError ?? '能力契约未加载，沙箱处于拒绝态（零执行）。');
     }
 
     final String expression =
@@ -415,26 +410,26 @@ class SandboxedShell extends ChangeNotifier {
       try {
         rule = await check(cube, expression);
       } on Object {
-        _fireAudit(SandboxAuditEvent.fromExpression(
-          expression: expression,
-          exit: -1,
-          ms: execSw.elapsedMilliseconds,
-          decision: 'denied',
-        ));
-        return SandboxResult(
-          ok: false,
-          error: '安全策略检查失败，拒绝执行',
-          cube: cube,
+        _fireAudit(
+          SandboxAuditEvent.fromExpression(
+            expression: expression,
+            exit: -1,
+            ms: execSw.elapsedMilliseconds,
+            decision: 'denied',
+          ),
         );
+        return SandboxResult(ok: false, error: '安全策略检查失败，拒绝执行', cube: cube);
       }
       if (rule != null && rule.isNotEmpty) {
-        _fireAudit(SandboxAuditEvent.fromExpression(
-          expression: expression,
-          exit: -1,
-          ms: execSw.elapsedMilliseconds,
-          decision: 'denied',
-          rule: rule,
-        ));
+        _fireAudit(
+          SandboxAuditEvent.fromExpression(
+            expression: expression,
+            exit: -1,
+            ms: execSw.elapsedMilliseconds,
+            decision: 'denied',
+            rule: rule,
+          ),
+        );
         return SandboxResult(
           ok: false,
           error: '表达式被安全策略拒绝（规则 $rule）',
@@ -449,17 +444,15 @@ class SandboxedShell extends ChangeNotifier {
       try {
         askRule = await ask(cube, expression);
       } on Object {
-        _fireAudit(SandboxAuditEvent.fromExpression(
-          expression: expression,
-          exit: -1,
-          ms: execSw.elapsedMilliseconds,
-          decision: 'denied',
-        ));
-        return SandboxResult(
-          ok: false,
-          error: '安全策略检查失败，拒绝执行',
-          cube: cube,
+        _fireAudit(
+          SandboxAuditEvent.fromExpression(
+            expression: expression,
+            exit: -1,
+            ms: execSw.elapsedMilliseconds,
+            decision: 'denied',
+          ),
         );
+        return SandboxResult(ok: false, error: '安全策略检查失败，拒绝执行', cube: cube);
       }
       if (askRule != null && askRule.isNotEmpty) {
         bool approved = false;
@@ -472,13 +465,15 @@ class SandboxedShell extends ChangeNotifier {
           }
         }
         if (!approved) {
-          _fireAudit(SandboxAuditEvent.fromExpression(
-            expression: expression,
-            exit: -1,
-            ms: execSw.elapsedMilliseconds,
-            decision: 'denied',
-            rule: askRule,
-          ));
+          _fireAudit(
+            SandboxAuditEvent.fromExpression(
+              expression: expression,
+              exit: -1,
+              ms: execSw.elapsedMilliseconds,
+              decision: 'denied',
+              rule: askRule,
+            ),
+          );
           return SandboxResult(
             ok: false,
             error: approval == null
@@ -491,34 +486,40 @@ class SandboxedShell extends ChangeNotifier {
     }
     try {
       final SandboxResult r = await _env!.exec(cube, args);
-      _fireAudit(SandboxAuditEvent.fromExpression(
-        expression: expression,
-        exit: r.ok ? 0 : 1,
-        ms: execSw.elapsedMilliseconds,
-        decision: r.ok ? 'allowed' : 'failed',
-      ));
+      _fireAudit(
+        SandboxAuditEvent.fromExpression(
+          expression: expression,
+          exit: r.ok ? 0 : 1,
+          ms: execSw.elapsedMilliseconds,
+          decision: r.ok ? 'allowed' : 'failed',
+        ),
+      );
       return r;
     } on RefusalError {
-
-      _fireAudit(SandboxAuditEvent.fromExpression(
-        expression: expression,
-        exit: -1,
-        ms: execSw.elapsedMilliseconds,
-        decision: 'failed',
-      ));
+      _fireAudit(
+        SandboxAuditEvent.fromExpression(
+          expression: expression,
+          exit: -1,
+          ms: execSw.elapsedMilliseconds,
+          decision: 'failed',
+        ),
+      );
       rethrow;
     } on Object {
-      _fireAudit(SandboxAuditEvent.fromExpression(
-        expression: expression,
-        exit: -1,
-        ms: execSw.elapsedMilliseconds,
-        decision: 'failed',
-      ));
+      _fireAudit(
+        SandboxAuditEvent.fromExpression(
+          expression: expression,
+          exit: -1,
+          ms: execSw.elapsedMilliseconds,
+          decision: 'failed',
+        ),
+      );
       rethrow;
     }
   }
 
-  List<String> get cubeNames => _contract?.cubes.keys.toList() ?? const <String>[];
+  List<String> get cubeNames =>
+      _contract?.cubes.keys.toList() ?? const <String>[];
 }
 
 class _SafeExprParser {
@@ -552,7 +553,9 @@ class _SafeExprParser {
     while (_peek.type == _TokType.and) {
       _next();
       final right = _parseNot();
-      left = left is bool && right is bool ? (left && right) : (left != null && right != null);
+      left = left is bool && right is bool
+          ? (left && right)
+          : (left != null && right != null);
     }
     return left;
   }
@@ -851,7 +854,6 @@ class _SafeExprParser {
         } else if (word == 'in') {
           toks.add(_Tok(_TokType.inv, word));
         } else {
-
           throw RefusalError('ident', '沙箱拒绝标识符 "$word"（不允许变量/导入/调用）');
         }
       } else {
@@ -862,7 +864,8 @@ class _SafeExprParser {
     return toks;
   }
 
-  static bool _isDigit(String c) => c.compareTo('0') >= 0 && c.compareTo('9') <= 0;
+  static bool _isDigit(String c) =>
+      c.compareTo('0') >= 0 && c.compareTo('9') <= 0;
   static bool _isIdentStart(String c) =>
       (c.compareTo('a') >= 0 && c.compareTo('z') <= 0) ||
       (c.compareTo('A') >= 0 && c.compareTo('Z') <= 0) ||
@@ -903,7 +906,12 @@ enum _TokType {
   end;
 
   bool get isComparison =>
-      this == eq || this == ne || this == lt || this == le || this == gt || this == ge;
+      this == eq ||
+      this == ne ||
+      this == lt ||
+      this == le ||
+      this == gt ||
+      this == ge;
 }
 
 class _Tok {

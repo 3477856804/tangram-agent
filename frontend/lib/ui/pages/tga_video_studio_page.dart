@@ -56,7 +56,9 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
   }
 
   static Future<Map<String, dynamic>> _previewShell(
-      String command, String cwd) async {
+    String command,
+    String cwd,
+  ) async {
     return <String, dynamic>{
       'ok': false,
       'exit_code': 1,
@@ -74,30 +76,37 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
           'command': command,
           'cwd': cwd,
         })
-        .then((dynamic env) => env.payload is Map
-            ? Map<String, dynamic>.from(env.payload as Map)
-            : <String, dynamic>{'ok': false, 'exit_code': 1, 'error': '返回格式异常'});
+        .then(
+          (dynamic env) => env.payload is Map
+              ? Map<String, dynamic>.from(env.payload as Map)
+              : <String, dynamic>{
+                  'ok': false,
+                  'exit_code': 1,
+                  'error': '返回格式异常',
+                },
+        );
   }
 
-      Future<void> _provisionVideo() async {
+  Future<void> _provisionVideo() async {
     try {
       final BackendClient backend = context.read<BackendClient>();
-      final dynamic env = await backend.sendControl('code_task', <String, dynamic>{
-        'action': 'ensure_video',
-      });
+      final dynamic env = await backend.sendControl(
+        'code_task',
+        <String, dynamic>{'action': 'ensure_video'},
+      );
       final Object? payload = env.payload;
       final bool ok = payload is Map && payload['ok'] == true;
       if (mounted) {
         setState(() => _videoProvision = ok ? '视频工具已就绪' : '');
       }
-    } on Object catch (_) {
-          }
+    } on Object catch (_) {}
   }
 
   Future<void> _init() async {
     unawaited(_provisionVideo());
     try {
-      final VideoStudio studio = widget.studio ??
+      final VideoStudio studio =
+          widget.studio ??
           VideoStudio(
             await HarnessStore.instance(),
             shell: widget.shell ?? _shellFromBackend(),
@@ -155,7 +164,9 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
   Future<void> _generate() async {
     final Map<String, dynamic>? built = _build();
     if (built == null) return;
-    _toast(built['ok'] == true ? '命令已生成' : (built['error'] ?? '生成失败').toString());
+    _toast(
+      built['ok'] == true ? '命令已生成' : (built['error'] ?? '生成失败').toString(),
+    );
   }
 
   Future<void> _run() async {
@@ -193,8 +204,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
   Future<void> _deleteJob(Map<String, dynamic> job) async {
     final VideoStudio? studio = _studio;
     if (studio == null) return;
-    final Map<String, dynamic> r =
-        await studio.deleteJob(job['id'] ?? '');
+    final Map<String, dynamic> r = await studio.deleteJob(job['id'] ?? '');
     if (!mounted) return;
     _toast(r['ok'] == true ? '已删除任务记录' : (r['error'] ?? '删除失败').toString());
     await _refreshJobs();
@@ -205,7 +215,11 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-          TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+        TgaGlassSnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   Map<String, dynamic> _info(Map<String, dynamic>? run) {
@@ -236,25 +250,36 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Tga.primary),
+                  strokeWidth: 2,
+                  color: Tga.primary,
+                ),
               ),
             )
           : ListView(
-              padding:
-                  const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 if (_error.isNotEmpty)
                   TgaCard(
-                    child:
-                        Text(_error, style: Tga.sub.copyWith(color: Tga.red)),
+                    child: Text(
+                      _error,
+                      style: Tga.sub.copyWith(color: Tga.red),
+                    ),
                   ),
                 if (_videoProvision.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
                       children: <Widget>[
-                        Icon(Icons.check_circle_outline_rounded,
-                            size: 15, color: Tga.green),
+                        Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 15,
+                          color: Tga.green,
+                        ),
                         const SizedBox(width: 6),
                         Text(_videoProvision, style: Tga.caption),
                       ],
@@ -280,21 +305,24 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                         controller: _output,
                         style: TextStyle(color: Tga.text),
                         decoration: const InputDecoration(
-                            hintText: '输出路径，如 sandbox/video/final.mp4'),
+                          hintText: '输出路径，如 sandbox/video/final.mp4',
+                        ),
                       ),
                       const SizedBox(height: 8),
                       TgaTextField(
                         controller: _subtitles,
                         style: TextStyle(color: Tga.text),
                         decoration: const InputDecoration(
-                            hintText: 'SRT 字幕路径（可选）'),
+                          hintText: 'SRT 字幕路径（可选）',
+                        ),
                       ),
                       const SizedBox(height: 8),
                       TgaTextField(
                         controller: _music,
                         style: TextStyle(color: Tga.text),
                         decoration: const InputDecoration(
-                            hintText: '背景音乐路径（可选）'),
+                          hintText: '背景音乐路径（可选）',
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Row(
@@ -304,8 +332,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                               controller: _width,
                               keyboardType: TextInputType.number,
                               style: TextStyle(color: Tga.text),
-                              decoration:
-                                  const InputDecoration(labelText: '宽'),
+                              decoration: const InputDecoration(labelText: '宽'),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -314,8 +341,7 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                               controller: _height,
                               keyboardType: TextInputType.number,
                               style: TextStyle(color: Tga.text),
-                              decoration:
-                                  const InputDecoration(labelText: '高'),
+                              decoration: const InputDecoration(labelText: '高'),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -324,8 +350,9 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                               controller: _fps,
                               keyboardType: TextInputType.number,
                               style: TextStyle(color: Tga.text),
-                              decoration:
-                                  const InputDecoration(labelText: '帧率'),
+                              decoration: const InputDecoration(
+                                labelText: '帧率',
+                              ),
                             ),
                           ),
                         ],
@@ -365,7 +392,9 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                           '依赖检查：${_built?['dependency_check'] ?? ''}',
                           style: Tga.caption,
                         ),
-                        if ((_built?['import_check'] ?? '').toString().isNotEmpty)
+                        if ((_built?['import_check'] ?? '')
+                            .toString()
+                            .isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(
@@ -396,14 +425,17 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              _lastRun!['ok'] == true ? '已完成（真实输出）' : '失败（如实记录）',
+                              _lastRun!['ok'] == true
+                                  ? '已完成（真实输出）'
+                                  : '失败（如实记录）',
                               style: Tga.h2,
                             ),
                             const Spacer(),
                             TgaTag(
                               (_lastRun!['job'] is Map
-                                  ? ((_lastRun!['job'] as Map)['status'] ?? '')
-                                  : '')
+                                      ? ((_lastRun!['job'] as Map)['status'] ??
+                                            '')
+                                      : '')
                                   .toString(),
                               color: _lastRun!['ok'] == true
                                   ? Tga.green
@@ -445,8 +477,10 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                 TgaGroupTitle('任务历史（${_jobs.length}）'),
                 if (_jobs.isEmpty)
                   TgaCard(
-                    child: TgaEmpty('还没有执行记录\n生成命令并真实执行后会落盘',
-                        icon: Icons.video_library_outlined),
+                    child: TgaEmpty(
+                      '还没有执行记录\n生成命令并真实执行后会落盘',
+                      icon: Icons.video_library_outlined,
+                    ),
                   )
                 else
                   for (final Map<String, dynamic> job in _jobs)
@@ -475,8 +509,11 @@ class _TgaVideoStudioPageState extends State<TgaVideoStudioPage> {
                                 TgaIconButton(
                                   tooltip: '删除记录',
                                   onPressed: () => _deleteJob(job),
-                                  icon: Icon(Icons.delete_outline_rounded,
-                                      size: 18, color: Tga.red),
+                                  icon: Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 18,
+                                    color: Tga.red,
+                                  ),
                                 ),
                               ],
                             ),

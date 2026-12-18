@@ -42,7 +42,8 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
   Future<void> _openForm({TgaAgent? existing}) async {
     final bool? saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-          builder: (BuildContext _) => _AgentFormPage(existing: existing)),
+        builder: (BuildContext _) => _AgentFormPage(existing: existing),
+      ),
     );
     if (saved == true && mounted) setState(() {});
   }
@@ -50,24 +51,28 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
   Future<void> _delete(TgaAgent agent) async {
     final AgentsStore? store = _store;
     if (store == null) return;
-    final bool ok = await showTgaGlassDialog<bool>(
+    final bool ok =
+        await showTgaGlassDialog<bool>(
           context: context,
           builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
             title: Text('删除智能体「${agent.name}」？', style: Tga.h2),
             content: Text(
-                '将从本机 agents.json 中移除，不影响历史对话记录；'
-                '其独立记忆文件 agent_memory/${agent.id}.json 不会被自动删除。',
-                style: Tga.body),
+              '将从本机 agents.json 中移除，不影响历史对话记录；'
+              '其独立记忆文件 agent_memory/${agent.id}.json 不会被自动删除。',
+              style: Tga.body,
+            ),
             actions: <Widget>[
               TgaGlassButton(
-                  kind: TgaGlassButtonKind.text,
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text('取消', style: TextStyle(color: Tga.textSub))),
+                kind: TgaGlassButtonKind.text,
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text('取消', style: TextStyle(color: Tga.textSub)),
+              ),
               TgaGlassButton(
-                  kind: TgaGlassButtonKind.text,
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  child: Text('删除', style: TextStyle(color: Tga.red))),
+                kind: TgaGlassButtonKind.text,
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text('删除', style: TextStyle(color: Tga.red)),
+              ),
             ],
           ),
         ) ??
@@ -81,8 +86,7 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
     final AgentsStore? store = _store;
     if (store == null) return;
     final String json = store.exportJson();
-    final TextEditingController ctrl =
-        TextEditingController(text: json);
+    final TextEditingController ctrl = TextEditingController(text: json);
     await showTgaGlassDialog<void>(
       context: context,
       builder: (BuildContext ctx) {
@@ -99,15 +103,17 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
                 readOnly: true,
                 maxLines: null,
                 style: TextStyle(
-                    fontSize: 12,
-                    color: Tga.text,
-                    fontFamily: 'monospace',
-                    height: 1.5),
+                  fontSize: 12,
+                  color: Tga.text,
+                  fontFamily: 'monospace',
+                  height: 1.5,
+                ),
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: Tga.bgSoft,
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             ),
@@ -123,8 +129,10 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
               child: const Text('复制'),
             ),
             TgaGlassButton(
-                kind: TgaGlassButtonKind.text,
-                onPressed: () => Navigator.pop(ctx), child: const Text('关闭')),
+              kind: TgaGlassButtonKind.text,
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('关闭'),
+            ),
           ],
         );
       },
@@ -151,24 +159,29 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
                 controller: ctrl,
                 maxLines: null,
                 style: TextStyle(
-                    fontSize: 12,
-                    color: Tga.text,
-                    fontFamily: 'monospace',
-                    height: 1.5),
+                  fontSize: 12,
+                  color: Tga.text,
+                  fontFamily: 'monospace',
+                  height: 1.5,
+                ),
                 decoration: InputDecoration(
-                  hintText: '[{"id":"...","name":"研究员","role":"researcher",...}]',
+                  hintText:
+                      '[{"id":"...","name":"研究员","role":"researcher",...}]',
                   filled: true,
                   fillColor: Tga.bgSoft,
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             ),
           ),
           actions: <Widget>[
             TgaGlassButton(
-                kind: TgaGlassButtonKind.text,
-                onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+              kind: TgaGlassButtonKind.text,
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('取消'),
+            ),
             TgaGlassButton(
               kind: TgaGlassButtonKind.filled,
               onPressed: () => Navigator.pop(ctx, ctrl.text),
@@ -195,8 +208,9 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
     final AgentsStore? store = _store;
     final List<TgaAgent> agents = store?.agents ?? const <TgaAgent>[];
     final int enabledCount = agents.where((TgaAgent a) => a.enabled).length;
-    final int executableCount =
-        agents.where((TgaAgent a) => a.executionEnabled).length;
+    final int executableCount = agents
+        .where((TgaAgent a) => a.executionEnabled)
+        .length;
 
     return TgaPage(
       title: '智能体中心',
@@ -224,11 +238,12 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 40),
               child: Center(
-                  child: SizedBox(
-                      width: 26,
-                      height: 26,
-                      child: CircularProgressIndicator(strokeWidth: 2.4)),
-            ),
+                child: SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: CircularProgressIndicator(strokeWidth: 2.4),
+                ),
+              ),
             )
           else if (agents.isEmpty)
             TgaCard(
@@ -239,9 +254,10 @@ class _TgaAgentsPageState extends State<TgaAgentsPage> {
             )
           else ...<Widget>[
             Text(
-                '共 ${agents.length} 个 · 对话启用 $enabledCount 个 · '
-                '可调度 $executableCount 个',
-                style: Tga.caption),
+              '共 ${agents.length} 个 · 对话启用 $enabledCount 个 · '
+              '可调度 $executableCount 个',
+              style: Tga.caption,
+            ),
             const SizedBox(height: 10),
             for (final TgaAgent a in agents) ...<Widget>[
               _AgentTile(
@@ -312,10 +328,14 @@ class _AgentTile extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                    color: Tga.iconPurpleBg,
-                    borderRadius: BorderRadius.circular(11)),
-                child: Icon(Icons.smart_toy_outlined,
-                    size: 21, color: Tga.iconPurple),
+                  color: Tga.iconPurpleBg,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  Icons.smart_toy_outlined,
+                  size: 21,
+                  color: Tga.iconPurple,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -323,34 +343,45 @@ class _AgentTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(agent.name,
-                        style: Tga.body,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
+                    Text(
+                      agent.name,
+                      style: Tga.body,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     const SizedBox(height: 4),
-                    Text(desc,
-                        style: Tga.sub,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis),
+                    Text(
+                      desc,
+                      style: Tga.sub,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),
               TgaPopupMenuButton<String>(
                 color: Tga.card,
-                icon: Icon(Icons.more_vert_rounded,
-                    size: 20, color: Tga.textDim),
+                icon: Icon(
+                  Icons.more_vert_rounded,
+                  size: 20,
+                  color: Tga.textDim,
+                ),
                 onSelected: (String v) {
                   if (v == 'edit') onEdit();
                   if (v == 'delete') onDelete();
                 },
-                itemBuilder: (BuildContext context) =>
-                    <PopupMenuEntry<String>>[
+                itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
                   PopupMenuItem<String>(
-                      value: 'edit', child: Text('编辑', style: Tga.body)),
+                    value: 'edit',
+                    child: Text('编辑', style: Tga.body),
+                  ),
                   PopupMenuItem<String>(
-                      value: 'delete',
-                      child: Text('删除',
-                          style: TextStyle(color: Tga.red, fontSize: 14))),
+                    value: 'delete',
+                    child: Text(
+                      '删除',
+                      style: TextStyle(color: Tga.red, fontSize: 14),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -362,20 +393,27 @@ class _AgentTile extends StatelessWidget {
             children: <Widget>[
               if (role != null && role.isNotEmpty)
                 TgaTag(role, color: Tga.primaryDeep),
-              TgaTag(agent.enabled ? '对话启用' : '对话关闭',
-                  color: agent.enabled ? Tga.green : Tga.textDim),
-              TgaTag(agent.executionEnabled ? '可调度' : '不调度',
-                  color: agent.executionEnabled ? Tga.cyan : Tga.textDim),
-              TgaTag('知识库 ${agent.knowledgeIds.length}',
-                  color: Tga.purple),
-              TgaTag(agent.memoryScope == TgaAgent.scopeShared
-                  ? '共享记忆视图'
-                  : '独立记忆'),
+              TgaTag(
+                agent.enabled ? '对话启用' : '对话关闭',
+                color: agent.enabled ? Tga.green : Tga.textDim,
+              ),
+              TgaTag(
+                agent.executionEnabled ? '可调度' : '不调度',
+                color: agent.executionEnabled ? Tga.cyan : Tga.textDim,
+              ),
+              TgaTag('知识库 ${agent.knowledgeIds.length}', color: Tga.purple),
+              TgaTag(
+                agent.memoryScope == TgaAgent.scopeShared ? '共享记忆视图' : '独立记忆',
+              ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(agent.permissionSummary,
-              style: Tga.caption, maxLines: 2, overflow: TextOverflow.ellipsis),
+          Text(
+            agent.permissionSummary,
+            style: Tga.caption,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
           const SizedBox(height: 2),
           Row(
             children: <Widget>[
@@ -384,8 +422,9 @@ class _AgentTile extends StatelessWidget {
               const SizedBox(width: 6),
               Text('子 Agent 可调度', style: Tga.sub),
               TgaSwitch(
-                  value: agent.executionEnabled,
-                  onChanged: onExecutionToggle),
+                value: agent.executionEnabled,
+                onChanged: onExecutionToggle,
+              ),
             ],
           ),
         ],
@@ -425,11 +464,14 @@ class _AgentFormPageState extends State<_AgentFormPage> {
     _role = TextEditingController(text: ex?.role ?? '');
     _knowledge = TextEditingController(text: ex?.knowledgeIds.join(', ') ?? '');
     _maxSteps = TextEditingController(
-        text: '${ex?.maxSteps ?? TgaAgent.defaultMaxSteps}');
+      text: '${ex?.maxSteps ?? TgaAgent.defaultMaxSteps}',
+    );
     _modelId = TextEditingController(text: ex?.modelId ?? '');
     _permissions = TextEditingController(
-        text: const JsonEncoder.withIndent('  ')
-            .convert(ex?.permissions ?? TgaAgent.defaultPermissions()));
+      text: const JsonEncoder.withIndent(
+        '  ',
+      ).convert(ex?.permissions ?? TgaAgent.defaultPermissions()),
+    );
     _memoryScope = ex?.memoryScope ?? TgaAgent.scopeIsolated;
     _executionEnabled = ex?.executionEnabled ?? false;
   }
@@ -468,19 +510,20 @@ class _AgentFormPageState extends State<_AgentFormPage> {
     Map<String, dynamic> permissions;
     final String raw = _permissions.text.trim();
     try {
-      final dynamic decoded =
-          raw.isEmpty ? <String, dynamic>{} : jsonDecode(raw);
+      final dynamic decoded = raw.isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(raw);
       if (decoded is! Map) {
         throw const FormatException('permissions 必须是 JSON 对象');
       }
-      permissions = decoded.map((dynamic k, dynamic v) =>
-          MapEntry<String, dynamic>(k.toString(), v));
+      permissions = decoded.map(
+        (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v),
+      );
     } on Object catch (e) {
       _snack('权限 JSON 解析失败：$e');
       return;
     }
-    final String? permissionError =
-        TgaAgent.validatePermissions(permissions);
+    final String? permissionError = TgaAgent.validatePermissions(permissions);
     if (permissionError != null) {
       _snack('权限配置不合法：$permissionError');
       return;
@@ -505,18 +548,20 @@ class _AgentFormPageState extends State<_AgentFormPage> {
           memoryScope: _memoryScope,
         );
       } else {
-        await store.update(ex.copyWith(
-          name: _name.text,
-          description: _desc.text,
-          systemPrompt: _prompt.text,
-          role: _role.text,
-          knowledgeIds: _parseKnowledgeIds(),
-          permissions: permissions,
-          maxSteps: steps,
-          executionEnabled: _executionEnabled,
-          modelId: _modelId.text,
-          memoryScope: _memoryScope,
-        ));
+        await store.update(
+          ex.copyWith(
+            name: _name.text,
+            description: _desc.text,
+            systemPrompt: _prompt.text,
+            role: _role.text,
+            knowledgeIds: _parseKnowledgeIds(),
+            permissions: permissions,
+            maxSteps: steps,
+            executionEnabled: _executionEnabled,
+            modelId: _modelId.text,
+            memoryScope: _memoryScope,
+          ),
+        );
       }
     } on ArgumentError catch (e) {
       if (!mounted) return;
@@ -555,9 +600,10 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                   maxLength: 30,
                   style: Tga.body,
                   decoration: const InputDecoration(
-                      hintText: '如：翻译官、健身教练',
-                      isDense: true,
-                      counterText: ''),
+                    hintText: '如：翻译官、健身教练',
+                    isDense: true,
+                    counterText: '',
+                  ),
                 ),
                 const SizedBox(height: 14),
                 _fieldLabel('简介'),
@@ -566,9 +612,10 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                   maxLength: 60,
                   style: Tga.body,
                   decoration: const InputDecoration(
-                      hintText: '一句话说明这个智能体是做什么的',
-                      isDense: true,
-                      counterText: ''),
+                    hintText: '一句话说明这个智能体是做什么的',
+                    isDense: true,
+                    counterText: '',
+                  ),
                 ),
                 const SizedBox(height: 14),
                 _fieldLabel('系统提示词（人设，「对话注入」开启后生效）'),
@@ -578,9 +625,11 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                   minLines: 4,
                   style: Tga.body,
                   decoration: const InputDecoration(
-                      hintText: '例如：你是一名资深翻译，始终用简体中文回复，'
-                          '翻译时保留原文格式并附术语表。',
-                      isDense: true),
+                    hintText:
+                        '例如：你是一名资深翻译，始终用简体中文回复，'
+                        '翻译时保留原文格式并附术语表。',
+                    isDense: true,
+                  ),
                 ),
               ],
             ),
@@ -595,8 +644,9 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                   controller: _role,
                   style: Tga.body,
                   decoration: const InputDecoration(
-                      hintText: 'researcher / writer / reviewer / operator（可留空）',
-                      isDense: true),
+                    hintText: 'researcher / writer / reviewer / operator（可留空）',
+                    isDense: true,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 _fieldLabel('绑定知识库 id（逗号分隔）'),
@@ -604,8 +654,9 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                   controller: _knowledge,
                   style: Tga.body,
                   decoration: const InputDecoration(
-                      hintText: 'knowledge base 的 library id，如 kb-123, kb-456',
-                      isDense: true),
+                    hintText: 'knowledge base 的 library id，如 kb-123, kb-456',
+                    isDense: true,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 _fieldLabel('最大执行步数（1-20）'),
@@ -617,7 +668,9 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                   ],
                   style: Tga.body,
                   decoration: const InputDecoration(
-                      hintText: '1 - 20', isDense: true),
+                    hintText: '1 - 20',
+                    isDense: true,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 _fieldLabel('偏好模型 id（可留空，留空沿用全局）'),
@@ -625,7 +678,9 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                   controller: _modelId,
                   style: Tga.body,
                   decoration: const InputDecoration(
-                      hintText: '如 qwen2.5-7b-instruct', isDense: true),
+                    hintText: '如 qwen2.5-7b-instruct',
+                    isDense: true,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 _fieldLabel('记忆作用域'),
@@ -635,17 +690,14 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                     TgaAgent.scopeShared,
                   ],
                   value: _memoryScope,
-                  labelOf: (String v) => v == TgaAgent.scopeShared
-                      ? '共享（只读全局视图）'
-                      : '独立（仅自己）',
+                  labelOf: (String v) =>
+                      v == TgaAgent.scopeShared ? '共享（只读全局视图）' : '独立（仅自己）',
                   onChanged: (String v) => setState(() => _memoryScope = v),
                 ),
                 const SizedBox(height: 10),
                 Row(
                   children: <Widget>[
-                    Expanded(
-                      child: Text('允许作为子 Agent 被调度', style: Tga.body),
-                    ),
+                    Expanded(child: Text('允许作为子 Agent 被调度', style: Tga.body)),
                     TgaSwitch(
                       value: _executionEnabled,
                       onChanged: (bool v) =>
@@ -667,15 +719,18 @@ class _AgentFormPageState extends State<_AgentFormPage> {
                   maxLines: 10,
                   minLines: 5,
                   style: TextStyle(
-                      fontSize: 12,
-                      color: Tga.text,
-                      fontFamily: 'monospace',
-                      height: 1.5),
+                    fontSize: 12,
+                    color: Tga.text,
+                    fontFamily: 'monospace',
+                    height: 1.5,
+                  ),
                   decoration: const InputDecoration(
-                      hintText: '{"tools":{"allow":["read_file"],'
-                          '"ask":["write_file"],"deny":["shell"]},'
-                          '"files":"^workspace/.*","note":""}',
-                      isDense: true),
+                    hintText:
+                        '{"tools":{"allow":["read_file"],'
+                        '"ask":["write_file"],"deny":["shell"]},'
+                        '"files":"^workspace/.*","note":""}',
+                    isDense: true,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -689,8 +744,10 @@ class _AgentFormPageState extends State<_AgentFormPage> {
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text('保存后在列表分别打开「对话注入」或「子 Agent 可调度」开关。',
-                style: Tga.caption),
+            child: Text(
+              '保存后在列表分别打开「对话注入」或「子 Agent 可调度」开关。',
+              style: Tga.caption,
+            ),
           ),
         ],
       ),
@@ -698,6 +755,7 @@ class _AgentFormPageState extends State<_AgentFormPage> {
   }
 
   Widget _fieldLabel(String text) => Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(text, style: Tga.sub));
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(text, style: Tga.sub),
+  );
 }

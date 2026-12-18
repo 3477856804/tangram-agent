@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:convert';
@@ -53,15 +52,20 @@ class ArtifactService {
     final List<Map<String, dynamic>> filtered = query.isEmpty
         ? out
         : out
-            .where((Map<String, dynamic> a) =>
-                '${a['name']}'.toLowerCase().contains(query) ||
-                '${a['id']}'.toLowerCase().contains(query))
-            .toList();
-    filtered.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        '${b['modified']}'.compareTo('${a['modified']}'));
+              .where(
+                (Map<String, dynamic> a) =>
+                    '${a['name']}'.toLowerCase().contains(query) ||
+                    '${a['id']}'.toLowerCase().contains(query),
+              )
+              .toList();
+    filtered.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          '${b['modified']}'.compareTo('${a['modified']}'),
+    );
     final int total = filtered.length;
-    final List<Map<String, dynamic>> limited =
-        total > maxList ? filtered.sublist(0, maxList) : filtered;
+    final List<Map<String, dynamic>> limited = total > maxList
+        ? filtered.sublist(0, maxList)
+        : filtered;
     final Map<String, int> bySource = <String, int>{};
     for (final Map<String, dynamic> a in filtered) {
       bySource['${a['source']}'] = (bySource['${a['source']}'] ?? 0) + 1;
@@ -83,11 +87,15 @@ class ArtifactService {
   ) async {
     if (!await dir.exists() || out.length >= maxList) return;
     try {
-      await for (final FileSystemEntity e
-          in dir.list(recursive: true, followLinks: false)) {
+      await for (final FileSystemEntity e in dir.list(
+        recursive: true,
+        followLinks: false,
+      )) {
         if (e is! File) continue;
         final String abs = e.absolute.path;
-        final String rel = path.split(path.relative(abs, from: _root.absolute.path)).join('/');
+        final String rel = path
+            .split(path.relative(abs, from: _root.absolute.path))
+            .join('/');
         if (_privateProfile(rel)) continue;
         final FileStat st = await e.stat();
         out.add(<String, dynamic>{
@@ -101,9 +109,7 @@ class ArtifactService {
         });
         if (out.length >= maxList) break;
       }
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _scanPages(List<Map<String, dynamic>> out) async {
@@ -202,7 +208,8 @@ class ArtifactService {
     final String rel = raw.replaceAll('\\', '/').trim();
     if (rel.isEmpty || rel.startsWith('/') || rel.contains('..')) return null;
     if (_privateProfile(rel)) return null;
-    final bool allowed = rel.startsWith('work/') ||
+    final bool allowed =
+        rel.startsWith('work/') ||
         rel.startsWith('pages/') ||
         rel.startsWith('computer/homes/');
     if (!allowed) return null;
@@ -216,7 +223,9 @@ class ArtifactService {
     final String lower = path.toLowerCase();
     if (lower.endsWith('.html')) return 'page';
     if (RegExp(r'\.(png|jpe?g|webp|gif|bmp)$').hasMatch(lower)) return 'image';
-    if (RegExp(r'\.(md|txt|json|jsonl|csv|tsv|log|yaml|yml|xml)$').hasMatch(lower)) {
+    if (RegExp(
+      r'\.(md|txt|json|jsonl|csv|tsv|log|yaml|yml|xml)$',
+    ).hasMatch(lower)) {
       return 'text';
     }
     if (RegExp(r'\.(mp3|wav|m4a|ogg|flac)$').hasMatch(lower)) return 'audio';

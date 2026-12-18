@@ -33,7 +33,8 @@ class MuseTabPage extends StatelessWidget {
         )
         .toList(growable: false);
 
-        final bool grid = tab.groups.length > 1 || tab.group == MuseTabGroup.library;
+    final bool grid =
+        tab.groups.length > 1 || tab.group == MuseTabGroup.library;
     const double horizontalPadding = DshSpace.x16 * 2;
     const double gridSpacing = DshSpace.x12;
 
@@ -148,8 +149,7 @@ class _PageHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-
-                              const SizedBox(width: DshDs.s40, height: DshDs.s40),
+          const SizedBox(width: DshDs.s40, height: DshDs.s40),
           const SizedBox(height: DshSpace.x12),
           Text(
             tab.label,

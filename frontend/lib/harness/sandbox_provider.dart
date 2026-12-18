@@ -1,16 +1,10 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'sandbox_takeover.dart';
 
-enum SandboxProviderKind {
-
-  proot,
-
-  local,
-}
+enum SandboxProviderKind { proot, local }
 
 abstract final class SandboxPackageCommands {
   static const String apkCacheDir = '/workspace/cache/apk';
@@ -53,57 +47,51 @@ class SandboxExecResult {
   factory SandboxExecResult.takeoverRefused({
     required SandboxProviderKind kind,
     required String detail,
-  }) =>
-      SandboxExecResult(
-        ok: false,
-        kind: kind,
-        status: 'takeover-active',
-        error: '沙箱正被人工接管，自动执行已暂停：$detail',
-      );
+  }) => SandboxExecResult(
+    ok: false,
+    kind: kind,
+    status: 'takeover-active',
+    error: '沙箱正被人工接管，自动执行已暂停：$detail',
+  );
 
   factory SandboxExecResult.notInstalled({
     required SandboxProviderKind kind,
     required String detail,
-  }) =>
-      SandboxExecResult(
-        ok: false,
-        kind: kind,
-        status: 'not-installed',
-        error: detail,
-      );
+  }) => SandboxExecResult(
+    ok: false,
+    kind: kind,
+    status: 'not-installed',
+    error: detail,
+  );
 
   factory SandboxExecResult.denied({
     required SandboxProviderKind kind,
     required String rule,
     String cwd = '.',
-  }) =>
-      SandboxExecResult(
-        ok: false,
-        kind: kind,
-        status: 'denied',
-        error: rule.isEmpty
-            ? '安全策略检查失败，拒绝执行'
-            : '命令被安全策略拒绝（规则 $rule）',
-        cwd: cwd,
-      );
+  }) => SandboxExecResult(
+    ok: false,
+    kind: kind,
+    status: 'denied',
+    error: rule.isEmpty ? '安全策略检查失败，拒绝执行' : '命令被安全策略拒绝（规则 $rule）',
+    cwd: cwd,
+  );
 
   factory SandboxExecResult.askDenied({
     required SandboxProviderKind kind,
     required String rule,
     required bool hasApproval,
     String cwd = '.',
-  }) =>
-      SandboxExecResult(
-        ok: false,
-        kind: kind,
-        status: 'denied',
-        error: rule.isEmpty
-            ? '安全策略检查失败，拒绝执行'
-            : (hasApproval
-                ? '命令需人工确认后才能执行（规则 $rule，已建审批单，批准后重试）'
-                : '命令需人工确认：未接审批入口，拒绝执行（规则 $rule）'),
-        cwd: cwd,
-      );
+  }) => SandboxExecResult(
+    ok: false,
+    kind: kind,
+    status: 'denied',
+    error: rule.isEmpty
+        ? '安全策略检查失败，拒绝执行'
+        : (hasApproval
+              ? '命令需人工确认后才能执行（规则 $rule，已建审批单，批准后重试）'
+              : '命令需人工确认：未接审批入口，拒绝执行（规则 $rule）'),
+    cwd: cwd,
+  );
 
   final bool ok;
   final SandboxProviderKind kind;
@@ -118,49 +106,38 @@ class SandboxExecResult {
   final String cwd;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'ok': ok,
-        'kind': kind.name,
-        'status': status,
-        'stdout': stdout,
-        'stderr': stderr,
-        'exit_code': exitCode,
-        'timed_out': timedOut,
-        'truncated': truncated,
-        if (error.isNotEmpty) 'error': error,
-        'cwd': cwd,
-      };
+    'ok': ok,
+    'kind': kind.name,
+    'status': status,
+    'stdout': stdout,
+    'stderr': stderr,
+    'exit_code': exitCode,
+    'timed_out': timedOut,
+    'truncated': truncated,
+    if (error.isNotEmpty) 'error': error,
+    'cwd': cwd,
+  };
 }
 
-typedef SandboxProviderDenyCheck = Future<String?> Function(
-  String command,
-  String cwd,
-);
+typedef SandboxProviderDenyCheck =
+    Future<String?> Function(String command, String cwd);
 
-typedef SandboxProviderAskCheck = Future<String?> Function(
-  String command,
-  String cwd,
-);
+typedef SandboxProviderAskCheck =
+    Future<String?> Function(String command, String cwd);
 
-typedef SandboxProviderAskApproval = Future<bool> Function(
-  String command,
-  String cwd,
-);
+typedef SandboxProviderAskApproval =
+    Future<bool> Function(String command, String cwd);
 
-typedef SandboxProviderWriteDenyCheck = Future<String?> Function(
-  String guestPath,
-);
+typedef SandboxProviderWriteDenyCheck =
+    Future<String?> Function(String guestPath);
 
-typedef SandboxProviderWriteAskCheck = Future<String?> Function(
-  String guestPath,
-);
+typedef SandboxProviderWriteAskCheck =
+    Future<String?> Function(String guestPath);
 
-typedef SandboxProviderWriteAskApproval = Future<bool> Function(
-  String guestPath,
-);
+typedef SandboxProviderWriteAskApproval =
+    Future<bool> Function(String guestPath);
 
-typedef SandboxProviderAuditCallback = void Function(
-  SandboxAuditEvent event,
-);
+typedef SandboxProviderAuditCallback = void Function(SandboxAuditEvent event);
 
 class SandboxAuditEvent {
   const SandboxAuditEvent({
@@ -190,17 +167,17 @@ class SandboxAuditEvent {
       'exit=$exit ms=$ms provider=$provider rule=$rule';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'tool': tool,
-        'first': first,
-        'chars': chars,
-        'cwd': cwd,
-        'exit': exit,
-        'ms': ms,
-        'provider': provider,
-        'rule': rule,
-        'decision': decision,
-        'detail': detail,
-      };
+    'tool': tool,
+    'first': first,
+    'chars': chars,
+    'cwd': cwd,
+    'exit': exit,
+    'ms': ms,
+    'provider': provider,
+    'rule': rule,
+    'decision': decision,
+    'detail': detail,
+  };
 
   factory SandboxAuditEvent.fromCommand({
     required String tool,
@@ -297,12 +274,12 @@ class SandboxAuditEvent {
   static String stripEnvPrefix(String command) {
     String s = command;
     while (true) {
-      final RegExpMatch? m =
-          RegExp(r"^export\s+[A-Za-z_][A-Za-z0-9_]*=").firstMatch(s);
+      final RegExpMatch? m = RegExp(
+        r"^export\s+[A-Za-z_][A-Za-z0-9_]*=",
+      ).firstMatch(s);
       if (m == null) break;
       int i = m.end;
       if (i < s.length && s[i] == "'") {
-
         i++;
         bool closed = false;
         while (i < s.length) {
@@ -319,7 +296,6 @@ class SandboxAuditEvent {
         if (!closed) break;
         i++;
       } else {
-
         while (i < s.length && s[i] != ';') {
           i++;
         }
@@ -361,11 +337,11 @@ class SandboxFileEntry {
   final int size;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'name': name,
-        'path': path,
-        'is_directory': isDirectory,
-        'size': size,
-      };
+    'name': name,
+    'path': path,
+    'is_directory': isDirectory,
+    'size': size,
+  };
 }
 
 abstract class SandboxProvider {
@@ -400,28 +376,32 @@ abstract class SandboxProvider {
     try {
       rule = await check(command, cwd);
     } on Object {
-      fireAudit(SandboxAuditEvent.fromCommand(
+      fireAudit(
+        SandboxAuditEvent.fromCommand(
+          tool: 'shell',
+          command: command,
+          cwd: cwd,
+          exit: -1,
+          ms: ms,
+          provider: kind.name,
+          decision: 'denied',
+        ),
+      );
+      return SandboxExecResult.denied(kind: kind, rule: '', cwd: cwd);
+    }
+    if (rule == null || rule.isEmpty) return null;
+    fireAudit(
+      SandboxAuditEvent.fromCommand(
         tool: 'shell',
         command: command,
         cwd: cwd,
         exit: -1,
         ms: ms,
         provider: kind.name,
+        rule: rule,
         decision: 'denied',
-      ));
-      return SandboxExecResult.denied(kind: kind, rule: '', cwd: cwd);
-    }
-    if (rule == null || rule.isEmpty) return null;
-    fireAudit(SandboxAuditEvent.fromCommand(
-      tool: 'shell',
-      command: command,
-      cwd: cwd,
-      exit: -1,
-      ms: ms,
-      provider: kind.name,
-      rule: rule,
-      decision: 'denied',
-    ));
+      ),
+    );
     return SandboxExecResult.denied(kind: kind, rule: rule, cwd: cwd);
   }
 
@@ -436,15 +416,17 @@ abstract class SandboxProvider {
     try {
       rule = await ask(command, cwd);
     } on Object {
-      fireAudit(SandboxAuditEvent.fromCommand(
-        tool: 'shell',
-        command: command,
-        cwd: cwd,
-        exit: -1,
-        ms: ms,
-        provider: kind.name,
-        decision: 'denied',
-      ));
+      fireAudit(
+        SandboxAuditEvent.fromCommand(
+          tool: 'shell',
+          command: command,
+          cwd: cwd,
+          exit: -1,
+          ms: ms,
+          provider: kind.name,
+          decision: 'denied',
+        ),
+      );
       return SandboxExecResult.askDenied(
         kind: kind,
         rule: '',
@@ -463,16 +445,18 @@ abstract class SandboxProvider {
       }
     }
     if (!approved) {
-      fireAudit(SandboxAuditEvent.fromCommand(
-        tool: 'shell',
-        command: command,
-        cwd: cwd,
-        exit: -1,
-        ms: ms,
-        provider: kind.name,
-        rule: rule,
-        decision: 'denied',
-      ));
+      fireAudit(
+        SandboxAuditEvent.fromCommand(
+          tool: 'shell',
+          command: command,
+          cwd: cwd,
+          exit: -1,
+          ms: ms,
+          provider: kind.name,
+          rule: rule,
+          decision: 'denied',
+        ),
+      );
       return SandboxExecResult.askDenied(
         kind: kind,
         rule: rule,
@@ -488,16 +472,15 @@ abstract class SandboxProvider {
     required int contentChars,
     required int ms,
   }) async {
-    SandboxAuditEvent deniedEvent(String rule) =>
-        SandboxAuditEvent.fromWrite(
-          guestPath: guestPath,
-          chars: contentChars,
-          exit: -1,
-          ms: ms,
-          provider: kind.name,
-          rule: rule,
-          decision: 'denied',
-        );
+    SandboxAuditEvent deniedEvent(String rule) => SandboxAuditEvent.fromWrite(
+      guestPath: guestPath,
+      chars: contentChars,
+      exit: -1,
+      ms: ms,
+      provider: kind.name,
+      rule: rule,
+      decision: 'denied',
+    );
     final SandboxProviderWriteDenyCheck? deny = writeDenyCheck;
     if (deny != null) {
       String? rule;
@@ -505,10 +488,7 @@ abstract class SandboxProvider {
         rule = await deny(guestPath);
       } on Object {
         fireAudit(deniedEvent(''));
-        return <String, dynamic>{
-          'ok': false,
-          'error': '安全策略检查失败，拒绝写入',
-        };
+        return <String, dynamic>{'ok': false, 'error': '安全策略检查失败，拒绝写入'};
       }
       if (rule != null && rule.isNotEmpty) {
         fireAudit(deniedEvent(rule));
@@ -525,10 +505,7 @@ abstract class SandboxProvider {
         rule = await ask(guestPath);
       } on Object {
         fireAudit(deniedEvent(''));
-        return <String, dynamic>{
-          'ok': false,
-          'error': '安全策略检查失败，拒绝写入',
-        };
+        return <String, dynamic>{'ok': false, 'error': '安全策略检查失败，拒绝写入'};
       }
       if (rule != null && rule.isNotEmpty) {
         bool approved = false;
@@ -559,9 +536,7 @@ abstract class SandboxProvider {
     if (cb == null) return;
     try {
       cb(event);
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<Map<String, dynamic>> start();
@@ -597,7 +572,8 @@ abstract class SandboxProvider {
     if (lease == null) return null;
     return SandboxExecResult.takeoverRefused(
       kind: kind,
-      detail: '持有人 ${lease.holder}，原因 ${lease.reason}，'
+      detail:
+          '持有人 ${lease.holder}，原因 ${lease.reason}，'
           '租约 ${lease.id}，剩余 ${lease.remainingSecondsAt(DateTime.now())}s',
     );
   }
@@ -744,8 +720,7 @@ abstract class SandboxProvider {
     required String command,
     required String dir,
     required String marker,
-  }) =>
-      'cd /d "$dir" && $command & call echo $marker%CD%$marker%ERRORLEVEL%';
+  }) => 'cd /d "$dir" && $command & call echo $marker%CD%$marker%ERRORLEVEL%';
 
   static String? resolveLocalPath({
     required String workspacePath,
@@ -812,8 +787,9 @@ abstract class SandboxProvider {
           ? kind
           : (best['mode'] == 'link' ? 'link' : 'copy');
       if (isAndroid && mode == 'link') return hostPath;
-      final String rel =
-          host == bestHost ? '' : host.substring(bestHost.length + 1);
+      final String rel = host == bestHost
+          ? ''
+          : host.substring(bestHost.length + 1);
       final String id = (best['id'] ?? '').toString();
       return rel.isEmpty
           ? '/workspace/mounts/$id'
@@ -865,10 +841,10 @@ class LocalSandboxProvider extends SandboxProvider {
 
   @override
   Future<Map<String, dynamic>> stop() async => <String, dynamic>{
-        'ok': true,
-        'kind': kind.name,
-        'note': '本机 shell 无常驻进程，无需停止。',
-      };
+    'ok': true,
+    'kind': kind.name,
+    'note': '本机 shell 无常驻进程，无需停止。',
+  };
 
   @override
   Future<Map<String, dynamic>> status() async {
@@ -911,15 +887,17 @@ class LocalSandboxProvider extends SandboxProvider {
     if (askDenied != null) return askDenied;
 
     SandboxExecResult execFailed(String error) {
-      fireAudit(SandboxAuditEvent.fromCommand(
-        tool: 'shell',
-        command: command,
-        cwd: cwd,
-        exit: -1,
-        ms: execSw.elapsedMilliseconds,
-        provider: kind.name,
-        decision: 'failed',
-      ));
+      fireAudit(
+        SandboxAuditEvent.fromCommand(
+          tool: 'shell',
+          command: command,
+          cwd: cwd,
+          exit: -1,
+          ms: execSw.elapsedMilliseconds,
+          provider: kind.name,
+          decision: 'failed',
+        ),
+      );
       return SandboxExecResult(
         ok: false,
         kind: kind,
@@ -944,7 +922,6 @@ class LocalSandboxProvider extends SandboxProvider {
 
     String? dir;
     if (Platform.isWindows) {
-
       final bool cwdIsAbsolute =
           RegExp(r'^[A-Za-z]:[\\/]').hasMatch(cwd) || cwd.startsWith(r'\\');
       dir = cwdIsAbsolute ? cwd : '${workspace.path}/$cwd';
@@ -978,9 +955,7 @@ class LocalSandboxProvider extends SandboxProvider {
     try {
       proc = await Process.start(
         shell,
-        Platform.isWindows
-            ? <String>['/c', script]
-            : <String>['-c', script],
+        Platform.isWindows ? <String>['/c', script] : <String>['-c', script],
         workingDirectory: dir,
         runInShell: false,
         includeParentEnvironment: true,
@@ -994,10 +969,12 @@ class LocalSandboxProvider extends SandboxProvider {
     } on Object catch (e) {
       return execFailed('宿主 shell 无法启动：$e');
     }
-    final Future<String> outF =
-        proc.stdout.transform(const Utf8Decoder(allowMalformed: true)).join();
-    final Future<String> errF =
-        proc.stderr.transform(const Utf8Decoder(allowMalformed: true)).join();
+    final Future<String> outF = proc.stdout
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .join();
+    final Future<String> errF = proc.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .join();
     bool timedOut = false;
     int exitCode;
     try {
@@ -1007,23 +984,24 @@ class LocalSandboxProvider extends SandboxProvider {
       proc.kill(ProcessSignal.sigkill);
       exitCode = 124;
     }
-    final String stdoutAll =
-        await outF.timeout(const Duration(seconds: 3), onTimeout: () => '');
-    final String stderrAll =
-        await errF.timeout(const Duration(seconds: 3), onTimeout: () => '');
+    final String stdoutAll = await outF.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => '',
+    );
+    final String stderrAll = await errF.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => '',
+    );
 
     String out = stdoutAll;
     String newCwd = cwd;
     if (Platform.isWindows) {
-
       final int first = stdoutAll.indexOf(marker);
       final int last = stdoutAll.lastIndexOf(marker);
       if (first >= 0 && last > first) {
         out = stdoutAll.substring(0, first);
-        final String tail =
-            stdoutAll.substring(last + marker.length).trim();
-        final String mid =
-            stdoutAll.substring(first + marker.length, last);
+        final String tail = stdoutAll.substring(last + marker.length).trim();
+        final String mid = stdoutAll.substring(first + marker.length, last);
         exitCode = int.tryParse(tail) ?? exitCode;
         final String cd = mid.trim();
         if (cd.isNotEmpty) newCwd = cd;
@@ -1031,19 +1009,18 @@ class LocalSandboxProvider extends SandboxProvider {
     } else {
       final ({String out, String newCwd, int exitCode}) parsed =
           SandboxProvider.parseCwdTracking(
-        stdoutAll,
-        marker,
-        fallbackExitCode: exitCode,
-      );
+            stdoutAll,
+            marker,
+            fallbackExitCode: exitCode,
+          );
       out = parsed.out;
       exitCode = parsed.exitCode;
       if (parsed.newCwd.isNotEmpty) {
         final String pwd = parsed.newCwd;
-        newCwd = pwd.startsWith('${workspace.path}/') ||
-                pwd == workspace.path
+        newCwd = pwd.startsWith('${workspace.path}/') || pwd == workspace.path
             ? (pwd == workspace.path
-                ? '.'
-                : pwd.substring(workspace.path.length + 1))
+                  ? '.'
+                  : pwd.substring(workspace.path.length + 1))
             : pwd;
       }
     }
@@ -1067,15 +1044,17 @@ class LocalSandboxProvider extends SandboxProvider {
           : (exitCode == 0 ? '' : 'exit $exitCode'),
       cwd: newCwd,
     );
-    fireAudit(SandboxAuditEvent.fromCommand(
-      tool: 'shell',
-      command: command,
-      cwd: cwd,
-      exit: exitCode,
-      ms: execSw.elapsedMilliseconds,
-      provider: kind.name,
-      decision: result.ok ? 'allowed' : 'failed',
-    ));
+    fireAudit(
+      SandboxAuditEvent.fromCommand(
+        tool: 'shell',
+        command: command,
+        cwd: cwd,
+        exit: exitCode,
+        ms: execSw.elapsedMilliseconds,
+        provider: kind.name,
+        decision: result.ok ? 'allowed' : 'failed',
+      ),
+    );
     return result;
   }
 
@@ -1084,17 +1063,13 @@ class LocalSandboxProvider extends SandboxProvider {
     String guestPath, {
     int maxBytes = 1024 * 1024,
   }) async {
-
     final String? path = SandboxProvider.resolveLocalPath(
       workspacePath: workspace.path,
       guestPath: guestPath,
       allowOutside: false,
     );
     if (path == null) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '路径越出沙箱工作区：$guestPath',
-      };
+      return <String, dynamic>{'ok': false, 'error': '路径越出沙箱工作区：$guestPath'};
     }
     final File f = File(path);
     try {
@@ -1124,7 +1099,6 @@ class LocalSandboxProvider extends SandboxProvider {
     String guestPath,
     String content,
   ) async {
-
     final Stopwatch writeSw = Stopwatch()..start();
     final Map<String, dynamic>? refused = await checkWritePolicy(
       guestPath,
@@ -1149,10 +1123,7 @@ class LocalSandboxProvider extends SandboxProvider {
     );
     if (path == null) {
       fireAudit(writeEvent('failed', -1));
-      return <String, dynamic>{
-        'ok': false,
-        'error': '路径越出沙箱工作区：$guestPath',
-      };
+      return <String, dynamic>{'ok': false, 'error': '路径越出沙箱工作区：$guestPath'};
     }
     try {
       final File f = File(path);
@@ -1172,17 +1143,13 @@ class LocalSandboxProvider extends SandboxProvider {
 
   @override
   Future<Map<String, dynamic>> listDir(String guestPath) async {
-
     final String? path = SandboxProvider.resolveLocalPath(
       workspacePath: workspace.path,
       guestPath: guestPath,
       allowOutside: false,
     );
     if (path == null) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '路径越出沙箱工作区：$guestPath',
-      };
+      return <String, dynamic>{'ok': false, 'error': '路径越出沙箱工作区：$guestPath'};
     }
     final Directory d = Directory(path);
     try {
@@ -1200,15 +1167,18 @@ class LocalSandboxProvider extends SandboxProvider {
             size = 0;
           }
         }
-        entries.add(SandboxFileEntry(
-          name: name,
-          path: '$guestPath/$name',
-          isDirectory: e is Directory,
-          size: size,
-        ));
+        entries.add(
+          SandboxFileEntry(
+            name: name,
+            path: '$guestPath/$name',
+            isDirectory: e is Directory,
+            size: size,
+          ),
+        );
       }
-      entries.sort((SandboxFileEntry a, SandboxFileEntry b) =>
-          a.name.compareTo(b.name));
+      entries.sort(
+        (SandboxFileEntry a, SandboxFileEntry b) => a.name.compareTo(b.name),
+      );
       return <String, dynamic>{
         'ok': true,
         'path': guestPath,
@@ -1221,15 +1191,14 @@ class LocalSandboxProvider extends SandboxProvider {
 
   @override
   Future<Map<String, dynamic>> sessionState() async => <String, dynamic>{
-        'kind': kind.name,
-        'running': true,
-        'workspace': workspace.path,
-        'note': '本机沙箱无独立屏幕会话；会话状态即宿主终端状态。',
-      };
+    'kind': kind.name,
+    'running': true,
+    'workspace': workspace.path,
+    'note': '本机沙箱无独立屏幕会话；会话状态即宿主终端状态。',
+  };
 
   @override
   Future<Map<String, dynamic>> selfCheck() async {
-
     if (Platform.isAndroid) {
       return <String, dynamic>{
         'ok': false,
@@ -1340,10 +1309,7 @@ class SandboxProviderRegistry {
 
   String? lastFallbackReason;
 
-  void register(
-    SandboxProviderKind kind,
-    SandboxProvider Function() factory,
-  ) {
+  void register(SandboxProviderKind kind, SandboxProvider Function() factory) {
     _factories[kind] = factory;
   }
 
@@ -1375,10 +1341,7 @@ class SandboxProviderRegistry {
     final SandboxProvider Function()? factory = _factories[kind];
     if (factory == null) {
       lastSwitchError = '未注册的沙箱后端：${kind.name}';
-      return <String, dynamic>{
-        'ok': false,
-        'error': lastSwitchError,
-      };
+      return <String, dynamic>{'ok': false, 'error': lastSwitchError};
     }
     final SandboxProvider candidate = factory();
     candidate.takeover = takeover;
@@ -1391,8 +1354,7 @@ class SandboxProviderRegistry {
       lastFallbackReason = null;
       return <String, dynamic>{'ok': true, 'kind': kind.name};
     }
-    final String reason =
-        (check['error'] ?? '自检失败').toString();
+    final String reason = (check['error'] ?? '自检失败').toString();
     lastSwitchError = '${kind.name} 自检失败：$reason';
     if (kind == defaultKind) {
       return <String, dynamic>{
@@ -1437,18 +1399,14 @@ class SandboxProviderRegistry {
     String cwd = '.',
     Duration timeout = const Duration(seconds: 60),
     int maxOutputChars = 65536,
-  }) =>
-      current.exec(
-        command,
-        cwd: cwd,
-        timeout: timeout,
-        maxOutputChars: maxOutputChars,
-      );
+  }) => current.exec(
+    command,
+    cwd: cwd,
+    timeout: timeout,
+    maxOutputChars: maxOutputChars,
+  );
 
-  Future<Map<String, dynamic>> writeFile(
-    String guestPath,
-    String content,
-  ) =>
+  Future<Map<String, dynamic>> writeFile(String guestPath, String content) =>
       current.writeFile(guestPath, content);
 
   Future<Map<String, dynamic>> status() async {

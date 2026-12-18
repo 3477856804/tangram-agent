@@ -102,13 +102,13 @@ class SidebarConfig {
 
   final void Function(ConversationItem)? onConversationTap;
 
-    final List<GroupChatSession> groupSessions;
+  final List<GroupChatSession> groupSessions;
 
-    final Future<void> Function()? onNewGroupChat;
+  final Future<void> Function()? onNewGroupChat;
 
-    final void Function(GroupChatSession)? onGroupChatTap;
+  final void Function(GroupChatSession)? onGroupChatTap;
 
-    final void Function(GroupChatSession)? onGroupChatDelete;
+  final void Function(GroupChatSession)? onGroupChatDelete;
 
   final void Function(ConversationItem)? onConversationStar;
 

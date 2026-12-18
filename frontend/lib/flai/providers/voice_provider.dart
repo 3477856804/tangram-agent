@@ -30,7 +30,6 @@ class VoiceError extends VoiceEvent {
 }
 
 enum VoiceProviderKind {
-
   local('本地', '无需配置，开箱即用'),
 
   openAiCompatible('OpenAI 兼容', '需在安全存储中配置 API Key 与 Base URL'),
@@ -67,7 +66,6 @@ abstract class VoiceTts {
 }
 
 abstract class VoiceProvider implements VoiceStt, VoiceTts {
-
   VoiceProviderKind get kind;
 
   Future<void> checkAvailable();

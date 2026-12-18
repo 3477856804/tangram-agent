@@ -427,7 +427,6 @@ class _ThinkingBlock extends StatefulWidget {
 
 class _ThinkingBlockState extends State<_ThinkingBlock>
     with SingleTickerProviderStateMixin {
-
   bool _expanded = true;
   late final AnimationController _controller;
   late final Animation<double> _expandAnimation;
@@ -484,7 +483,6 @@ class _ThinkingBlockState extends State<_ThinkingBlock>
         child: Container(
           padding: EdgeInsets.all(theme.spacing.sm),
           decoration: BoxDecoration(
-
             color: theme.colors.muted,
             borderRadius: BorderRadius.circular(theme.radius.md),
             border: Border.all(color: theme.colors.border),
@@ -713,7 +711,6 @@ class _MessageContent extends StatelessWidget {
   }
 
   static MarkdownStyleSheet _buildSheet(TextStyle style, Color cursorColor) {
-
     final TextStyle heading = style.copyWith(
       fontWeight: FontWeight.w700,
       height: 1.3,
@@ -906,7 +903,6 @@ class _CodeBlockWidget extends StatelessWidget {
             ),
             child: Row(
               children: [
-
                 Expanded(
                   child: Text(
                     language ?? '',

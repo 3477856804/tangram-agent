@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -26,10 +25,10 @@ class VectorMatch {
   final Map<String, dynamic> metadata;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'score': score,
-        'metadata': Map<String, dynamic>.from(metadata),
-      };
+    'id': id,
+    'score': score,
+    'metadata': Map<String, dynamic>.from(metadata),
+  };
 }
 
 abstract class VectorStore {
@@ -64,10 +63,9 @@ class HashingTrick {
     for (final RegExpMatch m in RegExp(r'[a-z0-9_]{2,}').allMatches(lower)) {
       out.add(m.group(0)!);
     }
-    final List<String> cjk = RegExp(r'[\u4e00-\u9fff]')
-        .allMatches(lower)
-        .map((RegExpMatch m) => m.group(0)!)
-        .toList();
+    final List<String> cjk = RegExp(
+      r'[\u4e00-\u9fff]',
+    ).allMatches(lower).map((RegExpMatch m) => m.group(0)!).toList();
     for (int i = 0; i < cjk.length; i++) {
       if (cjk.length == 1) out.add(cjk[i]);
       if (i + 1 < cjk.length) out.add('${cjk[i]}${cjk[i + 1]}');
@@ -77,16 +75,20 @@ class HashingTrick {
     return out;
   }
 
-  static List<double> embed(String text, {int dimensions = defaultDimensions}) =>
-      embedTerms(tokenize(text), dimensions: dimensions);
+  static List<double> embed(
+    String text, {
+    int dimensions = defaultDimensions,
+  }) => embedTerms(tokenize(text), dimensions: dimensions);
 
   static List<double> embedTerms(
     Iterable<String> terms, {
     int dimensions = defaultDimensions,
   }) {
     if (dimensions <= 0) {
-      throw VectorStoreException('向量维度必须为正数：$dimensions',
-          code: 'bad_dimension');
+      throw VectorStoreException(
+        '向量维度必须为正数：$dimensions',
+        code: 'bad_dimension',
+      );
     }
     final Map<String, int> counts = <String, int>{};
     for (final String term in terms) {
@@ -94,8 +96,7 @@ class HashingTrick {
       counts[term] = (counts[term] ?? 0) + 1;
     }
     if (counts.isEmpty) {
-      throw VectorStoreException('空文本/空词项无法生成向量',
-          code: 'empty_vector');
+      throw VectorStoreException('空文本/空词项无法生成向量', code: 'empty_vector');
     }
     final List<double> vector = List<double>.filled(dimensions, 0.0);
     counts.forEach((String term, int tf) {
@@ -124,19 +125,21 @@ class HashingTrick {
     }
     final double inv = 1 / math.sqrt(sum);
     return List<double>.generate(
-        vector.length, (int i) => vector[i] * inv,
-        growable: false);
+      vector.length,
+      (int i) => vector[i] * inv,
+      growable: false,
+    );
   }
 
   static double cosine(List<double> a, List<double> b) {
     if (a.isEmpty || b.isEmpty) {
-      throw VectorStoreException('空向量无法计算余弦相似度',
-          code: 'empty_vector');
+      throw VectorStoreException('空向量无法计算余弦相似度', code: 'empty_vector');
     }
     if (a.length != b.length) {
       throw VectorStoreException(
-          '向量维度不一致：${a.length} != ${b.length}',
-          code: 'dimension_mismatch');
+        '向量维度不一致：${a.length} != ${b.length}',
+        code: 'dimension_mismatch',
+      );
     }
     double dot = 0;
     double na = 0;
@@ -152,20 +155,24 @@ class HashingTrick {
       nb += y * y;
     }
     if (na <= 0 || nb <= 0) {
-      throw VectorStoreException('空向量（模长为 0）无法计算相似度',
-          code: 'empty_vector');
+      throw VectorStoreException('空向量（模长为 0）无法计算相似度', code: 'empty_vector');
     }
     return (dot / (math.sqrt(na) * math.sqrt(nb))).clamp(-1.0, 1.0).toDouble();
   }
 
-  static void validate(List<double> vector, int expected, {String what = '向量'}) {
+  static void validate(
+    List<double> vector,
+    int expected, {
+    String what = '向量',
+  }) {
     if (vector.isEmpty) {
       throw VectorStoreException('$what 为空被拒绝', code: 'empty_vector');
     }
     if (vector.length != expected) {
       throw VectorStoreException(
-          '$what 维度不符：需要 $expected 维，实际 ${vector.length} 维',
-          code: 'dimension_mismatch');
+        '$what 维度不符：需要 $expected 维，实际 ${vector.length} 维',
+        code: 'dimension_mismatch',
+      );
     }
     double sum = 0;
     for (final double x in vector) {
@@ -195,9 +202,9 @@ class _StoredVector {
   final Map<String, dynamic> metadata;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'vector': vector,
-        'metadata': metadata,
-      };
+    'vector': vector,
+    'metadata': metadata,
+  };
 
   static _StoredVector? fromJson(dynamic raw, int dimensions) {
     if (raw is! Map) return null;
@@ -216,7 +223,10 @@ class _StoredVector {
 }
 
 class LocalHashedVectorStore implements VectorStore {
-  LocalHashedVectorStore(this.store, {this.dimensions = HashingTrick.defaultDimensions});
+  LocalHashedVectorStore(
+    this.store, {
+    this.dimensions = HashingTrick.defaultDimensions,
+  });
 
   final HarnessStore store;
   final int dimensions;
@@ -234,19 +244,19 @@ class LocalHashedVectorStore implements VectorStore {
   String _safeName(String collection) {
     final String name = collection.trim();
     if (name.isEmpty) {
-      throw VectorStoreException('collection 名称不能为空',
-          code: 'bad_collection');
+      throw VectorStoreException('collection 名称不能为空', code: 'bad_collection');
     }
     final String safe = name.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
     if (safe.isEmpty) {
-      throw VectorStoreException('collection 名称无效：$collection',
-          code: 'bad_collection');
+      throw VectorStoreException(
+        'collection 名称无效：$collection',
+        code: 'bad_collection',
+      );
     }
     return safe;
   }
 
-  String pathFor(String collection) =>
-      'vectors/${_safeName(collection)}.json';
+  String pathFor(String collection) => 'vectors/${_safeName(collection)}.json';
 
   Future<Map<String, _StoredVector>> _load(String collection) async {
     final Map<String, _StoredVector>? cached = _cache[collection];
@@ -281,10 +291,12 @@ class LocalHashedVectorStore implements VectorStore {
         'dimensions': dimensions,
         'updated_at': DateTime.now().toIso8601String(),
         'vectors': vectors.entries
-            .map((MapEntry<String, _StoredVector> e) => <String, dynamic>{
-                  'id': e.key,
-                  ...e.value.toJson(),
-                })
+            .map(
+              (MapEntry<String, _StoredVector> e) => <String, dynamic>{
+                'id': e.key,
+                ...e.value.toJson(),
+              },
+            )
             .toList(),
       });
     });
@@ -324,11 +336,13 @@ class LocalHashedVectorStore implements VectorStore {
     final List<VectorMatch> matches = <VectorMatch>[];
     final List<double> query = HashingTrick.normalize(vector);
     vectors.forEach((String id, _StoredVector stored) {
-      matches.add(VectorMatch(
-        id,
-        HashingTrick.cosine(query, stored.vector),
-        Map<String, dynamic>.from(stored.metadata),
-      ));
+      matches.add(
+        VectorMatch(
+          id,
+          HashingTrick.cosine(query, stored.vector),
+          Map<String, dynamic>.from(stored.metadata),
+        ),
+      );
     });
     matches.sort((VectorMatch a, VectorMatch b) {
       final int byScore = b.score.compareTo(a.score);
@@ -385,8 +399,7 @@ class _IoVectorHttpClient implements VectorHttpClient {
   HttpClient get _clientOrCreate {
     final HttpClient? existing = _client;
     if (existing != null) return existing;
-    final HttpClient created = HttpClient()
-      ..connectionTimeout = timeout;
+    final HttpClient created = HttpClient()..connectionTimeout = timeout;
     _client = created;
     return created;
   }
@@ -399,8 +412,9 @@ class _IoVectorHttpClient implements VectorHttpClient {
     String? body,
   }) async {
     try {
-      final HttpClientRequest request =
-          await _clientOrCreate.openUrl(method, uri).timeout(timeout);
+      final HttpClientRequest request = await _clientOrCreate
+          .openUrl(method, uri)
+          .timeout(timeout);
       headers.forEach((String key, String value) {
         request.headers.set(key, value);
       });
@@ -408,7 +422,9 @@ class _IoVectorHttpClient implements VectorHttpClient {
         request.headers.contentType = ContentType.json;
         request.write(body);
       }
-      final HttpClientResponse response = await request.close().timeout(timeout);
+      final HttpClientResponse response = await request.close().timeout(
+        timeout,
+      );
       final String text = await utf8.decoder
           .bind(response)
           .join()
@@ -416,16 +432,21 @@ class _IoVectorHttpClient implements VectorHttpClient {
       return VectorHttpResponse(response.statusCode, text);
     } on TimeoutException {
       throw VectorStoreException(
-          '向量库请求超时（${timeout.inSeconds}s）', code: 'timeout');
+        '向量库请求超时（${timeout.inSeconds}s）',
+        code: 'timeout',
+      );
     } on SocketException catch (e) {
-      throw VectorStoreException('无法连接向量库：${e.message}',
-          code: 'network_error');
+      throw VectorStoreException('无法连接向量库：${e.message}', code: 'network_error');
     } on HandshakeException catch (e) {
-      throw VectorStoreException('向量库 TLS 握手失败：${e.message}',
-          code: 'network_error');
+      throw VectorStoreException(
+        '向量库 TLS 握手失败：${e.message}',
+        code: 'network_error',
+      );
     } on HttpException catch (e) {
-      throw VectorStoreException('向量库 HTTP 异常：${e.message}',
-          code: 'network_error');
+      throw VectorStoreException(
+        '向量库 HTTP 异常：${e.message}',
+        code: 'network_error',
+      );
     }
   }
 
@@ -444,12 +465,13 @@ class RemoteVectorStore implements VectorStore {
     this.collection = '',
     VectorHttpClientFactory? clientFactory,
     this.timeout = const Duration(seconds: 10),
-  })  : style = style.toLowerCase(),
-        _clientFactory = clientFactory {
+  }) : style = style.toLowerCase(),
+       _clientFactory = clientFactory {
     if (this.style != 'qdrant' && this.style != 'chroma') {
       throw VectorStoreException(
-          '不支持的远程向量库类型：$style（仅 qdrant / chroma）',
-          code: 'bad_config');
+        '不支持的远程向量库类型：$style（仅 qdrant / chroma）',
+        code: 'bad_config',
+      );
     }
   }
 
@@ -477,11 +499,14 @@ class RemoteVectorStore implements VectorStore {
   }
 
   String _resolveCollection(String name) {
-    final String resolved =
-        name.trim().isNotEmpty ? name.trim() : collection.trim();
+    final String resolved = name.trim().isNotEmpty
+        ? name.trim()
+        : collection.trim();
     if (resolved.isEmpty) {
-      throw VectorStoreException('未指定 collection，且默认 collection 为空',
-          code: 'bad_collection');
+      throw VectorStoreException(
+        '未指定 collection，且默认 collection 为空',
+        code: 'bad_collection',
+      );
     }
     return resolved;
   }
@@ -493,9 +518,10 @@ class RemoteVectorStore implements VectorStore {
         (base.scheme != 'http' && base.scheme != 'https') ||
         base.host.isEmpty) {
       throw VectorStoreException(
-          '远程向量库（$style）未配置有效的 http(s) baseUrl，明确不可用：'
-          '${baseUrl.isEmpty ? '(空)' : baseUrl}',
-          code: 'not_configured');
+        '远程向量库（$style）未配置有效的 http(s) baseUrl，明确不可用：'
+        '${baseUrl.isEmpty ? '(空)' : baseUrl}',
+        code: 'not_configured',
+      );
     }
     final String prefix = base.path.endsWith('/')
         ? base.path.substring(0, base.path.length - 1)
@@ -526,8 +552,9 @@ class RemoteVectorStore implements VectorStore {
   }) async {
     if (!available) {
       throw VectorStoreException(
-          '远程向量库（$style）未配置 baseUrl，拒绝发起请求（不伪造成功）',
-          code: 'not_configured');
+        '远程向量库（$style）未配置 baseUrl，拒绝发起请求（不伪造成功）',
+        code: 'not_configured',
+      );
     }
     final Uri uri = _uri(path, query);
     VectorHttpResponse response;
@@ -561,15 +588,18 @@ class RemoteVectorStore implements VectorStore {
       return jsonDecode(body);
     } on FormatException {
       throw VectorStoreException(
-          '向量库返回非 JSON 响应：${_truncate(body)}', code: 'bad_response');
+        '向量库返回非 JSON 响应：${_truncate(body)}',
+        code: 'bad_response',
+      );
     }
   }
 
   static String _pointId(String id) {
     if (RegExp(r'^[0-9]+$').hasMatch(id)) return id;
-    if (RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
-            r'[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
-        .hasMatch(id)) {
+    if (RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
+      r'[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(id)) {
       return id;
     }
 
@@ -579,8 +609,9 @@ class RemoteVectorStore implements VectorStore {
         .map((int b) => b.toRadixString(16).padLeft(2, '0'))
         .join();
     final int variantByte = int.parse(hex.substring(16, 18), radix: 16);
-    final String variant =
-        ((variantByte & 0x3f) | 0x80).toRadixString(16).padLeft(2, '0');
+    final String variant = ((variantByte & 0x3f) | 0x80)
+        .toRadixString(16)
+        .padLeft(2, '0');
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
         '5${hex.substring(13, 16)}-$variant${hex.substring(18, 20)}-'
         '${hex.substring(20, 32)}';
@@ -596,8 +627,7 @@ class RemoteVectorStore implements VectorStore {
     if (id.trim().isEmpty) {
       throw VectorStoreException('向量 id 不能为空', code: 'bad_id');
     }
-    HashingTrick.validate(vector, HashingTrick.defaultDimensions,
-        what: '写入向量');
+    HashingTrick.validate(vector, HashingTrick.defaultDimensions, what: '写入向量');
     final String coll = Uri.encodeComponent(_resolveCollection(collection));
     final Map<String, dynamic> payload = <String, dynamic>{
       ...Map<String, dynamic>.from(metadata),
@@ -637,25 +667,28 @@ class RemoteVectorStore implements VectorStore {
     List<double> vector, [
     int topK = 8,
   ]) async {
-    HashingTrick.validate(vector, HashingTrick.defaultDimensions,
-        what: '查询向量');
+    HashingTrick.validate(vector, HashingTrick.defaultDimensions, what: '查询向量');
     final int limit = topK.clamp(1, 1000).toInt();
     final String coll = Uri.encodeComponent(_resolveCollection(collection));
     final dynamic decoded;
     if (style == 'qdrant') {
-      decoded = _decode(await _send(
-        'POST',
-        '/collections/$coll/points/search',
-        body: <String, dynamic>{
-          'vector': vector,
-          'limit': limit,
-          'with_payload': true,
-        },
-      ));
+      decoded = _decode(
+        await _send(
+          'POST',
+          '/collections/$coll/points/search',
+          body: <String, dynamic>{
+            'vector': vector,
+            'limit': limit,
+            'with_payload': true,
+          },
+        ),
+      );
       final dynamic result = decoded is Map ? decoded['result'] : null;
       if (result is! List) {
-        throw VectorStoreException('qdrant 查询响应缺少 result 列表',
-            code: 'bad_response');
+        throw VectorStoreException(
+          'qdrant 查询响应缺少 result 列表',
+          code: 'bad_response',
+        );
       }
       final List<VectorMatch> matches = <VectorMatch>[];
       for (final dynamic raw in result) {
@@ -663,30 +696,28 @@ class RemoteVectorStore implements VectorStore {
         final Map<String, dynamic> payload = raw['payload'] is Map
             ? Map<String, dynamic>.from(raw['payload'] as Map)
             : <String, dynamic>{};
-        final String id =
-            (payload['chunk_id'] ?? raw['id'] ?? '').toString();
+        final String id = (payload['chunk_id'] ?? raw['id'] ?? '').toString();
         if (id.isEmpty) continue;
-        matches.add(VectorMatch(
-          id,
-          (raw['score'] as num?)?.toDouble() ?? 0,
-          payload,
-        ));
+        matches.add(
+          VectorMatch(id, (raw['score'] as num?)?.toDouble() ?? 0, payload),
+        );
       }
       return matches;
     }
 
-    decoded = _decode(await _send(
-      'POST',
-      '/api/v1/collections/$coll/query',
-      body: <String, dynamic>{
-        'query_embeddings': <List<double>>[vector],
-        'n_results': limit,
-        'include': <String>['metadatas', 'distances'],
-      },
-    ));
+    decoded = _decode(
+      await _send(
+        'POST',
+        '/api/v1/collections/$coll/query',
+        body: <String, dynamic>{
+          'query_embeddings': <List<double>>[vector],
+          'n_results': limit,
+          'include': <String>['metadatas', 'distances'],
+        },
+      ),
+    );
     if (decoded is! Map) {
-      throw VectorStoreException('chroma 查询响应不是对象',
-          code: 'bad_response');
+      throw VectorStoreException('chroma 查询响应不是对象', code: 'bad_response');
     }
     final dynamic ids = decoded['ids'];
     final dynamic distances = decoded['distances'];
@@ -695,30 +726,32 @@ class RemoteVectorStore implements VectorStore {
       return <VectorMatch>[];
     }
     final List<dynamic> idList = ids.first as List;
-    final List<dynamic> distanceList = (distances is List && distances.isNotEmpty)
+    final List<dynamic> distanceList =
+        (distances is List && distances.isNotEmpty)
         ? (distances.first as List)
         : <dynamic>[];
     final List<dynamic> metaList =
         (metadatas is List && metadatas.isNotEmpty && metadatas.first is List)
-            ? metadatas.first as List
-            : <dynamic>[];
+        ? metadatas.first as List
+        : <dynamic>[];
     final List<VectorMatch> matches = <VectorMatch>[];
     for (int i = 0; i < idList.length; i++) {
       final String id = idList[i].toString();
       if (id.isEmpty) continue;
       final Map<String, dynamic> metadata =
           i < metaList.length && metaList[i] is Map
-              ? Map<String, dynamic>.from(metaList[i] as Map)
-              : <String, dynamic>{};
-      final double distance =
-          i < distanceList.length && distanceList[i] is num
-              ? (distanceList[i] as num).toDouble()
-              : 1.0;
-      matches.add(VectorMatch(
-        (metadata['chunk_id'] ?? id).toString(),
-        1.0 - distance,
-        metadata,
-      ));
+          ? Map<String, dynamic>.from(metaList[i] as Map)
+          : <String, dynamic>{};
+      final double distance = i < distanceList.length && distanceList[i] is num
+          ? (distanceList[i] as num).toDouble()
+          : 1.0;
+      matches.add(
+        VectorMatch(
+          (metadata['chunk_id'] ?? id).toString(),
+          1.0 - distance,
+          metadata,
+        ),
+      );
     }
     return matches;
   }
@@ -750,11 +783,11 @@ class RemoteVectorStore implements VectorStore {
   Future<Map<String, dynamic>> stats(String collection) async {
     final String coll = Uri.encodeComponent(_resolveCollection(collection));
     if (style == 'qdrant') {
-      final dynamic decoded =
-          _decode(await _send('GET', '/collections/$coll'));
+      final dynamic decoded = _decode(await _send('GET', '/collections/$coll'));
       final dynamic result = decoded is Map ? decoded['result'] : null;
-      final int count =
-          result is Map ? (result['points_count'] as num?)?.toInt() ?? 0 : 0;
+      final int count = result is Map
+          ? (result['points_count'] as num?)?.toInt() ?? 0
+          : 0;
       return <String, dynamic>{
         'backend': backendName,
         'collection': _resolveCollection(collection),
@@ -762,7 +795,8 @@ class RemoteVectorStore implements VectorStore {
       };
     }
     final dynamic decoded = _decode(
-        await _send('GET', '/api/v1/collections/$coll/count'));
+      await _send('GET', '/api/v1/collections/$coll/count'),
+    );
     final int count = decoded is num
         ? decoded.toInt()
         : (decoded is Map ? (decoded['count'] as num?)?.toInt() ?? 0 : 0);
@@ -789,40 +823,39 @@ class VectorStoreConfig {
   final String collection;
   final int dimensions;
 
-  factory VectorStoreConfig.local({int dimensions = HashingTrick.defaultDimensions}) =>
-      VectorStoreConfig(dimensions: dimensions);
+  factory VectorStoreConfig.local({
+    int dimensions = HashingTrick.defaultDimensions,
+  }) => VectorStoreConfig(dimensions: dimensions);
 
   factory VectorStoreConfig.qdrant({
     required String baseUrl,
     String apiKey = '',
     String collection = '',
-  }) =>
-      VectorStoreConfig(
-        backend: 'qdrant',
-        baseUrl: baseUrl,
-        apiKey: apiKey,
-        collection: collection,
-      );
+  }) => VectorStoreConfig(
+    backend: 'qdrant',
+    baseUrl: baseUrl,
+    apiKey: apiKey,
+    collection: collection,
+  );
 
   factory VectorStoreConfig.chroma({
     required String baseUrl,
     String apiKey = '',
     String collection = '',
-  }) =>
-      VectorStoreConfig(
-        backend: 'chroma',
-        baseUrl: baseUrl,
-        apiKey: apiKey,
-        collection: collection,
-      );
+  }) => VectorStoreConfig(
+    backend: 'chroma',
+    baseUrl: baseUrl,
+    apiKey: apiKey,
+    collection: collection,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'backend': backend,
-        'base_url': baseUrl,
-        'collection': collection,
-        'dimensions': dimensions,
-        'has_api_key': apiKey.isNotEmpty,
-      };
+    'backend': backend,
+    'base_url': baseUrl,
+    'collection': collection,
+    'dimensions': dimensions,
+    'has_api_key': apiKey.isNotEmpty,
+  };
 }
 
 class VectorStoreFactory {
@@ -845,8 +878,9 @@ class VectorStoreFactory {
         );
       default:
         throw VectorStoreException(
-            '未知向量库后端：${config.backend}（local / qdrant / chroma）',
-            code: 'bad_config');
+          '未知向量库后端：${config.backend}（local / qdrant / chroma）',
+          code: 'bad_config',
+        );
     }
   }
 }

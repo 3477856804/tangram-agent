@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -14,8 +13,7 @@ import 'package:tangram/harness/qq_sandbox.dart';
 import 'package:tangram/harness/qr_login_client.dart';
 import 'package:tangram/harness/store.dart';
 
-const String kDefaultGatewayUrl =
-    String.fromEnvironment('TANGRAM_GATEWAY_URL');
+const String kDefaultGatewayUrl = String.fromEnvironment('TANGRAM_GATEWAY_URL');
 
 const String kGatewayDocsUrl = String.fromEnvironment(
   'TANGRAM_GATEWAY_DOCS_URL',
@@ -50,19 +48,19 @@ class ImAdapterStatus {
   final bool configured;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'connected': connected,
-        'state': state,
-        'status': detail,
-        'detail': detail,
-        'url': url,
-        if (lastError != null) 'last_error': lastError,
-        'inbound': inbound,
-        'outbound': outbound,
-        'guid': guid,
-        'configured': configured,
-      };
+    'id': id,
+    'name': name,
+    'connected': connected,
+    'state': state,
+    'status': detail,
+    'detail': detail,
+    'url': url,
+    if (lastError != null) 'last_error': lastError,
+    'inbound': inbound,
+    'outbound': outbound,
+    'guid': guid,
+    'configured': configured,
+  };
 }
 
 class ImService {
@@ -114,9 +112,12 @@ class ImService {
   static const Map<String, dynamic> kFeishuAppAddons = <String, dynamic>{
     'scopes': <String, dynamic>{
       'tenant': <String>[
-        'im:message:send_as_bot', 'im:message:readonly',
-        'im:message.p2p_msg:readonly', 'im:message.group_at_msg:readonly',
-        'im:resource', 'application:bot.basic_info:read',
+        'im:message:send_as_bot',
+        'im:message:readonly',
+        'im:message.p2p_msg:readonly',
+        'im:message.group_at_msg:readonly',
+        'im:resource',
+        'application:bot.basic_info:read',
       ],
     },
     'events': <String, dynamic>{
@@ -130,8 +131,16 @@ class ImService {
   };
 
   static const List<Map<String, String>> kConnectors = <Map<String, String>>[
-    <String, String>{'id': 'qq', 'name': 'QQ', 'detail': '官方机器人（AppID/Secret 直连）/ NapCat 沙箱网关'},
-    <String, String>{'id': 'wechat', 'name': '微信', 'detail': 'iLink 直连（腾讯真码）/ AGP 网关'},
+    <String, String>{
+      'id': 'qq',
+      'name': 'QQ',
+      'detail': '官方机器人（AppID/Secret 直连）/ NapCat 沙箱网关',
+    },
+    <String, String>{
+      'id': 'wechat',
+      'name': '微信',
+      'detail': 'iLink 直连（腾讯真码）/ AGP 网关',
+    },
     <String, String>{'id': 'feishu', 'name': '飞书', 'detail': '扫码一键创建 bot 应用'},
   ];
 
@@ -172,9 +181,11 @@ class ImService {
     if (qq.hasCred) {
       _qqDetail = '官方机器人 · 凭据已存本机（qq_official.json）';
       _subscribeQqEvents();
-      unawaited(qq.connectGateway().catchError((Object e) {
-        onLog?.call('[im] QQ 官方机器人网关恢复失败：$e');
-      }));
+      unawaited(
+        qq.connectGateway().catchError((Object e) {
+          onLog?.call('[im] QQ 官方机器人网关恢复失败：$e');
+        }),
+      );
     }
 
     final rawTargets = await store.readJson(_targetsFile);
@@ -220,8 +231,11 @@ class ImService {
             reply = '（这条消息处理失败了：$e）';
           }
           try {
-            await ilink.sendText(m.fromUserId, reply,
-                contextToken: m.contextToken);
+            await ilink.sendText(
+              m.fromUserId,
+              reply,
+              contextToken: m.contextToken,
+            );
             _ilinkOutbound++;
             _ilinkDetail = 'iLink 直连 · 收 $_ilinkInbound / 发 $_ilinkOutbound';
             onLog?.call('[im] 微信 iLink：已回复 ${m.fromUserId}');
@@ -256,7 +270,9 @@ class ImService {
     final String clean = id.trim();
     if (clean.isEmpty) return;
     final List<Map<String, dynamic>> list = _targetBook.putIfAbsent(
-        connector, () => <Map<String, dynamic>>[]);
+      connector,
+      () => <Map<String, dynamic>>[],
+    );
     list.removeWhere((Map<String, dynamic> e) => e['id'] == clean);
     list.insert(0, <String, dynamic>{
       'id': clean,
@@ -264,10 +280,12 @@ class ImService {
       'at': DateTime.now().toIso8601String(),
     });
     if (list.length > 20) list.removeRange(20, list.length);
-    unawaited(store.writeJson(_targetsFile, <String, dynamic>{
-      'targets': _targetBook,
-      'updated_at': DateTime.now().toIso8601String(),
-    }));
+    unawaited(
+      store.writeJson(_targetsFile, <String, dynamic>{
+        'targets': _targetBook,
+        'updated_at': DateTime.now().toIso8601String(),
+      }),
+    );
   }
 
   Future<Map<String, dynamic>> _sendProactive(Map<String, dynamic> p) async {
@@ -275,8 +293,10 @@ class ImService {
     if (text.isEmpty) {
       return <String, dynamic>{'ok': false, 'error': '消息内容为空'};
     }
-    final String connector =
-        (p['connector'] ?? p['channel'] ?? '').toString().trim().toLowerCase();
+    final String connector = (p['connector'] ?? p['channel'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
     final String to = (p['to'] ?? p['target'] ?? '').toString().trim();
     final String scope = (p['scope'] ?? '').toString().trim();
 
@@ -287,8 +307,10 @@ class ImService {
         throw StateError('微信 iLink 尚未完成扫码登录（本机无凭据）');
       }
       if (to.isEmpty) {
-        throw StateError('微信发送需要 to_user_id：可在「更多通信」先收到对方一条消息，'
-            '或在目标簿里选一个真实会话');
+        throw StateError(
+          '微信发送需要 to_user_id：可在「更多通信」先收到对方一条消息，'
+          '或在目标簿里选一个真实会话',
+        );
       }
       await ilink.sendText(to, text);
       return <String, dynamic>{
@@ -352,10 +374,10 @@ class ImService {
 
     final Map<String, Future<Map<String, dynamic>> Function()> senders =
         <String, Future<Map<String, dynamic>> Function()>{
-      'wechat': viaWechat,
-      'qq': viaQq,
-      'feishu': viaFeishu,
-    };
+          'wechat': viaWechat,
+          'qq': viaQq,
+          'feishu': viaFeishu,
+        };
     final List<String> order = connector.isEmpty
         ? <String>['wechat', 'qq', 'feishu']
         : <String>[connector];
@@ -454,7 +476,9 @@ class ImService {
       case 'status':
         return <String, dynamic>{
           'ok': true,
-          'adapters': adapters().map((ImAdapterStatus a) => a.toJson()).toList(),
+          'adapters': adapters()
+              .map((ImAdapterStatus a) => a.toJson())
+              .toList(),
         };
       case 'configure':
         return _configure(p);
@@ -504,7 +528,10 @@ class ImService {
           },
         };
       default:
-        return <String, dynamic>{'ok': false, 'error': '未知 im_event 动作：$action'};
+        return <String, dynamic>{
+          'ok': false,
+          'error': '未知 im_event 动作：$action',
+        };
     }
   }
 
@@ -546,7 +573,8 @@ class ImService {
     if (cfg.url.trim().isEmpty) {
       return <String, dynamic>{
         'ok': false,
-        'error': '未配置 $id 登录凭据：请先点「连接」扫码授权，'
+        'error':
+            '未配置 $id 登录凭据：请先点「连接」扫码授权，'
             '本应用不会伪造连接状态。',
         'adapters': adapters().map((ImAdapterStatus a) => a.toJson()).toList(),
       };
@@ -558,7 +586,6 @@ class ImService {
     final gw = ImGateway(
       cfg,
       onPromptText: (InboundPrompt prompt) async {
-
         _rememberTarget(id, prompt.userId, 'user');
         return infer(prompt.prompt.text);
       },
@@ -597,8 +624,7 @@ class ImService {
 
   Future<Map<String, dynamic>> _startLogin(Map<String, dynamic> p) async {
     final String id = _id(p);
-    String url =
-        (p['url'] ?? _configOf(id)['url'] ?? '').toString().trim();
+    String url = (p['url'] ?? _configOf(id)['url'] ?? '').toString().trim();
 
     if (id == 'wechat' && url.isEmpty) {
       final Map<String, dynamic>? direct = await _startWechatIlinkDirect();
@@ -622,7 +648,6 @@ class ImService {
       }
     }
     if (url.isEmpty) {
-
       final bool feishu = id == 'feishu';
       return <String, dynamic>{
         'ok': true,
@@ -632,14 +657,14 @@ class ImService {
         'qr_content': kGatewayDocsUrl,
         'guide_text': feishu
             ? '飞书直连暂时不可用（连不上官方 accounts.feishu.cn），网关侧'
-                '登录也未发现。扫码查看网关部署说明'
-                '（电脑运行 `python3 -m im.serve --port 50432`），'
-                '或在下方填写网关地址后重试'
+                  '登录也未发现。扫码查看网关部署说明'
+                  '（电脑运行 `python3 -m im.serve --port 50432`），'
+                  '或在下方填写网关地址后重试'
             : '微信/QQ 登录码需由本地网关（iLink/NapCat）向腾讯换取，'
-                '当前未发现同一局域网内的网关。扫码查看网关部署说明'
-                '（电脑运行 `python3 -m im.serve --port 50432`），'
-                '或在「网络设置」/下方填写网关地址后重试。'
-                '本应用绝不伪造登录二维码。',
+                  '当前未发现同一局域网内的网关。扫码查看网关部署说明'
+                  '（电脑运行 `python3 -m im.serve --port 50432`），'
+                  '或在「网络设置」/下方填写网关地址后重试。'
+                  '本应用绝不伪造登录二维码。',
         'adapters': adapters().map((ImAdapterStatus a) => a.toJson()).toList(),
       };
     }
@@ -666,8 +691,10 @@ class ImService {
         connector: id,
       );
       _sessions[id] = session;
-      onLog?.call('[im] 已获取 $id 登录二维码（会话 ${ticket.sessionId}，'
-          '${ticket.expiresIn}s 有效），开始轮询网关');
+      onLog?.call(
+        '[im] 已获取 $id 登录二维码（会话 ${ticket.sessionId}，'
+        '${ticket.expiresIn}s 有效），开始轮询网关',
+      );
 
       unawaited(_pollLoop(session, url, cfg['status_path']?.toString()));
       return <String, dynamic>{
@@ -684,7 +711,6 @@ class ImService {
         'adapters': adapters().map((ImAdapterStatus a) => a.toJson()).toList(),
       };
     } on QrLoginAlreadyLoggedIn {
-
       try {
         final QrLoginResult r = await _qrClient.pollStatus(
           gatewayUrl: url,
@@ -694,15 +720,20 @@ class ImService {
         );
         final _LoginSession session = _LoginSession(
           ticket: QrLoginTicket(
-            sessionId: '', connector: id, qrContent: '', expiresIn: 300,
+            sessionId: '',
+            connector: id,
+            qrContent: '',
+            expiresIn: 300,
           ),
           cancelSource: CancelTokenSource(),
           connector: id,
         );
         session.result = r;
         await _onConfirmed(session);
-        onLog?.call('[im] $id 网关已有登录态，状态=${r.status.wire}，'
-            '已连接=${session.autoConnected}');
+        onLog?.call(
+          '[im] $id 网关已有登录态，状态=${r.status.wire}，'
+          '已连接=${session.autoConnected}',
+        );
         return <String, dynamic>{
           'ok': true,
           'active': true,
@@ -710,13 +741,17 @@ class ImService {
           'status': r.status.wire,
           'connected': adapterOf(id).connected,
           'auto_connected': session.autoConnected,
-          'adapters': adapters().map((ImAdapterStatus a) => a.toJson()).toList(),
+          'adapters': adapters()
+              .map((ImAdapterStatus a) => a.toJson())
+              .toList(),
         };
       } on Object catch (e) {
         return <String, dynamic>{
           'ok': false,
           'error': '读取网关登录状态失败：$e',
-          'adapters': adapters().map((ImAdapterStatus a) => a.toJson()).toList(),
+          'adapters': adapters()
+              .map((ImAdapterStatus a) => a.toJson())
+              .toList(),
         };
       }
     } on QrLoginException catch (e) {
@@ -741,7 +776,6 @@ class ImService {
     final IlinkWeChat ilink = _ilink ??= IlinkWeChat(store);
     await ilink.loadCred();
     if (ilink.hasToken) {
-
       _ensureIlinkReceive();
       return <String, dynamic>{
         'ok': true,
@@ -751,11 +785,8 @@ class ImService {
         'connector': id,
         'status': QrLoginStatus.confirmed.wire,
         'connected': adapterOf(id).connected,
-        'detail': _ilinkDetail.isNotEmpty
-            ? _ilinkDetail
-            : 'iLink 直连 · 凭据已存本机',
-        'adapters':
-            adapters().map((ImAdapterStatus a) => a.toJson()).toList(),
+        'detail': _ilinkDetail.isNotEmpty ? _ilinkDetail : 'iLink 直连 · 凭据已存本机',
+        'adapters': adapters().map((ImAdapterStatus a) => a.toJson()).toList(),
       };
     }
     final IlinkQrTicket qr;
@@ -794,8 +825,9 @@ class ImService {
 
   Future<void> _pollIlinkDirect(_LoginSession s, IlinkWeChat ilink) async {
     final CancelToken token = s.cancelSource.token;
-    final DateTime deadline =
-        DateTime.now().add(Duration(seconds: s.ticket.expiresIn));
+    final DateTime deadline = DateTime.now().add(
+      Duration(seconds: s.ticket.expiresIn),
+    );
     while (!token.isCancelled) {
       await Future.any<Object?>(<Future<Object?>>[
         Future<void>.delayed(const Duration(seconds: 2)),
@@ -842,7 +874,8 @@ class ImService {
     if (appId.isEmpty || secret.isEmpty) {
       return <String, dynamic>{
         'ok': false,
-        'error': 'AppID 与 AppSecret 均不能为空（QQ 开放平台 q.qq.com 机器人'
+        'error':
+            'AppID 与 AppSecret 均不能为空（QQ 开放平台 q.qq.com 机器人'
             '「开发设置」页可查）',
         'adapters': adapters().map((ImAdapterStatus a) => a.toJson()).toList(),
       };
@@ -875,11 +908,13 @@ class ImService {
     _qqDetail = gatewayReady
         ? '官方机器人 · 网关已连接（READY）'
         : '官方机器人 · token 已验证，网关未连接'
-            '${gatewayError.isNotEmpty ? '（$gatewayError）' : ''}';
-    onLog?.call('[im] QQ 官方机器人：token 已验证'
-        '（${token.length > 6 ? token.substring(0, 6) : token}…，'
-        '${expiresIn}s 有效），'
-        '网关${gatewayReady ? '已连接' : '未连接：$gatewayError'}');
+              '${gatewayError.isNotEmpty ? '（$gatewayError）' : ''}';
+    onLog?.call(
+      '[im] QQ 官方机器人：token 已验证'
+      '（${token.length > 6 ? token.substring(0, 6) : token}…，'
+      '${expiresIn}s 有效），'
+      '网关${gatewayReady ? '已连接' : '未连接：$gatewayError'}',
+    );
     return <String, dynamic>{
       'ok': true,
       'connected': true,
@@ -906,9 +941,7 @@ class ImService {
   Future<Map<String, dynamic>> _qqOfficialDisconnect() async {
     final qq = _qqOfficial;
     if (qq != null) await qq.disconnectGateway();
-    _qqDetail = qq != null && qq.hasCred
-        ? '官方机器人 · 凭据已存本机，网关已手动断开'
-        : '';
+    _qqDetail = qq != null && qq.hasCred ? '官方机器人 · 凭据已存本机，网关已手动断开' : '';
     return <String, dynamic>{
       'ok': true,
       'adapters': adapters().map((ImAdapterStatus a) => a.toJson()).toList(),
@@ -968,10 +1001,11 @@ class ImService {
     if (qq == null) return;
     try {
       await qq.replyText(
-          scope: m.scope,
-          targetId: m.targetId,
-          text: reply,
-          msgId: m.msgId);
+        scope: m.scope,
+        targetId: m.targetId,
+        text: reply,
+        msgId: m.msgId,
+      );
       _qqOutbound++;
       _qqDetail = '官方机器人 · 收 $_qqInbound / 发 $_qqOutbound';
       onLog?.call('[im] QQ 官方机器人：已回复 ${m.scope}:${m.targetId}');
@@ -983,7 +1017,6 @@ class ImService {
   Future<Map<String, dynamic>?> _startFeishuDirect() async {
     const String id = 'feishu';
     if (_feishuDirectAuthorized && !_sessions.containsKey(id)) {
-
       return <String, dynamic>{
         'ok': true,
         'active': true,
@@ -1013,22 +1046,26 @@ class ImService {
     }
 
     await _cancelLogin(<String, dynamic>{'connector': id});
-    final _LoginSession session = _LoginSession(
-      ticket: QrLoginTicket(
-        sessionId: 'feishu-direct-${DateTime.now().millisecondsSinceEpoch}',
-        connector: id,
-        qrContent: ticket.verificationUrl,
-        expiresIn: ticket.expiresIn,
-      ),
-      cancelSource: CancelTokenSource(),
-      connector: id,
-    )
-      ..directFlow = flow
-      ..deviceCode = ticket.deviceCode
-      ..pollInterval = ticket.intervalSeconds;
+    final _LoginSession session =
+        _LoginSession(
+            ticket: QrLoginTicket(
+              sessionId:
+                  'feishu-direct-${DateTime.now().millisecondsSinceEpoch}',
+              connector: id,
+              qrContent: ticket.verificationUrl,
+              expiresIn: ticket.expiresIn,
+            ),
+            cancelSource: CancelTokenSource(),
+            connector: id,
+          )
+          ..directFlow = flow
+          ..deviceCode = ticket.deviceCode
+          ..pollInterval = ticket.intervalSeconds;
     _sessions[id] = session;
-    onLog?.call('[im] 飞书直连：已拿到官方验证 URL（会话 ${session.ticket.sessionId}，'
-        '${ticket.expiresIn}s 有效），开始轮询 accounts.feishu.cn');
+    onLog?.call(
+      '[im] 飞书直连：已拿到官方验证 URL（会话 ${session.ticket.sessionId}，'
+      '${ticket.expiresIn}s 有效），开始轮询 accounts.feishu.cn',
+    );
     unawaited(_pollFeishuDirect(session));
     return <String, dynamic>{
       'ok': true,
@@ -1048,8 +1085,9 @@ class ImService {
     final FeishuDirectFlow flow = s.directFlow!;
     final String deviceCode = s.deviceCode!;
     int interval = s.pollInterval;
-    final DateTime deadline =
-        DateTime.now().add(Duration(seconds: s.ticket.expiresIn));
+    final DateTime deadline = DateTime.now().add(
+      Duration(seconds: s.ticket.expiresIn),
+    );
     int failures = 0;
     while (!token.isCancelled) {
       await Future.any<Object?>(<Future<Object?>>[
@@ -1074,14 +1112,15 @@ class ImService {
         failures = 0;
         switch (r.outcome) {
           case FeishuPollOutcome.pending:
-
             break;
           case FeishuPollOutcome.slowDown:
             interval += 5;
             onLog?.call('[im] feishu 直连轮询被限速，间隔调整为 ${interval}s');
           case FeishuPollOutcome.domainSwitched:
-            onLog?.call('[im] feishu 直连：检测到 Lark 国际版租户，'
-                '已切换 accounts.larksuite.com 继续轮询');
+            onLog?.call(
+              '[im] feishu 直连：检测到 Lark 国际版租户，'
+              '已切换 accounts.larksuite.com 继续轮询',
+            );
           case FeishuPollOutcome.success:
             await _onFeishuDirectConfirmed(s, r);
             flow.dispose();
@@ -1103,7 +1142,8 @@ class ImService {
           case FeishuPollOutcome.error:
             s.result = QrLoginResult(
               status: QrLoginStatus.error,
-              error: '飞书授权失败：'
+              error:
+                  '飞书授权失败：'
                   '${(r.errorDescription.isNotEmpty ? r.errorDescription : r.error)}',
             );
             flow.dispose();
@@ -1126,7 +1166,10 @@ class ImService {
     flow.dispose();
   }
 
-  Future<void> _onFeishuDirectConfirmed(_LoginSession s, FeishuPollResult r) async {
+  Future<void> _onFeishuDirectConfirmed(
+    _LoginSession s,
+    FeishuPollResult r,
+  ) async {
     await store.writeJson(_feishuCredFile, <String, dynamic>{
       'client_id': r.clientId,
       'client_secret': r.clientSecret,
@@ -1134,8 +1177,10 @@ class ImService {
     });
     _feishuDirectAuthorized = true;
     s.result = const QrLoginResult(status: QrLoginStatus.confirmed);
-    final bool verified =
-        await s.directFlow!.verifyCredentials(r.clientId, r.clientSecret);
+    final bool verified = await s.directFlow!.verifyCredentials(
+      r.clientId,
+      r.clientSecret,
+    );
     _feishuDirectDetail = verified
         ? '飞书直连 · 应用已创建，凭据经官方端点验证可用'
         : '飞书直连 · 应用已创建，凭据已存本机（验证请求暂未成功）';
@@ -1145,8 +1190,9 @@ class ImService {
   Map<String, dynamic> _loginStatus(Map<String, dynamic> p) {
     final String id = _id(p);
     final _LoginSession? s = _sessions[id];
-    final List<Map<String, dynamic>> list =
-        adapters().map((ImAdapterStatus a) => a.toJson()).toList();
+    final List<Map<String, dynamic>> list = adapters()
+        .map((ImAdapterStatus a) => a.toJson())
+        .toList();
     if (s == null) {
       return <String, dynamic>{
         'ok': true,
@@ -1180,7 +1226,6 @@ class ImService {
     if (s != null) {
       s.cancelSource.cancel('user_cancel');
       if (s.directFlow != null || s.directKind == 'ilink') {
-
         s.directFlow?.dispose();
       } else {
         final String url = (_configOf(id)['url'] ?? '').toString();
@@ -1207,8 +1252,9 @@ class ImService {
     String? statusPath,
   ) async {
     final CancelToken token = s.cancelSource.token;
-    final DateTime deadline =
-        DateTime.now().add(Duration(seconds: s.ticket.expiresIn));
+    final DateTime deadline = DateTime.now().add(
+      Duration(seconds: s.ticket.expiresIn),
+    );
     int failures = 0;
     while (!token.isCancelled) {
       await Future.any<Object?>(<Future<Object?>>[
@@ -1259,7 +1305,10 @@ class ImService {
   Future<void> _onConfirmed(_LoginSession s) async {
     final QrLoginResult r = s.result;
     final String id = s.connector;
-    final Map<String, dynamic> c = <String, dynamic>{..._configOf(id), 'id': id};
+    final Map<String, dynamic> c = <String, dynamic>{
+      ..._configOf(id),
+      'id': id,
+    };
     if (r.wsUrl != null && r.wsUrl!.trim().isNotEmpty) {
       c['url'] = r.wsUrl!.trim();
     }
@@ -1283,7 +1332,6 @@ class ImService {
     final cfg = _configOf(id);
     final configured = (cfg['url'] ?? '').toString().trim().isNotEmpty;
     if (gw == null) {
-
       if (id == 'wechat' && (_ilink?.hasToken ?? false)) {
         final bool running = _ilinkReceive != null;
         return ImAdapterStatus(
@@ -1291,9 +1339,7 @@ class ImService {
           name: meta['name'] ?? id,
           connected: running,
           state: running ? 'connected' : 'configured',
-          detail: _ilinkDetail.isNotEmpty
-              ? _ilinkDetail
-              : 'iLink 直连 · 凭据已存本机',
+          detail: _ilinkDetail.isNotEmpty ? _ilinkDetail : 'iLink 直连 · 凭据已存本机',
           url: (cfg['url'] ?? '').toString(),
           guid: _ilink!.botId,
           inbound: _ilinkInbound,
@@ -1306,14 +1352,12 @@ class ImService {
         final QQOfficial q = _qqOfficial!;
         final bool connected = q.tokenValid || q.gatewayReady;
         final String detail = q.gatewayReady
-            ? (_qqDetail.isNotEmpty
-                ? _qqDetail
-                : '官方机器人 · 网关已连接（READY）')
+            ? (_qqDetail.isNotEmpty ? _qqDetail : '官方机器人 · 网关已连接（READY）')
             : connected
-                ? '官方机器人 · token 已验证，网关未连接'
-                    '${q.lastError.isNotEmpty ? '（${q.lastError}）' : ''}'
-                : '官方机器人 · 凭据已存本机，token 已过期'
-                    '${q.lastError.isNotEmpty ? '（${q.lastError}）' : ''}';
+            ? '官方机器人 · token 已验证，网关未连接'
+                  '${q.lastError.isNotEmpty ? '（${q.lastError}）' : ''}'
+            : '官方机器人 · 凭据已存本机，token 已过期'
+                  '${q.lastError.isNotEmpty ? '（${q.lastError}）' : ''}';
         return ImAdapterStatus(
           id: id,
           name: meta['name'] ?? id,
@@ -1362,8 +1406,8 @@ class ImService {
     final detail = connected
         ? '已连接 · 收 ${s['inbound']} / 发 ${s['outbound']}'
         : (err != null && err.isNotEmpty)
-            ? err
-            : _stateLabel(state);
+        ? err
+        : _stateLabel(state);
     return ImAdapterStatus(
       id: id,
       name: meta['name'] ?? id,
@@ -1380,10 +1424,10 @@ class ImService {
   }
 
   String _stateLabel(String s) => switch (s) {
-        'connecting' => '连接中…',
-        'reconnecting' => '重连中…',
-        _ => '未连接',
-      };
+    'connecting' => '连接中…',
+    'reconnecting' => '重连中…',
+    _ => '未连接',
+  };
 
   List<ImAdapterStatus> adapters() =>
       kConnectors.map((Map<String, String> c) => adapterOf(c['id']!)).toList();

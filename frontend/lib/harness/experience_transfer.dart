@@ -1,8 +1,7 @@
-
 import 'store.dart';
 
-typedef ExperienceChat = Future<Map<String, dynamic>> Function(
-    Map<String, dynamic> p);
+typedef ExperienceChat =
+    Future<Map<String, dynamic>> Function(Map<String, dynamic> p);
 
 class ExperienceLibrary {
   ExperienceLibrary(this.store);
@@ -18,16 +17,13 @@ class ExperienceLibrary {
     if (cached != null) return cached;
     final Map<String, dynamic> raw = await store.readJson(
       _file,
-      fallback: <String, dynamic>{
-        'version': 1,
-        'patterns': <dynamic>[],
-      },
+      fallback: <String, dynamic>{'version': 1, 'patterns': <dynamic>[]},
     );
     raw['patterns'] = raw['patterns'] is List
         ? (raw['patterns'] as List)
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList()
+              .whereType<Map>()
+              .map((Map e) => Map<String, dynamic>.from(e))
+              .toList()
         : <Map<String, dynamic>>[];
     _data = raw;
     return raw;
@@ -108,10 +104,7 @@ class ExperienceLibrary {
       return <String, dynamic>{'ok': false, 'error': '原场景/问题不能为空'};
     }
     if (a.isEmpty && cleanSteps.isEmpty) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '至少填写方案说明或一个可复用步骤',
-      };
+      return <String, dynamic>{'ok': false, 'error': '至少填写方案说明或一个可复用步骤'};
     }
     await _load();
     final String now = DateTime.now().toIso8601String();
@@ -142,13 +135,19 @@ class ExperienceLibrary {
     required String approach,
     List<String> tags = const <String>[],
     List<String> steps = const <String>[],
-  }) =>
-      addManual(name: name, task: task, approach: approach, tags: tags, steps: steps);
+  }) => addManual(
+    name: name,
+    task: task,
+    approach: approach,
+    tags: tags,
+    steps: steps,
+  );
 
   Future<Map<String, dynamic>> importFromTickets() async {
     await _load();
-    final List<Map<String, dynamic>> tickets =
-        await store.readRecords('super_tickets');
+    final List<Map<String, dynamic>> tickets = await store.readRecords(
+      'super_tickets',
+    );
     int imported = 0;
     int skipped = 0;
     final List<String> ids = <String>[];
@@ -169,13 +168,16 @@ class ExperienceLibrary {
       }
       final List<String> history = (ticket['history'] is List)
           ? (ticket['history'] as List)
-              .map((dynamic e) => e.toString().trim())
-              .where((String s) => s.isNotEmpty)
-              .toList()
+                .map((dynamic e) => e.toString().trim())
+                .where((String s) => s.isNotEmpty)
+                .toList()
           : <String>[];
       final String result = (ticket['result'] ?? '').toString().trim();
-      final String approach =
-          result.isNotEmpty ? result : history.isEmpty ? '' : history.last;
+      final String approach = result.isNotEmpty
+          ? result
+          : history.isEmpty
+          ? ''
+          : history.last;
       if (approach.isEmpty) {
         skipped += 1;
         continue;
@@ -186,10 +188,7 @@ class ExperienceLibrary {
         'name': _shorten(goal, 60),
         'task': goal,
         'approach': _shorten(approach, 1600),
-        'steps': history
-            .map((String s) => _shorten(s, 200))
-            .take(12)
-            .toList(),
+        'steps': history.map((String s) => _shorten(s, 200)).take(12).toList(),
         'tags': <String>[
           'ticket',
           if ((ticket['source'] ?? '').toString().isNotEmpty)
@@ -223,8 +222,9 @@ class ExperienceLibrary {
 
   Future<Map<String, dynamic>> importFromRuns() async {
     await _load();
-    final List<Map<String, dynamic>> runs =
-        await store.readRecords('workflow_runs');
+    final List<Map<String, dynamic>> runs = await store.readRecords(
+      'workflow_runs',
+    );
     int imported = 0;
     int skipped = 0;
     final List<String> ids = <String>[];
@@ -238,13 +238,14 @@ class ExperienceLibrary {
         skipped += 1;
         continue;
       }
-      final String workflowName =
-          (run['workflow_name'] ?? '').toString().trim();
+      final String workflowName = (run['workflow_name'] ?? '')
+          .toString()
+          .trim();
       final List<Map<String, dynamic>> outputs = (run['outputs'] is List)
           ? (run['outputs'] as List)
-              .whereType<Map>()
-              .map((Map e) => Map<String, dynamic>.from(e))
-              .toList()
+                .whereType<Map>()
+                .map((Map e) => Map<String, dynamic>.from(e))
+                .toList()
           : <Map<String, dynamic>>[];
       if (workflowName.isEmpty && outputs.isEmpty) {
         skipped += 1;
@@ -310,16 +311,19 @@ class ExperienceLibrary {
       'ok': true,
       'imported':
           ((tickets['imported'] as num?)?.toInt() ?? 0) +
-              ((runs['imported'] as num?)?.toInt() ?? 0),
+          ((runs['imported'] as num?)?.toInt() ?? 0),
       'skipped':
           ((tickets['skipped'] as num?)?.toInt() ?? 0) +
-              ((runs['skipped'] as num?)?.toInt() ?? 0),
+          ((runs['skipped'] as num?)?.toInt() ?? 0),
       'tickets': tickets,
       'runs': runs,
     };
   }
 
-  Future<List<Map<String, dynamic>>> search(String query, [int topK = 5]) async {
+  Future<List<Map<String, dynamic>>> search(
+    String query, [
+    int topK = 5,
+  ]) async {
     await _load();
     final String q = query.trim();
     final int k = topK.clamp(1, 50);
@@ -335,13 +339,14 @@ class ExperienceLibrary {
     for (final Map<String, dynamic> p in pool) {
       final Map<String, int> tf = _tokenize(_patternText(p));
       tfs[(p['id'] ?? '').toString()] = tf;
-      lengths[(p['id'] ?? '').toString()] =
-          tf.values.fold<int>(0, (int a, int b) => a + b);
+      lengths[(p['id'] ?? '').toString()] = tf.values.fold<int>(
+        0,
+        (int a, int b) => a + b,
+      );
     }
     final double avgdl = lengths.isEmpty
         ? 1.0
-        : lengths.values.fold<int>(0, (int a, int b) => a + b) /
-            lengths.length;
+        : lengths.values.fold<int>(0, (int a, int b) => a + b) / lengths.length;
     final Map<String, int> df = <String, int>{};
     for (final Map<String, int> tf in tfs.values) {
       for (final String term in qtf.keys) {
@@ -361,8 +366,10 @@ class ExperienceLibrary {
         final int f = tf[term] ?? 0;
         if (f == 0) continue;
         final int n = df[term] ?? 0;
-        final double idf =
-            ((pool.length - n + 0.5) / (n + 0.5) + 1).clamp(0.0, 20.0);
+        final double idf = ((pool.length - n + 0.5) / (n + 0.5) + 1).clamp(
+          0.0,
+          20.0,
+        );
         score += idf * (f * (k1 + 1)) / (f + k1 * (1 - b + b * dl / avgdl));
       }
       if (score <= 0) continue;
@@ -371,12 +378,15 @@ class ExperienceLibrary {
         'pattern': p,
       });
     }
-    scored.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        (b['score'] as double).compareTo(a['score'] as double));
+    scored.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          (b['score'] as double).compareTo(a['score'] as double),
+    );
     final List<Map<String, dynamic>> results = <Map<String, dynamic>>[];
     for (final Map<String, dynamic> s in scored) {
-      final Map<String, dynamic> p =
-          Map<String, dynamic>.from(s['pattern'] as Map);
+      final Map<String, dynamic> p = Map<String, dynamic>.from(
+        s['pattern'] as Map,
+      );
       results.add(<String, dynamic>{
         'id': p['id'],
         'name': p['name'],
@@ -419,7 +429,8 @@ class ExperienceLibrary {
 
     String note = '';
     if (chat != null) {
-      final String prompt = '你在做经验类比迁移。以下是一条真实成功过的经验：\n'
+      final String prompt =
+          '你在做经验类比迁移。以下是一条真实成功过的经验：\n'
           '名称：${pattern['name']}\n'
           '原场景：${pattern['task']}\n'
           '原方案：${pattern['approach']}\n'
@@ -438,7 +449,8 @@ class ExperienceLibrary {
       }
       final String engine = (r['engine'] ?? '').toString();
       final String reply = (r['reply'] ?? '').toString().trim();
-      final bool realModel = r['ok'] != false &&
+      final bool realModel =
+          r['ok'] != false &&
           reply.isNotEmpty &&
           engine.isNotEmpty &&
           engine != 'builtin-agent-loop' &&
@@ -456,7 +468,8 @@ class ExperienceLibrary {
           'similarity': similarity,
         };
       }
-      note = '模型不可用（engine=${engine.isEmpty ? 'unknown' : engine}），'
+      note =
+          '模型不可用（engine=${engine.isEmpty ? 'unknown' : engine}），'
           '已使用确定性适配清单';
     }
 
@@ -508,8 +521,9 @@ class ExperienceLibrary {
     final int nextSuccesses = successes + (success ? 1 : 0);
     pattern['uses'] = nextUses;
     pattern['successes'] = nextSuccesses;
-    pattern['success_rate'] =
-        double.parse((nextSuccesses / nextUses).toStringAsFixed(4));
+    pattern['success_rate'] = double.parse(
+      (nextSuccesses / nextUses).toStringAsFixed(4),
+    );
     pattern['updated_at'] = DateTime.now().toIso8601String();
     final List<dynamic> outcomes = pattern['outcomes'] is List
         ? List<dynamic>.from(pattern['outcomes'] as List)
@@ -544,7 +558,9 @@ class ExperienceLibrary {
   }
 
   Future<Map<String, dynamic>> handle(
-      String action, Map<String, dynamic> p) async {
+    String action,
+    Map<String, dynamic> p,
+  ) async {
     switch (action) {
       case 'list':
         return <String, dynamic>{'ok': true, 'patterns': await list()};
@@ -601,10 +617,9 @@ class ExperienceLibrary {
     for (final RegExpMatch m in RegExp(r'[a-z0-9_]{2,}').allMatches(lower)) {
       add(m.group(0)!);
     }
-    final List<String> cjk = RegExp(r'[\u4e00-\u9fff]')
-        .allMatches(lower)
-        .map((RegExpMatch m) => m.group(0)!)
-        .toList();
+    final List<String> cjk = RegExp(
+      r'[\u4e00-\u9fff]',
+    ).allMatches(lower).map((RegExpMatch m) => m.group(0)!).toList();
 
     if (cjk.length == 1) add(cjk.first);
     for (int i = 0; i + 1 < cjk.length; i++) {
@@ -614,16 +629,16 @@ class ExperienceLibrary {
   }
 
   String _patternText(Map<String, dynamic> p) => <String>[
-        (p['name'] ?? '').toString(),
-        (p['task'] ?? '').toString(),
-        (p['approach'] ?? '').toString(),
-        (p['tags'] is List)
-            ? (p['tags'] as List).map((dynamic e) => e.toString()).join(' ')
-            : '',
-        (p['steps'] is List)
-            ? (p['steps'] as List).map((dynamic e) => e.toString()).join(' ')
-            : '',
-      ].join('\n');
+    (p['name'] ?? '').toString(),
+    (p['task'] ?? '').toString(),
+    (p['approach'] ?? '').toString(),
+    (p['tags'] is List)
+        ? (p['tags'] as List).map((dynamic e) => e.toString()).join(' ')
+        : '',
+    (p['steps'] is List)
+        ? (p['steps'] as List).map((dynamic e) => e.toString()).join(' ')
+        : '',
+  ].join('\n');
 
   double _similarity(String a, String b) {
     final Set<String> ta = _tokenize(a).keys.toSet();
@@ -666,16 +681,18 @@ class ExperienceLibrary {
     if (at < 0) return _shorten(text, 120);
     final int start = (at - 40).clamp(0, text.length);
     final int end = (at + 80).clamp(0, text.length);
-    final String piece = text.substring(start, end).replaceAll('\n', ' ').trim();
+    final String piece = text
+        .substring(start, end)
+        .replaceAll('\n', ' ')
+        .trim();
     return '${start > 0 ? '…' : ''}$piece${end < text.length ? '…' : ''}';
   }
 
   String _shorten(String text, int max) =>
       text.length <= max ? text : '${text.substring(0, max)}…';
 
-  List<String> _stringList(dynamic raw) => raw is List
-      ? raw.map((dynamic e) => e.toString()).toList()
-      : <String>[];
+  List<String> _stringList(dynamic raw) =>
+      raw is List ? raw.map((dynamic e) => e.toString()).toList() : <String>[];
 
   Future<Map<String, dynamic>> describe() async {
     await _load();

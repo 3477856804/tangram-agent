@@ -22,8 +22,8 @@ class AuthController extends ChangeNotifier {
     required AuthFlowConfig config,
     this.onAuthenticated,
     this.onGuestContinue,
-  })  : _provider = provider,
-        _config = config;
+  }) : _provider = provider,
+       _config = config;
 
   final AuthProvider _provider;
   final AuthFlowConfig _config;

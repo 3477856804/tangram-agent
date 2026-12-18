@@ -27,77 +27,65 @@ class FlaiTypography {
     this.bold = FontWeight.w700,
   });
 
-  TextStyle get sm => TextStyle(
-        fontFamily: fontFamily,
-        fontSize: smSize,
-        fontWeight: regular,
-      );
+  TextStyle get sm =>
+      TextStyle(fontFamily: fontFamily, fontSize: smSize, fontWeight: regular);
 
   TextStyle get base => TextStyle(
-        fontFamily: fontFamily,
-        fontSize: baseSize,
-        fontWeight: regular,
-      );
+    fontFamily: fontFamily,
+    fontSize: baseSize,
+    fontWeight: regular,
+  );
 
-  TextStyle get lg => TextStyle(
-        fontFamily: fontFamily,
-        fontSize: lgSize,
-        fontWeight: regular,
-      );
+  TextStyle get lg =>
+      TextStyle(fontFamily: fontFamily, fontSize: lgSize, fontWeight: regular);
 
-  TextStyle get xl => TextStyle(
-        fontFamily: fontFamily,
-        fontSize: xlSize,
-        fontWeight: semiBold,
-      );
+  TextStyle get xl =>
+      TextStyle(fontFamily: fontFamily, fontSize: xlSize, fontWeight: semiBold);
 
-  TextStyle get xxl => TextStyle(
-        fontFamily: fontFamily,
-        fontSize: xxlSize,
-        fontWeight: bold,
-      );
+  TextStyle get xxl =>
+      TextStyle(fontFamily: fontFamily, fontSize: xxlSize, fontWeight: bold);
 
   TextStyle bodySmall({Color? color}) => TextStyle(
-        fontFamily: fontFamily,
-        fontSize: smSize,
-        fontWeight: regular,
-        color: color,
-      );
+    fontFamily: fontFamily,
+    fontSize: smSize,
+    fontWeight: regular,
+    color: color,
+  );
 
   TextStyle bodyBase({Color? color}) => TextStyle(
-        fontFamily: fontFamily,
-        fontSize: baseSize,
-        fontWeight: regular,
-        color: color,
-      );
+    fontFamily: fontFamily,
+    fontSize: baseSize,
+    fontWeight: regular,
+    color: color,
+  );
 
   TextStyle bodyLarge({Color? color}) => TextStyle(
-        fontFamily: fontFamily,
-        fontSize: lgSize,
-        fontWeight: regular,
-        color: color,
-      );
+    fontFamily: fontFamily,
+    fontSize: lgSize,
+    fontWeight: regular,
+    color: color,
+  );
 
   TextStyle heading({Color? color}) => TextStyle(
-        fontFamily: fontFamily,
-        fontSize: xlSize,
-        fontWeight: semiBold,
-        color: color,
-      );
+    fontFamily: fontFamily,
+    fontSize: xlSize,
+    fontWeight: semiBold,
+    color: color,
+  );
 
   TextStyle headingLarge({Color? color}) => TextStyle(
-        fontFamily: fontFamily,
-        fontSize: xxlSize,
-        fontWeight: bold,
-        color: color,
-      );
+    fontFamily: fontFamily,
+    fontSize: xxlSize,
+    fontWeight: bold,
+    color: color,
+  );
 
   TextStyle mono({Color? color, double? fontSize}) => TextStyle(
-        fontFamily: monoFontFamily,
-        fontSize: fontSize ?? smSize,
-        fontWeight: regular,
-        color: color,
-      );
+    fontFamily: monoFontFamily,
+    fontSize: fontSize ?? smSize,
+    fontWeight: regular,
+    color: color,
+  );
 
   FlaiTypography copyWith({
     String? fontFamily,

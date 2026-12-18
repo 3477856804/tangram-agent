@@ -450,7 +450,8 @@ class PanelPage extends StatelessWidget {
             ? TangramSpacing.xxl
             : TangramSpacing.lg;
         return ListView(
-          padding: padding ??
+          padding:
+              padding ??
               EdgeInsets.symmetric(
                 horizontal: horizontal,
                 vertical: TangramSpacing.xl,

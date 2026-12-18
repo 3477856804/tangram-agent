@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -43,15 +42,15 @@ class HardwareProbe {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'cores': cores,
-        'total_mem_mb': totalMemMb,
-        'free_mem_mb': freeMemMb,
-        'platform': platform,
-        'gpu_name': gpuName,
-        'vram_mb': vramMb,
-        'thermal': thermal,
-        'battery': battery,
-      };
+    'cores': cores,
+    'total_mem_mb': totalMemMb,
+    'free_mem_mb': freeMemMb,
+    'platform': platform,
+    'gpu_name': gpuName,
+    'vram_mb': vramMb,
+    'thermal': thermal,
+    'battery': battery,
+  };
 
   static Future<HardwareProbe> detectDefault() async {
     int totalMemMb = 0;
@@ -69,9 +68,7 @@ class HardwareProbe {
           if (key == 'MemAvailable') freeMemMb = kb ~/ 1024;
         }
       }
-    } on Object {
-
-    }
+    } on Object {}
 
     final _GpuInfo gpu = await _probeGpu();
     return HardwareProbe(
@@ -103,15 +100,12 @@ class HardwareProbe {
           final List<String> fields = text.split('\n').first.split(',');
           if (fields.length >= 2) {
             final String name = fields[0].trim();
-            final int vram =
-                (double.tryParse(fields[1].trim()) ?? 0).round();
+            final int vram = (double.tryParse(fields[1].trim()) ?? 0).round();
             if (name.isNotEmpty) return _GpuInfo(name, vram);
           }
         }
       }
-    } on Object {
-
-    }
+    } on Object {}
 
     String name = '';
     int vramMb = 0;
@@ -127,31 +121,28 @@ class HardwareProbe {
         if (decoded is Map) {
           for (final dynamic value in decoded.values) {
             if (value is Map) {
-              name = (value['Card series'] ??
-                      value['Card SKU'] ??
-                      value['GPU'] ??
-                      '')
-                  .toString()
-                  .trim();
+              name =
+                  (value['Card series'] ??
+                          value['Card SKU'] ??
+                          value['GPU'] ??
+                          '')
+                      .toString()
+                      .trim();
               if (name.isNotEmpty) break;
             }
           }
         }
       }
-    } on Object {
-
-    }
+    } on Object {}
     try {
-      final File vramFile =
-          File('/sys/class/drm/card0/device/mem_info_vram_total');
+      final File vramFile = File(
+        '/sys/class/drm/card0/device/mem_info_vram_total',
+      );
       if (await vramFile.exists()) {
-        final int? bytes =
-            int.tryParse((await vramFile.readAsString()).trim());
+        final int? bytes = int.tryParse((await vramFile.readAsString()).trim());
         if (bytes != null && bytes > 0) vramMb = bytes ~/ (1024 * 1024);
       }
-    } on Object {
-
-    }
+    } on Object {}
     return _GpuInfo(name, vramMb);
   }
 
@@ -170,9 +161,7 @@ class HardwareProbe {
         if (celsius >= 70) return 'serious';
         if (celsius >= 60) return 'fair';
         return 'nominal';
-      } on Object {
-
-      }
+      } on Object {}
     }
     return 'unknown';
   }
@@ -188,9 +177,7 @@ class HardwareProbe {
         if (!await file.exists()) continue;
         final int? value = int.tryParse((await file.readAsString()).trim());
         if (value != null && value >= 0 && value <= 100) return value;
-      } on Object {
-
-      }
+      } on Object {}
     }
     return -1;
   }
@@ -220,13 +207,13 @@ class HardwareRecommendation {
   final List<String> reasons;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'quantization': quantization,
-        'backend': backend,
-        'route': route,
-        'max_concurrency': maxConcurrency,
-        'degraded': degraded,
-        'reasons': List<String>.of(reasons),
-      };
+    'quantization': quantization,
+    'backend': backend,
+    'route': route,
+    'max_concurrency': maxConcurrency,
+    'degraded': degraded,
+    'reasons': List<String>.of(reasons),
+  };
 }
 
 class HardwareTask {
@@ -243,10 +230,10 @@ class HardwareTask {
   bool get heavy => weight.toLowerCase() == 'heavy';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'weight': heavy ? 'heavy' : 'light',
-        'description': description,
-      };
+    'id': id,
+    'weight': heavy ? 'heavy' : 'light',
+    'description': description,
+  };
 }
 
 class ScheduleDecision {
@@ -269,14 +256,14 @@ class ScheduleDecision {
   final bool degraded;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'status': status,
-        'queue': queue,
-        'route': route,
-        'reason': reason,
-        'position': position,
-        'max_concurrency': maxConcurrency,
-        'degraded': degraded,
-      };
+    'status': status,
+    'queue': queue,
+    'route': route,
+    'reason': reason,
+    'position': position,
+    'max_concurrency': maxConcurrency,
+    'degraded': degraded,
+  };
 }
 
 class HardwareScheduler {
@@ -322,11 +309,12 @@ class HardwareScheduler {
     if (heavy) {
       reason = cap <= 1
           ? '重量任务进入 heavy 队列，按 ${recommendation.route} 路由；'
-              '当前设备限制单并发，将串行执行'
+                '当前设备限制单并发，将串行执行'
           : '重量任务进入 heavy 队列，按 ${recommendation.route} 路由，'
-              '最多 $cap 并发';
+                '最多 $cap 并发';
     } else {
-      reason = '轻量任务进入 light 队列，按 ${recommendation.route} 路由，'
+      reason =
+          '轻量任务进入 light 队列，按 ${recommendation.route} 路由，'
           '与其他轻任务共享 $cap 并发上限';
     }
     return ScheduleDecision(
@@ -378,7 +366,6 @@ class HardwareScheduler {
         quant = 'Q4_K_M';
       }
     } else if (backend == 'metal') {
-
       if (p.totalMemMb >= 24576) {
         quant = 'Q8_0';
       } else if (p.totalMemMb >= 12288) {
@@ -440,7 +427,10 @@ class HardwareScheduler {
     if (p.freeMemMb > 0 && p.freeMemMb < 1024) cap = 1;
     cap = math.max(1, cap);
 
-    reasons.insert(0, 'route=$route（${p.platform.isEmpty ? '未知平台' : p.platform}）');
+    reasons.insert(
+      0,
+      'route=$route（${p.platform.isEmpty ? '未知平台' : p.platform}）',
+    );
     reasons.insert(
       1,
       backend == 'cpu'

@@ -5,10 +5,10 @@ import 'package:path_provider/path_provider.dart';
 enum TgaWorkKind { website, app, script }
 
 String tgaWorkKindLabel(TgaWorkKind kind) => switch (kind) {
-      TgaWorkKind.website => '网站',
-      TgaWorkKind.app => 'App',
-      TgaWorkKind.script => '脚本',
-    };
+  TgaWorkKind.website => '网站',
+  TgaWorkKind.app => 'App',
+  TgaWorkKind.script => '脚本',
+};
 
 class TgaWork {
   TgaWork({
@@ -58,28 +58,32 @@ class WorksRegistry {
         if (name.startsWith('.')) continue;
         final _DirArtifacts? a = _inspect(e, 1);
         if (a == null) continue;
-        out.add(TgaWork(
-          name: name,
-          kind: a.kind!,
-          dirPath: e.path,
-          modified: a.modified,
-          totalBytes: a.totalBytes,
-          fileCount: a.fileCount,
-          entryFile: a.entryHtml,
-        ));
+        out.add(
+          TgaWork(
+            name: name,
+            kind: a.kind!,
+            dirPath: e.path,
+            modified: a.modified,
+            totalBytes: a.totalBytes,
+            fileCount: a.fileCount,
+            entryFile: a.entryHtml,
+          ),
+        );
       }
 
       final _DirArtifacts? loose = _inspectLoose(dir);
       if (loose != null) {
-        out.add(TgaWork(
-          name: _baseName(dir.path),
-          kind: loose.kind!,
-          dirPath: dir.path,
-          modified: loose.modified,
-          totalBytes: loose.totalBytes,
-          fileCount: loose.fileCount,
-          entryFile: loose.entryHtml,
-        ));
+        out.add(
+          TgaWork(
+            name: _baseName(dir.path),
+            kind: loose.kind!,
+            dirPath: dir.path,
+            modified: loose.modified,
+            totalBytes: loose.totalBytes,
+            fileCount: loose.fileCount,
+            entryFile: loose.entryHtml,
+          ),
+        );
       }
     }
     out.sort((TgaWork a, TgaWork b) => b.modified.compareTo(a.modified));
@@ -98,8 +102,9 @@ class WorksRegistry {
       } on Object {
         return;
       }
-      entries.sort((FileSystemEntity a, FileSystemEntity b) =>
-          a.path.compareTo(b.path));
+      entries.sort(
+        (FileSystemEntity a, FileSystemEntity b) => a.path.compareTo(b.path),
+      );
       for (final FileSystemEntity e in entries) {
         if (out.length >= max) return;
         final String name = _baseName(e.path);
@@ -131,8 +136,11 @@ class WorksRegistry {
     return out;
   }
 
-  static String _baseName(String path) =>
-      path.replaceAll('\\', '/').split('/').where((String s) => s.isNotEmpty).last;
+  static String _baseName(String path) => path
+      .replaceAll('\\', '/')
+      .split('/')
+      .where((String s) => s.isNotEmpty)
+      .last;
 
   static _DirArtifacts? _inspect(Directory dir, int depth) {
     final _DirArtifacts acc = _DirArtifacts();
@@ -209,7 +217,8 @@ class _DirArtifacts {
 
       final bool otherIndex = _isIndex(entryHtml);
       if (lower == 'index.html') {
-        if (!otherIndex || stat.size > _entryHtmlSize) _setEntry(path, stat.size);
+        if (!otherIndex || stat.size > _entryHtmlSize)
+          _setEntry(path, stat.size);
       } else if (entryHtml == null ||
           (!otherIndex && stat.size > _entryHtmlSize)) {
         _setEntry(path, stat.size);
@@ -244,8 +253,9 @@ class _DirArtifacts {
     }
   }
 
-  TgaWorkKind? get kind =>
-      html ? TgaWorkKind.website : (pubspec ? TgaWorkKind.app : (script ? TgaWorkKind.script : null));
+  TgaWorkKind? get kind => html
+      ? TgaWorkKind.website
+      : (pubspec ? TgaWorkKind.app : (script ? TgaWorkKind.script : null));
 
   _DirArtifacts? toResult() => kind == null ? null : this;
 

@@ -19,7 +19,6 @@ class TgaWorkspacePage extends StatefulWidget {
 }
 
 class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
-
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
   static const String _aliasKey = 'tangram.workspace.alias.v1';
 
@@ -52,7 +51,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
     });
     final BackendClient client = context.read<BackendClient>();
     try {
-
       final Map<String, dynamic> st = await client.deviceFile('status');
       if (st['ok'] == true && st['data'] is Map) {
         final dynamic roots = (st['data'] as Map)['roots'];
@@ -104,7 +102,9 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
         ).showSnackBar(TgaGlassSnackBar(content: Text(reason.toString())));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          TgaGlassSnackBar(content: Text(mode == 'local' ? '已切换到本机电脑' : '已切换到内置沙箱')),
+          TgaGlassSnackBar(
+            content: Text(mode == 'local' ? '已切换到本机电脑' : '已切换到内置沙箱'),
+          ),
         );
       }
     } on Object catch (e) {
@@ -256,7 +256,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
         _localState = 'missing';
       }
     } else {
-
       _localState = Directory(ws).existsSync() ? 'external' : 'missing';
     }
   }
@@ -264,21 +263,20 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
   Future<void> _saveAliases() async {
     try {
       await _storage.write(key: _aliasKey, value: jsonEncode(_aliases));
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   void _toast(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(TgaGlassSnackBar(content: Text(msg)));
   }
 
   Future<void> _createLocalWorkspace() async {
     final BackendClient client = context.read<BackendClient>();
     final PersonaStore persona = context.read<PersonaStore>();
     try {
-
       final Map<String, dynamic> r = await client.deviceFile(
         'mkdir',
         args: <String, dynamic>{'path': _localRel},
@@ -316,7 +314,6 @@ class _TgaWorkspacePageState extends State<TgaWorkspacePage> {
         'environment': '工作区沙箱',
       });
     } on Object {
-
       _toast('已设为当前工作区（沙箱策略未同步：后端未就绪）');
       setState(() {});
       return;

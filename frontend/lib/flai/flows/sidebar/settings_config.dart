@@ -7,11 +7,7 @@ class InfoItem {
 
   final VoidCallback? onTap;
 
-  const InfoItem({
-    required this.label,
-    this.url,
-    this.onTap,
-  });
+  const InfoItem({required this.label, this.url, this.onTap});
 }
 
 sealed class SettingsRow {
@@ -25,11 +21,7 @@ sealed class SettingsRow {
 class NavigationRow extends SettingsRow {
   final VoidCallback? onTap;
 
-  const NavigationRow({
-    super.icon,
-    required super.label,
-    this.onTap,
-  });
+  const NavigationRow({super.icon, required super.label, this.onTap});
 }
 
 class DropdownRow extends SettingsRow {
@@ -64,21 +56,13 @@ class ToggleRow extends SettingsRow {
 class InfoRow extends SettingsRow {
   final String value;
 
-  const InfoRow({
-    super.icon,
-    required super.label,
-    required this.value,
-  });
+  const InfoRow({super.icon, required super.label, required this.value});
 }
 
 class CustomRow extends SettingsRow {
   final WidgetBuilder builder;
 
-  const CustomRow({
-    super.icon,
-    required super.label,
-    required this.builder,
-  });
+  const CustomRow({super.icon, required super.label, required this.builder});
 }
 
 class SettingsSection {
@@ -86,10 +70,7 @@ class SettingsSection {
 
   final List<SettingsRow> rows;
 
-  const SettingsSection({
-    required this.title,
-    required this.rows,
-  });
+  const SettingsSection({required this.title, required this.rows});
 }
 
 class SettingsConfig {

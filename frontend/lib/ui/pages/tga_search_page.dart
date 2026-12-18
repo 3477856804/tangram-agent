@@ -79,15 +79,20 @@ class _TgaSearchPageState extends State<TgaSearchPage> {
         return;
       }
       setState(() {
-        _results = (raw['results'] is List ? raw['results'] as List : <dynamic>[])
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList();
+        _results =
+            (raw['results'] is List ? raw['results'] as List : <dynamic>[])
+                .whereType<Map>()
+                .map((Map e) => Map<String, dynamic>.from(e))
+                .toList();
         _groups = raw['groups'] is Map
             ? (raw['groups'] as Map).map(
-                (dynamic k, dynamic v) => MapEntry('$k', v is num ? v.toInt() : 0))
+                (dynamic k, dynamic v) =>
+                    MapEntry('$k', v is num ? v.toInt() : 0),
+              )
             : <String, int>{};
-        _total = raw['total'] is num ? (raw['total'] as num).toInt() : _results.length;
+        _total = raw['total'] is num
+            ? (raw['total'] as num).toInt()
+            : _results.length;
         _loading = false;
       });
     } on Object catch (e) {
@@ -196,7 +201,9 @@ class _TgaSearchPageState extends State<TgaSearchPage> {
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
             )
           else if (_error.isNotEmpty)
-            TgaCard(child: Text(_error, style: TextStyle(color: Tga.red)))
+            TgaCard(
+              child: Text(_error, style: TextStyle(color: Tga.red)),
+            )
           else if (_query.text.trim().isEmpty)
             TgaCard(
               child: TgaEmpty(
@@ -214,12 +221,18 @@ class _TgaSearchPageState extends State<TgaSearchPage> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: TgaCard(
                   onTap: () => _open(r),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: Tga.bgSoft,
                           borderRadius: BorderRadius.circular(Tga.rChip),
@@ -256,7 +269,11 @@ class _TgaSearchPageState extends State<TgaSearchPage> {
     );
   }
 
-  Widget _chip(String label, {required bool selected, required VoidCallback onTap}) {
+  Widget _chip(
+    String label, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(

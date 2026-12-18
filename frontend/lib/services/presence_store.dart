@@ -6,7 +6,6 @@ import '../harness/emotion_tone.dart';
 import '../harness/store.dart';
 
 enum PresenceMode {
-
   focus('专注', '少寒暄，直接给结论与下一步'),
 
   chat('闲聊', '可自然承接情绪，允许适度展开'),
@@ -57,10 +56,10 @@ class RecentInteraction {
   final DateTime ts;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'text': text,
-        'tone': tone,
-        'ts': ts.toIso8601String(),
-      };
+    'text': text,
+    'tone': tone,
+    'ts': ts.toIso8601String(),
+  };
 
   static RecentInteraction? fromJson(Map<String, dynamic> m) {
     final String text = (m['text'] ?? '').toString();
@@ -139,13 +138,13 @@ class PresenceStore extends ChangeNotifier {
         final String task = (m['interruptedTask'] ?? '').toString().trim();
         s.interruptedTask = task.isEmpty ? null : task;
         s.pausedAt = DateTime.tryParse((m['pausedAt'] ?? '').toString());
-        s.forgetBefore = DateTime.tryParse((m['forgetBefore'] ?? '').toString());
+        s.forgetBefore = DateTime.tryParse(
+          (m['forgetBefore'] ?? '').toString(),
+        );
         s.updatedAt =
             DateTime.tryParse((m['updatedAt'] ?? '').toString()) ?? s.updatedAt;
       }
-    } on Object {
-
-    }
+    } on Object {}
 
     s.emotion = await EmotionContinuity.load(store);
     s._loaded = true;
@@ -153,26 +152,25 @@ class PresenceStore extends ChangeNotifier {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'mode': mode.name,
-        'mood': mood.name,
-        'energy': energy,
-        'lastUserTone': lastUserTone,
-        'recentInteractions':
-            recentInteractions.map((RecentInteraction r) => r.toJson()).toList(),
-        'interruptedTask': interruptedTask,
-        'pausedAt': pausedAt?.toIso8601String(),
-        'forgetBefore': forgetBefore?.toIso8601String(),
-        'updatedAt': updatedAt.toIso8601String(),
-        'pinned': List<String>.of(pinned),
-      };
+    'mode': mode.name,
+    'mood': mood.name,
+    'energy': energy,
+    'lastUserTone': lastUserTone,
+    'recentInteractions': recentInteractions
+        .map((RecentInteraction r) => r.toJson())
+        .toList(),
+    'interruptedTask': interruptedTask,
+    'pausedAt': pausedAt?.toIso8601String(),
+    'forgetBefore': forgetBefore?.toIso8601String(),
+    'updatedAt': updatedAt.toIso8601String(),
+    'pinned': List<String>.of(pinned),
+  };
 
   Future<void> _persist() {
     _pendingSave = _pendingSave.then((_) async {
       try {
         await _store.writeJson(fileName, toJson());
-      } on Object {
-
-      }
+      } on Object {}
     });
     return _pendingSave;
   }
@@ -233,11 +231,9 @@ class PresenceStore extends ChangeNotifier {
     final Mood tone = _detectTone(trimmed);
     final String summary = _summarize(trimmed);
     _update(() {
-      recentInteractions.add(RecentInteraction(
-        text: summary,
-        tone: tone.name,
-        ts: DateTime.now(),
-      ));
+      recentInteractions.add(
+        RecentInteraction(text: summary, tone: tone.name, ts: DateTime.now()),
+      );
       lastUserTone = tone.name;
 
       if (tone != Mood.neutral) mood = tone;
@@ -309,8 +305,9 @@ class PresenceStore extends ChangeNotifier {
 
   void _trimRecent() {
     while (recentInteractions.length > maxRecentInteractions) {
-      final int index =
-          recentInteractions.indexWhere((RecentInteraction r) => !isPinned(r.text));
+      final int index = recentInteractions.indexWhere(
+        (RecentInteraction r) => !isPinned(r.text),
+      );
       if (index < 0) break;
       recentInteractions.removeAt(index);
     }
@@ -321,7 +318,6 @@ class PresenceStore extends ChangeNotifier {
       case PresenceMode.quiet:
         return false;
       case PresenceMode.focus:
-
         return (interruptedTask != null ||
                 mood == Mood.frustrated ||
                 (mood == Mood.tired && energy < 0.3)) &&
@@ -342,9 +338,7 @@ class PresenceStore extends ChangeNotifier {
   String summaryBlock() {
     final StringBuffer b = StringBuffer('【在场状态】\n');
     b.writeln('当前模式：${mode.label}（${mode.strategy}）。');
-    b.writeln(
-      '情绪：${mood.label}；最近用户语气：${Mood.parse(lastUserTone).label}。',
-    );
+    b.writeln('情绪：${mood.label}；最近用户语气：${Mood.parse(lastUserTone).label}。');
     b.writeln('能量：${(energy * 100).round()}%。');
     final String? task = interruptedTask;
     if (task != null) {
@@ -396,23 +390,90 @@ class PresenceStore extends ChangeNotifier {
   static Mood _detectTone(String text) {
     final String s = text.toLowerCase();
     const List<String> frustrated = <String>[
-      '烦死', '烦', '崩溃', '无语', '气死', '受不了', '搞不定', '又错',
-      '还是不行', '怎么又', '为什么还', '垃圾', '难用', '卡住', '麻了',
-      '服了', '绝望', 'damn', 'shit', 'fuck',
+      '烦死',
+      '烦',
+      '崩溃',
+      '无语',
+      '气死',
+      '受不了',
+      '搞不定',
+      '又错',
+      '还是不行',
+      '怎么又',
+      '为什么还',
+      '垃圾',
+      '难用',
+      '卡住',
+      '麻了',
+      '服了',
+      '绝望',
+      'damn',
+      'shit',
+      'fuck',
     ];
     const List<String> cheerful = <String>[
-      '哈哈', '开心', '太好了', '太好', '好棒', '棒', '谢谢', '感谢', '喜欢',
-      '太强', '牛', '赞', '爽', '嘿嘿', '真好', '搞定了', '成功了', '有了',
-      'great', 'thanks', 'good', '🎉', '😀', '😄', '🥳',
+      '哈哈',
+      '开心',
+      '太好了',
+      '太好',
+      '好棒',
+      '棒',
+      '谢谢',
+      '感谢',
+      '喜欢',
+      '太强',
+      '牛',
+      '赞',
+      '爽',
+      '嘿嘿',
+      '真好',
+      '搞定了',
+      '成功了',
+      '有了',
+      'great',
+      'thanks',
+      'good',
+      '🎉',
+      '😀',
+      '😄',
+      '🥳',
     ];
     const List<String> tired = <String>[
-      '好累', '累', '困', '熬夜', '撑不住', '疲惫', '头疼', '想睡', '休息',
-      '明天再说', '没力气', '不想动', '先睡',
+      '好累',
+      '累',
+      '困',
+      '熬夜',
+      '撑不住',
+      '疲惫',
+      '头疼',
+      '想睡',
+      '休息',
+      '明天再说',
+      '没力气',
+      '不想动',
+      '先睡',
     ];
     const List<String> focused = <String>[
-      '实现', '修复', '重构', '编译', '测试', '部署', '代码', '报错', '分析',
-      '设计', '需求', '继续', '检查', '优化', '任务', '排查', '接入', '跑一下',
-      '写一个', '改一下',
+      '实现',
+      '修复',
+      '重构',
+      '编译',
+      '测试',
+      '部署',
+      '代码',
+      '报错',
+      '分析',
+      '设计',
+      '需求',
+      '继续',
+      '检查',
+      '优化',
+      '任务',
+      '排查',
+      '接入',
+      '跑一下',
+      '写一个',
+      '改一下',
     ];
     if (frustrated.any(s.contains)) return Mood.frustrated;
     if (cheerful.any(s.contains)) return Mood.cheerful;

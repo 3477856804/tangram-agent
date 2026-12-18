@@ -7,8 +7,7 @@ import 'dart:typed_data';
 class EdgeTts {
   EdgeTts._();
 
-  static const String trustedClientToken =
-      '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
+  static const String trustedClientToken = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
 
   static const String _base =
       'speech.platform.bing.com/consumer/speech/synthesize/readaloud';
@@ -32,23 +31,26 @@ class EdgeTts {
     if (cached != null) return cached;
     final HttpClient client = _newHttpClient();
     try {
-      final HttpClientRequest req =
-          await client.getUrl(Uri.parse(_voicesUrl));
+      final HttpClientRequest req = await client.getUrl(Uri.parse(_voicesUrl));
       req.headers.set(HttpHeaders.userAgentHeader, _userAgent);
       req.headers.set(HttpHeaders.acceptHeader, 'application/json');
       req.headers.set(HttpHeaders.acceptLanguageHeader, 'en-US,en;q=0.9');
-      final HttpClientResponse resp =
-          await req.close().timeout(const Duration(seconds: 20));
+      final HttpClientResponse resp = await req.close().timeout(
+        const Duration(seconds: 20),
+      );
       if (resp.statusCode != HttpStatus.ok) {
         throw EdgeTtsException('音色列表 HTTP ${resp.statusCode}');
       }
-      final Object? decoded =
-          jsonDecode(await resp.transform(utf8.decoder).join());
+      final Object? decoded = jsonDecode(
+        await resp.transform(utf8.decoder).join(),
+      );
       if (decoded is! List) throw EdgeTtsException('音色列表格式异常');
       final List<EdgeTtsVoice> voices = decoded
           .whereType<Map<dynamic, dynamic>>()
-          .map((Map<dynamic, dynamic> e) =>
-              EdgeTtsVoice.fromJson(e.cast<String, dynamic>()))
+          .map(
+            (Map<dynamic, dynamic> e) =>
+                EdgeTtsVoice.fromJson(e.cast<String, dynamic>()),
+          )
           .whereType<EdgeTtsVoice>()
           .toList();
       if (voices.isEmpty) throw EdgeTtsException('音色列表为空');
@@ -66,8 +68,9 @@ class EdgeTts {
   static List<EdgeTtsVoice>? _voicesCache;
 
   static String secMsGecToken() => _EdgeDrm.token(
-      DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
-      trustedClientToken);
+    DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
+    trustedClientToken,
+  );
 
   static Future<Uint8List> synthesizeMp3(
     String text, {
@@ -76,24 +79,27 @@ class EdgeTts {
   }) async {
     if (text.trim().isEmpty) throw EdgeTtsException('合成文本为空');
     final String connectionId = _randomHex(16);
-    final String url = '$_wssUrl&ConnectionId=$connectionId'
+    final String url =
+        '$_wssUrl&ConnectionId=$connectionId'
         '&Sec-MS-GEC=${secMsGecToken()}'
         '&Sec-MS-GEC-Version=$_drmVersion';
 
-    final HttpClient client = _newHttpClient()
-
-      ..userAgent = null;
+    final HttpClient client = _newHttpClient()..userAgent = null;
     WebSocket ws;
     try {
-      ws = await WebSocket.connect(url, headers: <String, String>{
-        HttpHeaders.userAgentHeader: _userAgent,
-        HttpHeaders.acceptLanguageHeader: 'en-US,en;q=0.9',
-        HttpHeaders.pragmaHeader: 'no-cache',
-        HttpHeaders.cacheControlHeader: 'no-cache',
-        'Origin': _origin,
+      ws = await WebSocket.connect(
+        url,
+        headers: <String, String>{
+          HttpHeaders.userAgentHeader: _userAgent,
+          HttpHeaders.acceptLanguageHeader: 'en-US,en;q=0.9',
+          HttpHeaders.pragmaHeader: 'no-cache',
+          HttpHeaders.cacheControlHeader: 'no-cache',
+          'Origin': _origin,
 
-        HttpHeaders.cookieHeader: 'muid=${_randomHex(16).toUpperCase()};',
-      }, customClient: client).timeout(timeout);
+          HttpHeaders.cookieHeader: 'muid=${_randomHex(16).toUpperCase()};',
+        },
+        customClient: client,
+      ).timeout(timeout);
     } on TimeoutException {
       client.close(force: true);
       throw EdgeTtsException('连接 Edge TTS 超时');
@@ -107,24 +113,29 @@ class EdgeTts {
 
     final String timestamp = _edgeDateString(DateTime.now().toUtc());
 
-    ws.add('X-Timestamp:$timestamp\r\n'
-        'Content-Type:application/json; charset=utf-8\r\n'
-        'Path:speech.config\r\n\r\n'
-        '{"context":{"synthesis":{"audio":{"metadataoptions":'
-        '{"sentenceBoundaryEnabled":"true","wordBoundaryEnabled":"false"},'
-        '"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n');
+    ws.add(
+      'X-Timestamp:$timestamp\r\n'
+      'Content-Type:application/json; charset=utf-8\r\n'
+      'Path:speech.config\r\n\r\n'
+      '{"context":{"synthesis":{"audio":{"metadataoptions":'
+      '{"sentenceBoundaryEnabled":"true","wordBoundaryEnabled":"false"},'
+      '"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n',
+    );
 
-    final String ssml = "<speak version='1.0' "
+    final String ssml =
+        "<speak version='1.0' "
         "xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>"
         "<voice name='$voice'>"
         "<prosody pitch='+0Hz' rate='+0%' volume='+0%'>"
         '${_escapeXml(text)}'
         '</prosody></voice></speak>';
-    ws.add('X-RequestId:${_randomHex(16)}\r\n'
-        'Content-Type:application/ssml+xml\r\n'
-        'X-Timestamp:${timestamp}Z\r\n'
-        'Path:ssml\r\n\r\n'
-        '$ssml');
+    ws.add(
+      'X-RequestId:${_randomHex(16)}\r\n'
+      'Content-Type:application/ssml+xml\r\n'
+      'X-Timestamp:${timestamp}Z\r\n'
+      'Path:ssml\r\n\r\n'
+      '$ssml',
+    );
 
     final BytesBuilder audio = BytesBuilder(copy: false);
     final Completer<Uint8List> done = Completer<Uint8List>();
@@ -138,13 +149,15 @@ class EdgeTts {
           return;
         }
         if (event is! List<int>) return;
-        final Uint8List frame =
-            event is Uint8List ? event : Uint8List.fromList(event);
+        final Uint8List frame = event is Uint8List
+            ? event
+            : Uint8List.fromList(event);
         if (frame.length < 2) return;
         final int headerLen = (frame[0] << 8) | frame[1];
         if (frame.length < 2 + headerLen) return;
-        final String header =
-            String.fromCharCodes(frame.sublist(2, 2 + headerLen));
+        final String header = String.fromCharCodes(
+          frame.sublist(2, 2 + headerLen),
+        );
 
         if (header.contains('Path:audio') &&
             !header.contains('Path:audio.metadata')) {
@@ -183,11 +196,20 @@ class EdgeTts {
       .replaceAll("'", '&apos;');
 
   static String _edgeDateString(DateTime utc) {
-    const List<String> days =
-        ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const List<String> days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const List<String> months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     String two(int v) => v.toString().padLeft(2, '0');
     return '${days[utc.weekday - 1]} ${months[utc.month - 1]} '
@@ -272,13 +294,11 @@ class EdgeTtsVoice {
     final String? zh = _zhNames[shortName];
     if (zh != null) return zh;
 
-    final RegExpMatch? match =
-        RegExp(r'Microsoft (.+?) Online').firstMatch(friendlyName);
+    final RegExpMatch? match = RegExp(
+      r'Microsoft (.+?) Online',
+    ).firstMatch(friendlyName);
     if (match != null) {
-      return match
-          .group(1)!
-          .replaceAll('Multilingual', ' Multilingual')
-          .trim();
+      return match.group(1)!.replaceAll('Multilingual', ' Multilingual').trim();
     }
     return shortName;
   }
@@ -297,46 +317,123 @@ class _EdgeDrm {
   static const int _cs64Adjustment1 = 0x0B1A0000;
 
   static const List<int> _sha256Initial = <int>[
-    0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A,
-    0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19,
+    0x6A09E667,
+    0xBB67AE85,
+    0x3C6EF372,
+    0xA54FF53A,
+    0x510E527F,
+    0x9B05688C,
+    0x1F83D9AB,
+    0x5BE0CD19,
   ];
   static const List<int> _sha256State = <int>[
-    0xFD9FBEA2, 0x91243CE7, 0xBE499094, 0xCD2E1E0A,
-    0x6C006F49, 0x04BD35AB, 0xFEB0A7E4, 0x03EFFBD2,
+    0xFD9FBEA2,
+    0x91243CE7,
+    0xBE499094,
+    0xCD2E1E0A,
+    0x6C006F49,
+    0x04BD35AB,
+    0xFEB0A7E4,
+    0x03EFFBD2,
   ];
   static const List<int> _roundConstants = <int>[
-    0x428A2F98, 0x71374491, 0xB5C0FBCF, 0xE9B5DBA5,
-    0x3956C25B, 0x59F111F1, 0x923F82A4, 0xAB1C5ED5,
-    0xD807AA98, 0x12835B01, 0x243185BE, 0x550C7DC3,
-    0x72BE5D74, 0x80DEB1FE, 0x9BDC06A7, 0xC19BF174,
-    0xE49B69C1, 0xEFBE4786, 0x0FC19DC6, 0x240CA1CC,
-    0x2DE92C6F, 0x4A7484AA, 0x5CB0A9DC, 0x76F988DA,
-    0x983E5152, 0xA831C66D, 0xB00327C8, 0xBF597FC7,
-    0xC6E00BF3, 0xD5A79147, 0x06CA6351, 0x14292967,
-    0x27B70A85, 0x2E1B2138, 0x4D2C6DFC, 0x53380D13,
-    0x650A7354, 0x766A0ABB, 0x81C2C92E, 0x92722C85,
-    0xA2BFE8A1, 0xA81A664B, 0xC24B8B70, 0xC76C51A3,
-    0xD192E819, 0xD6990624, 0xF40E3585, 0x106AA070,
-    0x19A4C116, 0x1E376C08, 0x2748774C, 0x34B0BCB5,
-    0x391C0CB3, 0x4ED8AA4A, 0x5B9CCA4F, 0x682E6FF3,
-    0x748F82EE, 0x78A5636F, 0x84C87814, 0x8CC70208,
-    0x90BEFFFA, 0xA4506CEB, 0xBEF9A3F7, 0xC67178F2,
+    0x428A2F98,
+    0x71374491,
+    0xB5C0FBCF,
+    0xE9B5DBA5,
+    0x3956C25B,
+    0x59F111F1,
+    0x923F82A4,
+    0xAB1C5ED5,
+    0xD807AA98,
+    0x12835B01,
+    0x243185BE,
+    0x550C7DC3,
+    0x72BE5D74,
+    0x80DEB1FE,
+    0x9BDC06A7,
+    0xC19BF174,
+    0xE49B69C1,
+    0xEFBE4786,
+    0x0FC19DC6,
+    0x240CA1CC,
+    0x2DE92C6F,
+    0x4A7484AA,
+    0x5CB0A9DC,
+    0x76F988DA,
+    0x983E5152,
+    0xA831C66D,
+    0xB00327C8,
+    0xBF597FC7,
+    0xC6E00BF3,
+    0xD5A79147,
+    0x06CA6351,
+    0x14292967,
+    0x27B70A85,
+    0x2E1B2138,
+    0x4D2C6DFC,
+    0x53380D13,
+    0x650A7354,
+    0x766A0ABB,
+    0x81C2C92E,
+    0x92722C85,
+    0xA2BFE8A1,
+    0xA81A664B,
+    0xC24B8B70,
+    0xC76C51A3,
+    0xD192E819,
+    0xD6990624,
+    0xF40E3585,
+    0x106AA070,
+    0x19A4C116,
+    0x1E376C08,
+    0x2748774C,
+    0x34B0BCB5,
+    0x391C0CB3,
+    0x4ED8AA4A,
+    0x5B9CCA4F,
+    0x682E6FF3,
+    0x748F82EE,
+    0x78A5636F,
+    0x84C87814,
+    0x8CC70208,
+    0x90BEFFFA,
+    0xA4506CEB,
+    0xBEF9A3F7,
+    0xC67178F2,
   ];
   static const List<int> _schedule = <int>[
-    0xEB24BF9E, 0x1558691F, 0xA0C09EE2, 0x0CFA32BA,
-    0xA622EE8C, 0xD1DD9491, 0xC0DD25A0, 0xF9E70AB6,
-    0xF0C31573, 0x7058CE4E, 0x7188E606, 0x00E5AB33,
-    0xD258B060, 0x72766564,
+    0xEB24BF9E,
+    0x1558691F,
+    0xA0C09EE2,
+    0x0CFA32BA,
+    0xA622EE8C,
+    0xD1DD9491,
+    0xC0DD25A0,
+    0xF9E70AB6,
+    0xF0C31573,
+    0x7058CE4E,
+    0x7188E606,
+    0x00E5AB33,
+    0xD258B060,
+    0x72766564,
   ];
 
   static const List<List<int>> _cs64Coefficients = <List<int>>[
-    [0xE82E91B1, 0xB32700D0], [0x44DE24C6, 0x88DFF51D],
-    [0x3BEB65BC, 0x29514038], [0xC89C5933, 0xB328CBDF],
-    [0x8D1EC211, 0xD405B4D5], [0x314EF5D5, 0x26E55F3C],
-    [0xE92491B1, 0x607801C6], [0xF0A5B9D5, 0x82B2C1FB],
-    [0x06064CF3, 0xFA51A3DA], [0xDA79FA60, 0x207CC464],
-    [0xBED20560, 0x3C3C74F3], [0x89F9C9F8, 0xD2D14B61],
-    [0x35FA38C6, 0xBB04A2C1], [0xCB49E3C6, 0xC5626167],
+    [0xE82E91B1, 0xB32700D0],
+    [0x44DE24C6, 0x88DFF51D],
+    [0x3BEB65BC, 0x29514038],
+    [0xC89C5933, 0xB328CBDF],
+    [0x8D1EC211, 0xD405B4D5],
+    [0x314EF5D5, 0x26E55F3C],
+    [0xE92491B1, 0x607801C6],
+    [0xF0A5B9D5, 0x82B2C1FB],
+    [0x06064CF3, 0xFA51A3DA],
+    [0xDA79FA60, 0x207CC464],
+    [0xBED20560, 0x3C3C74F3],
+    [0x89F9C9F8, 0xD2D14B61],
+    [0x35FA38C6, 0xBB04A2C1],
+    [0xCB49E3C6, 0xC5626167],
   ];
 
   static int _rotr32(int x, int n) => ((x >> n) | (x << (32 - n))) & _mask;
@@ -384,7 +481,8 @@ class _EdgeDrm {
 
   static void _expandSchedule(List<int> w, int first) {
     for (int i = first; i < 64; i++) {
-      w[i] = (_sigma1(w[i - 2]) + w[i - 7] + _sigma0(w[i - 15]) + w[i - 16]) &
+      w[i] =
+          (_sigma1(w[i - 2]) + w[i - 7] + _sigma0(w[i - 15]) + w[i - 16]) &
           _mask;
     }
   }
@@ -393,15 +491,18 @@ class _EdgeDrm {
     int a = state[0], b = state[1], c = state[2], d = state[3];
     int e = state[4], f = state[5], g = state[6], h = state[7];
     for (int i = firstRound; i < 64; i++) {
-      final int k =
-          (i == 14 && firstRound == 14) ? _adjustment : _roundConstants[i];
-      final int t1 = (h +
+      final int k = (i == 14 && firstRound == 14)
+          ? _adjustment
+          : _roundConstants[i];
+      final int t1 =
+          (h +
               (_rotr32(e, 6) ^ _rotr32(e, 11) ^ _rotr32(e, 25)) +
               (g ^ (e & (f ^ g))) +
               k +
               w[i]) &
           _mask;
-      final int t2 = ((_rotr32(a, 2) ^ _rotr32(a, 13) ^ _rotr32(a, 22)) +
+      final int t2 =
+          ((_rotr32(a, 2) ^ _rotr32(a, 13) ^ _rotr32(a, 22)) +
               ((a & b) | (c & (a | b)))) &
           _mask;
       h = g;
@@ -435,7 +536,8 @@ class _EdgeDrm {
       }
       w[i] = value & _mask;
     }
-    w[30] = (_sigma1(w[28]) +
+    w[30] =
+        (_sigma1(w[28]) +
             w[23] +
             _sigma0(w[15]) +
             w[14] +
@@ -445,8 +547,7 @@ class _EdgeDrm {
     _expandSchedule(w, 31);
     final List<int> working = _rounds(_sha256State, w, 14);
     return <int>[
-      for (int i = 0; i < 8; i++)
-        (_sha256Initial[i] + working[i]) & _mask
+      for (int i = 0; i < 8; i++) (_sha256Initial[i] + working[i]) & _mask,
     ];
   }
 
@@ -470,8 +571,7 @@ class _EdgeDrm {
       _expandSchedule(w, 16);
       final List<int> working = _rounds(state, w, 0);
       state = <int>[
-        for (int i = 0; i < 8; i++)
-          (state[i] + working[i]) & _mask
+        for (int i = 0; i < 8; i++) (state[i] + working[i]) & _mask,
       ];
     }
     final Uint8List out = Uint8List(32);
@@ -492,8 +592,9 @@ class _EdgeDrm {
     final List<int> terms = <int>[];
     final List<int> offsets = <int>[];
     for (int i = 0; i < _cs64Coefficients.length; i++) {
-      terms.add((_cs64Coefficients[i][0] * (i.isEven ? factorA : factorB)) &
-          _mask);
+      terms.add(
+        (_cs64Coefficients[i][0] * (i.isEven ? factorA : factorB)) & _mask,
+      );
       offsets.add(_cs64Coefficients[i][1]);
     }
 

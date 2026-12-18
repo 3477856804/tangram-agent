@@ -38,13 +38,13 @@ class AuthTextField extends StatelessWidget {
     final errorStyle = theme.typography.sm.copyWith(
       color: theme.colors.destructive,
     );
-        final reservedErrorHeight = (errorStyle.fontSize ?? 13) * 1.5;
+    final reservedErrorHeight = (errorStyle.fontSize ?? 13) * 1.5;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-                if (label != null)
+        if (label != null)
           Padding(
             padding: EdgeInsets.only(bottom: theme.spacing.sm),
             child: Text(
@@ -54,7 +54,7 @@ class AuthTextField extends StatelessWidget {
               ),
             ),
           ),
-                TgaGlassControlSurface(
+        TgaGlassControlSurface(
           radius: theme.radius.md,
           padding: EdgeInsets.zero,
           borderColor: hasError ? theme.colors.destructive : null,
@@ -86,7 +86,7 @@ class AuthTextField extends StatelessWidget {
             ),
           ),
         ),
-                        Padding(
+        Padding(
           padding: EdgeInsets.only(top: theme.spacing.sm),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: reservedErrorHeight),

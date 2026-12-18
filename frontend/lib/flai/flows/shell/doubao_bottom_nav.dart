@@ -31,7 +31,7 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
 
-      double _from = 0;
+  double _from = 0;
   double _to = 0;
 
   int _indexOf(String key) {
@@ -39,7 +39,7 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
     return i < 0 ? 0 : i;
   }
 
-    double get _pos {
+  double get _pos {
     final double eased = Curves.easeOutBack.transform(_ctrl.value);
     return _from + (_to - _from) * eased;
   }
@@ -50,7 +50,11 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
     final double initial = _indexOf(widget.selectedKey).toDouble();
     _from = initial;
     _to = initial;
-        _ctrl = AnimationController(vsync: this, duration: DshMotion.fast, value: 1);
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: DshMotion.fast,
+      value: 1,
+    );
   }
 
   @override
@@ -79,13 +83,13 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
     final bool isDark = c.isDark;
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
     return Padding(
-            padding: EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         DshSpace.x8,
         0,
         DshSpace.x8,
         bottomInset > 0 ? bottomInset * 0.3 : DshSpace.x6,
       ),
-                  child: TgaLiquidGlass(
+      child: TgaLiquidGlass(
         radius: 28,
         blurSigma: 18,
         saturation: 1.5,
@@ -100,16 +104,16 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
             return LayoutBuilder(
               builder: (BuildContext context, BoxConstraints constraints) {
                 final int count = kMuseTabs.length;
-                                                                                const double bleed = 10;
+                const double bleed = 10;
                 final double innerW = constraints.maxWidth - bleed * 2;
                 final double slot = innerW / count;
                 final double indicatorW = slot + bleed * 2;
-                                                final double left = (_pos * slot).clamp(
+                final double left = (_pos * slot).clamp(
                   0.0,
                   constraints.maxWidth - indicatorW,
                 );
 
-                                return SizedBox(
+                return SizedBox(
                   height: 60,
                   child: Stack(
                     children: <Widget>[
@@ -128,7 +132,7 @@ class _TgaDoubaoNavState extends State<TgaDoubaoNav>
                           children: <Widget>[
                             for (int i = 0; i < count; i++)
                               Expanded(
-                                                                                                child: RepaintBoundary(
+                                child: RepaintBoundary(
                                   child: _NavIcon(
                                     tab: kMuseTabs[i],
                                     selected:
@@ -165,7 +169,7 @@ class _NavIcon extends StatefulWidget {
   final MuseTab tab;
   final bool selected;
 
-    final double distance;
+  final double distance;
   final VoidCallback onTap;
 
   @override
@@ -188,15 +192,15 @@ class _NavIconState extends State<_NavIcon> {
     final DshPalette c = DshPalette.of(context);
     final double d = distance.abs();
 
-        final double scale = 1 + 0.25 * math.exp(-d * d / 0.5);
-        final double dx = distance.clamp(-1.0, 1.0) * 7.0 * math.exp(-d * d / 1.2);
+    final double scale = 1 + 0.25 * math.exp(-d * d / 0.5);
+    final double dx = distance.clamp(-1.0, 1.0) * 7.0 * math.exp(-d * d / 1.2);
 
     final IconData icon = selected ? tab.filledIcon : tab.outlineIcon;
     final Color color = selected
         ? c.labelPrimary
         : c.labelPrimary.withValues(alpha: DshMuse.navUnselectedAlpha);
 
-        return Semantics(
+    return Semantics(
       key: ValueKey<String>('bottom-nav-${tab.key}'),
       button: true,
       selected: selected,

@@ -14,7 +14,7 @@ class TgaBackgroundLayer extends StatelessWidget {
         final DshPalette c = DshPalette.of(context);
         return RepaintBoundary(
           child: ColoredBox(
-                                    color: c.isDark ? const Color(0xFF070A0F) : const Color(0xFFEAF0F8),
+            color: c.isDark ? const Color(0xFF070A0F) : const Color(0xFFEAF0F8),
             child: CustomPaint(
               painter: _AuraPainter(
                 isDark: c.isDark,
@@ -48,14 +48,8 @@ class _AuraPainter extends CustomPainter {
     final double base = w < h ? w : h;
 
     final List<Color> palette = isDark
-        ? const <Color>[
-            Color(0x241A56C8),
-            Color(0x1812487A),
-          ]
-        : const <Color>[
-            Color(0x1A0064D4),
-            Color(0x1200489E),
-          ];
+        ? const <Color>[Color(0x241A56C8), Color(0x1812487A)]
+        : const <Color>[Color(0x1A0064D4), Color(0x1200489E)];
 
     const List<Offset> anchors = <Offset>[
       Offset(0.12, 0.06),

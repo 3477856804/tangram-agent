@@ -1,12 +1,12 @@
-
 import 'dart:async';
 import 'dart:convert';
 
 import 'store.dart';
 
-typedef WorkflowChat = Future<Map<String, dynamic>> Function(Map<String, dynamic>);
-typedef WorkflowShell = Future<Map<String, dynamic>> Function(
-    String command, String cwd);
+typedef WorkflowChat =
+    Future<Map<String, dynamic>> Function(Map<String, dynamic>);
+typedef WorkflowShell =
+    Future<Map<String, dynamic>> Function(String command, String cwd);
 typedef WorkflowKnowledge = Future<String> Function(String query);
 
 class WorkflowEngine {
@@ -29,12 +29,13 @@ class WorkflowEngine {
   Future<Map<String, dynamic>> _load() async {
     final Map<String, dynamic>? c = _cache;
     if (c != null) return c;
-    final Map<String, dynamic> raw =
-        await store.readJson(_file, fallback: <String, dynamic>{
-      'version': 1,
-      'workflows': <dynamic>[],
-    });
-    raw['workflows'] = raw['workflows'] is List ? raw['workflows'] : <dynamic>[];
+    final Map<String, dynamic> raw = await store.readJson(
+      _file,
+      fallback: <String, dynamic>{'version': 1, 'workflows': <dynamic>[]},
+    );
+    raw['workflows'] = raw['workflows'] is List
+        ? raw['workflows']
+        : <dynamic>[];
     _cache = raw;
     return raw;
   }
@@ -61,7 +62,9 @@ class WorkflowEngine {
       '$prefix-${DateTime.now().microsecondsSinceEpoch}';
 
   Future<Map<String, dynamic>> handle(
-      String action, Map<String, dynamic> p) async {
+    String action,
+    Map<String, dynamic> p,
+  ) async {
     switch (action) {
       case 'list':
         final List<Map<String, dynamic>> list = await _defs();
@@ -113,8 +116,9 @@ class WorkflowEngine {
     if (raw is! Map) {
       return <String, dynamic>{'ok': false, 'error': '缺少 workflow 定义'};
     }
-    final Map<String, dynamic> input =
-        raw.map((dynamic k, dynamic v) => MapEntry(k.toString(), v));
+    final Map<String, dynamic> input = raw.map(
+      (dynamic k, dynamic v) => MapEntry(k.toString(), v),
+    );
     final String name = (input['name'] ?? '').toString().trim();
     if (name.isEmpty) {
       return <String, dynamic>{'ok': false, 'error': '工作流名称不能为空'};
@@ -132,8 +136,9 @@ class WorkflowEngine {
       if (s is! Map) {
         return <String, dynamic>{'ok': false, 'error': '第 ${i + 1} 步格式无效'};
       }
-      final Map<String, dynamic> step =
-          s.map((dynamic k, dynamic v) => MapEntry(k.toString(), v));
+      final Map<String, dynamic> step = s.map(
+        (dynamic k, dynamic v) => MapEntry(k.toString(), v),
+      );
       final String type = (step['type'] ?? 'prompt').toString();
       if (!<String>{'prompt', 'shell', 'knowledge'}.contains(type)) {
         return <String, dynamic>{
@@ -141,8 +146,9 @@ class WorkflowEngine {
           'error': '第 ${i + 1} 步类型只支持 prompt / shell / knowledge',
         };
       }
-      final String content =
-          (step['input'] ?? step['content'] ?? '').toString().trim();
+      final String content = (step['input'] ?? step['content'] ?? '')
+          .toString()
+          .trim();
       if (content.isEmpty) {
         return <String, dynamic>{'ok': false, 'error': '第 ${i + 1} 步内容为空'};
       }
@@ -223,7 +229,9 @@ class WorkflowEngine {
     return <String, dynamic>{
       'ok': true,
       'count': runs.length,
-      'succeeded': runs.where((Map<String, dynamic> r) => r['ok'] == true).length,
+      'succeeded': runs
+          .where((Map<String, dynamic> r) => r['ok'] == true)
+          .length,
       'runs': runs,
     };
   }
@@ -245,18 +253,19 @@ class WorkflowEngine {
     }
     final String runId = _id('run');
     final Map<String, dynamic> vars = <String, dynamic>{
-      if (wf['variables'] is Map) ...Map<String, dynamic>.from(wf['variables'] as Map),
+      if (wf['variables'] is Map)
+        ...Map<String, dynamic>.from(wf['variables'] as Map),
       'input': (p['input'] ?? '').toString(),
     };
-    final String cwd =
-        (p['cwd'] ?? wf['cwd'] ?? 'sandbox').toString();
+    final String cwd = (p['cwd'] ?? wf['cwd'] ?? 'sandbox').toString();
     final List<Map<String, dynamic>> outputs = <Map<String, dynamic>>[];
     String status = 'done';
     String error = '';
     final String started = DateTime.now().toIso8601String();
     for (final dynamic rawStep in (wf['steps'] as List)) {
-      final Map<String, dynamic> step =
-          Map<String, dynamic>.from(rawStep as Map);
+      final Map<String, dynamic> step = Map<String, dynamic>.from(
+        rawStep as Map,
+      );
       final String name = (step['name'] ?? '步骤').toString();
       final String type = (step['type'] ?? 'prompt').toString();
       final String input = _render((step['input'] ?? '').toString(), vars);
@@ -269,8 +278,10 @@ class WorkflowEngine {
       bool failed = false;
       try {
         if (type == 'prompt') {
-          final Map<String, dynamic> r =
-              await chat(<String, dynamic>{'text': input, 'session_id': 'wf-$runId'});
+          final Map<String, dynamic> r = await chat(<String, dynamic>{
+            'text': input,
+            'session_id': 'wf-$runId',
+          });
           out['engine'] = (r['engine'] ?? '').toString();
           if (r['ok'] == false) {
             failed = true;
@@ -280,10 +291,11 @@ class WorkflowEngine {
           }
         } else if (type == 'shell') {
           final Map<String, dynamic> r = await shell(input, cwd);
-          out['output'] = ((r['stdout'] ?? '').toString().trim().isEmpty
-                  ? (r['error'] ?? '')
-                  : r['stdout'])
-              .toString();
+          out['output'] =
+              ((r['stdout'] ?? '').toString().trim().isEmpty
+                      ? (r['error'] ?? '')
+                      : r['stdout'])
+                  .toString();
           out['exit_code'] = r['exit_code'] ?? r['code'] ?? 0;
           final int code = (r['exit_code'] is num)
               ? (r['exit_code'] as num).toInt()
@@ -385,8 +397,7 @@ class WorkflowEngine {
   }
 
   Future<Map<String, dynamic>> _export(Map<String, dynamic> p) async {
-    final Map<String, dynamic> r =
-        await _get(<String, dynamic>{'id': p['id']});
+    final Map<String, dynamic> r = await _get(<String, dynamic>{'id': p['id']});
     if (r['ok'] != true) return r;
     return <String, dynamic>{
       'ok': true,
@@ -405,8 +416,9 @@ class WorkflowEngine {
       final dynamic triggers = w['triggers'];
       if (triggers is! Map) continue;
       final String schedule = (triggers['schedule'] ?? '').toString().trim();
-      final RegExpMatch? m =
-          RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(schedule);
+      final RegExpMatch? m = RegExp(
+        r'^(\d{1,2}):(\d{2})$',
+      ).firstMatch(schedule);
       if (m == null) continue;
       final int hour = int.tryParse(m.group(1)!) ?? -1;
       final int minute = int.tryParse(m.group(2)!) ?? -1;
@@ -417,57 +429,61 @@ class WorkflowEngine {
       if (last.startsWith(today)) continue;
       due.add(w);
     }
-    return <String, dynamic>{'ok': true, 'due': due, 'checked_at': now.toIso8601String()};
+    return <String, dynamic>{
+      'ok': true,
+      'due': due,
+      'checked_at': now.toIso8601String(),
+    };
   }
 
   static List<Map<String, dynamic>> templates() => <Map<String, dynamic>>[
+    <String, dynamic>{
+      'id': 'tpl-daily-review',
+      'name': '每日工作复盘',
+      'description': '读取当天工作区变更并输出结构化复盘',
+      'steps': <Map<String, dynamic>>[
         <String, dynamic>{
-          'id': 'tpl-daily-review',
-          'name': '每日工作复盘',
-          'description': '读取当天工作区变更并输出结构化复盘',
-          'steps': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'name': '昨日产物',
-              'type': 'shell',
-              'input': 'ls -lt sandbox | head -20',
-              'save_as': 'files',
-            },
-            <String, dynamic>{
-              'name': '复盘',
-              'type': 'prompt',
-              'input': '基于下面的工作区文件清单，输出今日完成、阻塞与明日计划：\n{{files}}',
-            },
-          ],
+          'name': '昨日产物',
+          'type': 'shell',
+          'input': 'ls -lt sandbox | head -20',
+          'save_as': 'files',
         },
         <String, dynamic>{
-          'id': 'tpl-kb-ingest',
-          'name': '批量知识入库检查',
-          'description': '对输入主题做知识库检索并总结引用',
-          'steps': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'name': '检索',
-              'type': 'knowledge',
-              'input': '{{input}}',
-              'save_as': 'context',
-            },
-            <String, dynamic>{
-              'name': '总结',
-              'type': 'prompt',
-              'input': '只依据以下知识库命中内容，总结要点并标注来源：\n{{context}}',
-            },
-          ],
+          'name': '复盘',
+          'type': 'prompt',
+          'input': '基于下面的工作区文件清单，输出今日完成、阻塞与明日计划：\n{{files}}',
+        },
+      ],
+    },
+    <String, dynamic>{
+      'id': 'tpl-kb-ingest',
+      'name': '批量知识入库检查',
+      'description': '对输入主题做知识库检索并总结引用',
+      'steps': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'name': '检索',
+          'type': 'knowledge',
+          'input': '{{input}}',
+          'save_as': 'context',
         },
         <String, dynamic>{
-          'id': 'tpl-batch-review',
-          'name': '批量文本处理',
-          'description': '把每条输入统一处理为结构化结果',
-          'steps': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'name': '处理',
-              'type': 'prompt',
-              'input': '请处理这条输入并给出结论：{{input}}',
-            },
-          ],
+          'name': '总结',
+          'type': 'prompt',
+          'input': '只依据以下知识库命中内容，总结要点并标注来源：\n{{context}}',
         },
-      ];
+      ],
+    },
+    <String, dynamic>{
+      'id': 'tpl-batch-review',
+      'name': '批量文本处理',
+      'description': '把每条输入统一处理为结构化结果',
+      'steps': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'name': '处理',
+          'type': 'prompt',
+          'input': '请处理这条输入并给出结论：{{input}}',
+        },
+      ],
+    },
+  ];
 }

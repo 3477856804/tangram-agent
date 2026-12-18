@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:ffi';
@@ -102,7 +101,6 @@ class DiffusionEngine {
     try {
       final DynamicLibrary lib;
       if (Platform.isIOS || Platform.isMacOS) {
-
         lib = DynamicLibrary.process();
       } else if (Platform.isAndroid) {
         lib = DynamicLibrary.open('libstable-diffusion.so');
@@ -265,7 +263,7 @@ class DiffusionEngine {
       final Uint8List raw = Uint8List.fromList(
         _tensorData(tensor).asTypedList(bytes),
       );
-                        final img.Image out = img.Image(width: w, height: h);
+      final img.Image out = img.Image(width: w, height: h);
       for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
           final int base = channels * (x + w * y);

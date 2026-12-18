@@ -1,4 +1,3 @@
-
 library;
 
 class HtmlLink {
@@ -136,16 +135,14 @@ class HtmlSnapshot {
     }
     if (forms.isNotEmpty) {
       buf.writeln();
-      buf.writeln(
-        '表单（填写用 browser_act fill <ref> <值>，提交用 submit <form_ref>）：',
-      );
+      buf.writeln('表单（填写用 browser_act fill <ref> <值>，提交用 submit <form_ref>）：');
       for (final HtmlForm f in forms) {
         final String action = f.action.isEmpty ? url : f.action;
         buf.writeln('- [${f.ref}] ${f.method} $action');
         for (final HtmlField x in f.fields) {
           if (x.hidden) continue;
-          final String shown = filled[x.ref] ??
-              (x.isPassword ? '******' : x.value);
+          final String shown =
+              filled[x.ref] ?? (x.isPassword ? '******' : x.value);
           buf.writeln(
             '  - [${x.ref}] ${x.name.isEmpty ? '(无名)' : x.name}'
             ' (${x.type})${x.label.isEmpty ? '' : ' · ${x.label}'}'
@@ -168,12 +165,18 @@ HtmlSnapshot parseHtmlSnapshot({
   final Uri base = Uri.tryParse(url) ?? Uri();
   final String cleaned = _stripNonVisible(html);
   final String title = _decodeEntities(
-    _firstGroup(RegExp(r'<title\b[^>]*>([\s\S]*?)</title>', caseSensitive: false), cleaned) ?? '',
+    _firstGroup(
+          RegExp(r'<title\b[^>]*>([\s\S]*?)</title>', caseSensitive: false),
+          cleaned,
+        ) ??
+        '',
   ).trim();
 
   final List<HtmlLink> links = <HtmlLink>[];
-  final RegExp linkRe =
-      RegExp(r'<a\b([^>]*)>([\s\S]*?)</a>', caseSensitive: false);
+  final RegExp linkRe = RegExp(
+    r'<a\b([^>]*)>([\s\S]*?)</a>',
+    caseSensitive: false,
+  );
   for (final RegExpMatch m in linkRe.allMatches(cleaned)) {
     if (links.length >= maxLinks) break;
     final String attrs = m.group(1) ?? '';
@@ -186,17 +189,21 @@ HtmlSnapshot parseHtmlSnapshot({
     String label = _visibleText(m.group(2) ?? '');
     if (label.isEmpty) label = (_attr(attrs, 'title') ?? '').trim();
     if (label.isEmpty) label = rawHref;
-    links.add(HtmlLink(
-      ref: 'L${links.length + 1}',
-      text: _clip(label, 120),
-      href: resolved,
-    ));
+    links.add(
+      HtmlLink(
+        ref: 'L${links.length + 1}',
+        text: _clip(label, 120),
+        href: resolved,
+      ),
+    );
   }
 
   final List<HtmlForm> forms = <HtmlForm>[];
   int fieldSeq = 0;
-  final RegExp formRe =
-      RegExp(r'<form\b([^>]*)>([\s\S]*?)</form>', caseSensitive: false);
+  final RegExp formRe = RegExp(
+    r'<form\b([^>]*)>([\s\S]*?)</form>',
+    caseSensitive: false,
+  );
   for (final RegExpMatch m in formRe.allMatches(cleaned)) {
     if (forms.length >= 20) break;
     final String attrs = m.group(1) ?? '';
@@ -204,8 +211,8 @@ HtmlSnapshot parseHtmlSnapshot({
     final String formRef = 'F${forms.length + 1}';
     final String method =
         (_attr(attrs, 'method') ?? 'get').toUpperCase() == 'POST'
-            ? 'POST'
-            : 'GET';
+        ? 'POST'
+        : 'GET';
     final List<HtmlField> fields = <HtmlField>[];
 
     void addField({
@@ -217,19 +224,20 @@ HtmlSnapshot parseHtmlSnapshot({
     }) {
       if (fieldSeq >= maxFields) return;
       fieldSeq++;
-      fields.add(HtmlField(
-        ref: 'I$fieldSeq',
-        formRef: formRef,
-        name: name,
-        type: type,
-        label: _clip(label, 80),
-        value: value,
-        hidden: hidden,
-      ));
+      fields.add(
+        HtmlField(
+          ref: 'I$fieldSeq',
+          formRef: formRef,
+          name: name,
+          type: type,
+          label: _clip(label, 80),
+          value: value,
+          hidden: hidden,
+        ),
+      );
     }
 
-    final RegExp inputRe =
-        RegExp(r'<input\b([^>]*?)/?>', caseSensitive: false);
+    final RegExp inputRe = RegExp(r'<input\b([^>]*?)/?>', caseSensitive: false);
     for (final RegExpMatch im in inputRe.allMatches(inner)) {
       final String a = im.group(1) ?? '';
       final String type = (_attr(a, 'type') ?? 'text').toLowerCase();
@@ -237,19 +245,21 @@ HtmlSnapshot parseHtmlSnapshot({
       addField(
         name: (_attr(a, 'name') ?? '').trim(),
         type: type,
-        label: (_attr(a, 'placeholder') ??
-                _attr(a, 'aria-label') ??
-                _attr(a, 'id') ??
-                '')
-            .trim(),
+        label:
+            (_attr(a, 'placeholder') ??
+                    _attr(a, 'aria-label') ??
+                    _attr(a, 'id') ??
+                    '')
+                .trim(),
         value: (_attr(a, 'value') ?? '').trim(),
         hidden: type == 'hidden',
       );
     }
 
-    final RegExp textareaRe =
-        RegExp(r'<textarea\b([^>]*)>([\s\S]*?)</textarea>',
-            caseSensitive: false);
+    final RegExp textareaRe = RegExp(
+      r'<textarea\b([^>]*)>([\s\S]*?)</textarea>',
+      caseSensitive: false,
+    );
     for (final RegExpMatch tm in textareaRe.allMatches(inner)) {
       final String a = tm.group(1) ?? '';
       addField(
@@ -261,20 +271,22 @@ HtmlSnapshot parseHtmlSnapshot({
       );
     }
 
-    final RegExp selectRe =
-        RegExp(r'<select\b([^>]*)>([\s\S]*?)</select>', caseSensitive: false);
+    final RegExp selectRe = RegExp(
+      r'<select\b([^>]*)>([\s\S]*?)</select>',
+      caseSensitive: false,
+    );
     for (final RegExpMatch sm in selectRe.allMatches(inner)) {
       final String a = sm.group(1) ?? '';
       final String body = sm.group(2) ?? '';
-      final List<RegExpMatch> options =
-          RegExp(r'<option\b([^>]*)>([\s\S]*?)</option>', caseSensitive: false)
-              .allMatches(body)
-              .toList();
+      final List<RegExpMatch> options = RegExp(
+        r'<option\b([^>]*)>([\s\S]*?)</option>',
+        caseSensitive: false,
+      ).allMatches(body).toList();
       String value = '';
       for (final RegExpMatch om in options) {
         final String oa = om.group(1) ?? '';
-        final String ov = (_attr(oa, 'value') ?? _visibleText(om.group(2) ?? ''))
-            .trim();
+        final String ov =
+            (_attr(oa, 'value') ?? _visibleText(om.group(2) ?? '')).trim();
         if (om.group(1) != null &&
             RegExp(r'\bselected\b', caseSensitive: false).hasMatch(oa)) {
           value = ov;
@@ -291,8 +303,10 @@ HtmlSnapshot parseHtmlSnapshot({
       );
     }
 
-    final RegExp buttonRe =
-        RegExp(r'<button\b([^>]*)>([\s\S]*?)</button>', caseSensitive: false);
+    final RegExp buttonRe = RegExp(
+      r'<button\b([^>]*)>([\s\S]*?)</button>',
+      caseSensitive: false,
+    );
     for (final RegExpMatch bm in buttonRe.allMatches(inner)) {
       final String a = bm.group(1) ?? '';
       final String type = (_attr(a, 'type') ?? 'submit').toLowerCase();
@@ -306,12 +320,14 @@ HtmlSnapshot parseHtmlSnapshot({
       );
     }
 
-    forms.add(HtmlForm(
-      ref: formRef,
-      action: (_attr(attrs, 'action') ?? '').trim(),
-      method: method,
-      fields: fields,
-    ));
+    forms.add(
+      HtmlForm(
+        ref: formRef,
+        action: (_attr(attrs, 'action') ?? '').trim(),
+        method: method,
+        fields: fields,
+      ),
+    );
   }
 
   final String text = _visibleText(cleaned);
@@ -422,26 +438,19 @@ const Map<String, String> _namedEntities = <String, String>{
 };
 
 String _decodeEntities(String input) {
-  String out = input.replaceAllMapped(
-    RegExp(r'&#x([0-9a-fA-F]+);'),
-    (Match m) {
-      final int? v = int.tryParse(m.group(1) ?? '', radix: 16);
-      return v == null ? m.group(0)! : String.fromCharCode(v);
-    },
-  );
-  out = out.replaceAllMapped(
-    RegExp(r'&#([0-9]+);'),
-    (Match m) {
-      final int? v = int.tryParse(m.group(1) ?? '');
-      return v == null ? m.group(0)! : String.fromCharCode(v);
-    },
-  );
-  out = out.replaceAllMapped(
-    RegExp(r'&([a-zA-Z][a-zA-Z0-9]{1,10});'),
-    (Match m) {
-      final String? v = _namedEntities[(m.group(1) ?? '').toLowerCase()];
-      return v ?? m.group(0)!;
-    },
-  );
+  String out = input.replaceAllMapped(RegExp(r'&#x([0-9a-fA-F]+);'), (Match m) {
+    final int? v = int.tryParse(m.group(1) ?? '', radix: 16);
+    return v == null ? m.group(0)! : String.fromCharCode(v);
+  });
+  out = out.replaceAllMapped(RegExp(r'&#([0-9]+);'), (Match m) {
+    final int? v = int.tryParse(m.group(1) ?? '');
+    return v == null ? m.group(0)! : String.fromCharCode(v);
+  });
+  out = out.replaceAllMapped(RegExp(r'&([a-zA-Z][a-zA-Z0-9]{1,10});'), (
+    Match m,
+  ) {
+    final String? v = _namedEntities[(m.group(1) ?? '').toLowerCase()];
+    return v ?? m.group(0)!;
+  });
   return out;
 }

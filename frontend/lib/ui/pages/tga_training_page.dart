@@ -36,47 +36,56 @@ class _VendorPreset {
 
 const List<_VendorPreset> _kVendors = <_VendorPreset>[
   _VendorPreset(
-      name: 'DeepSeek 深度求索',
-      baseUrl: 'https://api.deepseek.com/v1',
-      model: 'deepseek-chat'),
+    name: 'DeepSeek 深度求索',
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+  ),
   _VendorPreset(
-      name: 'Qwen 通义千问',
-      baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-      model: 'qwen-plus'),
+    name: 'Qwen 通义千问',
+    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    model: 'qwen-plus',
+  ),
   _VendorPreset(
-      name: 'OpenAI',
-      baseUrl: 'https://api.openai.com/v1',
-      model: 'gpt-4o-mini'),
+    name: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    model: 'gpt-4o-mini',
+  ),
   _VendorPreset(
-      name: 'ZhipuAI 智谱',
-      baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
-      model: 'glm-4-flash'),
+    name: 'ZhipuAI 智谱',
+    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    model: 'glm-4-flash',
+  ),
   _VendorPreset(
-      name: 'Moonshot Kimi',
-      baseUrl: 'https://api.moonshot.cn/v1',
-      model: 'moonshot-v1-8k'),
+    name: 'Moonshot Kimi',
+    baseUrl: 'https://api.moonshot.cn/v1',
+    model: 'moonshot-v1-8k',
+  ),
   _VendorPreset(
-      name: 'MiniMax',
-      baseUrl: 'https://api.minimax.chat/v1',
-      model: 'abab6.5s-chat'),
+    name: 'MiniMax',
+    baseUrl: 'https://api.minimax.chat/v1',
+    model: 'abab6.5s-chat',
+  ),
   _VendorPreset(
-      name: '豆包（火山方舟）',
-      baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
-      model: 'doubao-pro-32k'),
+    name: '豆包（火山方舟）',
+    baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+    model: 'doubao-pro-32k',
+  ),
   _VendorPreset(
-      name: 'SiliconFlow 硅基流动',
-      baseUrl: 'https://api.siliconflow.cn/v1',
-      model: 'deepseek-ai/DeepSeek-V3'),
+    name: 'SiliconFlow 硅基流动',
+    baseUrl: 'https://api.siliconflow.cn/v1',
+    model: 'deepseek-ai/DeepSeek-V3',
+  ),
   _VendorPreset(
-      name: 'Groq',
-      baseUrl: 'https://api.groq.com/openai/v1',
-      model: 'llama-3.3-70b-versatile'),
+    name: 'Groq',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'llama-3.3-70b-versatile',
+  ),
   _VendorPreset(
-      name: 'Mistral',
-      baseUrl: 'https://api.mistral.ai/v1',
-      model: 'mistral-large-latest'),
-  _VendorPreset(
-      name: '自定义（OpenAI 兼容）', baseUrl: '', model: ''),
+    name: 'Mistral',
+    baseUrl: 'https://api.mistral.ai/v1',
+    model: 'mistral-large-latest',
+  ),
+  _VendorPreset(name: '自定义（OpenAI 兼容）', baseUrl: '', model: ''),
 ];
 
 List<String> get _kEnvironments => Platform.isAndroid
@@ -93,7 +102,8 @@ _VendorPreset? _vendorByName(String name) {
 String? _vendorByBaseUrl(String base) {
   final String norm = base.replaceAll(RegExp(r'/+$'), '');
   for (final _VendorPreset p in _kVendors) {
-    if (p.baseUrl.isNotEmpty && p.baseUrl.replaceAll(RegExp(r'/+$'), '') == norm) {
+    if (p.baseUrl.isNotEmpty &&
+        p.baseUrl.replaceAll(RegExp(r'/+$'), '') == norm) {
       return p.name;
     }
   }
@@ -104,11 +114,13 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
   String _teacherTab = '调用 API';
   String _vendor = _kVendors.first.name;
   bool _apiKeyVisible = false;
-  final TextEditingController _baseUrl =
-      TextEditingController(text: _kVendors.first.baseUrl);
+  final TextEditingController _baseUrl = TextEditingController(
+    text: _kVendors.first.baseUrl,
+  );
   final TextEditingController _apiKey = TextEditingController();
-  final TextEditingController _teacher =
-      TextEditingController(text: _kVendors.first.model);
+  final TextEditingController _teacher = TextEditingController(
+    text: _kVendors.first.model,
+  );
 
   String _environment = '内置沙箱';
   final TextEditingController _cpu = TextEditingController(text: '50');
@@ -157,11 +169,13 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
 
   void _toast(String msg, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(
-      content: Text(msg),
-      backgroundColor: error ? Tga.red : null,
-      duration: const Duration(seconds: 2),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      TgaGlassSnackBar(
+        content: Text(msg),
+        backgroundColor: error ? Tga.red : null,
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   Future<void> _loadPolicy() async {
@@ -173,8 +187,8 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       );
       final dynamic payload = env.payload;
       if (payload is Map && payload['ok'] == true) {
-        final String environment =
-            (payload['environment'] ?? '内置沙箱').toString();
+        final String environment = (payload['environment'] ?? '内置沙箱')
+            .toString();
         final dynamic gates = payload['gates'];
         final dynamic quota = gates is Map ? gates['quota'] : null;
         setState(() {
@@ -184,8 +198,8 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
             _mem.text = '${quota['memory_mb'] ?? 128}';
             _timeout.text = '${quota['timeout_seconds'] ?? 5}';
 
-            final String exceed =
-                (quota['action_on_exceed'] ?? 'refuse').toString();
+            final String exceed = (quota['action_on_exceed'] ?? 'refuse')
+                .toString();
             _policy = exceed == 'kill' ? 'kill' : 'refuse';
           }
           _policySource = '真实策略';
@@ -262,13 +276,12 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       );
       final dynamic payload = env.payload;
       if (!mounted) return;
-      if (payload is Map &&
-          payload['ok'] == true &&
-          payload['data'] is Map) {
+      if (payload is Map && payload['ok'] == true && payload['data'] is Map) {
         final Map<dynamic, dynamic> d = payload['data'] as Map;
         setState(() {
           _distillResult = d.map(
-              (dynamic k, dynamic v) => MapEntry(k.toString(), v));
+            (dynamic k, dynamic v) => MapEntry(k.toString(), v),
+          );
           _distillError = null;
           _distillRunning = false;
         });
@@ -308,15 +321,16 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     });
     try {
       final BackendClient backend = context.read<BackendClient>();
-      final BridgeEnvelope env = await backend.sendControl('distill', <String, dynamic>{
-        'action': 'train_sft',
-        'model_path': selectedLocal.path,
-        'epochs': 1,
-        'context_size': 128,
-        'batch_size': 16,
-        'timeout_seconds': 900,
-        'activate': _sftActivate,
-      });
+      final BridgeEnvelope env = await backend
+          .sendControl('distill', <String, dynamic>{
+            'action': 'train_sft',
+            'model_path': selectedLocal.path,
+            'epochs': 1,
+            'context_size': 128,
+            'batch_size': 16,
+            'timeout_seconds': 900,
+            'activate': _sftActivate,
+          });
       if (!mounted) return;
       final dynamic payload = env.payload;
       final Map<String, dynamic>? result = payload is Map
@@ -348,9 +362,11 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
   }
 
   void _openModelsPage() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (BuildContext _) => const TgaModelsPage(),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext _) => const TgaModelsPage(),
+      ),
+    );
   }
 
   Future<void> _applyEnvironment(String picked) async {
@@ -359,19 +375,23 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       final BackendClient backend = context.read<BackendClient>();
       final BridgeEnvelope env = await backend.sendControl(
         'rpc',
-        <String, dynamic>{'action': 'sandbox_policy_set', 'environment': picked},
+        <String, dynamic>{
+          'action': 'sandbox_policy_set',
+          'environment': picked,
+        },
       );
       final dynamic payload = env.payload;
       if (!mounted) return;
       if (payload is Map && payload['ok'] == true) {
-
         final String saved = (payload['environment'] ?? picked).toString();
         setState(() => _environment = saved);
         context.read<PersonaStore>().setSandboxEnvironment(saved);
         _toast('环境已切换为「$saved」');
       } else {
-        _toast('切换环境失败：${payload is Map ? payload['error'] : '后端返回异常'}',
-            error: true);
+        _toast(
+          '切换环境失败：${payload is Map ? payload['error'] : '后端返回异常'}',
+          error: true,
+        );
       }
     } on Object catch (e) {
       _toast('切换环境失败：$e', error: true);
@@ -389,30 +409,30 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     setState(() => _savingPolicy = true);
     try {
       final BackendClient backend = context.read<BackendClient>();
-      final BridgeEnvelope env = await backend.sendControl(
-        'rpc',
-        <String, dynamic>{
-          'action': 'sandbox_policy_set',
-          'cpu_percent': cpu,
-          'memory_mb': mem,
-          'timeout_seconds': timeout,
-          'action_on_exceed': _policy,
-          'environment': _environment,
-        },
-      );
+      final BridgeEnvelope env = await backend
+          .sendControl('rpc', <String, dynamic>{
+            'action': 'sandbox_policy_set',
+            'cpu_percent': cpu,
+            'memory_mb': mem,
+            'timeout_seconds': timeout,
+            'action_on_exceed': _policy,
+            'environment': _environment,
+          });
       final dynamic payload = env.payload;
       if (!mounted) return;
       if (payload is Map && payload['ok'] == true) {
         final dynamic q = payload['quota'];
         final String summary = q is Map
             ? 'CPU ≤${q['cpu_percent']}% · 内存 ≤${q['memory_mb']}MB · '
-                '超时 ${q['timeout_seconds']}s · 超限 ${q['action_on_exceed']}'
+                  '超时 ${q['timeout_seconds']}s · 超限 ${q['action_on_exceed']}'
             : '';
         _toast(summary.isEmpty ? '策略已保存' : '策略已保存：$summary');
         setState(() => _policySource = '真实策略');
       } else {
-        _toast('保存失败：${payload is Map ? payload['error'] : '后端返回异常'}',
-            error: true);
+        _toast(
+          '保存失败：${payload is Map ? payload['error'] : '后端返回异常'}',
+          error: true,
+        );
       }
     } on Object catch (e) {
       if (mounted) _toast('保存失败：$e', error: true);
@@ -512,13 +532,15 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
         content: Text('确认删除「${e.name}」？删除后右下角选择器不再出现。'),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('取消')),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text('删除', style: TextStyle(color: Tga.red))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('删除', style: TextStyle(color: Tga.red)),
+          ),
         ],
       ),
     );
@@ -532,17 +554,21 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       context: context,
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         title: const Text('删除本地权重'),
-        content: Text('确认删除「${e.name}」的权重文件？'
-            '文件将从磁盘真实移除，需重新下载才能恢复。'),
+        content: Text(
+          '确认删除「${e.name}」的权重文件？'
+          '文件将从磁盘真实移除，需重新下载才能恢复。',
+        ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('取消')),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text('删除', style: TextStyle(color: Tga.red))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('删除', style: TextStyle(color: Tga.red)),
+          ),
         ],
       ),
     );
@@ -553,16 +579,18 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     String? failReason;
     try {
       if (fileName.isNotEmpty && path.contains('/models/')) {
-        final BridgeEnvelope env = await context.read<BackendClient>()
+        final BridgeEnvelope env = await context
+            .read<BackendClient>()
             .sendControl('distill', <String, dynamic>{
-          'action': 'delete_model',
-          'name': fileName,
-        });
+              'action': 'delete_model',
+              'name': fileName,
+            });
         final dynamic payload = env.payload;
         deleted = payload is Map && payload['ok'] == true;
         if (!deleted) {
-          failReason =
-              payload is Map ? (payload['error'] ?? '').toString() : null;
+          failReason = payload is Map
+              ? (payload['error'] ?? '').toString()
+              : null;
         }
       } else if (path.isNotEmpty) {
         final File f = File(path);
@@ -581,8 +609,10 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
     if (deleted) {
       _toast('已删除权重「${e.name}」');
     } else {
-      _toast('删除失败：${(failReason?.isNotEmpty ?? false) ? failReason : '权重文件不存在'}',
-          error: true);
+      _toast(
+        '删除失败：${(failReason?.isNotEmpty ?? false) ? failReason : '权重文件不存在'}',
+        error: true,
+      );
     }
   }
 
@@ -592,9 +622,11 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
   }
 
   Future<void> _openTraces() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (BuildContext _) => const TgaTracesPage(),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext _) => const TgaTracesPage(),
+      ),
+    );
 
     _loadTraces();
   }
@@ -619,35 +651,41 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(Tga.pagePad, 6, Tga.pagePad, 40),
         children: <Widget>[
-
           TgaCard(
             padding: const EdgeInsets.all(12),
             child: Row(
               children: <Widget>[
-                TgaTag(backendReady ? '沙箱已连接' : '后端未就绪',
-                    color: backendReady ? Tga.green : Tga.orange),
+                TgaTag(
+                  backendReady ? '沙箱已连接' : '后端未就绪',
+                  color: backendReady ? Tga.green : Tga.orange,
+                ),
                 const Spacer(),
                 TgaPopupMenuButton<String>(
                   tooltip: '切换沙箱环境',
                   initialValue: _environment,
                   position: PopupMenuPosition.under,
                   itemBuilder: (BuildContext ctx) => _kEnvironments
-                      .map((String e) => PopupMenuItem<String>(
-                            value: e,
-                            child: Text(e,
-                                style: TextStyle(
-                                    fontWeight: e == _environment
-                                        ? FontWeight.w700
-                                        : FontWeight.w400,
-                                    color: e == _environment
-                                        ? Tga.primary
-                                        : Tga.text)),
-                          ))
+                      .map(
+                        (String e) => PopupMenuItem<String>(
+                          value: e,
+                          child: Text(
+                            e,
+                            style: TextStyle(
+                              fontWeight: e == _environment
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
+                              color: e == _environment ? Tga.primary : Tga.text,
+                            ),
+                          ),
+                        ),
+                      )
                       .toList(),
                   onSelected: _applyEnvironment,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 7),
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
                     decoration: BoxDecoration(
                       color: Tga.cardAlt,
                       borderRadius: BorderRadius.circular(Tga.rChip),
@@ -656,14 +694,20 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        Text(_environment,
-                            style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Tga.text)),
+                        Text(
+                          _environment,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Tga.text,
+                          ),
+                        ),
                         const SizedBox(width: 2),
-                        Icon(Icons.keyboard_arrow_down_rounded,
-                            size: 18, color: Tga.textDim),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: Tga.textDim,
+                        ),
                       ],
                     ),
                   ),
@@ -702,9 +746,13 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                       isDense: true,
                       items: const <DropdownMenuItem<String>>[
                         DropdownMenuItem<String>(
-                            value: 'refuse', child: Text('refuse')),
+                          value: 'refuse',
+                          child: Text('refuse'),
+                        ),
                         DropdownMenuItem<String>(
-                            value: 'kill', child: Text('kill')),
+                          value: 'kill',
+                          child: Text('kill'),
+                        ),
                       ],
                       onChanged: (String? v) =>
                           setState(() => _policy = v ?? 'refuse'),
@@ -728,26 +776,34 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
               borderRadius: BorderRadius.circular(Tga.rCard),
               onTap: _openTraces,
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: <Widget>[
                     Container(
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                          color: Tga.iconCyanBg,
-                          borderRadius: BorderRadius.circular(11)),
-                      child: Icon(Icons.receipt_long_outlined,
-                          size: 20, color: Tga.iconCyan),
+                        color: Tga.iconCyanBg,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(
+                        Icons.receipt_long_outlined,
+                        size: 20,
+                        color: Tga.iconCyan,
+                      ),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(
-                        child: Text('工作轨迹', style: Tga.h2)),
+                    Expanded(child: Text('工作轨迹', style: Tga.h2)),
                     TgaTag('$_traceCount 条', color: Tga.cyan),
                     const SizedBox(width: 6),
-                    Icon(Icons.chevron_right_rounded,
-                        size: 19, color: Tga.textDim),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 19,
+                      color: Tga.textDim,
+                    ),
                   ],
                 ),
               ),
@@ -783,15 +839,17 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                 child: TgaEmpty('还没有云端模型', icon: Icons.cloud_off_outlined),
               )
             else
-              ...cloud.map((ModelEntry e) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _CloudRow(
-                      entry: e,
-                      selected: registry.selectedId == e.id,
-                      onEdit: () => _editCloud(e),
-                      onDelete: () => _deleteCloud(e),
-                    ),
-                  )),
+              ...cloud.map(
+                (ModelEntry e) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _CloudRow(
+                    entry: e,
+                    selected: registry.selectedId == e.id,
+                    onEdit: () => _editCloud(e),
+                    onDelete: () => _deleteCloud(e),
+                  ),
+                ),
+              ),
           ],
         ],
       ),
@@ -811,10 +869,14 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                    color: Tga.iconPurpleBg,
-                    borderRadius: BorderRadius.circular(11)),
-                child: Icon(Icons.psychology_outlined,
-                    size: 20, color: Tga.iconPurple),
+                  color: Tga.iconPurpleBg,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  Icons.psychology_outlined,
+                  size: 20,
+                  color: Tga.iconPurple,
+                ),
               ),
               const SizedBox(width: 12),
               Text('知识蒸馏', style: Tga.h2),
@@ -848,21 +910,27 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
               ),
               child: Row(
                 children: <Widget>[
-                  Icon(Icons.check_circle_rounded,
-                      size: 18, color: Tga.iconGreen),
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 18,
+                    color: Tga.iconGreen,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        Text('${result['name'] ?? '知识蒸馏包'}',
-                            style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: Tga.text),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
+                        Text(
+                          '${result['name'] ?? '知识蒸馏包'}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Tga.text,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         const SizedBox(height: 2),
                         Text(
                           '问答对 ${result['pairs'] ?? 0} 条 · '
@@ -906,24 +974,34 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(children: <Widget>[
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: <Color>[
-                  Tga.primary.withValues(alpha: 0.20),
-                  Tga.cyan.withValues(alpha: 0.12),
-                ]),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Tga.primary.withValues(alpha: 0.18)),
+          Row(
+            children: <Widget>[
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: <Color>[
+                      Tga.primary.withValues(alpha: 0.20),
+                      Tga.cyan.withValues(alpha: 0.12),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Tga.primary.withValues(alpha: 0.18),
+                  ),
+                ),
+                child: Icon(
+                  Icons.model_training_outlined,
+                  size: 20,
+                  color: Tga.primary,
+                ),
               ),
-              child: Icon(Icons.model_training_outlined, size: 20, color: Tga.primary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: Text('本地模型训练', style: Tga.h2)),
-            TgaTag('SFT · GGUF', color: Tga.cyan),
-          ]),
+              const SizedBox(width: 12),
+              Expanded(child: Text('本地模型训练', style: Tga.h2)),
+              TgaTag('SFT · GGUF', color: Tga.cyan),
+            ],
+          ),
           const SizedBox(height: 10),
           Text(
             '基底：${selectedLocal?.name ?? '未选择本地 GGUF'}\n'
@@ -934,35 +1012,38 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
             style: Tga.sub.copyWith(height: 1.55),
           ),
           const SizedBox(height: 8),
-          Row(children: <Widget>[
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: Checkbox(
-                value: _sftActivate,
-                onChanged: _sftRunning
-                    ? null
-                    : (bool? value) => setState(() => _sftActivate = value ?? true),
+          Row(
+            children: <Widget>[
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: Checkbox(
+                  value: _sftActivate,
+                  onChanged: _sftRunning
+                      ? null
+                      : (bool? value) =>
+                            setState(() => _sftActivate = value ?? true),
+                ),
               ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(child: Text('校验通过后立即切换到新模型', style: Tga.sub)),
-          ]),
+              const SizedBox(width: 6),
+              Expanded(child: Text('校验通过后立即切换到新模型', style: Tga.sub)),
+            ],
+          ),
           const SizedBox(height: 8),
           Text(
             _trainerStatus?['installed'] == true
                 ? '训练器已就绪${_trainerStatus?['commit'] != null && _trainerStatus!['commit'].toString().isNotEmpty ? ' · ${_trainerStatus!['commit'].toString().substring(0, 8)}' : ''}'
                 : (_trainerStatus?['installing'] == true
-                    ? '训练工具正在编译安装…'
-                    : '训练器未安装；首次开始训练会自动下载并编译（可能需要数分钟）'),
+                      ? '训练工具正在编译安装…'
+                      : '训练器未安装；首次开始训练会自动下载并编译（可能需要数分钟）'),
             style: Tga.caption,
           ),
           const SizedBox(height: 8),
           _FormButton(
             label: _sftRunning
                 ? (_trainerStatus?['installed'] == true
-                    ? '训练中，请保持应用在前台…'
-                    : '正在准备训练工具，请保持应用在前台…')
+                      ? '训练中，请保持应用在前台…'
+                      : '正在准备训练工具，请保持应用在前台…')
                 : '开始训练',
             icon: Icons.fitness_center_outlined,
             filled: true,
@@ -999,15 +1080,17 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                   isDense: true,
                   underline: const SizedBox.shrink(),
                   style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      color: Tga.text),
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: Tga.text,
+                  ),
                   items: _kVendors
-                      .map((_VendorPreset v) => DropdownMenuItem<String>(
-                            value: v.name,
-                            child:
-                                Text(v.name, overflow: TextOverflow.ellipsis),
-                          ))
+                      .map(
+                        (_VendorPreset v) => DropdownMenuItem<String>(
+                          value: v.name,
+                          child: Text(v.name, overflow: TextOverflow.ellipsis),
+                        ),
+                      )
                       .toList(),
                   onChanged: (String? v) {
                     if (v == null) return;
@@ -1030,11 +1113,14 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                   child: TgaTextField(
                     controller: _baseUrl,
                     style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Tga.text),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Tga.text,
+                    ),
                     decoration: const InputDecoration(
-                        isCollapsed: true, border: InputBorder.none),
+                      isCollapsed: true,
+                      border: InputBorder.none,
+                    ),
                   ),
                 ),
               ),
@@ -1050,22 +1136,26 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                           obscureText: !_apiKeyVisible,
                           style: TextStyle(fontSize: 14, color: Tga.text),
                           decoration: InputDecoration(
-                              isCollapsed: true,
-                              border: InputBorder.none,
-                              hintText: '请输入 API Key',
-                              hintStyle:
-                                  TextStyle(fontSize: 13, color: Tga.textDim)),
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            hintText: '请输入 API Key',
+                            hintStyle: TextStyle(
+                              fontSize: 13,
+                              color: Tga.textDim,
+                            ),
+                          ),
                         ),
                       ),
                       GestureDetector(
                         onTap: () =>
                             setState(() => _apiKeyVisible = !_apiKeyVisible),
                         child: Icon(
-                            _apiKeyVisible
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            size: 17,
-                            color: Tga.textDim),
+                          _apiKeyVisible
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 17,
+                          color: Tga.textDim,
+                        ),
                       ),
                     ],
                   ),
@@ -1078,11 +1168,14 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
                   child: TgaTextField(
                     controller: _teacher,
                     style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Tga.text),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Tga.text,
+                    ),
                     decoration: const InputDecoration(
-                        isCollapsed: true, border: InputBorder.none),
+                      isCollapsed: true,
+                      border: InputBorder.none,
+                    ),
                   ),
                 ),
               ),
@@ -1143,15 +1236,17 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
               if (local.isEmpty)
                 TgaTag('暂无本地权重', color: Tga.textSub)
               else
-                ...local.map((ModelEntry e) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _LocalRow(
-                        entry: e,
-                        selected: registry.selectedId == e.id,
-                        onSelect: () => _selectLocal(e),
-                        onDelete: () => _deleteLocalWeight(e),
-                      ),
-                    )),
+                ...local.map(
+                  (ModelEntry e) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _LocalRow(
+                      entry: e,
+                      selected: registry.selectedId == e.id,
+                      onSelect: () => _selectLocal(e),
+                      onDelete: () => _deleteLocalWeight(e),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -1159,8 +1254,11 @@ class _TgaTrainingPageState extends State<TgaTrainingPage> {
 }
 
 class _NumRow extends StatelessWidget {
-  const _NumRow(
-      {required this.label, required this.controller, required this.hint});
+  const _NumRow({
+    required this.label,
+    required this.controller,
+    required this.hint,
+  });
   final String label;
   final TextEditingController controller;
   final String hint;
@@ -1182,7 +1280,10 @@ class _NumRow extends StatelessWidget {
               controller: controller,
               keyboardType: TextInputType.number,
               style: TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.w600, color: Tga.text),
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Tga.text,
+              ),
               decoration: InputDecoration(
                 isCollapsed: true,
                 border: InputBorder.none,
@@ -1220,9 +1321,7 @@ class _FormButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: filled ? Tga.primary : Tga.card,
           borderRadius: BorderRadius.circular(12),
-          border: filled
-              ? null
-              : Border.all(color: Tga.border),
+          border: filled ? null : Border.all(color: Tga.border),
         ),
         alignment: Alignment.center,
         child: Row(
@@ -1230,20 +1329,26 @@ class _FormButton extends StatelessWidget {
           children: <Widget>[
             if (busy)
               SizedBox(
-                  width: 15,
-                  height: 15,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Tga.textSub))
+                width: 15,
+                height: 15,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Tga.textSub,
+                ),
+              )
             else
               Icon(icon, size: 18, color: filled ? Tga.onPrimary : Tga.text),
             const SizedBox(width: 8),
             Flexible(
-              child: Text(label,
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: filled ? Tga.onPrimary : Tga.text),
-                  overflow: TextOverflow.ellipsis),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: filled ? Tga.onPrimary : Tga.text,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
@@ -1274,9 +1379,10 @@ class _CloudRow extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-                color: Tga.iconBlueBg, borderRadius: BorderRadius.circular(10)),
-            child: Icon(Icons.cloud_outlined,
-                size: 19, color: Tga.iconBlue),
+              color: Tga.iconBlueBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(Icons.cloud_outlined, size: 19, color: Tga.iconBlue),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1287,9 +1393,11 @@ class _CloudRow extends StatelessWidget {
                 Row(
                   children: <Widget>[
                     Flexible(
-                      child: Text(entry.name,
-                          style: Tga.body,
-                          overflow: TextOverflow.ellipsis),
+                      child: Text(
+                        entry.name,
+                        style: Tga.body,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     if (selected) ...<Widget>[
                       const SizedBox(width: 8),
@@ -1298,22 +1406,24 @@ class _CloudRow extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 3),
-                Text('${entry.apiBase ?? ''} · ${entry.modelId ?? ''}',
-                    style: Tga.caption,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                Text(
+                  '${entry.apiBase ?? ''} · ${entry.modelId ?? ''}',
+                  style: Tga.caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
           TgaPopupMenuButton<String>(
             tooltip: '更多操作',
-            icon: Icon(Icons.more_vert_rounded,
-                size: 18, color: Tga.textDim),
+            icon: Icon(Icons.more_vert_rounded, size: 18, color: Tga.textDim),
             itemBuilder: (BuildContext ctx) => <PopupMenuEntry<String>>[
               const PopupMenuItem<String>(value: 'edit', child: Text('修改')),
               PopupMenuItem<String>(
-                  value: 'delete', child: Text('删除',
-                      style: TextStyle(color: Tga.red))),
+                value: 'delete',
+                child: Text('删除', style: TextStyle(color: Tga.red)),
+              ),
             ],
             onSelected: (String v) => v == 'edit' ? onEdit() : onDelete(),
           ),
@@ -1345,42 +1455,50 @@ class _LocalRow extends StatelessWidget {
         color: selected ? Tga.iconBlueBg : Tga.cardAlt,
         borderRadius: BorderRadius.circular(11),
         border: Border.all(
-            color: selected ? Tga.primary : Tga.border,
-            width: selected ? 1.4 : 1),
+          color: selected ? Tga.primary : Tga.border,
+          width: selected ? 1.4 : 1,
+        ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         children: <Widget>[
-          Icon(Icons.memory_rounded,
-              size: 18, color: selected ? Tga.primary : Tga.textSub),
+          Icon(
+            Icons.memory_rounded,
+            size: 18,
+            color: selected ? Tga.primary : Tga.textSub,
+          ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(entry.name,
-                style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Tga.primaryDeep : Tga.text),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis),
+            child: Text(
+              entry.name,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: selected ? Tga.primaryDeep : Tga.text,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           const SizedBox(width: 8),
           Text(size, style: Tga.caption),
           if (selected) ...<Widget>[
             const SizedBox(width: 8),
-            Icon(Icons.check_circle_rounded,
-                size: 16, color: Tga.primary),
+            Icon(Icons.check_circle_rounded, size: 16, color: Tga.primary),
           ],
           TgaPopupMenuButton<String>(
             tooltip: '更多操作',
-            icon: Icon(Icons.more_vert_rounded,
-                size: 18, color: Tga.textDim),
+            icon: Icon(Icons.more_vert_rounded, size: 18, color: Tga.textDim),
             itemBuilder: (BuildContext ctx) => <PopupMenuEntry<String>>[
               if (!selected)
                 const PopupMenuItem<String>(
-                    value: 'select', child: Text('选为当前')),
+                  value: 'select',
+                  child: Text('选为当前'),
+                ),
               PopupMenuItem<String>(
-                  value: 'delete',
-                  child: Text('删除', style: TextStyle(color: Tga.red))),
+                value: 'delete',
+                child: Text('删除', style: TextStyle(color: Tga.red)),
+              ),
             ],
             onSelected: (String v) => v == 'select' ? onSelect() : onDelete(),
           ),
@@ -1401,11 +1519,14 @@ class _GroupTitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
       child: Row(
         children: <Widget>[
-          Text(text,
-              style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: Tga.groupTitle)),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: Tga.groupTitle,
+            ),
+          ),
           const Spacer(),
           if (trailing != null) trailing!,
         ],
@@ -1436,19 +1557,22 @@ class _InputBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        decoration: BoxDecoration(
-          color: Tga.cardAlt,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: Tga.border),
-        ),
-        child: child,
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    decoration: BoxDecoration(
+      color: Tga.cardAlt,
+      borderRadius: BorderRadius.circular(9),
+      border: Border.all(color: Tga.border),
+    ),
+    child: child,
+  );
 }
 
 class _SegTab extends StatelessWidget {
-  const _SegTab(
-      {required this.items, required this.value, required this.onChanged});
+  const _SegTab({
+    required this.items,
+    required this.value,
+    required this.onChanged,
+  });
   final List<String> items;
   final String value;
   final ValueChanged<String> onChanged;

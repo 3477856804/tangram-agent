@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -8,13 +7,20 @@ import 'package:tangram/harness/plugin_kernel.dart';
 import 'package:tangram/harness/plugin_tier.dart';
 import 'package:tangram/harness/store.dart';
 
-typedef CreatorChatHandler = Future<Map<String, dynamic>> Function(
-    String prompt, Map<String, dynamic> args);
+typedef CreatorChatHandler =
+    Future<Map<String, dynamic>> Function(
+      String prompt,
+      Map<String, dynamic> args,
+    );
 
-typedef CreatorShellHandler = Future<Map<String, dynamic>> Function(
-    String command, String cwd);
-typedef CreatorMcpHandler = Future<Map<String, dynamic>> Function(
-    String server, String tool, Map<String, dynamic> args);
+typedef CreatorShellHandler =
+    Future<Map<String, dynamic>> Function(String command, String cwd);
+typedef CreatorMcpHandler =
+    Future<Map<String, dynamic>> Function(
+      String server,
+      String tool,
+      Map<String, dynamic> args,
+    );
 
 typedef CreatorHttpClientFactory = HttpClient Function();
 
@@ -28,13 +34,12 @@ const List<String> _httpMethods = <String>[
   'HEAD',
 ];
 
-final RegExp _manifestIdPattern =
-    RegExp(r'^[a-z][a-z0-9]*([._-][a-z0-9]+)*$');
+final RegExp _manifestIdPattern = RegExp(r'^[a-z][a-z0-9]*([._-][a-z0-9]+)*$');
 final RegExp _actionIdPattern = RegExp(r'^[a-z][a-z0-9_-]*$');
-final RegExp _versionPattern =
-    RegExp(r'^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$');
-final RegExp _placeholderPattern =
-    RegExp(r'\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}');
+final RegExp _versionPattern = RegExp(
+  r'^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$',
+);
+final RegExp _placeholderPattern = RegExp(r'\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}');
 
 class CreatorAction {
   const CreatorAction({
@@ -72,21 +77,21 @@ class CreatorAction {
   final List<String> requiredArgs;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'type': type,
-        if (description.isNotEmpty) 'description': description,
-        if (promptTemplate.isNotEmpty) 'template': promptTemplate,
-        if (type == 'http') ...<String, dynamic>{
-          'method': method,
-          'url': url,
-          if (headers.isNotEmpty) 'headers': headers,
-        },
-        if (command.isNotEmpty) 'command': command,
-        if (server.isNotEmpty) 'server': server,
-        if (tool.isNotEmpty) 'tool': tool,
-        if (requiredArgs.isNotEmpty) 'required': requiredArgs,
-        'timeout_ms': timeoutMs,
-      };
+    'id': id,
+    'type': type,
+    if (description.isNotEmpty) 'description': description,
+    if (promptTemplate.isNotEmpty) 'template': promptTemplate,
+    if (type == 'http') ...<String, dynamic>{
+      'method': method,
+      'url': url,
+      if (headers.isNotEmpty) 'headers': headers,
+    },
+    if (command.isNotEmpty) 'command': command,
+    if (server.isNotEmpty) 'server': server,
+    if (tool.isNotEmpty) 'tool': tool,
+    if (requiredArgs.isNotEmpty) 'required': requiredArgs,
+    'timeout_ms': timeoutMs,
+  };
 
   static CreatorAction fromJson(Map<String, dynamic> m) {
     String text(Object? v) => v == null ? '' : v.toString().trim();
@@ -100,9 +105,9 @@ class CreatorAction {
     final Object? requiredRaw = m['required'];
     final List<String> required = requiredRaw is List
         ? requiredRaw
-            .map((dynamic e) => e.toString().trim())
-            .where((String e) => e.isNotEmpty)
-            .toList()
+              .map((dynamic e) => e.toString().trim())
+              .where((String e) => e.isNotEmpty)
+              .toList()
         : const <String>[];
     final Object? timeoutRaw = m['timeout_ms'];
     return CreatorAction(
@@ -150,35 +155,39 @@ class CreatorManifest {
   final Map<String, Map<String, dynamic>> policies;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'version': version,
-        'description': description,
-        'permissions': List<String>.of(permissions),
-        'dependencies': List<String>.of(dependencies),
-        'actions': actions.map((CreatorAction a) => a.toJson()).toList(),
-        'ui_slots': uiSlots,
-        'policies': policies,
-      };
+    'id': id,
+    'name': name,
+    'version': version,
+    'description': description,
+    'permissions': List<String>.of(permissions),
+    'dependencies': List<String>.of(dependencies),
+    'actions': actions.map((CreatorAction a) => a.toJson()).toList(),
+    'ui_slots': uiSlots,
+    'policies': policies,
+  };
 
   static CreatorManifest? tryParse(Object? raw) {
     if (raw is! Map) return null;
     final Map<String, dynamic> m = raw.map(
-        (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v));
+      (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v),
+    );
     final Object? actionsRaw = m['actions'];
     if (actionsRaw is! List) return null;
     final List<CreatorAction> actions = <CreatorAction>[];
     for (final Object? item in actionsRaw) {
       if (item is! Map) return null;
-      actions.add(CreatorAction.fromJson(
-          item.map((dynamic k, dynamic v) => MapEntry(k.toString(), v))));
+      actions.add(
+        CreatorAction.fromJson(
+          item.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
+        ),
+      );
     }
     String text(Object? v) => v == null ? '' : v.toString().trim();
     List<String> strings(Object? v) => v is List
         ? v
-            .map((dynamic e) => e.toString().trim())
-            .where((String e) => e.isNotEmpty)
-            .toList()
+              .map((dynamic e) => e.toString().trim())
+              .where((String e) => e.isNotEmpty)
+              .toList()
         : <String>[];
     Map<String, Map<String, dynamic>> maps(Object? v) {
       if (v is! Map) return <String, Map<String, dynamic>>{};
@@ -187,7 +196,8 @@ class CreatorManifest {
       v.forEach((dynamic key, dynamic value) {
         if (value is Map) {
           out[key.toString()] = value.map(
-              (dynamic k, dynamic val) => MapEntry(k.toString(), val));
+            (dynamic k, dynamic val) => MapEntry(k.toString(), val),
+          );
         }
       });
       return out;
@@ -216,10 +226,10 @@ class CreatorValidation {
   bool get ok => errors.isEmpty;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'ok': ok,
-        'errors': List<String>.of(errors),
-        'warnings': List<String>.of(warnings),
-      };
+    'ok': ok,
+    'errors': List<String>.of(errors),
+    'warnings': List<String>.of(warnings),
+  };
 }
 
 class _ActiveCreator {
@@ -281,23 +291,24 @@ class CreatorRuntime {
   String pluginIdFor(String id) => 'creator.$id';
 
   String toolName(String pluginId, String actionId) {
-    final String p =
-        pluginId.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
-    final String a =
-        actionId.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+    final String p = pluginId.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+    final String a = actionId.replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
     return 'creator_${p}_$a';
   }
 
   Future<void> _ensureLoaded() async {
     if (_loaded) return;
     _loaded = true;
-    final List<Map<String, dynamic>> files =
-        store.scanFiles(creatorDir, extensions: const <String>{'.json'});
+    final List<Map<String, dynamic>> files = store.scanFiles(
+      creatorDir,
+      extensions: const <String>{'.json'},
+    );
     for (final Map<String, dynamic> f in files) {
       final String name = (f['name'] ?? '').toString();
       if (name.isEmpty || name.startsWith('_')) continue;
-      final Map<String, dynamic> raw =
-          await store.readJson('$creatorDir/$name');
+      final Map<String, dynamic> raw = await store.readJson(
+        '$creatorDir/$name',
+      );
       final CreatorManifest? manifest = CreatorManifest.tryParse(raw);
       if (manifest == null || manifest.id.isEmpty) {
         loadError = '跳过无法解析的插件文件：$creatorDir/$name';
@@ -309,21 +320,23 @@ class CreatorRuntime {
 
   Future<List<Map<String, dynamic>>> list() async {
     await _ensureLoaded();
-    final List<Map<String, dynamic>> out = _catalog.values.map(
-      (CreatorManifest m) {
-        final _ActiveCreator? active = _active[m.id];
-        return <String, dynamic>{
-          ...m.toJson(),
-          'active': active != null,
-          'plugin_id': active?.pluginId ?? '',
-          'tools': active?.toolNames ?? const <String>[],
-          'registered_to_kernel': active?.registeredToKernel ?? false,
-          'file': '$creatorDir/${m.id}.json',
-        };
-      },
-    ).toList();
-    out.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        (a['name'] ?? '').toString().compareTo((b['name'] ?? '').toString()));
+    final List<Map<String, dynamic>> out = _catalog.values.map((
+      CreatorManifest m,
+    ) {
+      final _ActiveCreator? active = _active[m.id];
+      return <String, dynamic>{
+        ...m.toJson(),
+        'active': active != null,
+        'plugin_id': active?.pluginId ?? '',
+        'tools': active?.toolNames ?? const <String>[],
+        'registered_to_kernel': active?.registeredToKernel ?? false,
+        'file': '$creatorDir/${m.id}.json',
+      };
+    }).toList();
+    out.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          (a['name'] ?? '').toString().compareTo((b['name'] ?? '').toString()),
+    );
     return out;
   }
 
@@ -345,10 +358,9 @@ class CreatorRuntime {
     }
     final CreatorManifest? manifest = CreatorManifest.tryParse(decoded);
     if (manifest == null) {
-      return CreatorValidation(
-        <String>['manifest 必须是 JSON 对象，且 actions 必须是对象数组'],
-        warnings,
-      );
+      return CreatorValidation(<String>[
+        'manifest 必须是 JSON 对象，且 actions 必须是对象数组',
+      ], warnings);
     }
     _validateManifest(manifest, errors, warnings);
     return CreatorValidation(errors, warnings);
@@ -362,8 +374,7 @@ class CreatorRuntime {
     if (m.id.isEmpty) {
       errors.add('缺少 id');
     } else if (m.id.length > 80 || !_manifestIdPattern.hasMatch(m.id)) {
-      errors.add(
-          'id「${m.id}」不合法：需小写开头，只含 a-z0-9 与 . _ -，且不以分隔符结尾');
+      errors.add('id「${m.id}」不合法：需小写开头，只含 a-z0-9 与 . _ -，且不以分隔符结尾');
     }
     if (m.name.isEmpty) {
       errors.add('缺少 name');
@@ -451,7 +462,8 @@ class CreatorRuntime {
             }
             if (!isHostAllowed(uri.host)) {
               warnings.add(
-                  '$prefix 的主机「${uri.host}」不在 HTTP allowlist 内，运行时将拒绝网络请求');
+                '$prefix 的主机「${uri.host}」不在 HTTP allowlist 内，运行时将拒绝网络请求',
+              );
             }
           }
           if (!m.permissions.contains('network')) {
@@ -463,7 +475,8 @@ class CreatorRuntime {
                 lower == 'cookie' ||
                 lower == 'proxy-authorization') {
               warnings.add(
-                  '$prefix 的 $h 头默认不会发送（allowCredentialHeaders=false）');
+                '$prefix 的 $h 头默认不会发送（allowCredentialHeaders=false）',
+              );
             }
           }
           break;
@@ -472,8 +485,7 @@ class CreatorRuntime {
             errors.add('$prefix 是 shell 动作，必须提供非空 command');
           }
           if (!m.permissions.contains('shell')) {
-            errors.add(
-                '$prefix 需要 permissions 显式包含 shell（默认拒绝执行本机命令）');
+            errors.add('$prefix 需要 permissions 显式包含 shell（默认拒绝执行本机命令）');
           }
           break;
       }
@@ -515,8 +527,9 @@ class CreatorRuntime {
     Object? decoded = json is CreatorManifest ? json.toJson() : json;
     if (json is String) decoded = jsonDecode(json);
     if (decoded is Map) {
-      decoded = decoded.map((dynamic k, dynamic v) =>
-          MapEntry<String, dynamic>(k.toString(), v));
+      decoded = decoded.map(
+        (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v),
+      );
     }
     final CreatorManifest? manifest = CreatorManifest.tryParse(decoded);
     if (manifest == null) {
@@ -599,8 +612,10 @@ class CreatorRuntime {
     if (kernel != null) {
       final _CreatorPlugin plugin = _CreatorPlugin(manifest, this);
       kernel!.registerPlugin(plugin);
-      Map<String, dynamic> mounted =
-          await kernel!.mount(pluginId, source: 'creator');
+      Map<String, dynamic> mounted = await kernel!.mount(
+        pluginId,
+        source: 'creator',
+      );
       if (mounted['ok'] != true &&
           (mounted['error'] ?? '').toString().contains('已挂载')) {
         await kernel!.unmount(pluginId, reason: 'creator:reload');
@@ -637,8 +652,10 @@ class CreatorRuntime {
       return <String, dynamic>{'ok': false, 'error': '插件 $id 未激活'};
     }
     if (kernel != null) {
-      final Map<String, dynamic> unmounted =
-          await kernel!.unmount(active.pluginId, reason: 'creator:deactivate');
+      final Map<String, dynamic> unmounted = await kernel!.unmount(
+        active.pluginId,
+        reason: 'creator:deactivate',
+      );
       if (unmounted['ok'] != true) {
         return <String, dynamic>{
           'ok': false,
@@ -660,15 +677,14 @@ class CreatorRuntime {
     if (pluginId != null && pluginId.isNotEmpty) {
       owner = _active[pluginId];
       if (owner == null) {
-        return <String, dynamic>{
-          'ok': false,
-          'error': '插件 $pluginId 未激活，拒绝运行',
-        };
+        return <String, dynamic>{'ok': false, 'error': '插件 $pluginId 未激活，拒绝运行'};
       }
     } else {
       final List<_ActiveCreator> matches = _active.values
-          .where((_ActiveCreator a) =>
-              a.manifest.actions.any((CreatorAction x) => x.id == actionId))
+          .where(
+            (_ActiveCreator a) =>
+                a.manifest.actions.any((CreatorAction x) => x.id == actionId),
+          )
           .toList();
       if (matches.isEmpty) {
         return <String, dynamic>{
@@ -680,7 +696,9 @@ class CreatorRuntime {
         return <String, dynamic>{
           'ok': false,
           'error': '动作「$actionId」存在于多个已激活插件，请指定 pluginId',
-          'candidates': matches.map((_ActiveCreator a) => a.manifest.id).toList(),
+          'candidates': matches
+              .map((_ActiveCreator a) => a.manifest.id)
+              .toList(),
         };
       }
       owner = matches.first;
@@ -759,10 +777,15 @@ class CreatorRuntime {
       };
     }
     final List<String> unresolved = <String>[];
-    final String prompt =
-        renderTemplate(action.promptTemplate, args, unresolved: unresolved);
-    final Map<String, dynamic> reply =
-        await handler(prompt, Map<String, dynamic>.of(args));
+    final String prompt = renderTemplate(
+      action.promptTemplate,
+      args,
+      unresolved: unresolved,
+    );
+    final Map<String, dynamic> reply = await handler(
+      prompt,
+      Map<String, dynamic>.of(args),
+    );
     if (reply['ok'] == false) {
       return <String, dynamic>{
         'ok': false,
@@ -810,8 +833,9 @@ class CreatorRuntime {
     client.connectionTimeout = timeout;
     final List<String> dropped = <String>[];
     try {
-      final HttpClientRequest request =
-          await client.openUrl(action.method.toUpperCase(), uri).timeout(timeout);
+      final HttpClientRequest request = await client
+          .openUrl(action.method.toUpperCase(), uri)
+          .timeout(timeout);
 
       request.followRedirects = false;
       action.headers.forEach((String key, String value) {
@@ -827,8 +851,9 @@ class CreatorRuntime {
         request.headers.set(key, value);
       });
       request.headers.set('User-Agent', 'TangramCreatorRuntime/1.0');
-      final HttpClientResponse response =
-          await request.close().timeout(timeout);
+      final HttpClientResponse response = await request.close().timeout(
+        timeout,
+      );
       final Map<String, String> responseHeaders = <String, String>{};
       response.headers.forEach((String name, List<String> values) {
         responseHeaders[name] = values.join(', ');
@@ -944,8 +969,11 @@ class CreatorRuntime {
         'error': '未接入 MCP 执行器（请在宿主注入 mcp 回调）',
       };
     }
-    final Map<String, dynamic> result =
-        await handler(action.server, action.tool, args);
+    final Map<String, dynamic> result = await handler(
+      action.server,
+      action.tool,
+      args,
+    );
     return <String, dynamic>{
       'ok': result['ok'] != false,
       'type': 'mcp',
@@ -1048,38 +1076,43 @@ class _CreatorPlugin extends Plugin {
         in manifest.policies.entries) {
       ctx.registerPermissionPolicy(
         'creator.${manifest.id}.${policy.key}',
-        <String, dynamic>{
-          ...policy.value,
-          'plugin': manifest.id,
-        },
+        <String, dynamic>{...policy.value, 'plugin': manifest.id},
       );
     }
     for (final CreatorAction action in manifest.actions) {
       final String toolName = runtime.toolName(manifest.id, action.id);
-      ctx.registerTool(AgentTool(
-        name: toolName,
-        label: '${manifest.name} · ${action.id}',
-        description: '${manifest.description.isEmpty ? manifest.name : manifest.description}'
-            '（${action.type} 动作）',
-        tier: action.type == 'prompt' ? ApprovalTier.read : ApprovalTier.exec,
-        parameters: <String, dynamic>{
-          'type': 'object',
-          'properties': <String, dynamic>{
-            for (final String key in action.requiredArgs)
-              key: <String, dynamic>{'type': 'string'},
+      ctx.registerTool(
+        AgentTool(
+          name: toolName,
+          label: '${manifest.name} · ${action.id}',
+          description:
+              '${manifest.description.isEmpty ? manifest.name : manifest.description}'
+              '（${action.type} 动作）',
+          tier: action.type == 'prompt' ? ApprovalTier.read : ApprovalTier.exec,
+          parameters: <String, dynamic>{
+            'type': 'object',
+            'properties': <String, dynamic>{
+              for (final String key in action.requiredArgs)
+                key: <String, dynamic>{'type': 'string'},
+            },
+            'required': action.requiredArgs,
           },
-          'required': action.requiredArgs,
-        },
-        execute: (Map<String, dynamic> arguments, CancelToken? cancelToken) async {
-          final Map<String, dynamic> result =
-              await runtime.run(action.id, arguments, manifest.id);
-          if (result['ok'] == true) {
-            return ToolResult.ok(jsonEncode(result), data: result);
-          }
-          return ToolResult.error(
-              (result['error'] ?? 'Creator 动作执行失败').toString());
-        },
-      ));
+          execute:
+              (Map<String, dynamic> arguments, CancelToken? cancelToken) async {
+                final Map<String, dynamic> result = await runtime.run(
+                  action.id,
+                  arguments,
+                  manifest.id,
+                );
+                if (result['ok'] == true) {
+                  return ToolResult.ok(jsonEncode(result), data: result);
+                }
+                return ToolResult.error(
+                  (result['error'] ?? 'Creator 动作执行失败').toString(),
+                );
+              },
+        ),
+      );
     }
   }
 }

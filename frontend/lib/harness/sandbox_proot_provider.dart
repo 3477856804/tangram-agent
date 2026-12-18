@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'proot_sandbox.dart';
@@ -32,17 +31,18 @@ class ProotSandboxProvider extends SandboxProvider {
       'ok': false,
       'kind': kind.name,
       'status': 'not-installed',
-      'error': 'Linux 用户态未安装：请先在「沙箱」页安装 '
+      'error':
+          'Linux 用户态未安装：请先在「沙箱」页安装 '
           '${proot.distroLabel}（真实下载 proot + rootfs）。',
     };
   }
 
   @override
   Future<Map<String, dynamic>> stop() async => <String, dynamic>{
-        'ok': true,
-        'kind': kind.name,
-        'note': 'proot 用户态无常驻进程；stop 仅作状态复位。',
-      };
+    'ok': true,
+    'kind': kind.name,
+    'note': 'proot 用户态无常驻进程；stop 仅作状态复位。',
+  };
 
   @override
   Future<Map<String, dynamic>> status() async {
@@ -80,23 +80,29 @@ class ProotSandboxProvider extends SandboxProvider {
     if (askDenied != null) return askDenied;
 
     SandboxExecResult execFailed(SandboxExecResult result) {
-      fireAudit(SandboxAuditEvent.fromCommand(
-        tool: 'shell',
-        command: command,
-        cwd: cwd,
-        exit: -1,
-        ms: execSw.elapsedMilliseconds,
-        provider: kind.name,
-        decision: 'failed',
-      ));
+      fireAudit(
+        SandboxAuditEvent.fromCommand(
+          tool: 'shell',
+          command: command,
+          cwd: cwd,
+          exit: -1,
+          ms: execSw.elapsedMilliseconds,
+          provider: kind.name,
+          decision: 'failed',
+        ),
+      );
       return result;
     }
+
     if (!proot.installed) {
-      return execFailed(SandboxExecResult.notInstalled(
-        kind: kind,
-        detail: 'Linux 用户态未安装，无法执行：请先在「沙箱」页安装 '
-            '${proot.distroLabel}。',
-      ));
+      return execFailed(
+        SandboxExecResult.notInstalled(
+          kind: kind,
+          detail:
+              'Linux 用户态未安装，无法执行：请先在「沙箱」页安装 '
+              '${proot.distroLabel}。',
+        ),
+      );
     }
     final Map<String, dynamic>? r = await proot.run(
       command,
@@ -104,18 +110,20 @@ class ProotSandboxProvider extends SandboxProvider {
       timeout: timeout,
     );
     if (r == null) {
-      return execFailed(SandboxExecResult(
-        ok: false,
-        kind: kind,
-        status: 'error',
-        error: 'Linux 环境启动失败（proot 可执行文件不可用）。',
-        cwd: cwd,
-      ));
+      return execFailed(
+        SandboxExecResult(
+          ok: false,
+          kind: kind,
+          status: 'error',
+          error: 'Linux 环境启动失败（proot 可执行文件不可用）。',
+          cwd: cwd,
+        ),
+      );
     }
     final String stdoutAll = (r['stdout'] ?? '').toString();
     final String stderrAll = (r['stderr'] ?? '').toString();
-    final bool truncated = stdoutAll.length > maxOutputChars ||
-        stderrAll.length > maxOutputChars;
+    final bool truncated =
+        stdoutAll.length > maxOutputChars || stderrAll.length > maxOutputChars;
     final int exitCode = r['exit_code'] is num
         ? (r['exit_code'] as num).toInt()
         : (r['ok'] == true ? 0 : 1);
@@ -131,24 +139,25 @@ class ProotSandboxProvider extends SandboxProvider {
       error: (r['error'] ?? '').toString(),
       cwd: (r['cwd'] ?? cwd).toString(),
     );
-    fireAudit(SandboxAuditEvent.fromCommand(
-      tool: 'shell',
-      command: command,
-      cwd: cwd,
-      exit: exitCode,
-      ms: execSw.elapsedMilliseconds,
-      provider: kind.name,
-      decision: result.ok ? 'allowed' : 'failed',
-    ));
+    fireAudit(
+      SandboxAuditEvent.fromCommand(
+        tool: 'shell',
+        command: command,
+        cwd: cwd,
+        exit: exitCode,
+        ms: execSw.elapsedMilliseconds,
+        provider: kind.name,
+        decision: result.ok ? 'allowed' : 'failed',
+      ),
+    );
     return result;
   }
 
-  String? _hostPath(String guestPath) =>
-      SandboxProvider.resolveGuestPath(
-        rootfsPath: proot.rootfsDir.path,
-        workspacePath: proot.store.sub('sandbox').path,
-        guestPath: guestPath,
-      );
+  String? _hostPath(String guestPath) => SandboxProvider.resolveGuestPath(
+    rootfsPath: proot.rootfsDir.path,
+    workspacePath: proot.store.sub('sandbox').path,
+    guestPath: guestPath,
+  );
 
   @override
   Future<Map<String, dynamic>> readFile(
@@ -157,10 +166,7 @@ class ProotSandboxProvider extends SandboxProvider {
   }) async {
     final String? path = _hostPath(guestPath);
     if (path == null) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '路径越界或非法：$guestPath',
-      };
+      return <String, dynamic>{'ok': false, 'error': '路径越界或非法：$guestPath'};
     }
     final File f = File(path);
     try {
@@ -190,7 +196,6 @@ class ProotSandboxProvider extends SandboxProvider {
     String guestPath,
     String content,
   ) async {
-
     final Stopwatch writeSw = Stopwatch()..start();
     final Map<String, dynamic>? refused = await checkWritePolicy(
       guestPath,
@@ -210,10 +215,7 @@ class ProotSandboxProvider extends SandboxProvider {
     final String? path = _hostPath(guestPath);
     if (path == null) {
       fireAudit(writeEvent('failed', -1));
-      return <String, dynamic>{
-        'ok': false,
-        'error': '路径越界或非法：$guestPath',
-      };
+      return <String, dynamic>{'ok': false, 'error': '路径越界或非法：$guestPath'};
     }
     try {
       final File f = File(path);
@@ -235,10 +237,7 @@ class ProotSandboxProvider extends SandboxProvider {
   Future<Map<String, dynamic>> listDir(String guestPath) async {
     final String? path = _hostPath(guestPath);
     if (path == null) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '路径越界或非法：$guestPath',
-      };
+      return <String, dynamic>{'ok': false, 'error': '路径越界或非法：$guestPath'};
     }
     final Directory d = Directory(path);
     try {
@@ -256,15 +255,18 @@ class ProotSandboxProvider extends SandboxProvider {
             size = 0;
           }
         }
-        entries.add(SandboxFileEntry(
-          name: name,
-          path: '$guestPath/$name',
-          isDirectory: e is Directory,
-          size: size,
-        ));
+        entries.add(
+          SandboxFileEntry(
+            name: name,
+            path: '$guestPath/$name',
+            isDirectory: e is Directory,
+            size: size,
+          ),
+        );
       }
-      entries.sort((SandboxFileEntry a, SandboxFileEntry b) =>
-          a.name.compareTo(b.name));
+      entries.sort(
+        (SandboxFileEntry a, SandboxFileEntry b) => a.name.compareTo(b.name),
+      );
       return <String, dynamic>{
         'ok': true,
         'path': guestPath,
@@ -291,9 +293,10 @@ class ProotSandboxProvider extends SandboxProvider {
 
   @override
   Future<Map<String, dynamic>> selfCheck() async {
-    final bool binOk = proot.prootBin.existsSync() &&
-        proot.prootBin.lengthSync() > 100000;
-    final bool shOk = File('${proot.rootfsDir.path}/bin/sh').existsSync() ||
+    final bool binOk =
+        proot.prootBin.existsSync() && proot.prootBin.lengthSync() > 100000;
+    final bool shOk =
+        File('${proot.rootfsDir.path}/bin/sh').existsSync() ||
         Link('${proot.rootfsDir.path}/bin/sh').existsSync();
     final bool ok = proot.installed && binOk && shOk;
     return <String, dynamic>{

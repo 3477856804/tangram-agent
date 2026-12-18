@@ -111,7 +111,7 @@ class DshPalette {
     labelCaption: Color(0xFF6B7280),
     labelDimmed: Color(0xFF8E8E93),
     labelOnPrimary: Color(0xFFFFFFFF),
-            bgBase: Color(0x14F4F8FF),
+    bgBase: Color(0x14F4F8FF),
     bgLayer1: Color(0x10F4F8FF),
     bgLayer2: Color(0x0AF4F8FF),
     bgLayer3: Color(0x1CF4F8FF),
@@ -522,7 +522,7 @@ class DshMuse {
   static const double switchThumb = 24;
   static const double switchTrack = 39;
 
-    static const double navGlyph = 24;
+  static const double navGlyph = 24;
   static const double navSlotWidth = 64;
   static const double navRailWidth = 56;
   static const double navSlotHeight = 52;
@@ -553,17 +553,17 @@ class DshMuse {
 class DshDs {
   const DshDs._();
 
-    static const double s16 = 16;
+  static const double s16 = 16;
   static const double s24 = 24;
   static const double s32 = 32;
   static const double s40 = 40;
 
-    static const double iconBox = s24;
+  static const double iconBox = s24;
   static const double iconGlyph = s16;
   static const double avatarBox = s32;
   static const double avatarGlyph = s24;
 
-    static const double gap4 = 4;
+  static const double gap4 = 4;
   static const double gap8 = 8;
   static const double gap12 = 12;
   static const double gap16 = 16;
@@ -571,15 +571,15 @@ class DshDs {
   static const double gap32 = 32;
   static const double gap40 = 40;
 
-    static const double groupGap = gap24;
+  static const double groupGap = gap24;
   static const double rowGap = gap4;
 
-    static const double minTap = s40;
+  static const double minTap = s40;
 
-    static double insetRadius(double outer, double padding) =>
+  static double insetRadius(double outer, double padding) =>
       (outer - padding) > 0 ? outer - padding : 0.0;
 
-    static double snap(double value) {
+  static double snap(double value) {
     const List<double> steps = <double>[4, 8, 12, 16, 24, 32, 40];
     double best = steps.first;
     for (final double s in steps) {
@@ -590,5 +590,5 @@ class DshDs {
 }
 
 List<FontFeature> dshTabularFigures() => <FontFeature>[
-      FontFeature.tabularFigures(),
-    ];
+  FontFeature.tabularFigures(),
+];

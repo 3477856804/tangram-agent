@@ -45,8 +45,7 @@ abstract final class AppPaths {
 
 GoRouter createAppRouter({required AppScaffoldConfig config}) {
   return GoRouter(
-    initialLocation:
-        config.showSplash ? AppPaths.splash : AppPaths.auth,
+    initialLocation: config.showSplash ? AppPaths.splash : AppPaths.auth,
     refreshListenable: _AuthStateNotifier(config.authProvider),
     observers: <NavigatorObserver>[appRouteObserver],
     redirect: (context, state) {
@@ -89,8 +88,7 @@ GoRouter createAppRouter({required AppScaffoldConfig config}) {
       GoRoute(
         path: AppPaths.onboarding,
         name: AppRoutes.onboarding,
-        builder: (context, state) =>
-            _OnboardingFlowPage(config: config),
+        builder: (context, state) => _OnboardingFlowPage(config: config),
       ),
 
       GoRoute(
@@ -143,18 +141,20 @@ class _AuthFlowPageState extends State<_AuthFlowPage> {
       listenable: _controller,
       builder: (context, _) {
         return switch (_controller.currentScreen) {
-          AuthScreen.loginLanding =>
-            FlaiLoginLanding(controller: _controller),
-          AuthScreen.emailEntry =>
-            FlaiEmailEntry(controller: _controller),
-          AuthScreen.passwordEntry =>
-            FlaiPasswordEntry(controller: _controller),
-          AuthScreen.forgotPassword =>
-            FlaiForgotPassword(controller: _controller),
-          AuthScreen.verificationCode =>
-            FlaiVerificationCode(controller: _controller),
-          AuthScreen.resetPassword =>
-            FlaiResetPassword(controller: _controller),
+          AuthScreen.loginLanding => FlaiLoginLanding(controller: _controller),
+          AuthScreen.emailEntry => FlaiEmailEntry(controller: _controller),
+          AuthScreen.passwordEntry => FlaiPasswordEntry(
+            controller: _controller,
+          ),
+          AuthScreen.forgotPassword => FlaiForgotPassword(
+            controller: _controller,
+          ),
+          AuthScreen.verificationCode => FlaiVerificationCode(
+            controller: _controller,
+          ),
+          AuthScreen.resetPassword => FlaiResetPassword(
+            controller: _controller,
+          ),
         };
       },
     );
@@ -206,14 +206,16 @@ class _OnboardingFlowPageState extends State<_OnboardingFlowPage> {
         if (step == null) return const SizedBox.shrink();
 
         return switch (step) {
-          NamingStep() =>
-            FlaiNamingScreen(controller: _controller, step: step),
-          MultiSelectStep() =>
-            FlaiMultiSelectScreen(controller: _controller, step: step),
-          CustomStep() =>
-            FlaiCustomStepScreen(controller: _controller, step: step),
-          RevealStep() =>
-            FlaiRevealScreen(controller: _controller, step: step),
+          NamingStep() => FlaiNamingScreen(controller: _controller, step: step),
+          MultiSelectStep() => FlaiMultiSelectScreen(
+            controller: _controller,
+            step: step,
+          ),
+          CustomStep() => FlaiCustomStepScreen(
+            controller: _controller,
+            step: step,
+          ),
+          RevealStep() => FlaiRevealScreen(controller: _controller, step: step),
         };
       },
     );
@@ -287,8 +289,7 @@ class _WiredHomePageState extends State<_WiredHomePage> {
                 hintText: 'Conversation name',
                 border: OutlineInputBorder(),
               ),
-              onSubmitted: (value) =>
-                  Navigator.of(sheetCtx).pop(value.trim()),
+              onSubmitted: (value) => Navigator.of(sheetCtx).pop(value.trim()),
             ),
             const SizedBox(height: 16),
             Row(
@@ -376,14 +377,14 @@ class _WiredHomePageState extends State<_WiredHomePage> {
     final chatConfig = _effectiveChatConfig;
     final hasActiveChat = ctrl.activeConversationId != null;
 
-    final baseSidebar = widget.config.sidebarConfig ??
+    final baseSidebar =
+        widget.config.sidebarConfig ??
         SidebarConfig(appName: widget.config.appTitle);
 
     PresenceStore? presence;
     try {
       presence = context.watch<PresenceStore>();
     } on Object {
-
       presence = null;
     }
 
@@ -430,18 +431,26 @@ class _WiredHomePageState extends State<_WiredHomePage> {
         onGroupChatDelete: groupChatStore == null
             ? null
             : (GroupChatSession session) => groupChatStore!.remove(session.id),
-        onConversationStar: baseSidebar.onConversationStar ?? (item) => ctrl.starConversation(item),
-        onConversationRename: baseSidebar.onConversationRename ?? (item) async {
-          final ctx = context;
-          await Future<void>.delayed(const Duration(milliseconds: 400));
-          if (!ctx.mounted) return;
-          final newTitle = await _showRenameSheet(ctx, item.title);
-          if (newTitle != null && newTitle.isNotEmpty) {
-            await ctrl.renameConversation(item, newTitle);
-          }
-        },
-        onConversationShare: baseSidebar.onConversationShare ?? (item) => ctrl.shareConversation(item),
-        onConversationDelete: baseSidebar.onConversationDelete ?? (item) => ctrl.deleteConversation(item),
+        onConversationStar:
+            baseSidebar.onConversationStar ??
+            (item) => ctrl.starConversation(item),
+        onConversationRename:
+            baseSidebar.onConversationRename ??
+            (item) async {
+              final ctx = context;
+              await Future<void>.delayed(const Duration(milliseconds: 400));
+              if (!ctx.mounted) return;
+              final newTitle = await _showRenameSheet(ctx, item.title);
+              if (newTitle != null && newTitle.isNotEmpty) {
+                await ctrl.renameConversation(item, newTitle);
+              }
+            },
+        onConversationShare:
+            baseSidebar.onConversationShare ??
+            (item) => ctrl.shareConversation(item),
+        onConversationDelete:
+            baseSidebar.onConversationDelete ??
+            (item) => ctrl.deleteConversation(item),
       ),
       chatExperienceConfig: chatConfig,
       settingsConfig: _effectiveSettingsConfig,

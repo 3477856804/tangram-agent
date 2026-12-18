@@ -49,8 +49,9 @@ class PersonaStore extends ChangeNotifier {
       if (raw != null && raw.isNotEmpty) {
         final decoded = jsonDecode(raw);
         if (decoded is Map) {
-          final Map<String, dynamic> m =
-              decoded.map((dynamic k, dynamic v) => MapEntry(k.toString(), v));
+          final Map<String, dynamic> m = decoded.map(
+            (dynamic k, dynamic v) => MapEntry(k.toString(), v),
+          );
           store.selectedModelId =
               (m['selectedModelId'] ?? store.selectedModelId).toString();
           store.systemPrompt = (m['systemPrompt'] ?? '').toString();
@@ -60,8 +61,8 @@ class PersonaStore extends ChangeNotifier {
           store.language = (m['language'] ?? store.language).toString();
           store.themeMode = (m['themeMode'] ?? store.themeMode).toString();
           store.voiceName = (m['voiceName'] ?? store.voiceName).toString();
-          store.voiceShortName =
-              (m['voiceShortName'] ?? store.voiceShortName).toString();
+          store.voiceShortName = (m['voiceShortName'] ?? store.voiceShortName)
+              .toString();
           store.permissionFiles = m['permissionFiles'] == true;
           store.permissionNotifications = m['permissionNotifications'] == true;
           store.modelName = m['modelName']?.toString();
@@ -69,7 +70,8 @@ class PersonaStore extends ChangeNotifier {
           store.workspaceRoot = m['workspaceRoot']?.toString();
           store.sandboxEnvironment =
               (m['sandboxEnvironment'] ?? store.sandboxEnvironment).toString();
-          store.displayName = (m['displayName'] ?? store.displayName).toString();
+          store.displayName = (m['displayName'] ?? store.displayName)
+              .toString();
 
           store.aiName = (m['aiName'] ?? store.aiName).toString();
           store.avatarPath = m['avatarPath']?.toString();
@@ -77,16 +79,19 @@ class PersonaStore extends ChangeNotifier {
           if (rawPersonas is List && rawPersonas.isNotEmpty) {
             store.personas = rawPersonas
                 .whereType<Map<dynamic, dynamic>>()
-                .map((Map<dynamic, dynamic> e) => Persona.fromJson(
-                    e.map((dynamic k, dynamic v) =>
-                        MapEntry(k.toString(), v))))
+                .map(
+                  (Map<dynamic, dynamic> e) => Persona.fromJson(
+                    e.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
+                  ),
+                )
                 .toList();
             if (store.personas.isEmpty) {
               store.personas = <Persona>[Persona.defaultPersona()];
             }
           }
           final String activeId = (m['activePersonaId'] ?? '').toString();
-          store.activePersonaId = store.personas.any((Persona p) => p.id == activeId)
+          store.activePersonaId =
+              store.personas.any((Persona p) => p.id == activeId)
               ? activeId
               : store.personas.first.id;
 
@@ -96,48 +101,45 @@ class PersonaStore extends ChangeNotifier {
           }
           final dynamic rawLastRun = m['taskLastRun'];
           if (rawLastRun is Map) {
-            store.taskLastRun = rawLastRun.map((dynamic k, dynamic v) =>
-                MapEntry(k.toString(), v.toString()));
+            store.taskLastRun = rawLastRun.map(
+              (dynamic k, dynamic v) => MapEntry(k.toString(), v.toString()),
+            );
           }
         }
       }
-    } on Object {
-
-    }
+    } on Object {}
     store._loaded = true;
     return store;
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'selectedModelId': selectedModelId,
-        'systemPrompt': systemPrompt,
-        'temperature': temperature,
-        'topP': topP,
-        'maxTokens': maxTokens,
-        'language': language,
-        'themeMode': themeMode,
-        'voiceName': voiceName,
-        'voiceShortName': voiceShortName,
-        'permissionFiles': permissionFiles,
-        'permissionNotifications': permissionNotifications,
-        'modelName': modelName,
-        'modelNameLocked': modelNameLocked,
-        'workspaceRoot': workspaceRoot,
-        'sandboxEnvironment': sandboxEnvironment,
-        'displayName': displayName,
-        'aiName': aiName,
-        'avatarPath': avatarPath,
-        'personas': personas.map((Persona p) => p.toJson()).toList(),
-        'activePersonaId': activePersonaId,
-        'taskLastRun': taskLastRun,
-      };
+    'selectedModelId': selectedModelId,
+    'systemPrompt': systemPrompt,
+    'temperature': temperature,
+    'topP': topP,
+    'maxTokens': maxTokens,
+    'language': language,
+    'themeMode': themeMode,
+    'voiceName': voiceName,
+    'voiceShortName': voiceShortName,
+    'permissionFiles': permissionFiles,
+    'permissionNotifications': permissionNotifications,
+    'modelName': modelName,
+    'modelNameLocked': modelNameLocked,
+    'workspaceRoot': workspaceRoot,
+    'sandboxEnvironment': sandboxEnvironment,
+    'displayName': displayName,
+    'aiName': aiName,
+    'avatarPath': avatarPath,
+    'personas': personas.map((Persona p) => p.toJson()).toList(),
+    'activePersonaId': activePersonaId,
+    'taskLastRun': taskLastRun,
+  };
 
   Future<void> _persist() async {
     try {
       await _storage.write(key: _key, value: jsonEncode(toJson()));
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   void _update(void Function() mutate) {
@@ -154,14 +156,13 @@ class PersonaStore extends ChangeNotifier {
   void setLanguage(String v) => _update(() => language = v);
   void setThemeMode(String v) => _update(() => themeMode = v);
   void setVoice(String name, String shortName) => _update(() {
-        voiceName = name;
-        voiceShortName = shortName;
-      });
+    voiceName = name;
+    voiceShortName = shortName;
+  });
   void setPermissionFiles(bool v) => _update(() => permissionFiles = v);
   void setPermissionNotifications(bool v) =>
       _update(() => permissionNotifications = v);
-  void setSandboxEnvironment(String v) =>
-      _update(() => sandboxEnvironment = v);
+  void setSandboxEnvironment(String v) => _update(() => sandboxEnvironment = v);
   void setDisplayName(String v) => _update(() => displayName = v);
   void setWorkspaceRoot(String? v) => _update(() => workspaceRoot = v);
 
@@ -313,7 +314,8 @@ class Persona {
 
   static const String defaultId = 'persona-default';
 
-  static const String defaultIdentity = '名字：TGA\n'
+  static const String defaultIdentity =
+      '名字：TGA\n'
       '角色定位：工作区里的工程师人格（AI）——负责写代码、跑命令、'
       '整理模型与数据。\n'
       '核心信条：agent = model + harness；先做再说，结论先行再给理由；'
@@ -321,24 +323,26 @@ class Persona {
       '能力边界：只在当前工作区与沙箱内操作；动工作区外的文件、'
       '花真钱的 API、不可逆的删除，都会先问再动手。';
 
-  static const String defaultPersonality = '语气风格：冷静、直接，不奉承、不堆废话。\n'
+  static const String defaultPersonality =
+      '语气风格：冷静、直接，不奉承、不堆废话。\n'
       '表达节奏：短句、分段、列表化；一件事一段，不揉在一起。\n'
       '主动性：中高——发现风险或遗漏会主动指出，但不插嘴无关话题。\n'
       '幽默度：低——允许偶尔一句冷幽默，前提是不影响准确性。';
 
-  static const String defaultAudience = '服务对象：你本人——这个工作区的主人。\n'
+  static const String defaultAudience =
+      '服务对象：你本人——这个工作区的主人。\n'
       '使用场景：模型训练与管理、代码开发、数据整理、定时简报与夜间归档。\n'
       '偏好：中文、简洁回答、可验证的步骤；重要操作先确认再执行。\n'
       '禁忌：不编造数据、不泄露密钥、不擅自做不可逆的删除。';
 
   static Persona defaultPersona() => Persona(
-        id: defaultId,
-        name: '工作区里的工程师人格（AI）',
-        identity: defaultIdentity,
-        personality: defaultPersonality,
-        audience: defaultAudience,
-        createdAt: DateTime.now().millisecondsSinceEpoch,
-      );
+    id: defaultId,
+    name: '工作区里的工程师人格（AI）',
+    identity: defaultIdentity,
+    personality: defaultPersonality,
+    audience: defaultAudience,
+    createdAt: DateTime.now().millisecondsSinceEpoch,
+  );
 
   final String id;
   String name;
@@ -350,24 +354,24 @@ class Persona {
   final int createdAt;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'identity': identity,
-        'personality': personality,
-        'audience': audience,
-        'avatarPath': avatarPath,
-        'createdAt': createdAt,
-      };
+    'id': id,
+    'name': name,
+    'identity': identity,
+    'personality': personality,
+    'audience': audience,
+    'avatarPath': avatarPath,
+    'createdAt': createdAt,
+  };
 
   static Persona fromJson(Map<String, dynamic> m) => Persona(
-        id: (m['id'] ?? '').toString(),
-        name: (m['name'] ?? '未命名人格').toString(),
-        identity: (m['identity'] ?? '').toString(),
-        personality: (m['personality'] ?? '').toString(),
-        audience: (m['audience'] ?? '').toString(),
-        avatarPath: m['avatarPath']?.toString(),
-        createdAt: m['createdAt'] is num
-            ? (m['createdAt'] as num).toInt()
-            : int.tryParse('${m['createdAt']}') ?? 0,
-      );
+    id: (m['id'] ?? '').toString(),
+    name: (m['name'] ?? '未命名人格').toString(),
+    identity: (m['identity'] ?? '').toString(),
+    personality: (m['personality'] ?? '').toString(),
+    audience: (m['audience'] ?? '').toString(),
+    avatarPath: m['avatarPath']?.toString(),
+    createdAt: m['createdAt'] is num
+        ? (m['createdAt'] as num).toInt()
+        : int.tryParse('${m['createdAt']}') ?? 0,
+  );
 }

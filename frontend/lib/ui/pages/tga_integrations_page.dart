@@ -42,10 +42,13 @@ class _TgaIntegrationsPageState extends State<TgaIntegrationsPage> {
       final Map<String, dynamic> r = await _call('list');
       if (!mounted) return;
       setState(() {
-        _items = (r['integrations'] is List ? r['integrations'] as List : <dynamic>[])
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList();
+        _items =
+            (r['integrations'] is List
+                    ? r['integrations'] as List
+                    : <dynamic>[])
+                .whereType<Map>()
+                .map((Map e) => Map<String, dynamic>.from(e))
+                .toList();
         _loading = false;
       });
     } on Object catch (e) {
@@ -68,27 +71,29 @@ class _TgaIntegrationsPageState extends State<TgaIntegrationsPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(TgaGlassSnackBar(
-        content: Text(text),
-        duration: const Duration(seconds: 3),
-      ));
+      ..showSnackBar(
+        TgaGlassSnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   Widget _badge(String text, {required bool ok}) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-        decoration: BoxDecoration(
-          color: ok ? Tga.iconGreenBg : Tga.bgSoft,
-          borderRadius: BorderRadius.circular(Tga.rChip),
-        ),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w500,
-            color: ok ? Tga.green : Tga.textSub,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+    decoration: BoxDecoration(
+      color: ok ? Tga.iconGreenBg : Tga.bgSoft,
+      borderRadius: BorderRadius.circular(Tga.rChip),
+    ),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w500,
+        color: ok ? Tga.green : Tga.textSub,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +123,12 @@ class _TgaIntegrationsPageState extends State<TgaIntegrationsPage> {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 TgaCard(
                   child: Text(
@@ -200,7 +210,10 @@ class _TgaIntegrationsPageState extends State<TgaIntegrationsPage> {
                                 ],
                               ),
                             ),
-                            Icon(Icons.chevron_right_rounded, color: Tga.textDim),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: Tga.textDim,
+                            ),
                           ],
                         ),
                       ),
@@ -212,32 +225,32 @@ class _TgaIntegrationsPageState extends State<TgaIntegrationsPage> {
 }
 
 String _kindLabel(String kind) => switch (kind) {
-      'mcp' => 'MCP',
-      'openapi' => 'OpenAPI',
-      'graphql' => 'GraphQL',
-      _ => kind,
-    };
+  'mcp' => 'MCP',
+  'openapi' => 'OpenAPI',
+  'graphql' => 'GraphQL',
+  _ => kind,
+};
 
 IconData _kindIcon(String kind) => switch (kind) {
-      'mcp' => Icons.hub_outlined,
-      'openapi' => Icons.api_rounded,
-      'graphql' => Icons.schema_outlined,
-      _ => Icons.extension_outlined,
-    };
+  'mcp' => Icons.hub_outlined,
+  'openapi' => Icons.api_rounded,
+  'graphql' => Icons.schema_outlined,
+  _ => Icons.extension_outlined,
+};
 
 Color _kindColor(String kind) => switch (kind) {
-      'mcp' => Tga.iconCyan,
-      'openapi' => Tga.iconBlue,
-      'graphql' => Tga.iconPurple,
-      _ => Tga.textSub,
-    };
+  'mcp' => Tga.iconCyan,
+  'openapi' => Tga.iconBlue,
+  'graphql' => Tga.iconPurple,
+  _ => Tga.textSub,
+};
 
 Color _kindBg(String kind) => switch (kind) {
-      'mcp' => Tga.iconCyanBg,
-      'openapi' => Tga.iconBlueBg,
-      'graphql' => Tga.iconPurpleBg,
-      _ => Tga.bgSoft,
-    };
+  'mcp' => Tga.iconCyanBg,
+  'openapi' => Tga.iconBlueBg,
+  'graphql' => Tga.iconPurpleBg,
+  _ => Tga.bgSoft,
+};
 
 class _IntegrationEditor extends StatefulWidget {
   const _IntegrationEditor();
@@ -251,9 +264,12 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
   final TextEditingController _url = TextEditingController();
   final TextEditingController _specUrl = TextEditingController();
   final TextEditingController _token = TextEditingController();
-  final TextEditingController _headerName =
-      TextEditingController(text: 'X-API-Key');
-  final TextEditingController _queryName = TextEditingController(text: 'api_key');
+  final TextEditingController _headerName = TextEditingController(
+    text: 'X-API-Key',
+  );
+  final TextEditingController _queryName = TextEditingController(
+    text: 'api_key',
+  );
   String _kind = 'mcp';
   String _auth = 'none';
   bool _busy = false;
@@ -273,8 +289,7 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
     if (_busy) return;
     setState(() => _busy = true);
     final BackendClient backend = context.read<BackendClient>();
-    final envelope =
-        await backend.sendControl('integration', <String, dynamic>{
+    final envelope = await backend.sendControl('integration', <String, dynamic>{
       'action': 'add',
       'name': _name.text.trim(),
       'kind': _kind,
@@ -294,16 +309,22 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
       setState(() => _busy = false);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(TgaGlassSnackBar(content: Text('${r['error'] ?? '接入失败'}')));
+        ..showSnackBar(
+          TgaGlassSnackBar(content: Text('${r['error'] ?? '接入失败'}')),
+        );
       return;
     }
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop(true);
-    messenger.showSnackBar(TgaGlassSnackBar(
-      content: Text(r['tested'] == true
-          ? '接入成功，连接测试通过'
-          : '已保存，但连接测试失败：${r['error'] ?? ''}'),
-    ));
+    messenger.showSnackBar(
+      TgaGlassSnackBar(
+        content: Text(
+          r['tested'] == true
+              ? '接入成功，连接测试通过'
+              : '已保存，但连接测试失败：${r['error'] ?? ''}',
+        ),
+      ),
+    );
   }
 
   @override
@@ -321,8 +342,14 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
               SegmentedButton<String>(
                 segments: const <ButtonSegment<String>>[
                   ButtonSegment<String>(value: 'mcp', label: Text('MCP')),
-                  ButtonSegment<String>(value: 'openapi', label: Text('OpenAPI')),
-                  ButtonSegment<String>(value: 'graphql', label: Text('GraphQL')),
+                  ButtonSegment<String>(
+                    value: 'openapi',
+                    label: Text('OpenAPI'),
+                  ),
+                  ButtonSegment<String>(
+                    value: 'graphql',
+                    label: Text('GraphQL'),
+                  ),
                 ],
                 selected: <String>{_kind},
                 onSelectionChanged: (Set<String> v) =>
@@ -360,9 +387,18 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
                 decoration: const InputDecoration(labelText: '认证方式'),
                 items: const <DropdownMenuItem<String>>[
                   DropdownMenuItem<String>(value: 'none', child: Text('无认证')),
-                  DropdownMenuItem<String>(value: 'bearer', child: Text('Bearer Token')),
-                  DropdownMenuItem<String>(value: 'header', child: Text('API Key Header')),
-                  DropdownMenuItem<String>(value: 'query', child: Text('API Key Query')),
+                  DropdownMenuItem<String>(
+                    value: 'bearer',
+                    child: Text('Bearer Token'),
+                  ),
+                  DropdownMenuItem<String>(
+                    value: 'header',
+                    child: Text('API Key Header'),
+                  ),
+                  DropdownMenuItem<String>(
+                    value: 'query',
+                    child: Text('API Key Query'),
+                  ),
                 ],
                 onChanged: (String? v) => setState(() => _auth = v ?? 'none'),
               ),
@@ -394,8 +430,8 @@ class _IntegrationEditorState extends State<_IntegrationEditor> {
                 _kind == 'mcp'
                     ? 'MCP 只支持 HTTP/SSE；移动端无法启动 stdio 进程。'
                     : _kind == 'openapi'
-                        ? '会立即拉取 spec 并解析操作；解析失败会如实显示。'
-                        : '会立即执行 introspection 发现可用字段。',
+                    ? '会立即拉取 spec 并解析操作；解析失败会如实显示。'
+                    : '会立即执行 introspection 发现可用字段。',
                 style: Tga.caption,
               ),
             ],
@@ -482,15 +518,18 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
     final Map<String, dynamic> r = await _call('test');
     if (!mounted) return;
     setState(() => _testing = false);
-    _toast(r['ok'] == true
-        ? '连接成功，${(r['tools'] as List?)?.length ?? 0} 个工具'
-        : '${r['error'] ?? '连接失败'}');
+    _toast(
+      r['ok'] == true
+          ? '连接成功，${(r['tools'] as List?)?.length ?? 0} 个工具'
+          : '${r['error'] ?? '连接失败'}',
+    );
     await _load();
   }
 
   Future<void> _toggle() async {
-    final Map<String, dynamic> r =
-        await _call('toggle', <String, dynamic>{'enabled': _item['enabled'] != true});
+    final Map<String, dynamic> r = await _call('toggle', <String, dynamic>{
+      'enabled': _item['enabled'] != true,
+    });
     if (!mounted) return;
     if (r['ok'] != true) {
       _toast('${r['error'] ?? '切换失败'}');
@@ -534,10 +573,8 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
   Future<void> _callTool(Map<String, dynamic> tool) async {
     final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
-      builder: (BuildContext _) => _ToolCallDialog(
-        integration: _item,
-        tool: tool,
-      ),
+      builder: (BuildContext _) =>
+          _ToolCallDialog(integration: _item, tool: tool),
     );
     if (ok == true && mounted) await _load();
   }
@@ -551,8 +588,9 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final List<dynamic> tools =
-        (_item['tools'] is List) ? _item['tools'] as List : <dynamic>[];
+    final List<dynamic> tools = (_item['tools'] is List)
+        ? _item['tools'] as List
+        : <dynamic>[];
     return TgaPage(
       title: '${_item['name']}',
       actions: <Widget>[
@@ -588,7 +626,12 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 TgaCard(
                   child: Column(
@@ -616,18 +659,28 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
                         '${_item['last_test_at'] == '' ? '未测试' : (_item['last_test_ok'] == true ? '通过' : '失败')}',
                         style: Tga.caption,
                       ),
-                      if ('${_item['last_error'] ?? ''}'.isNotEmpty) ...<Widget>[
+                      if ('${_item['last_error'] ?? ''}'
+                          .isNotEmpty) ...<Widget>[
                         const SizedBox(height: 4),
-                        Text('${_item['last_error']}', style: TextStyle(color: Tga.red, fontSize: 12)),
+                        Text(
+                          '${_item['last_error']}',
+                          style: TextStyle(color: Tga.red, fontSize: 12),
+                        ),
                       ],
                     ],
                   ),
                 ),
-                TgaGroupTitle('工具（${tools.length}）', trailing: TgaGlassButton(
-                  kind: TgaGlassButtonKind.text,
-                  onPressed: _test,
-                  child: Text('刷新', style: TextStyle(color: Tga.primary, fontSize: 12)),
-                )),
+                TgaGroupTitle(
+                  '工具（${tools.length}）',
+                  trailing: TgaGlassButton(
+                    kind: TgaGlassButtonKind.text,
+                    onPressed: _test,
+                    child: Text(
+                      '刷新',
+                      style: TextStyle(color: Tga.primary, fontSize: 12),
+                    ),
+                  ),
+                ),
                 if (tools.isEmpty)
                   TgaCard(
                     child: TgaEmpty(
@@ -641,17 +694,25 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: TgaCard(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                           child: Row(
                             children: <Widget>[
-                              Icon(Icons.bolt_outlined, size: 17, color: Tga.primary),
+                              Icon(
+                                Icons.bolt_outlined,
+                                size: 17,
+                                color: Tga.primary,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: <Widget>[
                                     Text('${raw['name']}', style: Tga.body),
-                                    if ('${raw['description'] ?? ''}'.isNotEmpty)
+                                    if ('${raw['description'] ?? ''}'
+                                        .isNotEmpty)
                                       Text(
                                         '${raw['description']}',
                                         style: Tga.caption,
@@ -665,8 +726,13 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
                                 kind: TgaGlassButtonKind.text,
                                 onPressed: () =>
                                     _callTool(Map<String, dynamic>.from(raw)),
-                                child: Text('调用',
-                                    style: TextStyle(color: Tga.primary, fontSize: 12)),
+                                child: Text(
+                                  '调用',
+                                  style: TextStyle(
+                                    color: Tga.primary,
+                                    fontSize: 12,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -674,7 +740,9 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
                       ),
                 TgaGroupTitle('日志（最近 ${_logs.length} 条）'),
                 if (_logs.isEmpty)
-                  TgaCard(child: TgaEmpty('还没有调用记录', icon: Icons.history_rounded))
+                  TgaCard(
+                    child: TgaEmpty('还没有调用记录', icon: Icons.history_rounded),
+                  )
                 else
                   for (final Map<String, dynamic> log in _logs)
                     Padding(
@@ -699,7 +767,10 @@ class _IntegrationDetailPageState extends State<_IntegrationDetailPage> {
                             ),
                           ),
                           Text(
-                            '${log['ts'] ?? ''}'.replaceFirst('T', ' ').split('.').first,
+                            '${log['ts'] ?? ''}'
+                                .replaceFirst('T', ' ')
+                                .split('.')
+                                .first,
                             style: Tga.caption,
                           ),
                         ],
@@ -733,20 +804,19 @@ class _ToolCallDialogState extends State<_ToolCallDialog> {
   @override
   void initState() {
     super.initState();
-    final Map<String, dynamic> schema =
-        widget.tool['input_schema'] is Map
-            ? Map<String, dynamic>.from(widget.tool['input_schema'] as Map)
-            : <String, dynamic>{};
-    final Map<String, dynamic> props =
-        schema['properties'] is Map
-            ? Map<String, dynamic>.from(schema['properties'] as Map)
-            : <String, dynamic>{};
+    final Map<String, dynamic> schema = widget.tool['input_schema'] is Map
+        ? Map<String, dynamic>.from(widget.tool['input_schema'] as Map)
+        : <String, dynamic>{};
+    final Map<String, dynamic> props = schema['properties'] is Map
+        ? Map<String, dynamic>.from(schema['properties'] as Map)
+        : <String, dynamic>{};
     props.forEach((String key, dynamic value) {
       _fields[key] = TextEditingController();
     });
-    for (final dynamic raw in (widget.tool['args'] is List
-        ? widget.tool['args'] as List
-        : <dynamic>[])) {
+    for (final dynamic raw
+        in (widget.tool['args'] is List
+            ? widget.tool['args'] as List
+            : <dynamic>[])) {
       if (raw is Map && '${raw['name'] ?? ''}'.isNotEmpty) {
         _fields['${raw['name']}'] = TextEditingController();
       }
@@ -778,7 +848,8 @@ class _ToolCallDialogState extends State<_ToolCallDialog> {
     });
     if ('${widget.integration['kind']}' == 'graphql') {
       if (_query.text.trim().isNotEmpty) args['query'] = _query.text.trim();
-      if (_variables.text.trim().isNotEmpty) args['variables'] = _variables.text.trim();
+      if (_variables.text.trim().isNotEmpty)
+        args['variables'] = _variables.text.trim();
     }
     final BackendClient backend = context.read<BackendClient>();
     final envelope = await backend.sendControl('integration', <String, dynamic>{
@@ -838,7 +909,9 @@ class _ToolCallDialogState extends State<_ToolCallDialog> {
                 TgaTextField(
                   controller: _variables,
                   style: TextStyle(color: Tga.text, fontFamily: 'monospace'),
-                  decoration: const InputDecoration(labelText: 'variables JSON'),
+                  decoration: const InputDecoration(
+                    labelText: 'variables JSON',
+                  ),
                 ),
               ],
               if (_error != null) ...<Widget>[

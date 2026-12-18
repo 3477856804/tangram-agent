@@ -16,10 +16,7 @@ class BackgroundPreset {
     required this.credit,
     this.asset,
     this.filePath,
-  }) : assert(
-          asset != null || filePath != null,
-          '背景图必须有 asset 或 filePath 之一',
-        );
+  }) : assert(asset != null || filePath != null, '背景图必须有 asset 或 filePath 之一');
 
   final String id;
 
@@ -229,7 +226,8 @@ class BackgroundStore extends ChangeNotifier {
         );
       }
       final Directory dir = await _backgroundDir();
-      final String dest = '${dir.path}${Platform.pathSeparator}'
+      final String dest =
+          '${dir.path}${Platform.pathSeparator}'
           'custom_${DateTime.now().microsecondsSinceEpoch}.webp';
       await File(dest).writeAsBytes(
         Uint8List.fromList(img.encodeWebP(result, quality: 82, method: 6)),
@@ -268,9 +266,7 @@ class BackgroundStore extends ChangeNotifier {
       await p?.remove(_kCustomPathKey);
       final File f = File(path);
       if (f.existsSync()) await f.delete();
-    } catch (_) {
-
-    }
+    } catch (_) {}
   }
 
   Future<Directory> _backgroundDir() async {
@@ -310,8 +306,6 @@ class BackgroundStore extends ChangeNotifier {
       } else {
         await p.remove(_kCustomPathKey);
       }
-    } catch (_) {
-
-    }
+    } catch (_) {}
   }
 }

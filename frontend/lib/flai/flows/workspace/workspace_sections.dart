@@ -86,7 +86,9 @@ List<NavItem> buildPrimaryNavItems({Iterable<String>? visibleKeys}) {
   final List<NavItem> picked = all
       .where((NavItem item) => kPrimaryNavKeys.contains(item.labelKey))
       .where((NavItem item) => !kBuiltinCoreNavKeys.contains(item.labelKey))
-      .where((NavItem item) => visible == null || visible.contains(item.labelKey))
+      .where(
+        (NavItem item) => visible == null || visible.contains(item.labelKey),
+      )
       .toList(growable: false);
 
   if (picked.isEmpty) {
@@ -103,7 +105,9 @@ List<NavItem> buildCommandNavItems({Iterable<String>? visibleKeys}) {
   final Set<String>? visible = _visibleSet(visibleKeys);
   final List<NavItem> picked = all
       .where((NavItem item) => !kBuiltinCoreNavKeys.contains(item.labelKey))
-      .where((NavItem item) => visible == null || visible.contains(item.labelKey))
+      .where(
+        (NavItem item) => visible == null || visible.contains(item.labelKey),
+      )
       .toList(growable: false);
   if (picked.isEmpty) {
     return all

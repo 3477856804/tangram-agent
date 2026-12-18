@@ -68,7 +68,9 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
           .toList();
       _groups = r['groups'] is Map
           ? (r['groups'] as Map).map(
-              (dynamic k, dynamic v) => MapEntry('$k', v is num ? v.toInt() : 0))
+              (dynamic k, dynamic v) =>
+                  MapEntry('$k', v is num ? v.toInt() : 0),
+            )
           : <String, int>{};
       _loading = false;
     });
@@ -135,10 +137,9 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
 
   Future<void> _share(Map<String, dynamic> a) async {
     try {
-      await Share.shareXFiles(
-        <XFile>[XFile('${a['absolute']}')],
-        text: '${a['name']}',
-      );
+      await Share.shareXFiles(<XFile>[
+        XFile('${a['absolute']}'),
+      ], text: '${a['name']}');
     } on Object catch (e) {
       if (mounted) _toast('分享失败：$e');
     }
@@ -208,7 +209,12 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 TgaCard(
                   child: TgaTextField(
@@ -264,11 +270,17 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: TgaCard(
                         onTap: () => _preview(a),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         child: Row(
                           children: <Widget>[
-                            Icon(_icon('${a['kind']}'),
-                                size: 20, color: Tga.primary),
+                            Icon(
+                              _icon('${a['kind']}'),
+                              size: 20,
+                              color: Tga.primary,
+                            ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
@@ -291,13 +303,19 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
                               ),
                             ),
                             TgaIconButton(
-                              icon: Icon(Icons.ios_share_rounded,
-                                  size: 18, color: Tga.textSub),
+                              icon: Icon(
+                                Icons.ios_share_rounded,
+                                size: 18,
+                                color: Tga.textSub,
+                              ),
                               onPressed: () => _share(a),
                             ),
                             TgaIconButton(
-                              icon: Icon(Icons.delete_outline_rounded,
-                                  size: 18, color: Tga.red),
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 18,
+                                color: Tga.red,
+                              ),
                               onPressed: () => _delete(a),
                             ),
                           ],
@@ -309,7 +327,11 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
     );
   }
 
-  Widget _chip(String label, {required bool selected, required VoidCallback onTap}) {
+  Widget _chip(
+    String label, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -331,14 +353,14 @@ class _TgaArtifactsPageState extends State<TgaArtifactsPage> {
   }
 
   static IconData _icon(String kind) => switch (kind) {
-        'image' => Icons.image_outlined,
-        'audio' => Icons.audiotrack_outlined,
-        'video' => Icons.movie_outlined,
-        'page' => Icons.description_outlined,
-        'code' => Icons.code_rounded,
-        'text' => Icons.article_outlined,
-        _ => Icons.insert_drive_file_outlined,
-      };
+    'image' => Icons.image_outlined,
+    'audio' => Icons.audiotrack_outlined,
+    'video' => Icons.movie_outlined,
+    'page' => Icons.description_outlined,
+    'code' => Icons.code_rounded,
+    'text' => Icons.article_outlined,
+    _ => Icons.insert_drive_file_outlined,
+  };
 
   static String _size(dynamic value) {
     final int n = value is num ? value.toInt() : 0;

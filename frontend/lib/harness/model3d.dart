@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:convert';
@@ -22,11 +21,8 @@ class Vec3 {
 
   double dot(Vec3 o) => x * o.x + y * o.y + z * o.z;
 
-  Vec3 cross(Vec3 o) => Vec3(
-        y * o.z - z * o.y,
-        z * o.x - x * o.z,
-        x * o.y - y * o.x,
-      );
+  Vec3 cross(Vec3 o) =>
+      Vec3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x);
 
   double get length => math.sqrt(x * x + y * y + z * z);
 
@@ -54,7 +50,11 @@ class Tri3 {
 }
 
 class MeshLoadResult {
-  const MeshLoadResult({required this.mesh, required this.format, this.note = ''});
+  const MeshLoadResult({
+    required this.mesh,
+    required this.format,
+    this.note = '',
+  });
   final Mesh3D mesh;
   final String format;
   final String note;
@@ -94,31 +94,25 @@ class MeshStats {
   double get depth => max.z - min.z;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'vertices': vertexCount,
-        'triangles': triangleCount,
-        'bounds': <String, dynamic>{
-          'min': min.toJson(),
-          'max': max.toJson(),
-          'size': <String, dynamic>{
-            'x': width,
-            'y': height,
-            'z': depth,
-          },
-        },
-        'surface_area': surfaceArea,
-        'volume': volume,
-        'watertight': watertight,
-      };
+    'vertices': vertexCount,
+    'triangles': triangleCount,
+    'bounds': <String, dynamic>{
+      'min': min.toJson(),
+      'max': max.toJson(),
+      'size': <String, dynamic>{'x': width, 'y': height, 'z': depth},
+    },
+    'surface_area': surfaceArea,
+    'volume': volume,
+    'watertight': watertight,
+  };
 }
 
 class Mesh3D {
   Mesh3D({required List<Vec3> vertices, required List<Tri3> triangles})
-      : vertices = List<Vec3>.unmodifiable(vertices),
-        triangles = List<Tri3>.unmodifiable(triangles);
+    : vertices = List<Vec3>.unmodifiable(vertices),
+      triangles = List<Tri3>.unmodifiable(triangles);
 
-  Mesh3D.empty()
-      : vertices = const <Vec3>[],
-        triangles = const <Tri3>[];
+  Mesh3D.empty() : vertices = const <Vec3>[], triangles = const <Tri3>[];
 
   final List<Vec3> vertices;
   final List<Tri3> triangles;
@@ -132,16 +126,28 @@ class Mesh3D {
     final double hy = height / 2;
     final double hz = depth / 2;
     final List<Vec3> v = <Vec3>[
-      Vec3(-hx, -hy, -hz), Vec3(hx, -hy, -hz), Vec3(hx, hy, -hz), Vec3(-hx, hy, -hz),
-      Vec3(-hx, -hy, hz), Vec3(hx, -hy, hz), Vec3(hx, hy, hz), Vec3(-hx, hy, hz),
+      Vec3(-hx, -hy, -hz),
+      Vec3(hx, -hy, -hz),
+      Vec3(hx, hy, -hz),
+      Vec3(-hx, hy, -hz),
+      Vec3(-hx, -hy, hz),
+      Vec3(hx, -hy, hz),
+      Vec3(hx, hy, hz),
+      Vec3(-hx, hy, hz),
     ];
     const List<List<int>> f = <List<int>>[
-      <int>[0, 1, 2], <int>[0, 2, 3],
-      <int>[4, 6, 5], <int>[4, 7, 6],
-      <int>[0, 4, 5], <int>[0, 5, 1],
-      <int>[3, 2, 6], <int>[3, 6, 7],
-      <int>[0, 3, 7], <int>[0, 7, 4],
-      <int>[1, 5, 6], <int>[1, 6, 2],
+      <int>[0, 1, 2],
+      <int>[0, 2, 3],
+      <int>[4, 6, 5],
+      <int>[4, 7, 6],
+      <int>[0, 4, 5],
+      <int>[0, 5, 1],
+      <int>[3, 2, 6],
+      <int>[3, 6, 7],
+      <int>[0, 3, 7],
+      <int>[0, 7, 4],
+      <int>[1, 5, 6],
+      <int>[1, 6, 2],
     ];
     return Mesh3D(
       vertices: v,
@@ -150,8 +156,14 @@ class Mesh3D {
   }
 
   static Mesh3D deer({double scale = 1}) {
-    Mesh3D part(double w, double h, double d, Vec3 offset,
-        {double rotX = 0, double rotZ = 0}) {
+    Mesh3D part(
+      double w,
+      double h,
+      double d,
+      Vec3 offset, {
+      double rotX = 0,
+      double rotZ = 0,
+    }) {
       final Mesh3D base = Mesh3D.box(width: w, height: h, depth: d);
       return base.transformed(
         rotateXDeg: rotX,
@@ -212,7 +224,8 @@ class Mesh3D {
   }
 
   static int _weld(Vec3 v, Map<String, int> index, List<Vec3> out) {
-    final String key = '${(v.x * 1e6).round()},'
+    final String key =
+        '${(v.x * 1e6).round()},'
         '${(v.y * 1e6).round()},${(v.z * 1e6).round()}';
     final int? found = index[key];
     if (found != null) return found;
@@ -230,11 +243,13 @@ class Mesh3D {
       if (line.isEmpty || line.startsWith('#')) continue;
       final List<String> parts = line.split(RegExp(r'\s+'));
       if (parts.first == 'v' && parts.length >= 4) {
-        vs.add(Vec3(
-          double.tryParse(parts[1]) ?? 0,
-          double.tryParse(parts[2]) ?? 0,
-          double.tryParse(parts[3]) ?? 0,
-        ));
+        vs.add(
+          Vec3(
+            double.tryParse(parts[1]) ?? 0,
+            double.tryParse(parts[2]) ?? 0,
+            double.tryParse(parts[3]) ?? 0,
+          ),
+        );
       } else if (parts.first == 'f' && parts.length >= 4) {
         final List<int> idx = <int>[];
         for (final String token in parts.skip(1)) {
@@ -266,19 +281,20 @@ class Mesh3D {
         final Map<String, int> weld = <String, int>{};
         int offset = 84;
         for (int i = 0; i < count; i++) {
-
           offset += 12;
           final List<int> tri = <int>[];
           for (int v = 0; v < 3; v++) {
-            tri.add(_weld(
-              Vec3(
-                data.getFloat32(offset + v * 12, Endian.little),
-                data.getFloat32(offset + v * 12 + 4, Endian.little),
-                data.getFloat32(offset + v * 12 + 8, Endian.little),
+            tri.add(
+              _weld(
+                Vec3(
+                  data.getFloat32(offset + v * 12, Endian.little),
+                  data.getFloat32(offset + v * 12 + 4, Endian.little),
+                  data.getFloat32(offset + v * 12 + 8, Endian.little),
+                ),
+                weld,
+                vs,
               ),
-              weld,
-              vs,
-            ));
+            );
           }
           ts.add(Tri3(tri[0], tri[1], tri[2]));
           offset += 36 + 2;
@@ -300,17 +316,21 @@ class Mesh3D {
         if (!line.startsWith('vertex')) continue;
         final List<String> parts = line.split(RegExp(r'\s+'));
         if (parts.length < 4) continue;
-        current.add(Vec3(
-          double.tryParse(parts[1]) ?? 0,
-          double.tryParse(parts[2]) ?? 0,
-          double.tryParse(parts[3]) ?? 0,
-        ));
+        current.add(
+          Vec3(
+            double.tryParse(parts[1]) ?? 0,
+            double.tryParse(parts[2]) ?? 0,
+            double.tryParse(parts[3]) ?? 0,
+          ),
+        );
         if (current.length == 3) {
-          ts.add(Tri3(
-            _weld(current[0], weld, vs),
-            _weld(current[1], weld, vs),
-            _weld(current[2], weld, vs),
-          ));
+          ts.add(
+            Tri3(
+              _weld(current[0], weld, vs),
+              _weld(current[1], weld, vs),
+              _weld(current[2], weld, vs),
+            ),
+          );
           current.clear();
         }
       }
@@ -353,7 +373,9 @@ class Mesh3D {
       }
     }
     if (!ascii) {
-      throw const MeshFormatException('PLY 文本解析仅支持 ASCII 格式，二进制 PLY 请走 fromPlyBytes（parseBytes）');
+      throw const MeshFormatException(
+        'PLY 文本解析仅支持 ASCII 格式，二进制 PLY 请走 fromPlyBytes（parseBytes）',
+      );
     }
     if (headerEnd < 0 || vertexCount <= 0) {
       throw const MeshFormatException('PLY 头不完整：缺少 end_header 或 vertex 元素');
@@ -370,11 +392,13 @@ class Mesh3D {
     for (int i = 0; i < vertexCount && cursor < lines.length; i++, cursor++) {
       final List<String> p = lines[cursor].trim().split(RegExp(r'\s+'));
       if (p.length <= math.max(xi, math.max(yi, zi))) continue;
-      vs.add(Vec3(
-        double.tryParse(p[xi]) ?? 0,
-        double.tryParse(p[yi]) ?? 0,
-        double.tryParse(p[zi]) ?? 0,
-      ));
+      vs.add(
+        Vec3(
+          double.tryParse(p[xi]) ?? 0,
+          double.tryParse(p[yi]) ?? 0,
+          double.tryParse(p[zi]) ?? 0,
+        ),
+      );
     }
     final List<Tri3> ts = <Tri3>[];
     for (int i = 0; i < faceCount && cursor < lines.length; i++, cursor++) {
@@ -401,10 +425,11 @@ class Mesh3D {
     if (headerEnd < 0) {
       throw const MeshFormatException('PLY 头不完整：缺少 end_header');
     }
-    final String headerText =
-        ascii.decode(bytes.sublist(0, headerEnd), allowInvalid: true);
-    final List<String> headerLines =
-        const LineSplitter().convert(headerText);
+    final String headerText = ascii.decode(
+      bytes.sublist(0, headerEnd),
+      allowInvalid: true,
+    );
+    final List<String> headerLines = const LineSplitter().convert(headerText);
     String format = '';
     Endian endian = Endian.little;
     final List<_PlyElement> elements = <_PlyElement>[];
@@ -432,16 +457,13 @@ class Mesh3D {
       }
     }
     if (format == 'ascii') {
-
       return MeshLoadResult(
         mesh: fromPly(ascii.decode(bytes, allowInvalid: true)),
         format: 'ply-ascii',
       );
     }
-    if (format != 'binary_little_endian' &&
-        format != 'binary_big_endian') {
-      throw MeshFormatException(
-          'PLY 格式不支持：$format（仅支持 ascii / binary 1.0）');
+    if (format != 'binary_little_endian' && format != 'binary_big_endian') {
+      throw MeshFormatException('PLY 格式不支持：$format（仅支持 ascii / binary 1.0）');
     }
     _PlyElement? vertexEl;
     _PlyElement? faceEl;
@@ -455,12 +477,15 @@ class Mesh3D {
     if (vertexEl.properties.any((_PlyProperty p) => p.isList)) {
       throw const MeshFormatException('PLY 二进制 vertex 元素不支持 list 属性');
     }
-    final int xi =
-        vertexEl.properties.indexWhere((_PlyProperty p) => p.name == 'x');
-    final int yi =
-        vertexEl.properties.indexWhere((_PlyProperty p) => p.name == 'y');
-    final int zi =
-        vertexEl.properties.indexWhere((_PlyProperty p) => p.name == 'z');
+    final int xi = vertexEl.properties.indexWhere(
+      (_PlyProperty p) => p.name == 'x',
+    );
+    final int yi = vertexEl.properties.indexWhere(
+      (_PlyProperty p) => p.name == 'y',
+    );
+    final int zi = vertexEl.properties.indexWhere(
+      (_PlyProperty p) => p.name == 'z',
+    );
     if (xi < 0 || yi < 0 || zi < 0) {
       throw const MeshFormatException('PLY 顶点缺少 x/y/z 属性');
     }
@@ -494,7 +519,6 @@ class Mesh3D {
     final List<Tri3> ts = <Tri3>[];
     if (faceEl != null) {
       for (int i = 0; i < faceEl.count; i++) {
-
         List<int>? idx;
         for (final _PlyProperty prop in faceEl.properties) {
           if (!prop.isList) {
@@ -522,12 +546,23 @@ class Mesh3D {
       throw const MeshFormatException('PLY 没有解析出可用面');
     }
     return MeshLoadResult(
-        mesh: Mesh3D(vertices: vs, triangles: ts), format: 'ply-binary');
+      mesh: Mesh3D(vertices: vs, triangles: ts),
+      format: 'ply-binary',
+    );
   }
 
   static int _plyHeaderEnd(Uint8List bytes) {
     const List<int> marker = <int>[
-      101, 110, 100, 95, 104, 101, 97, 100, 101, 114
+      101,
+      110,
+      100,
+      95,
+      104,
+      101,
+      97,
+      100,
+      101,
+      114,
     ];
     for (int i = 0; i + marker.length <= bytes.length; i++) {
       bool match = true;
@@ -575,7 +610,11 @@ class Mesh3D {
   }
 
   static double _plyReadScalar(
-      ByteData data, int offset, String type, Endian endian) {
+    ByteData data,
+    int offset,
+    String type,
+    Endian endian,
+  ) {
     switch (type) {
       case 'char':
       case 'int8':
@@ -652,8 +691,7 @@ class Mesh3D {
     final double k = longest > 0 ? size / longest : 1;
     return Mesh3D(
       vertices: vertices
-          .map((Vec3 p) =>
-              Vec3((p.x - cx) * k, (p.y - cy) * k, (p.z - cz) * k))
+          .map((Vec3 p) => Vec3((p.x - cx) * k, (p.y - cy) * k, (p.z - cz) * k))
           .toList(growable: false),
       triangles: triangles,
     );
@@ -671,8 +709,12 @@ class Mesh3D {
         watertight: false,
       );
     }
-    double minX = double.infinity, minY = double.infinity, minZ = double.infinity;
-    double maxX = -double.infinity, maxY = -double.infinity, maxZ = -double.infinity;
+    double minX = double.infinity,
+        minY = double.infinity,
+        minZ = double.infinity;
+    double maxX = -double.infinity,
+        maxY = -double.infinity,
+        maxZ = -double.infinity;
     for (final Vec3 v in vertices) {
       minX = math.min(minX, v.x);
       minY = math.min(minY, v.y);
@@ -715,24 +757,27 @@ class Mesh3D {
   }
 
   String toObj({String name = 'tangram-model'}) {
-
     final Map<String, int> weld = <String, int>{};
     final List<Vec3> unique = <Vec3>[];
     final List<Tri3> faces = <Tri3>[];
     for (final Tri3 t in triangles) {
-      faces.add(Tri3(
-        _weld(vertices[t.a], weld, unique),
-        _weld(vertices[t.b], weld, unique),
-        _weld(vertices[t.c], weld, unique),
-      ));
+      faces.add(
+        Tri3(
+          _weld(vertices[t.a], weld, unique),
+          _weld(vertices[t.b], weld, unique),
+          _weld(vertices[t.c], weld, unique),
+        ),
+      );
     }
     final StringBuffer sb = StringBuffer()
       ..writeln('# TGA 3D Studio')
       ..writeln('# exported ${DateTime.now().toIso8601String()}')
       ..writeln('o $name');
     for (final Vec3 v in unique) {
-      sb.writeln('v ${v.x.toStringAsFixed(6)} ${v.y.toStringAsFixed(6)} '
-          '${v.z.toStringAsFixed(6)}');
+      sb.writeln(
+        'v ${v.x.toStringAsFixed(6)} ${v.y.toStringAsFixed(6)} '
+        '${v.z.toStringAsFixed(6)}',
+      );
     }
     for (final Tri3 t in faces) {
       sb.writeln('f ${t.a + 1} ${t.b + 1} ${t.c + 1}');
@@ -742,14 +787,18 @@ class Mesh3D {
 
   Uint8List toStlBinary({String name = 'tangram-model'}) {
     final ByteData header = ByteData(80);
-    final Uint8List nameBytes =
-        Uint8List.fromList(utf8.encode('TGA 3D Studio $name'));
-    header.buffer.asUint8List().setRange(0, math.min(80, nameBytes.length), nameBytes);
+    final Uint8List nameBytes = Uint8List.fromList(
+      utf8.encode('TGA 3D Studio $name'),
+    );
+    header.buffer.asUint8List().setRange(
+      0,
+      math.min(80, nameBytes.length),
+      nameBytes,
+    );
     final ByteData out = ByteData(84 + triangles.length * 50);
     out.buffer.asUint8List().setRange(0, 80, header.buffer.asUint8List());
     out.setUint32(80, triangles.length, Endian.little);
     for (int i = 0; i < triangles.length; i++) {
-
       final int base = 84 + i * 50;
       final Tri3 t = triangles[i];
       final Vec3 a = vertices[t.a];
@@ -778,12 +827,16 @@ class Mesh3D {
       final Vec3 c = vertices[t.c];
       final Vec3 n = (b - a).cross(c - a).normalized;
       sb
-        ..writeln(' facet normal ${n.x.toStringAsFixed(6)} '
-            '${n.y.toStringAsFixed(6)} ${n.z.toStringAsFixed(6)}')
+        ..writeln(
+          ' facet normal ${n.x.toStringAsFixed(6)} '
+          '${n.y.toStringAsFixed(6)} ${n.z.toStringAsFixed(6)}',
+        )
         ..writeln('  outer loop');
       for (final Vec3 v in <Vec3>[a, b, c]) {
-        sb.writeln('   vertex ${v.x.toStringAsFixed(6)} '
-            '${v.y.toStringAsFixed(6)} ${v.z.toStringAsFixed(6)}');
+        sb.writeln(
+          '   vertex ${v.x.toStringAsFixed(6)} '
+          '${v.y.toStringAsFixed(6)} ${v.z.toStringAsFixed(6)}',
+        );
       }
       sb
         ..writeln('  endloop')
@@ -798,11 +851,13 @@ class Mesh3D {
     final List<Vec3> unique = <Vec3>[];
     final List<Tri3> faces = <Tri3>[];
     for (final Tri3 t in triangles) {
-      faces.add(Tri3(
-        _weld(vertices[t.a], weld, unique),
-        _weld(vertices[t.b], weld, unique),
-        _weld(vertices[t.c], weld, unique),
-      ));
+      faces.add(
+        Tri3(
+          _weld(vertices[t.a], weld, unique),
+          _weld(vertices[t.b], weld, unique),
+          _weld(vertices[t.c], weld, unique),
+        ),
+      );
     }
     final StringBuffer sb = StringBuffer()
       ..writeln('ply')
@@ -816,8 +871,10 @@ class Mesh3D {
       ..writeln('property list uchar int vertex_indices')
       ..writeln('end_header');
     for (final Vec3 v in unique) {
-      sb.writeln('${v.x.toStringAsFixed(6)} ${v.y.toStringAsFixed(6)} '
-          '${v.z.toStringAsFixed(6)}');
+      sb.writeln(
+        '${v.x.toStringAsFixed(6)} ${v.y.toStringAsFixed(6)} '
+        '${v.z.toStringAsFixed(6)}',
+      );
     }
     for (final Tri3 t in faces) {
       sb.writeln('3 ${t.a} ${t.b} ${t.c}');
@@ -833,13 +890,16 @@ class Mesh3D {
     final List<Vec3> unique = <Vec3>[];
     final List<Tri3> faces = <Tri3>[];
     for (final Tri3 t in triangles) {
-      faces.add(Tri3(
-        _weld(vertices[t.a], weld, unique),
-        _weld(vertices[t.b], weld, unique),
-        _weld(vertices[t.c], weld, unique),
-      ));
+      faces.add(
+        Tri3(
+          _weld(vertices[t.a], weld, unique),
+          _weld(vertices[t.b], weld, unique),
+          _weld(vertices[t.c], weld, unique),
+        ),
+      );
     }
-    final String header = 'ply\n'
+    final String header =
+        'ply\n'
         'format binary_little_endian 1.0\n'
         'comment TGA 3D Studio $name\n'
         'element vertex ${unique.length}\n'
@@ -851,7 +911,8 @@ class Mesh3D {
         'end_header\n';
     final Uint8List headerBytes = Uint8List.fromList(utf8.encode(header));
     final ByteData out = ByteData(
-        headerBytes.length + unique.length * 12 + faces.length * 13);
+      headerBytes.length + unique.length * 12 + faces.length * 13,
+    );
     out.buffer.asUint8List().setRange(0, headerBytes.length, headerBytes);
     for (int i = 0; i < unique.length; i++) {
       final int base = headerBytes.length + i * 12;
@@ -904,12 +965,12 @@ class _PlyElement {
 
 class _PlyProperty {
   _PlyProperty.scalar(this.type, this.name)
-      : isList = false,
-        countType = null,
-        itemType = null;
+    : isList = false,
+      countType = null,
+      itemType = null;
   _PlyProperty.list(this.countType, this.itemType, this.name)
-      : isList = true,
-        type = '';
+    : isList = true,
+      type = '';
   final String type;
   final String name;
   final bool isList;

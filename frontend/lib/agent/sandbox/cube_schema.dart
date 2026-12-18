@@ -134,7 +134,10 @@ class CubeSpec {
       description: (json['description'] ?? '').toString(),
       backend: (json['backend'] ?? 'dart').toString(),
       requires: requires,
-      allowDegrade: CubeContract._strictBool(json['allowDegrade'], '$name.allowDegrade'),
+      allowDegrade: CubeContract._strictBool(
+        json['allowDegrade'],
+        '$name.allowDegrade',
+      ),
     );
   }
 }

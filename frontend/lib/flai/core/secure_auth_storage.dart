@@ -6,7 +6,7 @@ import '../providers/auth_provider.dart';
 
 class SecureAuthStorage {
   SecureAuthStorage({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
 

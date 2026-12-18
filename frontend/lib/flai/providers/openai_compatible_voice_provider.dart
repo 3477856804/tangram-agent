@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:async';
@@ -20,9 +19,9 @@ class OpenAiCompatibleVoiceProvider implements VoiceProvider {
     this.ttsVoice = 'alloy',
     this.language,
     this.allowEmptyApiKey = false,
-  })  : _credentials = credentials,
-        _client = client ?? http.Client(),
-        _ownsClient = client == null;
+  }) : _credentials = credentials,
+       _client = client ?? http.Client(),
+       _ownsClient = client == null;
 
   factory OpenAiCompatibleVoiceProvider.kokoro({
     required VoiceCredentials credentials,
@@ -125,11 +124,9 @@ class OpenAiCompatibleVoiceProvider implements VoiceProvider {
     final Uri uri = Uri.parse('$_base/audio/transcriptions');
     final http.MultipartRequest req = http.MultipartRequest('POST', uri)
       ..fields['model'] = sttModel
-      ..files.add(http.MultipartFile.fromBytes(
-        'file',
-        audio,
-        filename: 'audio.wav',
-      ));
+      ..files.add(
+        http.MultipartFile.fromBytes('file', audio, filename: 'audio.wav'),
+      );
 
     if (key != null) req.headers['Authorization'] = 'Bearer $key';
     if (language != null && language!.trim().isNotEmpty) {
@@ -146,8 +143,7 @@ class OpenAiCompatibleVoiceProvider implements VoiceProvider {
       throw StateError('语音转写失败：HTTP ${resp.statusCode}');
     }
     final Object? decoded = jsonDecode(body);
-    final String text =
-        decoded is Map ? '${decoded['text'] ?? ''}'.trim() : '';
+    final String text = decoded is Map ? '${decoded['text'] ?? ''}'.trim() : '';
     if (text.isEmpty) throw StateError('语音转写返回空文字');
     return text;
   }

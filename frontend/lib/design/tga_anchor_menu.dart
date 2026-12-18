@@ -36,29 +36,31 @@ Future<void> showTgaAnchorMenu<T>({
     barrierDismissible: true,
     barrierLabel: '关闭菜单',
     barrierColor: Colors.transparent,
-    transitionDuration:
-        DshMotion.reduced(context) ? Duration.zero : DshMotion.fast,
+    transitionDuration: DshMotion.reduced(context)
+        ? Duration.zero
+        : DshMotion.fast,
     pageBuilder:
         (BuildContext ctx, Animation<double> a, Animation<double> sa) =>
             const SizedBox.shrink(),
-    transitionBuilder: (
-      BuildContext ctx,
-      Animation<double> animation,
-      Animation<double> secondary,
-      Widget child,
-    ) {
-            final CurvedAnimation curve = CurvedAnimation(
-        parent: animation,
-        curve: DshMotion.spring,
-        reverseCurve: DshMotion.springReverse,
-      );
-      return _AnchorMenuLayer(
-        animation: curve,
-        anchor: anchor,
-        anchorSize: anchorSize,
-        items: items,
-      );
-    },
+    transitionBuilder:
+        (
+          BuildContext ctx,
+          Animation<double> animation,
+          Animation<double> secondary,
+          Widget child,
+        ) {
+          final CurvedAnimation curve = CurvedAnimation(
+            parent: animation,
+            curve: DshMotion.spring,
+            reverseCurve: DshMotion.springReverse,
+          );
+          return _AnchorMenuLayer(
+            animation: curve,
+            anchor: anchor,
+            anchorSize: anchorSize,
+            items: items,
+          );
+        },
   );
 }
 

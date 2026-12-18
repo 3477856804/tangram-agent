@@ -24,8 +24,7 @@ class FlaiProviders extends InheritedWidget {
   });
 
   static FlaiProviders of(BuildContext context) {
-    final result =
-        context.dependOnInheritedWidgetOfExactType<FlaiProviders>();
+    final result = context.dependOnInheritedWidgetOfExactType<FlaiProviders>();
     assert(result != null, 'No FlaiProviders found in widget tree');
     return result!;
   }

@@ -46,12 +46,19 @@ class _TgaWorksPageState extends State<TgaWorksPage> {
           _toast(context, '未找到可打开的 HTML 文件');
           return;
         }
-        Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (BuildContext _) => TgaWorkWebPage(work: work, htmlPath: html)));
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (BuildContext _) =>
+                TgaWorkWebPage(work: work, htmlPath: html),
+          ),
+        );
       case TgaWorkKind.app:
       case TgaWorkKind.script:
-        Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (BuildContext _) => TgaWorkFilesPage(work: work)));
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (BuildContext _) => TgaWorkFilesPage(work: work),
+          ),
+        );
     }
   }
 
@@ -74,40 +81,55 @@ class _TgaWorksPageState extends State<TgaWorksPage> {
                 children: <Widget>[
                   const SizedBox(height: 80),
                   Center(
-                      child: SizedBox(
-                          width: 26,
-                          height: 26,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2.4, color: Tga.primary))),
+                    child: SizedBox(
+                      width: 26,
+                      height: 26,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: Tga.primary,
+                      ),
+                    ),
+                  ),
                 ],
               )
             : _works.isEmpty
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(Tga.pagePad, 40, Tga.pagePad, 32),
-                    children: const <Widget>[
-                      TgaCard(
-                        child: TgaEmpty(
-                          '还没有作品\n让 Agent 在工作区里产出网页 / App / 脚本后回来看看',
-                          icon: Icons.folder_open_outlined,
-                        ),
-                      ),
-                    ],
-                  )
-                : ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding:
-                        const EdgeInsets.fromLTRB(Tga.pagePad, 6, Tga.pagePad, 32),
-                    children: <Widget>[
-                      Text('来自工作区与内置沙箱的真实目录，共 ${_works.length} 件',
-                          style: Tga.caption),
-                      const SizedBox(height: 10),
-                      for (final TgaWork w in _works) ...<Widget>[
-                        _WorkTile(work: w, onTap: () => _open(w)),
-                        const SizedBox(height: 10),
-                      ],
-                    ],
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  Tga.pagePad,
+                  40,
+                  Tga.pagePad,
+                  32,
+                ),
+                children: const <Widget>[
+                  TgaCard(
+                    child: TgaEmpty(
+                      '还没有作品\n让 Agent 在工作区里产出网页 / App / 脚本后回来看看',
+                      icon: Icons.folder_open_outlined,
+                    ),
                   ),
+                ],
+              )
+            : ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  Tga.pagePad,
+                  6,
+                  Tga.pagePad,
+                  32,
+                ),
+                children: <Widget>[
+                  Text(
+                    '来自工作区与内置沙箱的真实目录，共 ${_works.length} 件',
+                    style: Tga.caption,
+                  ),
+                  const SizedBox(height: 10),
+                  for (final TgaWork w in _works) ...<Widget>[
+                    _WorkTile(work: w, onTap: () => _open(w)),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+              ),
       ),
     );
   }
@@ -122,23 +144,23 @@ class _WorkTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final (IconData icon, Color bg, Color fg, Color tag) = switch (work.kind) {
       TgaWorkKind.website => (
-          Icons.public_outlined,
-          Tga.iconBlueBg,
-          Tga.iconBlue,
-          Tga.iconBlue
-        ),
+        Icons.public_outlined,
+        Tga.iconBlueBg,
+        Tga.iconBlue,
+        Tga.iconBlue,
+      ),
       TgaWorkKind.app => (
-          Icons.apps_outlined,
-          Tga.iconPurpleBg,
-          Tga.iconPurple,
-          Tga.iconPurple
-        ),
+        Icons.apps_outlined,
+        Tga.iconPurpleBg,
+        Tga.iconPurple,
+        Tga.iconPurple,
+      ),
       TgaWorkKind.script => (
-          Icons.terminal_outlined,
-          Tga.iconGreenBg,
-          Tga.iconGreen,
-          Tga.iconGreen
-        ),
+        Icons.terminal_outlined,
+        Tga.iconGreenBg,
+        Tga.iconGreen,
+        Tga.iconGreen,
+      ),
     };
     return TgaCard(
       onTap: onTap,
@@ -149,7 +171,9 @@ class _WorkTile extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-                color: bg, borderRadius: BorderRadius.circular(11)),
+              color: bg,
+              borderRadius: BorderRadius.circular(11),
+            ),
             child: Icon(icon, size: 22, color: fg),
           ),
           const SizedBox(width: 12),
@@ -161,10 +185,13 @@ class _WorkTile extends StatelessWidget {
                 Row(
                   children: <Widget>[
                     Expanded(
-                        child: Text(work.name,
-                            style: Tga.body,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis)),
+                      child: Text(
+                        work.name,
+                        style: Tga.body,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                     TgaTag(tgaWorkKindLabel(work.kind), color: tag),
                   ],
                 ),
@@ -208,12 +235,14 @@ class _TgaWorkWebPageState extends State<TgaWorkWebPage> {
     try {
       final WebViewController c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.disabled)
-        ..setNavigationDelegate(NavigationDelegate(
-          onWebResourceError: (WebResourceError e) {
-            if (!mounted) return;
-            setState(() => _hint = '页面加载失败：${e.description}');
-          },
-        ));
+        ..setNavigationDelegate(
+          NavigationDelegate(
+            onWebResourceError: (WebResourceError e) {
+              if (!mounted) return;
+              setState(() => _hint = '页面加载失败：${e.description}');
+            },
+          ),
+        );
       c.loadFile(widget.htmlPath).catchError((Object err) {
         if (!mounted) return;
         _hint = '内嵌 WebView 不可用：$err；正在改用系统默认程序打开。';
@@ -240,17 +269,26 @@ class _TgaWorkWebPageState extends State<TgaWorkWebPage> {
       } else if (Platform.isMacOS) {
         result = await Process.run('open', <String>[widget.htmlPath]);
       } else if (Platform.isWindows) {
-        result = await Process.run('cmd', <String>['/c', 'start', '', widget.htmlPath]);
+        result = await Process.run('cmd', <String>[
+          '/c',
+          'start',
+          '',
+          widget.htmlPath,
+        ]);
       } else {
         if (!mounted) return;
-        setState(() => _hint = '当前平台既无 WebView 也无系统打开命令，无法预览：${widget.htmlPath}');
+        setState(
+          () => _hint = '当前平台既无 WebView 也无系统打开命令，无法预览：${widget.htmlPath}',
+        );
         return;
       }
       if (!mounted) return;
       if (result.exitCode == 0) {
         setState(() => _hint = '已用系统默认程序打开：${widget.htmlPath}');
       } else {
-        setState(() => _hint = '系统打开失败（exit=${result.exitCode}）：${result.stderr}');
+        setState(
+          () => _hint = '系统打开失败（exit=${result.exitCode}）：${result.stderr}',
+        );
       }
     } on Object catch (e) {
       if (!mounted) return;
@@ -265,9 +303,16 @@ class _TgaWorkWebPageState extends State<TgaWorkWebPage> {
       title: widget.work.name,
       child: controller == null
           ? ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 60, Tga.pagePad, 32),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                60,
+                Tga.pagePad,
+                32,
+              ),
               children: <Widget>[
-                TgaCard(child: TgaEmpty(_hint, icon: Icons.desktop_mac_outlined)),
+                TgaCard(
+                  child: TgaEmpty(_hint, icon: Icons.desktop_mac_outlined),
+                ),
                 const SizedBox(height: 12),
                 Center(
                   child: TgaGlassButton.icon(
@@ -330,7 +375,9 @@ class _TgaWorkFilesPageState extends State<TgaWorkFilesPage> {
             child: Text(widget.work.dirPath, style: Tga.caption),
           ),
           if (_files.isEmpty)
-            TgaCard(child: TgaEmpty('目录为空或已不存在', icon: Icons.folder_off_outlined))
+            TgaCard(
+              child: TgaEmpty('目录为空或已不存在', icon: Icons.folder_off_outlined),
+            )
           else
             TgaCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -339,13 +386,15 @@ class _TgaWorkFilesPageState extends State<TgaWorkFilesPage> {
                   for (int i = 0; i < _files.length; i++) ...<Widget>[
                     if (i > 0) const TgaTileDivider(),
                     _FileTile(
-                        file: _files[i],
-                        baseDir: widget.work.dirPath,
-                        onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                  builder: (BuildContext _) =>
-                                      TgaFilePreviewPage(file: _files[i])),
-                            )),
+                      file: _files[i],
+                      baseDir: widget.work.dirPath,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (BuildContext _) =>
+                              TgaFilePreviewPage(file: _files[i]),
+                        ),
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -357,8 +406,11 @@ class _TgaWorkFilesPageState extends State<TgaWorkFilesPage> {
 }
 
 class _FileTile extends StatelessWidget {
-  const _FileTile(
-      {required this.file, required this.baseDir, required this.onTap});
+  const _FileTile({
+    required this.file,
+    required this.baseDir,
+    required this.onTap,
+  });
   final File file;
   final String baseDir;
   final VoidCallback onTap;
@@ -371,9 +423,7 @@ class _FileTile extends StatelessWidget {
       final FileStat st = file.statSync();
       size = st.size;
       mtime = _fmtTime(st.modified);
-    } on Object {
-
-    }
+    } on Object {}
     final String rel = file.path.startsWith('$baseDir/')
         ? file.path.substring(baseDir.length + 1)
         : file.path;
@@ -417,9 +467,9 @@ class _TgaFilePreviewPageState extends State<TgaFilePreviewPage> {
         if (len > _maxPreviewBytes) {
           _error = '文件过大（$len 字节 > ${_maxPreviewBytes ~/ 1024} KB），不支持预览';
         } else {
-          final String raw = await const Utf8Decoder(allowMalformed: true)
-              .bind(widget.file.openRead())
-              .join();
+          final String raw = await const Utf8Decoder(
+            allowMalformed: true,
+          ).bind(widget.file.openRead()).join();
           if (raw.codeUnits.contains(0)) {
             _error = '二进制文件，不支持文本预览';
           } else {
@@ -441,33 +491,47 @@ class _TgaFilePreviewPageState extends State<TgaFilePreviewPage> {
       child: _loading
           ? Center(
               child: SizedBox(
-                  width: 26,
-                  height: 26,
-                  child:
-                      CircularProgressIndicator(strokeWidth: 2.4, color: Tga.primary)),
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: Tga.primary,
+                ),
+              ),
             )
           : _error.isNotEmpty
-              ? ListView(
-                  padding:
-                      const EdgeInsets.fromLTRB(Tga.pagePad, 40, Tga.pagePad, 32),
-                  children: <Widget>[
-                    TgaCard(child: TgaEmpty(_error, icon: Icons.info_outline_rounded)),
-                  ],
-                )
-              : SingleChildScrollView(
-                  padding:
-                      const EdgeInsets.fromLTRB(Tga.pagePad, 6, Tga.pagePad, 32),
-                  child: TgaCard(
-                    child: SelectableText(
-                      _text ?? '',
-                      style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.55,
-                          fontFamily: 'monospace',
-                          color: Tga.text),
-                    ),
+          ? ListView(
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                40,
+                Tga.pagePad,
+                32,
+              ),
+              children: <Widget>[
+                TgaCard(
+                  child: TgaEmpty(_error, icon: Icons.info_outline_rounded),
+                ),
+              ],
+            )
+          : SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                6,
+                Tga.pagePad,
+                32,
+              ),
+              child: TgaCard(
+                child: SelectableText(
+                  _text ?? '',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.55,
+                    fontFamily: 'monospace',
+                    color: Tga.text,
                   ),
                 ),
+              ),
+            ),
     );
   }
 }
@@ -486,8 +550,11 @@ String _fmtBytes(int b) {
 void _toast(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(TgaGlassSnackBar(
+    ..showSnackBar(
+      TgaGlassSnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(12)));
+        margin: const EdgeInsets.all(12),
+      ),
+    );
 }

@@ -1,4 +1,3 @@
-
 library;
 
 const String onceCron = '@once';
@@ -18,8 +17,7 @@ class RoutineZone {
   final int offsetMinutes;
   final bool local;
 
-  static const RoutineZone deviceLocal =
-      RoutineZone._('设备本地', 0, local: true);
+  static const RoutineZone deviceLocal = RoutineZone._('设备本地', 0, local: true);
   static const RoutineZone utc = RoutineZone._('UTC', 0);
 
   static const Map<String, int> _ianaFixed = <String, int>{
@@ -314,8 +312,13 @@ class CronExpression {
         if (dayOffset == 0 && h < wall.hour) continue;
         for (final int m in minuteValues) {
           if (dayOffset == 0 && h == wall.hour && m <= wall.minute) continue;
-          final DateTime candidateWall =
-              DateTime(day.year, day.month, day.day, h, m);
+          final DateTime candidateWall = DateTime(
+            day.year,
+            day.month,
+            day.day,
+            h,
+            m,
+          );
           final DateTime instant = zone.instantOf(candidateWall);
           final DateTime back = zone.wallOf(instant);
 
@@ -333,7 +336,16 @@ class CronExpression {
   }
 }
 
-enum CronFreq { hourly, daily, weekdays, weekly, monthly, interval, advanced, once }
+enum CronFreq {
+  hourly,
+  daily,
+  weekdays,
+  weekly,
+  monthly,
+  interval,
+  advanced,
+  once,
+}
 
 enum CronUnit { minutes, hours, days }
 
@@ -347,8 +359,9 @@ const List<int> _intervalAmounts = <int>[1, 2, 3, 5, 10, 15, 30, 45];
 
 List<int> cronIntervalAmounts(CronUnit unit, [int? current]) {
   final int max = cronIntervalMax[unit]!;
-  final List<int> amounts =
-      _intervalAmounts.where((int n) => n <= max).toList(growable: true);
+  final List<int> amounts = _intervalAmounts
+      .where((int n) => n <= max)
+      .toList(growable: true);
   if (current == null || current > max || amounts.contains(current)) {
     return amounts;
   }
@@ -403,12 +416,12 @@ class CronPreset {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'freq': freq.name,
-        'n': n,
-        'unit': unit.name,
-        'time': timeLabel,
-        'cron': cron,
-      };
+    'freq': freq.name,
+    'n': n,
+    'unit': unit.name,
+    'time': timeLabel,
+    'cron': cron,
+  };
 
   static CronPreset fromJson(Map<String, dynamic> raw) {
     final String freqName = (raw['freq'] ?? '').toString();
@@ -422,8 +435,9 @@ class CronPreset {
       orElse: () => CronUnit.minutes,
     );
     final String time = (raw['time'] ?? '09:00').toString();
-    final RegExpMatch? mt =
-        RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(time.trim());
+    final RegExpMatch? mt = RegExp(
+      r'^(\d{1,2}):(\d{2})',
+    ).firstMatch(time.trim());
     return CronPreset(
       freq: freq,
       n: raw['n'] is num ? (raw['n'] as num).toInt() : 3,
@@ -512,10 +526,7 @@ CronPreset presetFromCron(String cron) {
       unit: CronUnit.minutes,
     );
   }
-  if (minute == '0' &&
-      hourStep != null &&
-      day == '*' &&
-      dow == '*') {
+  if (minute == '0' && hourStep != null && day == '*' && dow == '*') {
     return base.copyWith(
       freq: CronFreq.interval,
       n: hourStep,
@@ -608,10 +619,7 @@ String? _describeCronFields(String cron) {
   final String month = parts[3];
   final String dow = parts[4];
   if (month != '*') return null;
-  if (hour == '*' &&
-      day == '*' &&
-      dow == '*' &&
-      _isInt(minute)) {
+  if (hour == '*' && day == '*' && dow == '*' && _isInt(minute)) {
     final int m = int.parse(minute);
     return m >= 1 && m <= 59 ? '每小时第 $m 分' : null;
   }
@@ -662,11 +670,11 @@ String _describeWeekdays(Set<int> days) {
   }
 
   const List<int> order = <int>[1, 2, 3, 4, 5, 6, 0];
-  final List<int> ordered =
-      order.where((int d) => days.contains(d)).toList(growable: false);
+  final List<int> ordered = order
+      .where((int d) => days.contains(d))
+      .toList(growable: false);
   if (ordered.length >= 3) {
-    final int span =
-        order.indexOf(ordered.last) - order.indexOf(ordered.first);
+    final int span = order.indexOf(ordered.last) - order.indexOf(ordered.first);
     if (span == ordered.length - 1) {
       return '${_weekdayNames[ordered.first]}至${_weekdayNames[ordered.last]}';
     }
@@ -741,8 +749,8 @@ DateTime? nextRoutineRunDate(
   final CronPreset? preset = unevenInterval(cron);
   if (preset == null) return nextCronDate(cron, from, zone);
   if (preset.unit == CronUnit.minutes || preset.unit == CronUnit.hours) {
-    final int gapMs = preset.n *
-        (preset.unit == CronUnit.hours ? 3600000 : 60000);
+    final int gapMs =
+        preset.n * (preset.unit == CronUnit.hours ? 3600000 : 60000);
     final int anchorMs = anchor.millisecondsSinceEpoch;
     final int fromMs = from.millisecondsSinceEpoch;
     int steps = ((fromMs - anchorMs) / gapMs).floor() + 1;
@@ -779,8 +787,9 @@ DateTime? nextRoutineRunDateAcross(
   DateTime now,
   RoutineZone zone,
 ) {
-  final List<String> recurring =
-      crons.where((String c) => !isOneShotCron(c)).toList(growable: false);
+  final List<String> recurring = crons
+      .where((String c) => !isOneShotCron(c))
+      .toList(growable: false);
   if (recurring.isEmpty) return null;
   if (recurring.length == 1) {
     return nextRoutineRunDate(recurring.first, anchor, now, zone);
@@ -794,11 +803,7 @@ DateTime? nextRoutineRunDateAcross(
   return earliest;
 }
 
-bool routineScheduleDelayed(
-  bool active,
-  DateTime? nextRunAt,
-  DateTime now,
-) {
+bool routineScheduleDelayed(bool active, DateTime? nextRunAt, DateTime now) {
   if (!active || nextRunAt == null) return false;
   return now.difference(nextRunAt).inMilliseconds > 5 * 60 * 1000;
 }

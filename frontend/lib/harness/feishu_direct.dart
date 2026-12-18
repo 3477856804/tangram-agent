@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -67,9 +66,9 @@ class FeishuDirectFlow {
     this.appDesc,
     this.addons,
     this.timeout = const Duration(seconds: 15),
-  })  : _client = client ?? http.Client(),
-        _ownsClient = client == null,
-        _base = domain;
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null,
+       _base = domain;
 
   static const String kAccountsFeishuDomain = 'https://accounts.feishu.cn';
   static const String kAccountsLarkDomain = 'https://accounts.larksuite.com';
@@ -94,8 +93,10 @@ class FeishuDirectFlow {
       'action': 'init',
     });
     final List<String> methods =
-        (init['supported_auth_methods'] as List?)?.map((dynamic e) => e.toString()).toList() ??
-            const <String>[];
+        (init['supported_auth_methods'] as List?)
+            ?.map((dynamic e) => e.toString())
+            .toList() ??
+        const <String>[];
     if (!methods.contains('client_secret')) {
       throw const FeishuDirectException(
         '飞书开放平台未提供 client_secret 授权方式，直连不可用',
@@ -110,8 +111,8 @@ class FeishuDirectFlow {
       'request_user_info': 'open_id',
     });
     final String deviceCode = (begin['device_code'] ?? '').toString();
-    final String verification =
-        (begin['verification_uri_complete'] ?? '').toString();
+    final String verification = (begin['verification_uri_complete'] ?? '')
+        .toString();
     if (deviceCode.isEmpty ||
         verification.isEmpty ||
         Uri.tryParse(verification)?.hasScheme != true) {
@@ -158,7 +159,10 @@ class FeishuDirectFlow {
     if (userInfo?['tenant_brand']?.toString().toLowerCase() == 'lark' &&
         _base != larkDomain) {
       _base = larkDomain;
-      return FeishuPollResult(FeishuPollOutcome.domainSwitched, userInfo: userInfo);
+      return FeishuPollResult(
+        FeishuPollOutcome.domainSwitched,
+        userInfo: userInfo,
+      );
     }
 
     final String error = (data['error'] ?? '').toString();
@@ -192,7 +196,9 @@ class FeishuDirectFlow {
     try {
       final http.Response res = await _client
           .post(
-            Uri.parse('$kOpenApiBase/open-apis/auth/v3/tenant_access_token/internal'),
+            Uri.parse(
+              '$kOpenApiBase/open-apis/auth/v3/tenant_access_token/internal',
+            ),
             headers: const <String, String>{
               'Content-Type': 'application/json; charset=utf-8',
             },
@@ -213,8 +219,9 @@ class FeishuDirectFlow {
 
   String _buildQrUrl(String verificationUriComplete) {
     final Uri u = Uri.parse(verificationUriComplete);
-    final Map<String, List<String>> params =
-        Map<String, List<String>>.from(u.queryParametersAll);
+    final Map<String, List<String>> params = Map<String, List<String>>.from(
+      u.queryParametersAll,
+    );
     params['from'] = const <String>['sdk'];
     params['tp'] = const <String>['sdk'];
     params['source'] = <String>['dart-sdk/$source'];
@@ -286,22 +293,28 @@ class FeishuDirectFlow {
 }
 
 class FeishuSendResult {
-  const FeishuSendResult({required this.ok, this.messageId = '', this.error = ''});
+  const FeishuSendResult({
+    required this.ok,
+    this.messageId = '',
+    this.error = '',
+  });
   final bool ok;
   final String messageId;
   final String error;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'ok': ok,
-        if (messageId.isNotEmpty) 'message_id': messageId,
-        if (error.isNotEmpty) 'error': error,
-      };
+    'ok': ok,
+    if (messageId.isNotEmpty) 'message_id': messageId,
+    if (error.isNotEmpty) 'error': error,
+  };
 }
 
 class FeishuBotApi {
-  FeishuBotApi({http.Client? client, this.timeout = const Duration(seconds: 15)})
-      : _client = client ?? http.Client(),
-        _ownsClient = client == null;
+  FeishuBotApi({
+    http.Client? client,
+    this.timeout = const Duration(seconds: 15),
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null;
 
   final http.Client _client;
   final bool _ownsClient;
@@ -315,7 +328,9 @@ class FeishuBotApi {
   }) async {
     final http.Response res = await _client
         .post(
-          Uri.parse('$kOpenApiBase/open-apis/auth/v3/tenant_access_token/internal'),
+          Uri.parse(
+            '$kOpenApiBase/open-apis/auth/v3/tenant_access_token/internal',
+          ),
           headers: const <String, String>{
             'Content-Type': 'application/json; charset=utf-8',
           },
@@ -327,8 +342,10 @@ class FeishuBotApi {
         .timeout(timeout);
     final Object? d = jsonDecode(utf8.decode(res.bodyBytes));
     if (d is! Map) {
-      throw FeishuDirectException('取 tenant_access_token 失败：响应不是 JSON',
-          code: 'bad_response');
+      throw FeishuDirectException(
+        '取 tenant_access_token 失败：响应不是 JSON',
+        code: 'bad_response',
+      );
     }
     final String token = (d['tenant_access_token'] ?? '').toString();
     if (d['code'] != 0 || token.isEmpty) {
@@ -348,17 +365,21 @@ class FeishuBotApi {
     String receiveIdType = 'open_id',
   }) async {
     if (receiveId.trim().isEmpty) {
-      return const FeishuSendResult(ok: false, error: '缺少接收方（open_id / chat_id）');
+      return const FeishuSendResult(
+        ok: false,
+        error: '缺少接收方（open_id / chat_id）',
+      );
     }
     if (text.trim().isEmpty) {
       return const FeishuSendResult(ok: false, error: '消息内容为空');
     }
-    final String token =
-        await tenantToken(appId: appId, appSecret: appSecret);
+    final String token = await tenantToken(appId: appId, appSecret: appSecret);
     final http.Response res = await _client
         .post(
-          Uri.parse('$kOpenApiBase/open-apis/im/v1/messages'
-              '?receive_id_type=${Uri.encodeQueryComponent(receiveIdType)}'),
+          Uri.parse(
+            '$kOpenApiBase/open-apis/im/v1/messages'
+            '?receive_id_type=${Uri.encodeQueryComponent(receiveIdType)}',
+          ),
           headers: <String, String>{
             'Authorization': 'Bearer $token',
             'Content-Type': 'application/json; charset=utf-8',
@@ -373,11 +394,14 @@ class FeishuBotApi {
     final Object? decoded = jsonDecode(utf8.decode(res.bodyBytes));
     if (decoded is! Map) {
       return FeishuSendResult(
-          ok: false, error: '飞书返回 HTTP ${res.statusCode} 且非 JSON');
+        ok: false,
+        error: '飞书返回 HTTP ${res.statusCode} 且非 JSON',
+      );
     }
     if (decoded['code'] == 0) {
       final dynamic data = decoded['data'];
-      final String mid = (data is Map ? data['message_id'] : '')?.toString() ?? '';
+      final String mid =
+          (data is Map ? data['message_id'] : '')?.toString() ?? '';
       return FeishuSendResult(ok: true, messageId: mid);
     }
     return FeishuSendResult(

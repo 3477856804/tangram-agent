@@ -50,7 +50,7 @@ class TgaTokens {
   });
 
   static const TgaTokens light = TgaTokens(
-        bg: Color(0xA6F4F8FF),
+    bg: Color(0xA6F4F8FF),
     bgSoft: Color(0x8AEEF2F8),
     card: Color(0x8CF4F8FF),
     cardAlt: Color(0x99EEF2F8),
@@ -96,7 +96,7 @@ class TgaTokens {
   );
 
   static const TgaTokens dark = TgaTokens(
-        bg: Color(0xB3070A0F),
+    bg: Color(0xB3070A0F),
     bgSoft: Color(0x99111823),
     card: Color(0x8C151C26),
     cardAlt: Color(0x991D2632),
@@ -188,7 +188,6 @@ class TgaTokens {
 }
 
 class Tga {
-
   static TgaTokens _active = TgaTokens.light;
 
   static TgaTokens get tokens => _active;
@@ -313,7 +312,7 @@ class TgaPage extends StatelessWidget {
     Tga.syncFrom(context);
     final DshPalette c = DshPalette.of(context);
     return Scaffold(
-                        backgroundColor: c.bgBase,
+      backgroundColor: c.bgBase,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -394,11 +393,8 @@ class TgaCard extends StatelessWidget {
     final DshPalette c = DshPalette.of(context);
     final EdgeInsetsGeometry effectivePadding =
         padding ?? const EdgeInsets.all(16);
-    final Widget content = SizedBox(
-      width: double.infinity,
-      child: child,
-    );
-            final Widget inner = alreadyGlass
+    final Widget content = SizedBox(width: double.infinity, child: child);
+    final Widget inner = alreadyGlass
         ? Container(
             width: double.infinity,
             padding: effectivePadding,
@@ -538,7 +534,7 @@ class TgaSegmented<T> extends StatelessWidget {
   final String Function(T) labelOf;
   final ValueChanged<T> onChanged;
 
-    final bool compact;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -550,7 +546,9 @@ class TgaSegmented<T> extends StatelessWidget {
         children: <Widget>[
           for (final T item in items) ...<Widget>[
             Padding(
-              padding: EdgeInsets.only(right: compact ? DshDs.gap4 : DshDs.gap8),
+              padding: EdgeInsets.only(
+                right: compact ? DshDs.gap4 : DshDs.gap8,
+              ),
               child: _SegPill<T>(
                 label: labelOf(item),
                 selected: item == value,
@@ -589,8 +587,14 @@ class _SegPill<T> extends StatelessWidget {
         duration: DshMotion.fast,
         curve: DshMotion.standard,
         padding: compact
-            ? const EdgeInsets.symmetric(horizontal: DshDs.gap12, vertical: DshDs.gap8)
-            : const EdgeInsets.symmetric(horizontal: DshDs.gap16, vertical: DshDs.gap8),
+            ? const EdgeInsets.symmetric(
+                horizontal: DshDs.gap12,
+                vertical: DshDs.gap8,
+              )
+            : const EdgeInsets.symmetric(
+                horizontal: DshDs.gap16,
+                vertical: DshDs.gap8,
+              ),
         decoration: BoxDecoration(
           color: selected ? Tga.primary : Tga.card,
           borderRadius: BorderRadius.circular(Tga.rChip),
@@ -732,7 +736,6 @@ class TgaEmpty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-
             Container(
               width: 62,
               height: 62,
@@ -1008,7 +1011,9 @@ class TgaSwitch extends StatelessWidget {
         inactiveThumbColor: Colors.white,
 
         activeTrackColor: Tga.primary,
-        inactiveTrackColor: isDark ? const Color(0xFF414A5E) : const Color(0xFF8A93A6),
+        inactiveTrackColor: isDark
+            ? const Color(0xFF414A5E)
+            : const Color(0xFF8A93A6),
 
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,

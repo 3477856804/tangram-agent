@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:math';
 
@@ -27,7 +26,10 @@ class ContentBlock {
   final String type;
   final String text;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{'type': type, 'text': text};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'type': type,
+    'text': text,
+  };
 
   static ContentBlock? fromJson(dynamic v) {
     if (v is! Map) return null;
@@ -59,44 +61,44 @@ class ToolCall {
   final List<String> locations;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'tool_call_id': toolCallId,
-        if (title != null) 'title': title,
-        if (kind != null) 'kind': kind,
-        'status': status.wire,
-        if (content != null)
-          'content': content!.map((c) => c.toJson()).toList(),
-        if (locations.isNotEmpty) 'locations': locations.map((p) => <String, dynamic>{'path': p}).toList(),
-      };
+    'tool_call_id': toolCallId,
+    if (title != null) 'title': title,
+    if (kind != null) 'kind': kind,
+    'status': status.wire,
+    if (content != null) 'content': content!.map((c) => c.toJson()).toList(),
+    if (locations.isNotEmpty)
+      'locations': locations.map((p) => <String, dynamic>{'path': p}).toList(),
+  };
 }
 
 extension on ToolCallStatus {
   String get wire => switch (this) {
-        ToolCallStatus.pending => 'pending',
-        ToolCallStatus.inProgress => 'in_progress',
-        ToolCallStatus.completed => 'completed',
-        ToolCallStatus.failed => 'failed',
-      };
+    ToolCallStatus.pending => 'pending',
+    ToolCallStatus.inProgress => 'in_progress',
+    ToolCallStatus.completed => 'completed',
+    ToolCallStatus.failed => 'failed',
+  };
 }
 
 enum StopReason { endTurn, cancelled, refusal, error }
 
 extension on StopReason {
   String get wire => switch (this) {
-        StopReason.endTurn => 'end_turn',
-        StopReason.cancelled => 'cancelled',
-        StopReason.refusal => 'refusal',
-        StopReason.error => 'error',
-      };
+    StopReason.endTurn => 'end_turn',
+    StopReason.cancelled => 'cancelled',
+    StopReason.refusal => 'refusal',
+    StopReason.error => 'error',
+  };
 }
 
 enum UpdateType { messageChunk, toolCall, toolCallUpdate }
 
 extension on UpdateType {
   String get wire => switch (this) {
-        UpdateType.messageChunk => 'message_chunk',
-        UpdateType.toolCall => 'tool_call',
-        UpdateType.toolCallUpdate => 'tool_call_update',
-      };
+    UpdateType.messageChunk => 'message_chunk',
+    UpdateType.toolCall => 'tool_call',
+    UpdateType.toolCallUpdate => 'tool_call_update',
+  };
 }
 
 class AgpEnvelope {
@@ -116,17 +118,18 @@ class AgpEnvelope {
 
   static String newId() {
     final r = Random.secure();
-    String hex(int n) => List.generate(n, (_) => r.nextInt(16).toRadixString(16)).join();
+    String hex(int n) =>
+        List.generate(n, (_) => r.nextInt(16).toRadixString(16)).join();
     return '${hex(8)}-${hex(4)}-4${hex(3)}-${(8 + r.nextInt(4)).toRadixString(16)}${hex(3)}-${hex(12)}';
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'msg_id': msgId,
-        if (guid != null) 'guid': guid,
-        if (userId != null) 'user_id': userId,
-        'method': method.wire,
-        'payload': payload,
-      };
+    'msg_id': msgId,
+    if (guid != null) 'guid': guid,
+    if (userId != null) 'user_id': userId,
+    'method': method.wire,
+    'payload': payload,
+  };
 
   static AgpEnvelope? decode(dynamic raw) {
     if (raw is! Map) return null;
@@ -170,29 +173,33 @@ class PromptPayload {
   String get text => content.map((c) => c.text).join();
 
   static PromptPayload fromMap(Map<String, dynamic> m) => PromptPayload(
-        sessionId: (m['session_id'] ?? '').toString(),
-        promptId: (m['prompt_id'] ?? '').toString(),
-        agentApp: (m['agent_app'] ?? '').toString(),
-        content: (m['content'] is List)
-            ? (m['content'] as List)
-                .map(ContentBlock.fromJson)
-                .whereType<ContentBlock>()
-                .toList()
-            : <ContentBlock>[ContentBlock(text: (m['content'] ?? '').toString())],
-      );
+    sessionId: (m['session_id'] ?? '').toString(),
+    promptId: (m['prompt_id'] ?? '').toString(),
+    agentApp: (m['agent_app'] ?? '').toString(),
+    content: (m['content'] is List)
+        ? (m['content'] as List)
+              .map(ContentBlock.fromJson)
+              .whereType<ContentBlock>()
+              .toList()
+        : <ContentBlock>[ContentBlock(text: (m['content'] ?? '').toString())],
+  );
 }
 
 class CancelPayload {
-  CancelPayload({required this.sessionId, required this.promptId, required this.agentApp});
+  CancelPayload({
+    required this.sessionId,
+    required this.promptId,
+    required this.agentApp,
+  });
   final String sessionId;
   final String promptId;
   final String agentApp;
 
   static CancelPayload fromMap(Map<String, dynamic> m) => CancelPayload(
-        sessionId: (m['session_id'] ?? '').toString(),
-        promptId: (m['prompt_id'] ?? '').toString(),
-        agentApp: (m['agent_app'] ?? '').toString(),
-      );
+    sessionId: (m['session_id'] ?? '').toString(),
+    promptId: (m['prompt_id'] ?? '').toString(),
+    agentApp: (m['agent_app'] ?? '').toString(),
+  );
 }
 
 class UpdatePayload {
@@ -211,12 +218,12 @@ class UpdatePayload {
   final ToolCall? toolCall;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'session_id': sessionId,
-        'prompt_id': promptId,
-        'update_type': updateType.wire,
-        if (content != null) 'content': content!.toJson(),
-        if (toolCall != null) 'tool_call': toolCall!.toJson(),
-      };
+    'session_id': sessionId,
+    'prompt_id': promptId,
+    'update_type': updateType.wire,
+    if (content != null) 'content': content!.toJson(),
+    if (toolCall != null) 'tool_call': toolCall!.toJson(),
+  };
 }
 
 class PromptResponsePayload {
@@ -235,12 +242,12 @@ class PromptResponsePayload {
   final String? error;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'session_id': sessionId,
-        'prompt_id': promptId,
-        'stop_reason': stopReason.wire,
-        if (content != null) 'content': content!.map((c) => c.toJson()).toList(),
-        if (error != null) 'error': error,
-      };
+    'session_id': sessionId,
+    'prompt_id': promptId,
+    'stop_reason': stopReason.wire,
+    if (content != null) 'content': content!.map((c) => c.toJson()).toList(),
+    if (error != null) 'error': error,
+  };
 }
 
 class MsgIdCache {

@@ -1,11 +1,9 @@
-
 import 'dart:async';
 import 'dart:io';
 
 import 'sandbox_provider.dart';
 
 abstract class QqShellRunner {
-
   Future<Map<String, dynamic>> runOnce(String command, {String cwd = '.'});
 
   Future<QqShellProc> startDaemon(
@@ -16,7 +14,6 @@ abstract class QqShellRunner {
 }
 
 abstract class QqShellProc {
-
   String get output;
   bool get alive;
   int? get exitCode;
@@ -53,9 +50,9 @@ class QqSandboxController {
   ];
 
   Future<Map<String, dynamic>> start() async {
-
     final nodeCheck = await runner.runOnce('node --version', cwd: '.');
-    final nodeOk = nodeCheck['ok'] == true &&
+    final nodeOk =
+        nodeCheck['ok'] == true &&
         (nodeCheck['stdout'] ?? '').toString().trim().isNotEmpty;
     if (!nodeOk) {
       onLog?.call('[qq-sandbox] 沙箱未检测到 Node.js，尝试就地安装…');
@@ -67,12 +64,13 @@ class QqSandboxController {
         cwd: '.',
       );
       final re = await runner.runOnce('node --version', cwd: '.');
-      final ok2 = re['ok'] == true &&
-          (re['stdout'] ?? '').toString().trim().isNotEmpty;
+      final ok2 =
+          re['ok'] == true && (re['stdout'] ?? '').toString().trim().isNotEmpty;
       if (!ok2) {
         return <String, dynamic>{
           'ok': false,
-          'error': '沙箱里没有 Node.js，无法运行腾讯官方 dsh-qqbot。'
+          'error':
+              '沙箱里没有 Node.js，无法运行腾讯官方 dsh-qqbot。'
               '请先在「沙箱（SSH / Debian 扩展包）」里安装 Node.js：'
               '安卓执行 `apk add nodejs npm`，桌面执行 `apt install nodejs npm` 或 '
               '前往 nodejs.org 安装后重试。本应用不会伪造扫码二维码。',
@@ -80,7 +78,8 @@ class QqSandboxController {
       }
     }
 
-    const String cmd = 'export NPM_CONFIG_YES=true; '
+    const String cmd =
+        'export NPM_CONFIG_YES=true; '
         'npx -y @deepseek-ai/dsh plugin --profile qqbot '
         'add @tencent-connect/dsh-qqbot >/dev/null 2>&1; '
         'npx -y @deepseek-ai/dsh --profile qqbot';
@@ -112,8 +111,9 @@ class QqSandboxController {
     String? qr = _pickQr(out);
     if (qr != null) _lastQr = qr;
 
-    final bool confirmed = _confirmHints
-        .any((String h) => out.toLowerCase().contains(h.toLowerCase()));
+    final bool confirmed = _confirmHints.any(
+      (String h) => out.toLowerCase().contains(h.toLowerCase()),
+    );
     if (confirmed) {
       return <String, dynamic>{
         'active': true,
@@ -126,7 +126,8 @@ class QqSandboxController {
       return <String, dynamic>{
         'active': false,
         'status': 'error',
-        'error': 'dsh 进程已退出（exit=${proc.exitCode}），未检测到扫码绑定。'
+        'error':
+            'dsh 进程已退出（exit=${proc.exitCode}），未检测到扫码绑定。'
             '尾部输出：\n${_tail(out)}',
       };
     }

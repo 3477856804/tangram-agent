@@ -1,10 +1,10 @@
-
 import 'store.dart';
 
-typedef AccountSender = Future<Map<String, dynamic>> Function(
-  String channel,
-  Map<String, dynamic> payload,
-);
+typedef AccountSender =
+    Future<Map<String, dynamic>> Function(
+      String channel,
+      Map<String, dynamic> payload,
+    );
 
 class AccountOps {
   AccountOps(this.store, {required this.send});
@@ -46,9 +46,9 @@ class AccountOps {
     ]) {
       raw[key] = raw[key] is List
           ? (raw[key] as List)
-              .whereType<Map>()
-              .map((Map e) => Map<String, dynamic>.from(e))
-              .toList()
+                .whereType<Map>()
+                .map((Map e) => Map<String, dynamic>.from(e))
+                .toList()
           : <Map<String, dynamic>>[];
     }
     _data = raw;
@@ -112,8 +112,9 @@ class AccountOps {
     };
     _auditLog.add(entry);
     if (draft != null) {
-      final List<dynamic> history =
-          draft['audit'] is List ? List<dynamic>.from(draft['audit'] as List) : <dynamic>[];
+      final List<dynamic> history = draft['audit'] is List
+          ? List<dynamic>.from(draft['audit'] as List)
+          : <dynamic>[];
       history.add(Map<String, dynamic>.from(entry));
       draft['audit'] = history;
     }
@@ -215,8 +216,9 @@ class AccountOps {
       return 'credential_ref 不能包含换行';
     }
     final String lower = ref.toLowerCase();
-    if (RegExp(r'^(sk-|pk-|ghp_|gho_|github_pat_|xox[abprs]-|akia|aiza|glpat-|bearer[:\s])')
-        .hasMatch(lower)) {
+    if (RegExp(
+      r'^(sk-|pk-|ghp_|gho_|github_pat_|xox[abprs]-|akia|aiza|glpat-|bearer[:\s])',
+    ).hasMatch(lower)) {
       return '检测到明文密钥，拒绝保存；请填写凭据引用（如 env:WECHAT_TOKEN）';
     }
     if (ref.contains('-----BEGIN')) {
@@ -225,10 +227,10 @@ class AccountOps {
     if (RegExp(r'^eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.').hasMatch(ref)) {
       return '检测到 JWT 明文令牌，拒绝保存；请填写凭据引用';
     }
-    final bool hasScheme =
-        RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:').hasMatch(ref);
-    final bool isSlug =
-        RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$').hasMatch(ref);
+    final bool hasScheme = RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:').hasMatch(ref);
+    final bool isSlug = RegExp(
+      r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$',
+    ).hasMatch(ref);
     if (!hasScheme && !isSlug) {
       if (RegExp(r'^[A-Za-z0-9+/=_-]{20,}$').hasMatch(ref)) {
         return '检测到疑似明文密钥，拒绝保存；请填写凭据引用';
@@ -244,13 +246,14 @@ class AccountOps {
   bool _containsLikelySecret(String text) {
     final String lower = text.toLowerCase();
     if (RegExp(
-            r'(sk-|pk-|ghp_|gho_|github_pat_|xox[abprs]-|akia|aiza|glpat-|bearer[:\s])')
-        .hasMatch(lower)) {
+      r'(sk-|pk-|ghp_|gho_|github_pat_|xox[abprs]-|akia|aiza|glpat-|bearer[:\s])',
+    ).hasMatch(lower)) {
       return true;
     }
     if (text.contains('-----BEGIN')) return true;
-    if (RegExp(r'^eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.')
-        .hasMatch(text.trim())) {
+    if (RegExp(
+      r'^eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.',
+    ).hasMatch(text.trim())) {
       return true;
     }
 
@@ -267,8 +270,9 @@ class AccountOps {
     final String acct = accountId.trim();
     final String dir = direction.trim();
     final String st = status.trim();
-    final List<Map<String, dynamic>> filtered = _interactions
-        .where((Map<String, dynamic> i) {
+    final List<Map<String, dynamic>> filtered = _interactions.where((
+      Map<String, dynamic> i,
+    ) {
       if (acct.isNotEmpty && (i['account_id'] ?? '').toString() != acct) {
         return false;
       }
@@ -278,8 +282,9 @@ class AccountOps {
       if (st.isNotEmpty && (i['status'] ?? '').toString() != st) return false;
       return true;
     }).toList();
-    final List<Map<String, dynamic>> newestFirst =
-        filtered.reversed.map(_copyInteraction).toList();
+    final List<Map<String, dynamic>> newestFirst = filtered.reversed
+        .map(_copyInteraction)
+        .toList();
     if (limit > 0 && newestFirst.length > limit) {
       return newestFirst.sublist(0, limit);
     }
@@ -297,8 +302,9 @@ class AccountOps {
   }) async {
     await _load();
     final String acctId = accountId.trim();
-    final Map<String, dynamic>? account =
-        acctId.isEmpty ? null : _findAccount(acctId);
+    final Map<String, dynamic>? account = acctId.isEmpty
+        ? null
+        : _findAccount(acctId);
     if (acctId.isNotEmpty && account == null) {
       return <String, dynamic>{'ok': false, 'error': '账号不存在'};
     }
@@ -330,10 +336,7 @@ class AccountOps {
     }
     final String time = at.trim();
     if (time.isNotEmpty && DateTime.tryParse(time) == null) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': 'at 不是有效的 ISO8601 时间',
-      };
+      return <String, dynamic>{'ok': false, 'error': 'at 不是有效的 ISO8601 时间'};
     }
     final String now = DateTime.now().toIso8601String();
     final Map<String, dynamic> record = <String, dynamic>{
@@ -356,11 +359,16 @@ class AccountOps {
       detail: '$dir/$ch → ${record['target']}',
     );
     await _save();
-    return <String, dynamic>{'ok': true, 'interaction': _copyInteraction(record)};
+    return <String, dynamic>{
+      'ok': true,
+      'interaction': _copyInteraction(record),
+    };
   }
 
   Future<Map<String, dynamic>> updateInteractionStatus(
-      String id, String status) async {
+    String id,
+    String status,
+  ) async {
     await _load();
     final String st = status.trim();
     if (st.isEmpty) {
@@ -393,17 +401,20 @@ class AccountOps {
     await _load();
     final String acct = accountId.trim();
     final String st = status.trim();
-    final List<Map<String, dynamic>> filtered = _orders
-        .where((Map<String, dynamic> o) {
-      if (acct.isNotEmpty && (o['account_id'] ?? '').toString() != acct) {
-        return false;
-      }
-      if (st.isNotEmpty && (o['status'] ?? '').toString() != st) return false;
-      return true;
-    }).toList()
-      ..sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-          (b['updated_at'] ?? '').toString().compareTo(
-              (a['updated_at'] ?? '').toString()));
+    final List<Map<String, dynamic>> filtered =
+        _orders.where((Map<String, dynamic> o) {
+          if (acct.isNotEmpty && (o['account_id'] ?? '').toString() != acct) {
+            return false;
+          }
+          if (st.isNotEmpty && (o['status'] ?? '').toString() != st)
+            return false;
+          return true;
+        }).toList()..sort(
+          (Map<String, dynamic> a, Map<String, dynamic> b) =>
+              (b['updated_at'] ?? '').toString().compareTo(
+                (a['updated_at'] ?? '').toString(),
+              ),
+        );
     return filtered.map(_copyOrder).toList();
   }
 
@@ -503,7 +514,9 @@ class AccountOps {
   }
 
   Future<Map<String, dynamic>> updateOrderStatus(
-      String id, String status) async {
+    String id,
+    String status,
+  ) async {
     await _load();
     final String st = status.trim();
     if (st.isEmpty) {
@@ -532,20 +545,27 @@ class AccountOps {
   Future<List<Map<String, dynamic>>> dueDrafts({DateTime? now}) async {
     await _load();
     final DateTime ref = now ?? DateTime.now();
-    final List<Map<String, dynamic>> due = _drafts.where((Map<String, dynamic> d) {
-      if ((d['status'] ?? '').toString() != 'approved') return false;
-      final String raw = (d['scheduled_at'] ?? '').toString().trim();
-      if (raw.isEmpty) return false;
-      final DateTime? at = DateTime.tryParse(raw);
-      if (at == null || at.isAfter(ref)) return false;
-      final Map<String, dynamic>? account =
-          _findAccount((d['account_id'] ?? '').toString());
-      return account != null && account['enabled'] != false;
-    }).map(_copyDraft).toList()
-      ..sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-          (a['scheduled_at'] ?? '')
-              .toString()
-              .compareTo((b['scheduled_at'] ?? '').toString()));
+    final List<Map<String, dynamic>> due =
+        _drafts
+            .where((Map<String, dynamic> d) {
+              if ((d['status'] ?? '').toString() != 'approved') return false;
+              final String raw = (d['scheduled_at'] ?? '').toString().trim();
+              if (raw.isEmpty) return false;
+              final DateTime? at = DateTime.tryParse(raw);
+              if (at == null || at.isAfter(ref)) return false;
+              final Map<String, dynamic>? account = _findAccount(
+                (d['account_id'] ?? '').toString(),
+              );
+              return account != null && account['enabled'] != false;
+            })
+            .map(_copyDraft)
+            .toList()
+          ..sort(
+            (Map<String, dynamic> a, Map<String, dynamic> b) =>
+                (a['scheduled_at'] ?? '').toString().compareTo(
+                  (b['scheduled_at'] ?? '').toString(),
+                ),
+          );
     return due;
   }
 
@@ -657,8 +677,10 @@ class AccountOps {
     await _load();
     final String filter = status.trim();
     return _drafts
-        .where((Map<String, dynamic> d) =>
-            filter.isEmpty || (d['status'] ?? '').toString() == filter)
+        .where(
+          (Map<String, dynamic> d) =>
+              filter.isEmpty || (d['status'] ?? '').toString() == filter,
+        )
         .map(_copyDraft)
         .toList();
   }
@@ -678,7 +700,8 @@ class AccountOps {
     }
     final String content = (draft['content'] ?? '').toString().trim();
     final bool hasMedia =
-        draft['media_paths'] is List && (draft['media_paths'] as List).isNotEmpty;
+        draft['media_paths'] is List &&
+        (draft['media_paths'] as List).isNotEmpty;
     if (content.isEmpty && !hasMedia) {
       return <String, dynamic>{'ok': false, 'error': '草稿内容为空，无法提交'};
     }
@@ -781,8 +804,9 @@ class AccountOps {
         'draft': _copyDraft(draft),
       };
     }
-    final Map<String, dynamic>? account =
-        _findAccount((draft['account_id'] ?? '').toString());
+    final Map<String, dynamic>? account = _findAccount(
+      (draft['account_id'] ?? '').toString(),
+    );
     if (account == null) {
       _appendAudit(
         action: 'draft.publish_denied',
@@ -838,7 +862,8 @@ class AccountOps {
     } on Object catch (e) {
       result = <String, dynamic>{'ok': false, 'error': '发布调用异常：$e'};
     }
-    final bool succeeded = result['ok'] == true &&
+    final bool succeeded =
+        result['ok'] == true &&
         (result['error'] ?? '').toString().trim().isEmpty;
     if (succeeded) {
       draft['status'] = 'published';
@@ -887,23 +912,22 @@ class AccountOps {
   }
 
   Map<String, dynamic> _copyDraft(Map<String, dynamic> d) => <String, dynamic>{
-        ...d,
-        'media_paths': d['media_paths'] is List
-            ? List<dynamic>.from(d['media_paths'] as List)
-            : <dynamic>[],
-        'audit': d['audit'] is List
-            ? List<dynamic>.from(d['audit'] as List)
-            : <dynamic>[],
-      };
+    ...d,
+    'media_paths': d['media_paths'] is List
+        ? List<dynamic>.from(d['media_paths'] as List)
+        : <dynamic>[],
+    'audit': d['audit'] is List
+        ? List<dynamic>.from(d['audit'] as List)
+        : <dynamic>[],
+  };
 
   Future<List<Map<String, dynamic>>> audit({int limit = 200}) async {
     await _load();
     final int take = limit <= 0 ? _auditLog.length : limit;
-    final List<Map<String, dynamic>> all =
-        _auditLog.map((Map<String, dynamic> e) => Map<String, dynamic>.from(e)).toList();
-    return all.length <= take
-        ? all
-        : all.sublist(all.length - take);
+    final List<Map<String, dynamic>> all = _auditLog
+        .map((Map<String, dynamic> e) => Map<String, dynamic>.from(e))
+        .toList();
+    return all.length <= take ? all : all.sublist(all.length - take);
   }
 
   Future<Map<String, dynamic>> describe() async {
@@ -911,8 +935,9 @@ class AccountOps {
     return <String, dynamic>{
       'ok': true,
       'accounts': _accounts.length,
-      'enabled_accounts':
-          _accounts.where((Map<String, dynamic> a) => a['enabled'] != false).length,
+      'enabled_accounts': _accounts
+          .where((Map<String, dynamic> a) => a['enabled'] != false)
+          .length,
       'drafts': _drafts.length,
       'pending': _drafts
           .where((Map<String, dynamic> d) => d['status'] == 'pending')
@@ -927,8 +952,10 @@ class AccountOps {
           .where((Map<String, dynamic> d) => d['status'] == 'failed')
           .length,
       'scheduled': _drafts
-          .where((Map<String, dynamic> d) =>
-              (d['scheduled_at'] ?? '').toString().trim().isNotEmpty)
+          .where(
+            (Map<String, dynamic> d) =>
+                (d['scheduled_at'] ?? '').toString().trim().isNotEmpty,
+          )
           .length,
       'due_approved': (await dueDrafts()).length,
       'interactions': _interactions.length,
@@ -941,7 +968,9 @@ class AccountOps {
   }
 
   Future<Map<String, dynamic>> handle(
-      String action, Map<String, dynamic> p) async {
+    String action,
+    Map<String, dynamic> p,
+  ) async {
     switch (action) {
       case 'accounts':
       case 'list':
@@ -954,7 +983,8 @@ class AccountOps {
         return addAccount(
           channel: (p['channel'] ?? '').toString(),
           name: (p['name'] ?? '').toString(),
-          credentialRef: (p['credential_ref'] ?? p['credentialRef'] ?? '').toString(),
+          credentialRef: (p['credential_ref'] ?? p['credentialRef'] ?? '')
+              .toString(),
         );
       case 'remove':
         return removeAccount((p['id'] ?? p['account_id'] ?? '').toString());
@@ -974,8 +1004,8 @@ class AccountOps {
           content: (p['content'] ?? '').toString(),
           mediaPaths: (p['media_paths'] is List)
               ? (p['media_paths'] as List)
-                  .map((dynamic e) => e.toString())
-                  .toList()
+                    .map((dynamic e) => e.toString())
+                    .toList()
               : <String>[],
           target: (p['target'] ?? '').toString(),
           scheduledAt: (p['scheduled_at'] ?? '').toString(),

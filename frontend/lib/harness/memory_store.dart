@@ -18,8 +18,8 @@ class MemoryFact {
     DateTime? createdAt,
     this.sharedBy = '',
     DateTime? sharedAt,
-  })  : createdAt = createdAt ?? DateTime.now(),
-        sharedAt = sharedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+  }) : createdAt = createdAt ?? DateTime.now(),
+       sharedAt = sharedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
 
   final String id;
   final String text;
@@ -33,16 +33,16 @@ class MemoryFact {
   final DateTime sharedAt;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'text': text,
-        'source': source,
-        'scope': scope,
-        'tags': tags,
-        'created_at': createdAt.millisecondsSinceEpoch / 1000.0,
-        if (sharedBy.isNotEmpty) 'shared_by': sharedBy,
-        if (sharedAt.millisecondsSinceEpoch > 0)
-          'shared_at': sharedAt.millisecondsSinceEpoch / 1000.0,
-      };
+    'id': id,
+    'text': text,
+    'source': source,
+    'scope': scope,
+    'tags': tags,
+    'created_at': createdAt.millisecondsSinceEpoch / 1000.0,
+    if (sharedBy.isNotEmpty) 'shared_by': sharedBy,
+    if (sharedAt.millisecondsSinceEpoch > 0)
+      'shared_at': sharedAt.millisecondsSinceEpoch / 1000.0,
+  };
 
   factory MemoryFact.fromJson(Map<String, dynamic> json) {
     double asDouble(Object? v) {
@@ -96,12 +96,12 @@ class MemoryImportResult {
   final String reason;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'ok': ok,
-        'added': added,
-        'updated': updated,
-        'sessions': sessions,
-        if (!ok) 'reason': reason,
-      };
+    'ok': ok,
+    'added': added,
+    'updated': updated,
+    'sessions': sessions,
+    if (!ok) 'reason': reason,
+  };
 }
 
 class MemoryForgetResult {
@@ -237,8 +237,9 @@ class MemoryStore {
                 .map((Object? e) => e.toString())
                 .take(maxPointsPerSession)
                 .toList(),
-            'turns':
-                value['turns'] is num ? (value['turns'] as num).toInt() : 0,
+            'turns': value['turns'] is num
+                ? (value['turns'] as num).toInt()
+                : 0,
             'updated_at': value['updated_at'] is num
                 ? (value['updated_at'] as num).toDouble()
                 : 0.0,
@@ -284,8 +285,9 @@ class MemoryStore {
   }
 
   Future<bool> learnTurn(String sessionKey, String role, String text) async {
-    final String key =
-        sessionKey.trim().isEmpty ? 'default' : sessionKey.trim();
+    final String key = sessionKey.trim().isEmpty
+        ? 'default'
+        : sessionKey.trim();
     final String src = text.trim();
     if (src.isEmpty) return false;
     await _load();
@@ -304,8 +306,9 @@ class MemoryStore {
         'updated_at': 0.0,
       },
     );
-    final List<String> points =
-        (session['points'] as List).map((Object? e) => e.toString()).toList();
+    final List<String> points = (session['points'] as List)
+        .map((Object? e) => e.toString())
+        .toList();
     if (points.isNotEmpty && points.last == point) return false;
     points.add(point);
     if (points.length > maxPointsPerSession) {
@@ -319,7 +322,7 @@ class MemoryStore {
     return true;
   }
 
-      Future<Map<String, dynamic>> exportSnapshot() async {
+  Future<Map<String, dynamic>> exportSnapshot() async {
     await _load();
     final List<MemoryFact> safeFacts = <MemoryFact>[];
     for (final MemoryFact fact in _facts) {
@@ -333,9 +336,10 @@ class MemoryStore {
           : const <dynamic>[];
       final List<String> clean = points
           .map((Object? e) => e.toString())
-          .where((String e) =>
-              e.trim().isNotEmpty &&
-              !MemorySecretRedactor.containsSecret(e))
+          .where(
+            (String e) =>
+                e.trim().isNotEmpty && !MemorySecretRedactor.containsSecret(e),
+          )
           .take(maxPointsPerSession)
           .toList();
       if (clean.isEmpty) return;
@@ -358,7 +362,7 @@ class MemoryStore {
     };
   }
 
-    Future<MemoryImportResult> importSnapshot(Object? raw) async {
+  Future<MemoryImportResult> importSnapshot(Object? raw) async {
     await _load();
     if (raw is! Map) {
       return const MemoryImportResult(ok: false, reason: 'invalid-format');
@@ -389,18 +393,17 @@ class MemoryStore {
           continue;
         }
         incoming.add(fact);
-      } on Object {
-              }
+      } on Object {}
     }
 
-            final List<MemoryFact> factsBefore = List<MemoryFact>.of(_facts);
+    final List<MemoryFact> factsBefore = List<MemoryFact>.of(_facts);
     final Map<String, Map<String, dynamic>> sessionsBefore =
         (jsonDecode(jsonEncode(_sessions)) as Map<String, dynamic>).map(
-      (String key, Object? value) => MapEntry<String, Map<String, dynamic>>(
-        key,
-        (value as Map).cast<String, dynamic>(),
-      ),
-    );
+          (String key, Object? value) => MapEntry<String, Map<String, dynamic>>(
+            key,
+            (value as Map).cast<String, dynamic>(),
+          ),
+        );
     int added = 0;
     int updated = 0;
     for (final MemoryFact fact in incoming) {
@@ -450,12 +453,15 @@ class MemoryStore {
           ...previousPoints.map((Object? e) => e.toString()),
           ...clean,
         ];
-        current['points'] =
-            merged.toSet().toList().take(maxPointsPerSession).toList();
+        current['points'] = merged
+            .toSet()
+            .toList()
+            .take(maxPointsPerSession)
+            .toList();
         if (newPoints) {
           current['turns'] =
               (current['turns'] is num ? current['turns'] as num : 0) +
-                  (value['turns'] is num ? value['turns'] as num : 0);
+              (value['turns'] is num ? value['turns'] as num : 0);
         }
         if (newPoints) {
           current['updated_at'] =
@@ -486,8 +492,9 @@ class MemoryStore {
   }
 
   Future<List<String>> sessionSummary(String sessionKey) async {
-    final String key =
-        sessionKey.trim().isEmpty ? 'default' : sessionKey.trim();
+    final String key = sessionKey.trim().isEmpty
+        ? 'default'
+        : sessionKey.trim();
     await _load();
     final Map<String, dynamic>? session = _sessions[key];
     if (session == null) return <String>[];
@@ -497,8 +504,9 @@ class MemoryStore {
   }
 
   Future<bool> clearSession(String sessionKey) async {
-    final String key =
-        sessionKey.trim().isEmpty ? 'default' : sessionKey.trim();
+    final String key = sessionKey.trim().isEmpty
+        ? 'default'
+        : sessionKey.trim();
     await _load();
     if (!_sessions.containsKey(key)) return false;
     _sessions.remove(key);
@@ -612,7 +620,7 @@ class MemoryStore {
     }).toList();
   }
 
-    Future<String> preferenceBlock({int limit = 2}) async {
+  Future<String> preferenceBlock({int limit = 2}) async {
     if (!_remember) return '';
     final List<MemoryFact> pool = await listFacts(
       tags: const <String>['preference'],
@@ -627,21 +635,26 @@ class MemoryStore {
     return buf.toString();
   }
 
-      Future<MemorySaveResult?> rememberProgressFromUser(String text) async {
+  Future<MemorySaveResult?> rememberProgressFromUser(String text) async {
     final String raw = text.trim();
-    if (raw.isEmpty || raw.length > 500 || MemorySecretRedactor.containsSecret(raw)) {
+    if (raw.isEmpty ||
+        raw.length > 500 ||
+        MemorySecretRedactor.containsSecret(raw)) {
       return null;
     }
     final bool completion = RegExp(
       r'(?:做完了|已经完成|搞定了|结束了|不用再做|取消这个任务|把.*(?:事项|任务).*归档)',
     ).hasMatch(raw);
     if (completion) {
-      final List<MemoryFact> active = await listFacts(tags: const <String>['ongoing']);
+      final List<MemoryFact> active = await listFacts(
+        tags: const <String>['ongoing'],
+      );
       MemoryFact? matched;
       int best = 0;
       for (final MemoryFact fact in active) {
-        final Iterable<String> terms = ContextBudget.termsOf(fact.text)
-            .where((String t) => t.length >= 2);
+        final Iterable<String> terms = ContextBudget.termsOf(
+          fact.text,
+        ).where((String t) => t.length >= 2);
         final int score = terms.where(raw.contains).length;
         if (score > best) {
           best = score;
@@ -658,12 +671,14 @@ class MemoryStore {
       }
       return null;
     }
-        final bool asksForDecision = RegExp(
-      r'(?:帮我|给我|你|该|应该|怎么|如何|建议|选一)',
-    ).hasMatch(raw) && raw.contains('决定');
-    final bool decision = !asksForDecision && RegExp(
-      r'(?:我们)?(?:决定|说好了|上次说|就按|先(?:用|做|采用)|接下来(?:要|准备|做)|正在(?:做|推进|搞)|计划(?:做|用|采用))',
-    ).hasMatch(raw);
+    final bool asksForDecision =
+        RegExp(r'(?:帮我|给我|你|该|应该|怎么|如何|建议|选一)').hasMatch(raw) &&
+        raw.contains('决定');
+    final bool decision =
+        !asksForDecision &&
+        RegExp(
+          r'(?:我们)?(?:决定|说好了|上次说|就按|先(?:用|做|采用)|接下来(?:要|准备|做)|正在(?:做|推进|搞)|计划(?:做|用|采用))',
+        ).hasMatch(raw);
     final bool explicitPlan = RegExp(r'决定|说好了|正在|计划|接下来').hasMatch(raw);
     if (!decision ||
         raw.contains('？') ||
@@ -675,7 +690,9 @@ class MemoryStore {
         .replaceFirst(RegExp(r'^(?:请)?(?:记住|记一下|备忘)[：:，,\s]*'), '')
         .trim();
     if (body.length > 180) body = '${body.substring(0, 180)}…';
-    final List<MemoryFact> active = await listFacts(tags: const <String>['ongoing']);
+    final List<MemoryFact> active = await listFacts(
+      tags: const <String>['ongoing'],
+    );
     for (final MemoryFact fact in active.reversed.take(8)) {
       final Set<String> oldTerms = ContextBudget.termsOf(fact.text);
       final Set<String> newTerms = ContextBudget.termsOf(body);
@@ -712,22 +729,24 @@ class MemoryStore {
     );
   }
 
-    Future<String> activeProgressBlock(String query, {int limit = 1}) async {
+  Future<String> activeProgressBlock(String query, {int limit = 1}) async {
     if (!_remember) return '';
-    final List<MemoryFact> facts = await listFacts(tags: const <String>['ongoing']);
+    final List<MemoryFact> facts = await listFacts(
+      tags: const <String>['ongoing'],
+    );
     if (facts.isEmpty) return '';
     final bool continuation = RegExp(
       r'继续|接着|上次|之前|前面|那个项目|那件事|还在做',
     ).hasMatch(query);
-    final Set<String> queryTerms = ContextBudget.termsOf(query)
-        .where((String t) => t.length >= 2)
-        .toSet();
+    final Set<String> queryTerms = ContextBudget.termsOf(
+      query,
+    ).where((String t) => t.length >= 2).toSet();
     final List<MemoryFact> related = facts.where((MemoryFact fact) {
       if (continuation) return true;
-      final Set<String> terms = ContextBudget.termsOf(fact.text)
-          .where((String t) => t.length >= 2)
-          .toSet();
-            return terms.where(queryTerms.contains).length >= 3;
+      final Set<String> terms = ContextBudget.termsOf(
+        fact.text,
+      ).where((String t) => t.length >= 2).toSet();
+      return terms.where(queryTerms.contains).length >= 3;
     }).toList();
     if (related.isEmpty) return '';
     final Iterable<MemoryFact> selected = related.reversed.take(limit);
@@ -820,8 +839,9 @@ class MemoryStore {
     }
     return <String, dynamic>{
       'facts': _facts.length,
-      'shared_facts':
-          _facts.where((MemoryFact f) => f.scope == MemoryScope.shared).length,
+      'shared_facts': _facts
+          .where((MemoryFact f) => f.scope == MemoryScope.shared)
+          .length,
       'sessions': _sessions.length,
       'points': points,
       'learn': _learn,

@@ -76,8 +76,7 @@ abstract class AuthProvider {
   Future<bool> tryRestoreSession(
     String accessToken,
     String? refreshToken,
-  ) async =>
-      false;
+  ) async => false;
 
   Stream<({String? accessToken, String? refreshToken})> get tokenChanges =>
       const Stream.empty();

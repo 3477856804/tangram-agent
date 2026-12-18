@@ -6,12 +6,14 @@ List<String> deriveMirrors(String url) {
   final String host = uri.host.toLowerCase();
   final List<String> out = <String>[];
   if (host == 'huggingface.co' || host == 'hf-mirror.com') {
-    final String target =
-        host == 'huggingface.co' ? 'hf-mirror.com' : 'huggingface.co';
+    final String target = host == 'huggingface.co'
+        ? 'hf-mirror.com'
+        : 'huggingface.co';
     out.add(uri.replace(host: target).toString());
   } else if (host == 'www.modelscope.cn' || host == 'modelscope.cn') {
-    final String target =
-        host == 'www.modelscope.cn' ? 'modelscope.cn' : 'www.modelscope.cn';
+    final String target = host == 'www.modelscope.cn'
+        ? 'modelscope.cn'
+        : 'www.modelscope.cn';
     out.add(uri.replace(host: target).toString());
   }
   return out;
@@ -37,7 +39,7 @@ List<int> assignSpeedIndices(List<double> speeds, int n) {
       weighted.add(i);
     }
   }
-    while (weighted.length < n) weighted.add(alive.first);
+  while (weighted.length < n) weighted.add(alive.first);
   for (int i = 0; i < n; i++) {
     out[i] = weighted[i % weighted.length];
   }

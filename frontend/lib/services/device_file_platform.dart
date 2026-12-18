@@ -33,7 +33,6 @@ class AndroidDeviceFileGateway implements DeviceFileGateway {
   @override
   Future<DeviceFileAccess> request() async {
     try {
-
       final bool? ok = await _channel.invokeMethod<bool>(kMethodRequest);
       return ok == true
           ? DeviceFileAccess.granted
@@ -115,7 +114,6 @@ DeviceFileGateway buildPlatformGateway({String? appDocumentsPath}) {
     return AndroidDeviceFileGateway();
   }
   if (Platform.isIOS) {
-
     final String base = appDocumentsPath ?? Directory.current.path;
     return LocalDeviceFileGateway(<DeviceRoot>[DeviceRoot(base, 'App 文档')]);
   }

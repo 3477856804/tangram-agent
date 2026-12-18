@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -7,11 +6,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'package:tangram/harness/store.dart';
 
-enum QqGatewayState {
-  disconnected,
-  connecting,
-  ready,
-}
+enum QqGatewayState { disconnected, connecting, ready }
 
 class QqInboundMessage {
   const QqInboundMessage({
@@ -28,9 +23,12 @@ class QqInboundMessage {
 }
 
 class QQOfficial {
-  QQOfficial(this.store, {http.Client? client, WebSocketChannel Function(Uri)? wsConnector})
-      : _client = client ?? http.Client(),
-        _wsConnector = wsConnector ?? WebSocketChannel.connect {
+  QQOfficial(
+    this.store, {
+    http.Client? client,
+    WebSocketChannel Function(Uri)? wsConnector,
+  }) : _client = client ?? http.Client(),
+       _wsConnector = wsConnector ?? WebSocketChannel.connect {
     _events = StreamController<QqInboundMessage>.broadcast();
   }
 
@@ -80,7 +78,9 @@ class QQOfficial {
     appId = (d['app_id'] ?? '').toString();
     clientSecret = (d['client_secret'] ?? '').toString();
     accessToken = (d['access_token'] ?? '').toString();
-    expiresAt = (d['expires_at'] is num) ? (d['expires_at'] as num).toDouble() : 0;
+    expiresAt = (d['expires_at'] is num)
+        ? (d['expires_at'] as num).toDouble()
+        : 0;
     sandbox = d['sandbox'] == true;
     _credLoaded = true;
   }
@@ -97,10 +97,10 @@ class QQOfficial {
   }
 
   Map<String, String> _authHeaders() => <String, String>{
-        'Authorization': 'QQBot $accessToken',
-        'X-Union-Appid': appId,
-        'Content-Type': 'application/json',
-      };
+    'Authorization': 'QQBot $accessToken',
+    'X-Union-Appid': appId,
+    'Content-Type': 'application/json',
+  };
 
   static String _platformError(String body) {
     try {
@@ -112,9 +112,7 @@ class QQOfficial {
           return '官方返回 ${code ?? '?'}：${msg.isEmpty ? body : msg}';
         }
       }
-    } on Object {
-
-    }
+    } on Object {}
     return body.length > 200 ? '${body.substring(0, 200)}…' : body;
   }
 
@@ -123,12 +121,14 @@ class QQOfficial {
       throw StateError('未填写 AppID/AppSecret');
     }
     final res = await _client
-        .post(Uri.parse(tokenUrl),
-            headers: <String, String>{'Content-Type': 'application/json'},
-            body: jsonEncode(<String, String>{
-              'appId': appId,
-              'clientSecret': clientSecret,
-            }))
+        .post(
+          Uri.parse(tokenUrl),
+          headers: <String, String>{'Content-Type': 'application/json'},
+          body: jsonEncode(<String, String>{
+            'appId': appId,
+            'clientSecret': clientSecret,
+          }),
+        )
         .timeout(const Duration(seconds: 15));
     final body = utf8.decode(res.bodyBytes);
     Map<String, dynamic>? d;
@@ -205,7 +205,8 @@ class QQOfficial {
     _heartbeat?.cancel();
     _heartbeat = null;
     _cleanupSocket();
-    if (_state != QqGatewayState.disconnected) _setState(QqGatewayState.disconnected);
+    if (_state != QqGatewayState.disconnected)
+      _setState(QqGatewayState.disconnected);
   }
 
   Future<void> _cleanupSocket() async {
@@ -213,9 +214,7 @@ class QQOfficial {
     _wsSub = null;
     try {
       await _channel?.sink.close();
-    } on Object {
-
-    }
+    } on Object {}
     _channel = null;
   }
 
@@ -242,7 +241,8 @@ class QQOfficial {
       case 10:
         final hello = msg['d'];
         final intervalMs =
-            (hello is Map ? hello['heartbeat_interval'] : null) as num? ?? 45000;
+            (hello is Map ? hello['heartbeat_interval'] : null) as num? ??
+            45000;
         _startHeartbeat(Duration(milliseconds: intervalMs.toInt()));
         unawaited(_identify());
       case 11:
@@ -263,14 +263,14 @@ class QQOfficial {
           final d = msg['d'];
           if (d is Map) {
             final inbound = QqInboundMessage(
-              targetId: (event == 'C2C_MESSAGE_CREATE'
-                      ? d['openid']
-                      : d['group_openid'])
-                  .toString(),
+              targetId:
+                  (event == 'C2C_MESSAGE_CREATE'
+                          ? d['openid']
+                          : d['group_openid'])
+                      .toString(),
               scope: event == 'C2C_MESSAGE_CREATE' ? 'users' : 'groups',
-              text: ((d['content'] is Map)
-                          ? (d['content'] as Map)['text']
-                          : null)
+              text:
+                  ((d['content'] is Map) ? (d['content'] as Map)['text'] : null)
                       .toString(),
               msgId: (d['id'] ?? '').toString(),
             );
@@ -308,9 +308,7 @@ class QQOfficial {
     if (!_manualStop) {
       try {
         await connectGateway();
-      } on Object {
-
-      }
+      } on Object {}
     }
   }
 
@@ -333,13 +331,15 @@ class QQOfficial {
     }
     await _ensureToken();
     final res = await _client
-        .post(Uri.parse('$apiRoot/v2/$scope/$targetId/messages'),
-            headers: _authHeaders(),
-            body: jsonEncode(<String, dynamic>{
-              'msg_type': 0,
-              'content': text,
-              'msg_id': msgId,
-            }))
+        .post(
+          Uri.parse('$apiRoot/v2/$scope/$targetId/messages'),
+          headers: _authHeaders(),
+          body: jsonEncode(<String, dynamic>{
+            'msg_type': 0,
+            'content': text,
+            'msg_id': msgId,
+          }),
+        )
         .timeout(const Duration(seconds: 15));
     final body = utf8.decode(res.bodyBytes);
     Map<String, dynamic>? d;
@@ -349,7 +349,8 @@ class QQOfficial {
     } on Object {
       d = null;
     }
-    final ok = res.statusCode >= 200 &&
+    final ok =
+        res.statusCode >= 200 &&
         res.statusCode < 300 &&
         (d == null || (d['code'] == null && d['message'] == null));
     if (!ok) {
@@ -370,19 +371,22 @@ class QQOfficial {
     if (text.trim().isEmpty) {
       throw StateError('消息内容为空');
     }
-    final String s =
-        (scope == 'groups' || scope == 'group') ? 'groups' : 'users';
+    final String s = (scope == 'groups' || scope == 'group')
+        ? 'groups'
+        : 'users';
     await _ensureToken();
     final res = await _client
-        .post(Uri.parse('$apiRoot/v2/$s/$targetId/messages'),
-            headers: _authHeaders(),
-            body: jsonEncode(<String, dynamic>{
-              'msg_type': 0,
-              'content': text,
-              if (msgId.isNotEmpty) 'msg_id': msgId,
-              'msg_seq':
-                  msgSeq ?? (DateTime.now().millisecondsSinceEpoch % 100000),
-            }))
+        .post(
+          Uri.parse('$apiRoot/v2/$s/$targetId/messages'),
+          headers: _authHeaders(),
+          body: jsonEncode(<String, dynamic>{
+            'msg_type': 0,
+            'content': text,
+            if (msgId.isNotEmpty) 'msg_id': msgId,
+            'msg_seq':
+                msgSeq ?? (DateTime.now().millisecondsSinceEpoch % 100000),
+          }),
+        )
         .timeout(const Duration(seconds: 15));
     final body = utf8.decode(res.bodyBytes);
     Map<String, dynamic>? d;
@@ -392,7 +396,8 @@ class QQOfficial {
     } on Object {
       d = null;
     }
-    final ok = res.statusCode >= 200 &&
+    final ok =
+        res.statusCode >= 200 &&
         res.statusCode < 300 &&
         (d == null || (d['code'] == null && d['message'] == null));
     if (!ok) {
@@ -401,15 +406,15 @@ class QQOfficial {
   }
 
   Map<String, dynamic> status() => <String, dynamic>{
-        'has_cred': hasCred,
-        'app_id': appId,
-        'sandbox': sandbox,
-        'token_valid': tokenValid,
-        'token_expires_at': expiresAt,
-        'gateway_state': _state.name,
-        'gateway_ready': gatewayReady,
-        'last_error': lastError,
-      };
+    'has_cred': hasCred,
+    'app_id': appId,
+    'sandbox': sandbox,
+    'token_valid': tokenValid,
+    'token_expires_at': expiresAt,
+    'gateway_state': _state.name,
+    'gateway_ready': gatewayReady,
+    'last_error': lastError,
+  };
 
   void dispose() {
     _heartbeat?.cancel();

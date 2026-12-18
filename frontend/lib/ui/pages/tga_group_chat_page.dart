@@ -8,7 +8,7 @@ import '../../services/model_registry.dart';
 import '../../design/tga_glass_controls.dart';
 
 class TgaGroupChatPage extends StatefulWidget {
-    final String? sessionId;
+  final String? sessionId;
 
   const TgaGroupChatPage({super.key, this.sessionId});
 
@@ -61,14 +61,12 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
     final GroupChatSession? session = store.find(id);
     if (session == null) return;
     final ModelRegistry registry = context.read<ModelRegistry>();
-    final List<String> names = _selected
-        .map((String mid) {
-          for (final ModelEntry e in registry.entries) {
-            if (e.id == mid) return e.displayName;
-          }
-          return mid;
-        })
-        .toList();
+    final List<String> names = _selected.map((String mid) {
+      for (final ModelEntry e in registry.entries) {
+        if (e.id == mid) return e.displayName;
+      }
+      return mid;
+    }).toList();
     await store.updateSession(
       session,
       title: session.title,
@@ -105,10 +103,7 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
     try {
       final List<Map<String, dynamic>> members = selected.map((ModelEntry e) {
         final Map<String, dynamic> params = registry.paramsOf(e);
-        return <String, dynamic>{
-          'name': e.name,
-          ...params,
-        };
+        return <String, dynamic>{'name': e.name, ...params};
       }).toList();
 
       ModelEntry? aggregator;
@@ -119,11 +114,12 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
         }
       }
       final BackendClient backend = context.read<BackendClient>();
-      final envelope = await backend.sendControl('model_group', <String, dynamic>{
-        'text': text,
-        'models': members,
-        if (aggregator != null) 'aggregator': registry.paramsOf(aggregator),
-      });
+      final envelope = await backend
+          .sendControl('model_group', <String, dynamic>{
+            'text': text,
+            'models': members,
+            if (aggregator != null) 'aggregator': registry.paramsOf(aggregator),
+          });
       final dynamic raw = envelope.payload;
       if (!mounted) return;
       setState(() {
@@ -209,7 +205,10 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Tga.primary))
+                            strokeWidth: 2,
+                            color: Tga.primary,
+                          ),
+                        )
                       : Icon(Icons.forum_rounded, color: Tga.primary),
                 ),
               ),
@@ -219,8 +218,10 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
             TgaGroupTitle('讨论结果'),
             if (_result!['ok'] != true)
               TgaCard(
-                child: Text((_result!['error'] ?? '执行失败').toString(),
-                    style: Tga.body.copyWith(color: Tga.red)),
+                child: Text(
+                  (_result!['error'] ?? '执行失败').toString(),
+                  style: Tga.body.copyWith(color: Tga.red),
+                ),
               )
             else ...<Widget>[
               TgaCard(
@@ -240,8 +241,10 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    SelectableText((_result!['synthesis'] ?? '').toString(),
-                        style: Tga.body),
+                    SelectableText(
+                      (_result!['synthesis'] ?? '').toString(),
+                      style: Tga.body,
+                    ),
                   ],
                 ),
               ),
@@ -267,7 +270,10 @@ class _TgaGroupChatPageState extends State<TgaGroupChatPage> {
                                 color: raw['ok'] == true ? Tga.green : Tga.red,
                               ),
                               const SizedBox(width: 6),
-                              Text((raw['name'] ?? '模型').toString(), style: Tga.h2),
+                              Text(
+                                (raw['name'] ?? '模型').toString(),
+                                style: Tga.h2,
+                              ),
                               const Spacer(),
                               Text(
                                 '${raw['engine'] ?? ''} · ${raw['ms'] ?? 0}ms',

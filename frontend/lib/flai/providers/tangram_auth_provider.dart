@@ -15,12 +15,8 @@ import 'auth_provider.dart';
 
 class TangramLocalAuthProvider implements AuthProvider {
   TangramLocalAuthProvider({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage(),
-        _user = const AuthUser(
-          id: 'local_offline',
-          email: '',
-          displayName: '个人',
-        );
+    : _storage = storage ?? const FlutterSecureStorage(),
+      _user = const AuthUser(id: 'local_offline', email: '', displayName: '个人');
 
   final FlutterSecureStorage _storage;
 
@@ -33,13 +29,17 @@ class TangramLocalAuthProvider implements AuthProvider {
   static const Duration _sessionTtl = Duration(days: 30);
   static const Duration _codeTtl = Duration(minutes: 10);
 
-  static final ValueNotifier<String?> localDelivery = ValueNotifier<String?>(null);
+  static final ValueNotifier<String?> localDelivery = ValueNotifier<String?>(
+    null,
+  );
 
   final StreamController<AuthUser?> _userController =
       StreamController<AuthUser?>.broadcast();
   final StreamController<({String? accessToken, String? refreshToken})>
-      _tokenController =
-      StreamController<({String? accessToken, String? refreshToken})>.broadcast();
+  _tokenController =
+      StreamController<
+        ({String? accessToken, String? refreshToken})
+      >.broadcast();
 
   AuthUser? _user;
 
@@ -106,10 +106,10 @@ class TangramLocalAuthProvider implements AuthProvider {
       _storage.write(key: _accountKey, value: jsonEncode(account));
 
   AuthUser _userFromAccount(Map<String, dynamic> account) => AuthUser(
-        id: 'local:${account['email']}',
-        email: account['email'].toString(),
-        displayName: account['display_name']?.toString() ?? '个人',
-      );
+    id: 'local:${account['email']}',
+    email: account['email'].toString(),
+    displayName: account['display_name']?.toString() ?? '个人',
+  );
 
   Future<AuthResult> _issueSession(Map<String, dynamic> account) async {
     final String token = _randomHex(32);
@@ -168,11 +168,12 @@ class TangramLocalAuthProvider implements AuthProvider {
   Future<AuthResult> signInWithEmail(String email, String password) async {
     final Map<String, dynamic>? account = await _readAccount();
     if (account == null) {
-      return _fail('本机还没有账号，请先注册（数据只保存在这台设备）。',
-          code: 'no_local_account');
+      return _fail('本机还没有账号，请先注册（数据只保存在这台设备）。', code: 'no_local_account');
     }
     if (!_constantEquals(
-        account['email'].toString().toLowerCase(), email.trim().toLowerCase())) {
+      account['email'].toString().toLowerCase(),
+      email.trim().toLowerCase(),
+    )) {
       return _fail('邮箱与本机账号不一致。', code: 'email_mismatch');
     }
     if (password.isEmpty) return _fail('请输入口令。', code: 'empty_password');
@@ -215,12 +216,7 @@ class TangramLocalAuthProvider implements AuthProvider {
 
   @override
   Future<void> signOut() async {
-
-    for (final String key in <String>[
-      _sessionKey,
-      _accessKey,
-      _refreshKey,
-    ]) {
+    for (final String key in <String>[_sessionKey, _accessKey, _refreshKey]) {
       await _storage.delete(key: key);
     }
     _user = const AuthUser(id: 'local_offline', email: '', displayName: '个人');
@@ -243,7 +239,8 @@ class TangramLocalAuthProvider implements AuthProvider {
         'attempts': 0,
       }),
     );
-    final String message = 'TGA 本机$purpose验证码：$code\n'
+    final String message =
+        'TGA 本机$purpose验证码：$code\n'
         '邮箱：${email.trim()}\n'
         '有效期：${_codeTtl.inMinutes} 分钟\n'
         '本应用没有邮件服务端，验证码只保存在本机，不会发送给任何第三方。';
@@ -256,23 +253,25 @@ class TangramLocalAuthProvider implements AuthProvider {
         mode: FileMode.append,
         flush: true,
       );
-    } on Object {
-
-    }
+    } on Object {}
     localDelivery.value = message;
     return code;
   }
 
-  Future<AuthResult> _checkCode(String email, String code,
-      {required bool markAuthorized}) async {
+  Future<AuthResult> _checkCode(
+    String email,
+    String code, {
+    required bool markAuthorized,
+  }) async {
     final String? raw = await _storage.read(key: _codeKey);
     if (raw == null) {
       return _fail('没有待验证的验证码，请先点「重新获取」。', code: 'no_code');
     }
-    final Map<String, dynamic> data =
-        (jsonDecode(raw) as Map).cast<String, dynamic>();
-    final double expires =
-        data['expires'] is num ? (data['expires'] as num).toDouble() : 0;
+    final Map<String, dynamic> data = (jsonDecode(raw) as Map)
+        .cast<String, dynamic>();
+    final double expires = data['expires'] is num
+        ? (data['expires'] as num).toDouble()
+        : 0;
     final int attempts = data['attempts'] is int ? data['attempts'] as int : 0;
     if (expires <= DateTime.now().millisecondsSinceEpoch / 1000.0) {
       await _storage.delete(key: _codeKey);
@@ -283,10 +282,13 @@ class TangramLocalAuthProvider implements AuthProvider {
       return _fail('尝试次数过多，验证码已作废，请重新获取。', code: 'too_many_attempts');
     }
     final bool emailOk = _constantEquals(
-        data['email'].toString(), email.trim().toLowerCase());
+      data['email'].toString(),
+      email.trim().toLowerCase(),
+    );
     final bool codeOk = _constantEquals(
-        sha256.convert(utf8.encode(code.trim())).toString(),
-        data['hash'].toString());
+      sha256.convert(utf8.encode(code.trim())).toString(),
+      data['hash'].toString(),
+    );
     if (!emailOk || !codeOk) {
       data['attempts'] = attempts + 1;
       await _storage.write(key: _codeKey, value: jsonEncode(data));
@@ -315,8 +317,10 @@ class TangramLocalAuthProvider implements AuthProvider {
   Future<void> sendResetEmail(String email) async {
     final Map<String, dynamic>? account = await _readAccount();
     if (account == null ||
-        !_constantEquals(account['email'].toString().toLowerCase(),
-            email.trim().toLowerCase())) {
+        !_constantEquals(
+          account['email'].toString().toLowerCase(),
+          email.trim().toLowerCase(),
+        )) {
       throw StateError('该邮箱没有在本机注册，无法重置口令。');
     }
     await _deliverCode(email, '找回口令');
@@ -337,10 +341,13 @@ class TangramLocalAuthProvider implements AuthProvider {
     }
     final String? raw = await _storage.read(key: _codeKey);
     if (raw == null) throw StateError('请先完成验证码校验。');
-    final Map<String, dynamic> data =
-        (jsonDecode(raw) as Map).cast<String, dynamic>();
+    final Map<String, dynamic> data = (jsonDecode(raw) as Map)
+        .cast<String, dynamic>();
     if (data['authorized'] != true ||
-        !_constantEquals(data['email'].toString(), email.trim().toLowerCase())) {
+        !_constantEquals(
+          data['email'].toString(),
+          email.trim().toLowerCase(),
+        )) {
       throw StateError('尚未通过验证码校验。');
     }
     final Map<String, dynamic>? account = await _readAccount();
@@ -362,8 +369,7 @@ class TangramLocalAuthProvider implements AuthProvider {
     required String provider,
   }) async {
     if (email.trim().isEmpty) {
-      return _fail('$provider 未返回邮箱，无法建立本机身份（不伪造账号）。',
-          code: 'missing_email');
+      return _fail('$provider 未返回邮箱，无法建立本机身份（不伪造账号）。', code: 'missing_email');
     }
     final Map<String, dynamic> account = <String, dynamic>{
       'email': email.trim().toLowerCase(),
@@ -383,8 +389,9 @@ class TangramLocalAuthProvider implements AuthProvider {
   @override
   Future<AuthResult> signInWithGoogle() async {
     try {
-      final GoogleSignInAccount? account =
-          await GoogleSignIn(scopes: <String>['email']).signIn();
+      final GoogleSignInAccount? account = await GoogleSignIn(
+        scopes: <String>['email'],
+      ).signIn();
       if (account == null) {
         return _fail('Google 登录已取消。', code: 'cancelled');
       }
@@ -404,16 +411,15 @@ class TangramLocalAuthProvider implements AuthProvider {
     try {
       final bool available = await SignInWithApple.isAvailable();
       if (!available) {
-        return _fail('当前设备不支持 Apple 登录（真实检测结果）。',
-            code: 'apple_unavailable');
+        return _fail('当前设备不支持 Apple 登录（真实检测结果）。', code: 'apple_unavailable');
       }
       final AuthorizationCredentialAppleID cred =
           await SignInWithApple.getAppleIDCredential(
-        scopes: <AppleIDAuthorizationScopes>[
-          AppleIDAuthorizationScopes.email,
-          AppleIDAuthorizationScopes.fullName,
-        ],
-      );
+            scopes: <AppleIDAuthorizationScopes>[
+              AppleIDAuthorizationScopes.email,
+              AppleIDAuthorizationScopes.fullName,
+            ],
+          );
       final String name = <String?>[
         cred.givenName,
         cred.familyName,
@@ -457,8 +463,10 @@ class TangramLocalAuthProvider implements AuthProvider {
           )
           .timeout(const Duration(seconds: 20));
       if (r.statusCode != 200) {
-        return _fail('Microsoft 设备授权请求失败：HTTP ${r.statusCode}',
-            code: 'ms_devicecode_failed');
+        return _fail(
+          'Microsoft 设备授权请求失败：HTTP ${r.statusCode}',
+          code: 'ms_devicecode_failed',
+        );
       }
       final Map<String, dynamic> d =
           (jsonDecode(utf8.decode(r.bodyBytes)) as Map).cast<String, dynamic>();
@@ -466,9 +474,11 @@ class TangramLocalAuthProvider implements AuthProvider {
       final String verifyUrl = (d['verification_uri'] ?? '').toString();
       final String deviceCode = (d['device_code'] ?? '').toString();
       final int interval = d['interval'] is int ? d['interval'] as int : 5;
-      final int expiresIn =
-          d['expires_in'] is int ? d['expires_in'] as int : 900;
-      localDelivery.value = 'Microsoft 登录（真实设备授权流）\n'
+      final int expiresIn = d['expires_in'] is int
+          ? d['expires_in'] as int
+          : 900;
+      localDelivery.value =
+          'Microsoft 登录（真实设备授权流）\n'
           '请在浏览器打开：$verifyUrl\n输入代码：$userCode\n'
           '本页最多等待 120 秒，超时请重试。';
       final DateTime deadline = DateTime.now().add(
@@ -490,7 +500,8 @@ class TangramLocalAuthProvider implements AuthProvider {
             )
             .timeout(const Duration(seconds: 20));
         final Map<String, dynamic> body =
-            (jsonDecode(utf8.decode(t.bodyBytes)) as Map).cast<String, dynamic>();
+            (jsonDecode(utf8.decode(t.bodyBytes)) as Map)
+                .cast<String, dynamic>();
         if (body['access_token'] != null) {
           localDelivery.value = null;
           final String idToken = (body['id_token'] ?? '').toString();
@@ -510,8 +521,7 @@ class TangramLocalAuthProvider implements AuthProvider {
       }
       return _fail('Microsoft 授权等待超时，请重试。', code: 'ms_oauth_timeout');
     } on Object catch (e) {
-      return _fail('Microsoft 登录真实请求失败：$e',
-          code: 'ms_sign_in_failed');
+      return _fail('Microsoft 登录真实请求失败：$e', code: 'ms_sign_in_failed');
     }
   }
 
@@ -520,10 +530,13 @@ class TangramLocalAuthProvider implements AuthProvider {
     try {
       final List<String> parts = token.split('.');
       if (parts.length < 2) return <String, dynamic>{};
-      final String normalized =
-          base64Url.normalize(parts[1]);
-      final Object? decoded = jsonDecode(utf8.decode(base64Url.decode(normalized)));
-      return decoded is Map ? decoded.cast<String, dynamic>() : <String, dynamic>{};
+      final String normalized = base64Url.normalize(parts[1]);
+      final Object? decoded = jsonDecode(
+        utf8.decode(base64Url.decode(normalized)),
+      );
+      return decoded is Map
+          ? decoded.cast<String, dynamic>()
+          : <String, dynamic>{};
     } on Object {
       return <String, dynamic>{};
     }

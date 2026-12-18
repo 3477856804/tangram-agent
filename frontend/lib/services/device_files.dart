@@ -10,10 +10,10 @@ class DeviceRoot {
   final bool writable;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'path': path,
-        'label': label,
-        'writable': writable,
-      };
+    'path': path,
+    'label': label,
+    'writable': writable,
+  };
 
   @override
   String toString() => 'DeviceRoot($label, $path, writable=$writable)';
@@ -26,9 +26,10 @@ abstract class DeviceFileGateway {
 }
 
 class LocalDeviceFileGateway implements DeviceFileGateway {
-  LocalDeviceFileGateway(this._roots,
-      {DeviceFileAccess state = DeviceFileAccess.granted})
-      : _state = state;
+  LocalDeviceFileGateway(
+    this._roots, {
+    DeviceFileAccess state = DeviceFileAccess.granted,
+  }) : _state = state;
 
   final List<DeviceRoot> _roots;
   DeviceFileAccess _state;
@@ -59,17 +60,22 @@ class FileEntry {
   final String modified;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'name': name,
-        'path': path,
-        'is_directory': isDirectory,
-        'size': size,
-        'modified': modified,
-      };
+    'name': name,
+    'path': path,
+    'is_directory': isDirectory,
+    'size': size,
+    'modified': modified,
+  };
 }
 
 class FileOpResult {
   const FileOpResult._(
-      this.ok, this.op, this.data, this.error, this.needsPermission);
+    this.ok,
+    this.op,
+    this.data,
+    this.error,
+    this.needsPermission,
+  );
 
   final bool ok;
   final String op;
@@ -81,21 +87,16 @@ class FileOpResult {
       FileOpResult._(true, op, data, '', false);
   factory FileOpResult.fail(String op, String error) =>
       FileOpResult._(false, op, null, error, false);
-  factory FileOpResult.permissionNeeded(String op) => FileOpResult._(
-        false,
-        op,
-        null,
-        '需要用户授权设备文件访问后才能执行 $op',
-        true,
-      );
+  factory FileOpResult.permissionNeeded(String op) =>
+      FileOpResult._(false, op, null, '需要用户授权设备文件访问后才能执行 $op', true);
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'ok': ok,
-        'op': op,
-        'data': data,
-        'error': error,
-        'needs_permission': needsPermission,
-      };
+    'ok': ok,
+    'op': op,
+    'data': data,
+    'error': error,
+    'needs_permission': needsPermission,
+  };
 }
 
 class DeviceFileException implements Exception {
@@ -111,10 +112,10 @@ class DeviceFileService {
     int maxReadBytes = 4 * 1024 * 1024,
     int maxListEntries = 2000,
     int maxSearchResults = 500,
-  })  : _gateway = gateway,
-        _maxReadBytes = maxReadBytes,
-        _maxListEntries = maxListEntries,
-        _maxSearchResults = maxSearchResults;
+  }) : _gateway = gateway,
+       _maxReadBytes = maxReadBytes,
+       _maxListEntries = maxListEntries,
+       _maxSearchResults = maxSearchResults;
 
   final DeviceFileGateway _gateway;
   final int _maxReadBytes;
@@ -149,8 +150,10 @@ class DeviceFileService {
       raw.replaceAll('\\', '/').split('/').contains('..');
 
   String _absolute(String path) {
-    final FileSystemEntityType type =
-        FileSystemEntity.typeSync(path, followLinks: false);
+    final FileSystemEntityType type = FileSystemEntity.typeSync(
+      path,
+      followLinks: false,
+    );
     if (type != FileSystemEntityType.notFound) {
       try {
         return normalize(File(path).resolveSymbolicLinksSync());
@@ -162,12 +165,15 @@ class DeviceFileService {
     String current = normalize(File(path).absolute.path);
     final List<String> tail = <String>[];
     while (true) {
-      final FileSystemEntityType ancestor =
-          FileSystemEntity.typeSync(current, followLinks: false);
+      final FileSystemEntityType ancestor = FileSystemEntity.typeSync(
+        current,
+        followLinks: false,
+      );
       if (ancestor != FileSystemEntityType.notFound) {
         try {
-          final String realRoot =
-              normalize(File(current).resolveSymbolicLinksSync());
+          final String realRoot = normalize(
+            File(current).resolveSymbolicLinksSync(),
+          );
           if (tail.isEmpty) return realRoot;
           return normalize('$realRoot/${tail.reversed.join('/')}');
         } on Object {
@@ -191,10 +197,10 @@ class DeviceFileService {
     final abs = _absolute(path);
     final candidates = requireWritable
         ? _gateway
-            .roots()
-            .where((DeviceRoot r) => r.writable)
-            .map((DeviceRoot r) => normalize(r.path))
-            .toList()
+              .roots()
+              .where((DeviceRoot r) => r.writable)
+              .map((DeviceRoot r) => normalize(r.path))
+              .toList()
         : _rootPaths();
     for (final root in candidates) {
       if (abs == root || abs.startsWith('$root/')) {
@@ -225,13 +231,15 @@ class DeviceFileService {
       await for (final entity in dir.list(followLinks: false)) {
         if (out.length >= _maxListEntries) break;
         final stat = await entity.stat();
-        out.add(FileEntry(
-          name: entity.path.replaceAll('\\', '/').split('/').last,
-          path: entity.path,
-          isDirectory: stat.type == FileSystemEntityType.directory,
-          size: stat.size,
-          modified: stat.modified.toIso8601String(),
-        ));
+        out.add(
+          FileEntry(
+            name: entity.path.replaceAll('\\', '/').split('/').last,
+            path: entity.path,
+            isDirectory: stat.type == FileSystemEntityType.directory,
+            size: stat.size,
+            modified: stat.modified.toIso8601String(),
+          ),
+        );
       }
       out.sort((FileEntry a, FileEntry b) => a.name.compareTo(b.name));
       return FileOpResult.ok(
@@ -365,8 +373,10 @@ class DeviceFileService {
       if (!isDir && !await entity.exists()) {
         return FileOpResult.fail('delete', '目标不存在：$path');
       }
-      final roots =
-          _gateway.roots().where((DeviceRoot r) => r.writable).toList();
+      final roots = _gateway
+          .roots()
+          .where((DeviceRoot r) => r.writable)
+          .toList();
       if (roots.isEmpty) {
         return FileOpResult.fail('delete', '无可写根，无法建立隔离区');
       }
@@ -408,19 +418,23 @@ class DeviceFileService {
         return FileOpResult.fail('search', '目录不存在：$rootPath');
       }
       final out = <FileEntry>[];
-      await for (final entity
-          in dir.list(recursive: true, followLinks: false)) {
+      await for (final entity in dir.list(
+        recursive: true,
+        followLinks: false,
+      )) {
         if (out.length >= _maxSearchResults) break;
         final name = entity.path.replaceAll('\\', '/').split('/').last;
         if (!name.toLowerCase().contains(keyword.toLowerCase())) continue;
         final stat = await entity.stat();
-        out.add(FileEntry(
-          name: name,
-          path: entity.path,
-          isDirectory: stat.type == FileSystemEntityType.directory,
-          size: stat.size,
-          modified: stat.modified.toIso8601String(),
-        ));
+        out.add(
+          FileEntry(
+            name: name,
+            path: entity.path,
+            isDirectory: stat.type == FileSystemEntityType.directory,
+            size: stat.size,
+            modified: stat.modified.toIso8601String(),
+          ),
+        );
       }
       return FileOpResult.ok(
         'search',
@@ -440,8 +454,10 @@ class DeviceFileService {
         .map((dynamic e) => e as Map<String, dynamic>)
         .where((Map<String, dynamic> e) => e['is_directory'] != true)
         .toList();
-    entries.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        (b['size'] as int).compareTo(a['size'] as int));
+    entries.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          (b['size'] as int).compareTo(a['size'] as int),
+    );
     return FileOpResult.ok(
       'largest_files',
       entries.take(n < 0 ? 0 : n).toList(),
@@ -449,7 +465,9 @@ class DeviceFileService {
   }
 
   Future<FileOpResult> dispatch(
-      String action, Map<String, dynamic> args) async {
+    String action,
+    Map<String, dynamic> args,
+  ) async {
     switch (action) {
       case 'status':
         return FileOpResult.ok('status', <String, dynamic>{
@@ -458,30 +476,42 @@ class DeviceFileService {
         });
       case 'request_access':
         return FileOpResult.ok(
-            'request_access', (await _gateway.request()).name);
+          'request_access',
+          (await _gateway.request()).name,
+        );
       case 'list':
         return list((args['path'] ?? '').toString());
       case 'read':
         return read((args['path'] ?? '').toString());
       case 'write':
-        return write((args['path'] ?? '').toString(),
-            (args['content'] ?? '').toString());
+        return write(
+          (args['path'] ?? '').toString(),
+          (args['content'] ?? '').toString(),
+        );
       case 'mkdir':
         return mkdir((args['path'] ?? '').toString());
       case 'copy':
         return copy(
-            (args['from'] ?? '').toString(), (args['to'] ?? '').toString());
+          (args['from'] ?? '').toString(),
+          (args['to'] ?? '').toString(),
+        );
       case 'move':
         return move(
-            (args['from'] ?? '').toString(), (args['to'] ?? '').toString());
+          (args['from'] ?? '').toString(),
+          (args['to'] ?? '').toString(),
+        );
       case 'delete':
         return delete((args['path'] ?? '').toString());
       case 'search':
-        return search((args['path'] ?? '').toString(),
-            (args['keyword'] ?? '').toString());
+        return search(
+          (args['path'] ?? '').toString(),
+          (args['keyword'] ?? '').toString(),
+        );
       case 'largest_files':
         return largestFiles(
-            (args['path'] ?? '').toString(), (args['n'] ?? 5) as int);
+          (args['path'] ?? '').toString(),
+          (args['n'] ?? 5) as int,
+        );
       default:
         return FileOpResult.fail('dispatch', '未知动作：$action');
     }

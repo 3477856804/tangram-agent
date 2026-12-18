@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,7 +8,7 @@ import 'vector_store.dart';
 
 class KnowledgeBase {
   KnowledgeBase(this.store, {VectorStore? vectorStore})
-      : vectorStore = vectorStore ?? LocalHashedVectorStore(store);
+    : vectorStore = vectorStore ?? LocalHashedVectorStore(store);
 
   final HarnessStore store;
 
@@ -20,37 +19,61 @@ class KnowledgeBase {
   static const String _vectorCollection = 'knowledge_chunks';
   static const int _maxIngestBytes = 8 * 1024 * 1024;
   static const Set<String> _textExtensions = <String>{
-    '.txt', '.md', '.markdown', '.json', '.jsonl', '.csv', '.tsv', '.log',
-    '.yaml', '.yml', '.xml', '.html', '.htm', '.css', '.js', '.ts', '.dart',
-    '.py', '.sh', '.toml', '.ini', '.conf', '.srt', '.vtt',
+    '.txt',
+    '.md',
+    '.markdown',
+    '.json',
+    '.jsonl',
+    '.csv',
+    '.tsv',
+    '.log',
+    '.yaml',
+    '.yml',
+    '.xml',
+    '.html',
+    '.htm',
+    '.css',
+    '.js',
+    '.ts',
+    '.dart',
+    '.py',
+    '.sh',
+    '.toml',
+    '.ini',
+    '.conf',
+    '.srt',
+    '.vtt',
   };
 
   Future<Map<String, dynamic>> _load() async {
     final Map<String, dynamic>? cached = _data;
     if (cached != null) return cached;
-    final Map<String, dynamic> raw = await store.readJson(_file, fallback: <String, dynamic>{
-      'version': 1,
-      'libraries': <dynamic>[],
-      'documents': <dynamic>[],
-      'chunks': <dynamic>[],
-    });
+    final Map<String, dynamic> raw = await store.readJson(
+      _file,
+      fallback: <String, dynamic>{
+        'version': 1,
+        'libraries': <dynamic>[],
+        'documents': <dynamic>[],
+        'chunks': <dynamic>[],
+      },
+    );
     raw['libraries'] = raw['libraries'] is List
         ? (raw['libraries'] as List)
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList()
+              .whereType<Map>()
+              .map((Map e) => Map<String, dynamic>.from(e))
+              .toList()
         : <dynamic>[];
     raw['documents'] = raw['documents'] is List
         ? (raw['documents'] as List)
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList()
+              .whereType<Map>()
+              .map((Map e) => Map<String, dynamic>.from(e))
+              .toList()
         : <dynamic>[];
     raw['chunks'] = raw['chunks'] is List
         ? (raw['chunks'] as List)
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList()
+              .whereType<Map>()
+              .map((Map e) => Map<String, dynamic>.from(e))
+              .toList()
         : <dynamic>[];
     _data = raw;
     return raw;
@@ -64,19 +87,19 @@ class KnowledgeBase {
 
   List<Map<String, dynamic>> _maps(dynamic raw) => raw is List
       ? raw
-          .whereType<Map>()
-          .map((Map e) => Map<String, dynamic>.from(e))
-          .toList()
+            .whereType<Map>()
+            .map((Map e) => Map<String, dynamic>.from(e))
+            .toList()
       : <Map<String, dynamic>>[];
 
-  List<Map<String, dynamic>> get _libraries => (_data?['libraries'] as List? ??
-          <dynamic>[])
-      .whereType<Map<String, dynamic>>()
-      .toList();
-  List<Map<String, dynamic>> get _documents => (_data?['documents'] as List? ??
-          <dynamic>[])
-      .whereType<Map<String, dynamic>>()
-      .toList();
+  List<Map<String, dynamic>> get _libraries =>
+      (_data?['libraries'] as List? ?? <dynamic>[])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+  List<Map<String, dynamic>> get _documents =>
+      (_data?['documents'] as List? ?? <dynamic>[])
+          .whereType<Map<String, dynamic>>()
+          .toList();
   List<Map<String, dynamic>> get _chunks =>
       (_data?['chunks'] as List? ?? <dynamic>[])
           .whereType<Map<String, dynamic>>()
@@ -97,7 +120,9 @@ class KnowledgeBase {
   }
 
   Future<Map<String, dynamic>> handle(
-      String action, Map<String, dynamic> p) async {
+    String action,
+    Map<String, dynamic> p,
+  ) async {
     await _load();
     switch (action) {
       case 'list':
@@ -155,33 +180,32 @@ class KnowledgeBase {
           ),
         };
       default:
-        return <String, dynamic>{
-          'ok': false,
-          'error': '未知知识库动作：$action',
-        };
+        return <String, dynamic>{'ok': false, 'error': '未知知识库动作：$action'};
     }
   }
 
   List<String> _idsOf(dynamic raw) => raw is List
-      ? raw.map((dynamic e) => e.toString()).where((String e) => e.isNotEmpty).toList()
+      ? raw
+            .map((dynamic e) => e.toString())
+            .where((String e) => e.isNotEmpty)
+            .toList()
       : <String>[];
 
   Map<String, dynamic> _libraryView(Map<String, dynamic> lib) {
     final String id = (lib['id'] ?? '').toString();
-    final int docs =
-        _documents.where((Map<String, dynamic> d) => d['library_id'] == id).length;
-    final int chunks =
-        _chunks.where((Map<String, dynamic> c) => c['library_id'] == id).length;
-    return <String, dynamic>{
-      ...lib,
-      'doc_count': docs,
-      'chunk_count': chunks,
-    };
+    final int docs = _documents
+        .where((Map<String, dynamic> d) => d['library_id'] == id)
+        .length;
+    final int chunks = _chunks
+        .where((Map<String, dynamic> c) => c['library_id'] == id)
+        .length;
+    return <String, dynamic>{...lib, 'doc_count': docs, 'chunk_count': chunks};
   }
 
   Map<String, dynamic> _stats() {
-    final int enabled =
-        _libraries.where((Map<String, dynamic> l) => l['enabled'] != false).length;
+    final int enabled = _libraries
+        .where((Map<String, dynamic> l) => l['enabled'] != false)
+        .length;
     return <String, dynamic>{
       'library_count': _libraries.length,
       'enabled_libraries': enabled,
@@ -229,8 +253,9 @@ class KnowledgeBase {
       if (name.isEmpty) {
         return <String, dynamic>{'ok': false, 'error': '知识库名称不能为空'};
       }
-      if (_libraries.any((Map<String, dynamic> l) =>
-          l['id'] != id && l['name'] == name)) {
+      if (_libraries.any(
+        (Map<String, dynamic> l) => l['id'] != id && l['name'] == name,
+      )) {
         return <String, dynamic>{'ok': false, 'error': '同名知识库已存在：$name'};
       }
       lib['name'] = name;
@@ -243,8 +268,9 @@ class KnowledgeBase {
       lib['persona_ids'] = _idsOf(p['persona_ids']);
     }
     if (p.containsKey('visibility')) {
-      lib['visibility'] =
-          (p['visibility'] ?? 'private').toString() == 'team' ? 'team' : 'private';
+      lib['visibility'] = (p['visibility'] ?? 'private').toString() == 'team'
+          ? 'team'
+          : 'private';
     }
     lib['updated_at'] = DateTime.now().toIso8601String();
     _setList('libraries', _libraries);
@@ -257,14 +283,23 @@ class KnowledgeBase {
     if (_findLibrary(id).isEmpty) {
       return <String, dynamic>{'ok': false, 'error': '知识库不存在'};
     }
-    final List<Map<String, dynamic>> removedChunks =
-        _chunks.where((Map<String, dynamic> c) => c['library_id'] == id).toList();
-    _setList('libraries',
-        _libraries.where((Map<String, dynamic> l) => l['id'] != id).toList());
-    _setList('documents',
-        _documents.where((Map<String, dynamic> d) => d['library_id'] != id).toList());
-    _setList('chunks',
-        _chunks.where((Map<String, dynamic> c) => c['library_id'] != id).toList());
+    final List<Map<String, dynamic>> removedChunks = _chunks
+        .where((Map<String, dynamic> c) => c['library_id'] == id)
+        .toList();
+    _setList(
+      'libraries',
+      _libraries.where((Map<String, dynamic> l) => l['id'] != id).toList(),
+    );
+    _setList(
+      'documents',
+      _documents
+          .where((Map<String, dynamic> d) => d['library_id'] != id)
+          .toList(),
+    );
+    _setList(
+      'chunks',
+      _chunks.where((Map<String, dynamic> c) => c['library_id'] != id).toList(),
+    );
     await _deleteVectors(removedChunks);
     await _save();
     return <String, dynamic>{'ok': true, 'deleted': id};
@@ -290,13 +325,17 @@ class KnowledgeBase {
       return <String, dynamic>{'ok': false, 'error': '知识库不存在'};
     }
     final List<Map<String, dynamic>> docs = <Map<String, dynamic>>[];
-    for (final Map<String, dynamic> d in _documents
-        .where((Map<String, dynamic> d) => d['library_id'] == id)) {
-      final List<Map<String, dynamic>> cs = _chunks
-          .where((Map<String, dynamic> c) => c['document_id'] == d['id'])
-          .toList()
-        ..sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-            _intOf(a['ordinal']).compareTo(_intOf(b['ordinal'])));
+    for (final Map<String, dynamic> d in _documents.where(
+      (Map<String, dynamic> d) => d['library_id'] == id,
+    )) {
+      final List<Map<String, dynamic>> cs =
+          _chunks
+              .where((Map<String, dynamic> c) => c['document_id'] == d['id'])
+              .toList()
+            ..sort(
+              (Map<String, dynamic> a, Map<String, dynamic> b) =>
+                  _intOf(a['ordinal']).compareTo(_intOf(b['ordinal'])),
+            );
       docs.add(<String, dynamic>{
         'name': d['name'],
         'path': d['path'],
@@ -324,10 +363,16 @@ class KnowledgeBase {
     final List<Map<String, dynamic>> removedChunks = _chunks
         .where((Map<String, dynamic> c) => c['document_id'] == documentId)
         .toList();
-    _setList('documents',
-        docs.where((Map<String, dynamic> d) => d['id'] != documentId).toList());
-    _setList('chunks',
-        _chunks.where((Map<String, dynamic> c) => c['document_id'] != documentId).toList());
+    _setList(
+      'documents',
+      docs.where((Map<String, dynamic> d) => d['id'] != documentId).toList(),
+    );
+    _setList(
+      'chunks',
+      _chunks
+          .where((Map<String, dynamic> c) => c['document_id'] != documentId)
+          .toList(),
+    );
     await _deleteVectors(removedChunks);
     await _save();
     return <String, dynamic>{'ok': true, 'deleted': documentId};
@@ -358,7 +403,8 @@ class KnowledgeBase {
     if (!textLike) {
       return <String, dynamic>{
         'ok': false,
-        'error': '纯 Dart 知识库暂不解析该格式（${lower.split('.').last}）。'
+        'error':
+            '纯 Dart 知识库暂不解析该格式（${lower.split('.').last}）。'
             '请先在沙箱用真实解析工具（PDF/OCR/文档解析）转成文本后入库。',
       };
     }
@@ -442,7 +488,6 @@ class KnowledgeBase {
         );
         vectorCount++;
       } on Object catch (e) {
-
         vectorError = _vectorErrorText(e);
       }
     }
@@ -510,11 +555,20 @@ class KnowledgeBase {
 
   String _htmlToText(String html) {
     String s = html
-        .replaceAll(RegExp(r'<script[\s\S]*?</script>', caseSensitive: false), ' ')
-        .replaceAll(RegExp(r'<style[\s\S]*?</style>', caseSensitive: false), ' ')
+        .replaceAll(
+          RegExp(r'<script[\s\S]*?</script>', caseSensitive: false),
+          ' ',
+        )
+        .replaceAll(
+          RegExp(r'<style[\s\S]*?</style>', caseSensitive: false),
+          ' ',
+        )
         .replaceAll(RegExp(r'<!--[\s\S]*?-->'), ' ')
         .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
-        .replaceAll(RegExp(r'</(p|div|li|h[1-6]|tr)>', caseSensitive: false), '\n')
+        .replaceAll(
+          RegExp(r'</(p|div|li|h[1-6]|tr)>', caseSensitive: false),
+          '\n',
+        )
         .replaceAll(RegExp(r'<[^>]+>'), ' ');
     s = s
         .replaceAll('&nbsp;', ' ')
@@ -533,8 +587,10 @@ class KnowledgeBase {
   List<String> _chunk(String text) {
     const int maxChars = 600;
     const int overlap = 80;
-    final String normalized =
-        text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
+    final String normalized = text
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .trim();
     final List<String> paragraphs = normalized
         .split(RegExp(r'\n\s*\n'))
         .map((String s) => s.trim())
@@ -579,12 +635,12 @@ class KnowledgeBase {
       tf[token] = (tf[token] ?? 0) + 1;
     }
 
-    for (final RegExpMatch m
-        in RegExp(r'[a-z0-9_]{2,}').allMatches(lower)) {
+    for (final RegExpMatch m in RegExp(r'[a-z0-9_]{2,}').allMatches(lower)) {
       add(m.group(0)!);
     }
-    final List<String> cjk =
-        RegExp(r'[\u4e00-\u9fff]').allMatches(lower).map((RegExpMatch m) => m.group(0)!).toList();
+    final List<String> cjk = RegExp(
+      r'[\u4e00-\u9fff]',
+    ).allMatches(lower).map((RegExpMatch m) => m.group(0)!).toList();
 
     if (cjk.length == 1) add(cjk.first);
     for (int i = 0; i + 1 < cjk.length; i++) {
@@ -595,8 +651,9 @@ class KnowledgeBase {
 
   Future<Map<String, dynamic>> _search(Map<String, dynamic> p) async {
     final String query = (p['query'] ?? '').toString().trim();
-    final int topK =
-        (p['top_k'] is num) ? (p['top_k'] as num).toInt().clamp(1, 50) : 8;
+    final int topK = (p['top_k'] is num)
+        ? (p['top_k'] as num).toInt().clamp(1, 50)
+        : 8;
     final List<String> onlyIds = _idsOf(p['library_ids']);
     final String personaId = (p['persona_id'] ?? '').toString();
     if (query.isEmpty) {
@@ -624,14 +681,18 @@ class KnowledgeBase {
       if (lib['enabled'] == false) continue;
       if (onlyIds.isNotEmpty && !onlyIds.contains(id)) continue;
       final List<String> personas = _idsOf(lib['persona_ids']);
-      if (personaId.isNotEmpty && personas.isNotEmpty && !personas.contains(personaId)) {
+      if (personaId.isNotEmpty &&
+          personas.isNotEmpty &&
+          !personas.contains(personaId)) {
         continue;
       }
       allowedLibraries.add(id);
     }
     final List<Map<String, dynamic>> pool = _chunks
-        .where((Map<String, dynamic> c) =>
-            allowedLibraries.contains(c['library_id']))
+        .where(
+          (Map<String, dynamic> c) =>
+              allowedLibraries.contains(c['library_id']),
+        )
         .toList();
     if (pool.isEmpty) {
       return <String, dynamic>{
@@ -644,7 +705,9 @@ class KnowledgeBase {
     }
 
     final int totalLength = pool.fold<int>(
-        0, (int a, Map<String, dynamic> c) => a + _intOf(c['length']));
+      0,
+      (int a, Map<String, dynamic> c) => a + _intOf(c['length']),
+    );
     final double avgdl = totalLength <= 0 ? 1.0 : totalLength / pool.length;
     final Map<String, int> df = <String, int>{};
     for (final Map<String, dynamic> c in pool) {
@@ -668,8 +731,9 @@ class KnowledgeBase {
         final int f = tf[term] ?? 0;
         if (f == 0) continue;
         final int n = df[term] ?? 0;
-        final double idf =
-            ((pool.length - n + 0.5) / (n + 0.5) + 1).clamp(0.0, 20.0).toDouble();
+        final double idf = ((pool.length - n + 0.5) / (n + 0.5) + 1)
+            .clamp(0.0, 20.0)
+            .toDouble();
         score += idf * (f * (k1 + 1)) / (f + k1 * (1 - b + b * dl / avgdl));
       }
       if (score > 0) bm25[(c['id'] ?? '').toString()] = score;
@@ -684,8 +748,11 @@ class KnowledgeBase {
           .map((Map<String, dynamic> c) => (c['id'] ?? '').toString())
           .toSet();
       final int limit = pool.length < 64 ? pool.length : 64;
-      final List<VectorMatch> matches =
-          await vectorStore.query(_vectorCollection, queryVector, limit);
+      final List<VectorMatch> matches = await vectorStore.query(
+        _vectorCollection,
+        queryVector,
+        limit,
+      );
       for (final VectorMatch m in matches) {
         if (!poolIds.contains(m.id)) continue;
         vectorScores[m.id] = m.score;
@@ -695,14 +762,12 @@ class KnowledgeBase {
       vectorError = _vectorErrorText(e);
     }
 
-    final Map<String, Map<String, dynamic>> byId = <String, Map<String, dynamic>>{
-      for (final Map<String, dynamic> c in pool)
-        (c['id'] ?? '').toString(): c,
-    };
-    final Set<String> candidates = <String>{
-      ...bm25.keys,
-      ...vectorScores.keys,
-    };
+    final Map<String, Map<String, dynamic>> byId =
+        <String, Map<String, dynamic>>{
+          for (final Map<String, dynamic> c in pool)
+            (c['id'] ?? '').toString(): c,
+        };
+    final Set<String> candidates = <String>{...bm25.keys, ...vectorScores.keys};
     final List<Map<String, dynamic>> scored = <Map<String, dynamic>>[];
     for (final String id in candidates) {
       final Map<String, dynamic>? chunk = byId[id];
@@ -719,29 +784,36 @@ class KnowledgeBase {
         'vector_score': cosine,
         'chunk': chunk,
         'snippet': _snippet(
-            (chunk['text'] ?? '').toString(), qtf.keys.toList()),
+          (chunk['text'] ?? '').toString(),
+          qtf.keys.toList(),
+        ),
       });
     }
     scored.sort((Map<String, dynamic> a, Map<String, dynamic> b) {
-      final int byScore =
-          (b['score'] as double).compareTo(a['score'] as double);
+      final int byScore = (b['score'] as double).compareTo(
+        a['score'] as double,
+      );
       if (byScore != 0) return byScore;
-      return (a['chunk'] as Map)['id']
-          .toString()
-          .compareTo((b['chunk'] as Map)['id'].toString());
+      return (a['chunk'] as Map)['id'].toString().compareTo(
+        (b['chunk'] as Map)['id'].toString(),
+      );
     });
-    final Map<String, Map<String, dynamic>> libs = <String, Map<String, dynamic>>{
-      for (final Map<String, dynamic> l in _libraries)
-        (l['id'] ?? '').toString(): l,
-    };
-    final Map<String, Map<String, dynamic>> docs = <String, Map<String, dynamic>>{
-      for (final Map<String, dynamic> d in _documents) (d['id'] ?? '').toString(): d,
-    };
+    final Map<String, Map<String, dynamic>> libs =
+        <String, Map<String, dynamic>>{
+          for (final Map<String, dynamic> l in _libraries)
+            (l['id'] ?? '').toString(): l,
+        };
+    final Map<String, Map<String, dynamic>> docs =
+        <String, Map<String, dynamic>>{
+          for (final Map<String, dynamic> d in _documents)
+            (d['id'] ?? '').toString(): d,
+        };
     final List<Map<String, dynamic>> results = <Map<String, dynamic>>[];
     final Set<String> usedDocChunk = <String>{};
     for (final Map<String, dynamic> s in scored) {
-      final Map<String, dynamic> c =
-          Map<String, dynamic>.from(s['chunk'] as Map);
+      final Map<String, dynamic> c = Map<String, dynamic>.from(
+        s['chunk'] as Map,
+      );
       final String key = '${c['document_id']}#${c['ordinal']}';
       if (!usedDocChunk.add(key)) continue;
       final Map<String, dynamic> lib =
@@ -785,17 +857,18 @@ class KnowledgeBase {
     for (final Map<String, dynamic> chunk in chunks) {
       try {
         await vectorStore.delete(
-            _vectorCollection, (chunk['id'] ?? '').toString());
-      } on Object {
-
-      }
+          _vectorCollection,
+          (chunk['id'] ?? '').toString(),
+        );
+      } on Object {}
     }
   }
 
   Future<Map<String, dynamic>> _vectorStats() async {
     try {
-      final Map<String, dynamic> stats =
-          await vectorStore.stats(_vectorCollection);
+      final Map<String, dynamic> stats = await vectorStore.stats(
+        _vectorCollection,
+      );
       return <String, dynamic>{
         'ok': true,
         'backend': vectorStore.backendName,
@@ -820,8 +893,10 @@ class KnowledgeBase {
   Future<Map<String, dynamic>> _rebuildVectors(Map<String, dynamic> p) async {
     final String libraryId = (p['library_id'] ?? '').toString();
     final List<Map<String, dynamic>> chunks = _chunks
-        .where((Map<String, dynamic> c) =>
-            libraryId.isEmpty || c['library_id'] == libraryId)
+        .where(
+          (Map<String, dynamic> c) =>
+              libraryId.isEmpty || c['library_id'] == libraryId,
+        )
         .toList();
     int deleted = 0;
     int upserted = 0;
@@ -895,21 +970,30 @@ class KnowledgeBase {
       'persona_id': personaId,
       'library_ids': libraryIds,
     });
-    final List<dynamic> results = r['results'] is List ? r['results'] as List : <dynamic>[];
+    final List<dynamic> results = r['results'] is List
+        ? r['results'] as List
+        : <dynamic>[];
     if (results.isEmpty) return '';
     final bool degraded = r['degraded'] == true;
     final StringBuffer b = StringBuffer()
-      ..writeln(degraded
-          ? '【私有知识库检索结果（向量库不可用，已降级为本地 BM25 真实命中，引用必须标注来源）】'
-          : '【私有知识库检索结果（本地 BM25 + 向量混合检索真实命中，引用必须标注来源）】');
+      ..writeln(
+        degraded
+            ? '【私有知识库检索结果（向量库不可用，已降级为本地 BM25 真实命中，引用必须标注来源）】'
+            : '【私有知识库检索结果（本地 BM25 + 向量混合检索真实命中，引用必须标注来源）】',
+      );
     for (int i = 0; i < results.length; i++) {
-      final Map<String, dynamic> x =
-          Map<String, dynamic>.from(results[i] as Map);
-      b.writeln('[${i + 1}] 库「${x['library_name']}」/ 文档「${x['document_name']}」'
-          ' #${x['ordinal']}：${x['snippet']}');
+      final Map<String, dynamic> x = Map<String, dynamic>.from(
+        results[i] as Map,
+      );
+      b.writeln(
+        '[${i + 1}] 库「${x['library_name']}」/ 文档「${x['document_name']}」'
+        ' #${x['ordinal']}：${x['snippet']}',
+      );
     }
-    b.writeln('回答涉及以上内容时请在句末标注 [来源: 文档名#片段]；'
-        '没有命中就如实说知识库里没有找到，不要编造引用。');
+    b.writeln(
+      '回答涉及以上内容时请在句末标注 [来源: 文档名#片段]；'
+      '没有命中就如实说知识库里没有找到，不要编造引用。',
+    );
     return b.toString();
   }
 
@@ -941,8 +1025,9 @@ class KnowledgeBase {
       'documents': docs.length,
       'chunks': chunks.length,
     };
-    final List<dynamic> snaps =
-        lib['snapshots'] is List ? lib['snapshots'] as List : <dynamic>[];
+    final List<dynamic> snaps = lib['snapshots'] is List
+        ? lib['snapshots'] as List
+        : <dynamic>[];
 
     lib['snapshots'] = <dynamic>[...snaps, meta].take(10).toList();
     _setList('libraries', _libraries);
@@ -958,7 +1043,9 @@ class KnowledgeBase {
     }
     return <String, dynamic>{
       'ok': true,
-      'snapshots': lib['snapshots'] is List ? lib['snapshots'] as List : <dynamic>[],
+      'snapshots': lib['snapshots'] is List
+          ? lib['snapshots'] as List
+          : <dynamic>[],
     };
   }
 
@@ -969,8 +1056,9 @@ class KnowledgeBase {
     if (lib.isEmpty) {
       return <String, dynamic>{'ok': false, 'error': '知识库不存在'};
     }
-    final List<dynamic> snaps =
-        lib['snapshots'] is List ? lib['snapshots'] as List : <dynamic>[];
+    final List<dynamic> snaps = lib['snapshots'] is List
+        ? lib['snapshots'] as List
+        : <dynamic>[];
     Map<String, dynamic>? meta;
     for (final dynamic raw in snaps) {
       if (raw is Map && (raw['id'] ?? '').toString() == snapId) {
@@ -981,16 +1069,21 @@ class KnowledgeBase {
     if (meta == null) {
       return <String, dynamic>{'ok': false, 'error': '快照不存在：$snapId'};
     }
-    final Map<String, dynamic> snap =
-        await store.readJson((meta['file'] ?? '').toString());
+    final Map<String, dynamic> snap = await store.readJson(
+      (meta['file'] ?? '').toString(),
+    );
     final List<Map<String, dynamic>> docs = _maps(snap['documents']);
     final List<Map<String, dynamic>> chunks = _maps(snap['chunks']);
     _setList('documents', <Map<String, dynamic>>[
-      ..._documents.where((Map<String, dynamic> d) => d['library_id'] != libraryId),
+      ..._documents.where(
+        (Map<String, dynamic> d) => d['library_id'] != libraryId,
+      ),
       ...docs,
     ]);
     _setList('chunks', <Map<String, dynamic>>[
-      ..._chunks.where((Map<String, dynamic> c) => c['library_id'] != libraryId),
+      ..._chunks.where(
+        (Map<String, dynamic> c) => c['library_id'] != libraryId,
+      ),
       ...chunks,
     ]);
     lib['updated_at'] = DateTime.now().toIso8601String();

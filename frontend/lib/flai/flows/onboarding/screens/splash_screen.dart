@@ -2,11 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/flai_theme.dart';
 
 class FlaiSplashScreen extends StatefulWidget {
-  const FlaiSplashScreen({
-    super.key,
-    this.logo,
-    this.onReady,
-  });
+  const FlaiSplashScreen({super.key, this.logo, this.onReady});
 
   final Widget? logo;
 
@@ -55,7 +51,8 @@ class _FlaiSplashScreenState extends State<FlaiSplashScreen>
       body: Center(
         child: ScaleTransition(
           scale: _pulseAnimation,
-          child: widget.logo ??
+          child:
+              widget.logo ??
               Text(
                 'FlAI',
                 style: theme.typography.xxl.copyWith(

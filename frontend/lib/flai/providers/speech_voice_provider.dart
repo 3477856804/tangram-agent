@@ -9,7 +9,7 @@ import 'voice_provider.dart';
 
 class SpeechToTextVoiceProvider implements VoiceProvider {
   SpeechToTextVoiceProvider({SpeechToText? speech})
-      : _speech = speech ?? SpeechToText();
+    : _speech = speech ?? SpeechToText();
 
   final SpeechToText _speech;
   final StreamController<VoiceEvent> _events =
@@ -93,13 +93,10 @@ class SpeechToTextVoiceProvider implements VoiceProvider {
       return;
     }
     if (session != _session) {
-
       _listening = false;
       try {
         await _speech.stop();
-      } catch (_) {
-
-      }
+      } catch (_) {}
     }
   }
 
@@ -123,9 +120,10 @@ class SpeechToTextVoiceProvider implements VoiceProvider {
   }
 
   void _onSpeechStatus(String status) {
-
     if (!_listening) return;
-    if (status == 'done' || status == 'doneNoResult' || status == 'notListening') {
+    if (status == 'done' ||
+        status == 'doneNoResult' ||
+        status == 'notListening') {
       _listening = false;
       _events.add(const VoiceConversationDone());
     }
@@ -142,18 +140,15 @@ class SpeechToTextVoiceProvider implements VoiceProvider {
             raw == 'error_server')) {
       _retryUsed = true;
       final int session = _session;
-      unawaited(Future<void>.delayed(
-        const Duration(milliseconds: 350),
-        () async {
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 350), () async {
           if (session != _session) return;
           try {
             await _speech.stop();
-          } catch (_) {
-
-          }
+          } catch (_) {}
           await _listen(session, onDevice: true);
-        },
-      ));
+        }),
+      );
       return;
     }
 
@@ -186,9 +181,7 @@ class SpeechToTextVoiceProvider implements VoiceProvider {
 
   @override
   Future<String> transcribe(Uint8List audio) {
-    throw UnsupportedError(
-      'SpeechToTextVoiceProvider 只支持实时麦克风识别，不支持离线音频转写',
-    );
+    throw UnsupportedError('SpeechToTextVoiceProvider 只支持实时麦克风识别，不支持离线音频转写');
   }
 
   @override

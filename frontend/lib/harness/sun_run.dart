@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:async';
@@ -71,30 +70,28 @@ class SunRunConfig {
   final double weightKg;
 
   factory SunRunConfig.fromJson(Map<String, dynamic> json) => SunRunConfig(
-        mode: SunRunMode.parse(json['mode']),
-        targetKm: _asDouble(json['targetKm'] ?? json['target_km'], 5),
-        paceSecPerKm: _asInt(
-            json['paceSecPerKm'] ?? json['pace_sec_per_km'], 0),
-        startLat: _asDouble(json['startLat'] ?? json['start_lat'], 39.9042),
-        startLng: _asDouble(json['startLng'] ?? json['start_lng'], 116.4074),
-        seed: _asInt(json['seed'], 20261119),
-        loop: json['loop'] is bool ? json['loop'] as bool : true,
-        realism:
-            _asDouble(json['realism'], 0.75).clamp(0.0, 1.0).toDouble(),
-        weightKg: _asDouble(json['weightKg'] ?? json['weight_kg'], 65),
-      );
+    mode: SunRunMode.parse(json['mode']),
+    targetKm: _asDouble(json['targetKm'] ?? json['target_km'], 5),
+    paceSecPerKm: _asInt(json['paceSecPerKm'] ?? json['pace_sec_per_km'], 0),
+    startLat: _asDouble(json['startLat'] ?? json['start_lat'], 39.9042),
+    startLng: _asDouble(json['startLng'] ?? json['start_lng'], 116.4074),
+    seed: _asInt(json['seed'], 20261119),
+    loop: json['loop'] is bool ? json['loop'] as bool : true,
+    realism: _asDouble(json['realism'], 0.75).clamp(0.0, 1.0).toDouble(),
+    weightKg: _asDouble(json['weightKg'] ?? json['weight_kg'], 65),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'mode': mode.name,
-        'targetKm': targetKm,
-        'paceSecPerKm': paceSecPerKm,
-        'startLat': startLat,
-        'startLng': startLng,
-        'seed': seed,
-        'loop': loop,
-        'realism': realism,
-        'weightKg': weightKg,
-      };
+    'mode': mode.name,
+    'targetKm': targetKm,
+    'paceSecPerKm': paceSecPerKm,
+    'startLat': startLat,
+    'startLng': startLng,
+    'seed': seed,
+    'loop': loop,
+    'realism': realism,
+    'weightKg': weightKg,
+  };
 }
 
 class SunRunFix {
@@ -129,20 +126,20 @@ class SunRunFix {
   final double elapsedSec;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'ts': ts.toIso8601String(),
-        'lat': lat,
-        'lng': lng,
-        'altitude': altitude,
-        'speedMps': speedMps,
-        'bearingDeg': bearingDeg,
-        'accuracyM': accuracyM,
-        'verticalAccuracyM': verticalAccuracyM,
-        'satellites': satellites,
-        'satellitesUsed': satellitesUsed,
-        'cn0': cn0,
-        'distanceM': distanceM,
-        'elapsedSec': elapsedSec,
-      };
+    'ts': ts.toIso8601String(),
+    'lat': lat,
+    'lng': lng,
+    'altitude': altitude,
+    'speedMps': speedMps,
+    'bearingDeg': bearingDeg,
+    'accuracyM': accuracyM,
+    'verticalAccuracyM': verticalAccuracyM,
+    'satellites': satellites,
+    'satellitesUsed': satellitesUsed,
+    'cn0': cn0,
+    'distanceM': distanceM,
+    'elapsedSec': elapsedSec,
+  };
 }
 
 class SunRunStats {
@@ -169,16 +166,16 @@ class SunRunStats {
   final String state;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'distanceM': distanceM,
-        'elapsedSec': elapsedSec,
-        'speedMps': speedMps,
-        'paceSecPerKm': paceSecPerKm,
-        'calories': calories,
-        'steps': steps,
-        'cadence': cadence,
-        'fixes': fixes,
-        'state': state,
-      };
+    'distanceM': distanceM,
+    'elapsedSec': elapsedSec,
+    'speedMps': speedMps,
+    'paceSecPerKm': paceSecPerKm,
+    'calories': calories,
+    'steps': steps,
+    'cadence': cadence,
+    'fixes': fixes,
+    'state': state,
+  };
 }
 
 class _Rng {
@@ -217,13 +214,14 @@ const double _earthRadiusM = 6371000.0;
 double sunRunHaversine(double lat1, double lng1, double lat2, double lng2) {
   final double dLat = (lat2 - lat1) * math.pi / 180.0;
   final double dLng = (lng2 - lng1) * math.pi / 180.0;
-  final double a = (math.sin(dLat / 2) * math.sin(dLat / 2) +
-          math.cos(lat1 * math.pi / 180.0) *
-              math.cos(lat2 * math.pi / 180.0) *
-              math.sin(dLng / 2) *
-              math.sin(dLng / 2))
-      .clamp(0.0, 1.0)
-      .toDouble();
+  final double a =
+      (math.sin(dLat / 2) * math.sin(dLat / 2) +
+              math.cos(lat1 * math.pi / 180.0) *
+                  math.cos(lat2 * math.pi / 180.0) *
+                  math.sin(dLng / 2) *
+                  math.sin(dLng / 2))
+          .clamp(0.0, 1.0)
+          .toDouble();
   return 2 * _earthRadiusM * math.atan2(math.sqrt(a), math.sqrt(1 - a));
 }
 
@@ -233,13 +231,14 @@ class _LocalFrame {
   final double lat0;
   final double lng0;
   static const double mPerDegLat = 111320.0;
-  late final double mPerDegLng = mPerDegLat *
+  late final double mPerDegLng =
+      mPerDegLat *
       math.cos(lat0 * math.pi / 180.0).abs().clamp(0.05, 1.0).toDouble();
 
   Map<String, double> toLatLng(double east, double north) => <String, double>{
-        'lat': lat0 + north / mPerDegLat,
-        'lng': lng0 + east / mPerDegLng,
-      };
+    'lat': lat0 + north / mPerDegLat,
+    'lng': lng0 + east / mPerDegLng,
+  };
 }
 
 class _XY {
@@ -279,21 +278,25 @@ class SunRunRoute {
 
   int get pointCount => _points.length;
 
-  Map<String, double> get startPoint =>
-      <String, double>{'lat': _points.first.lat, 'lng': _points.first.lng};
+  Map<String, double> get startPoint => <String, double>{
+    'lat': _points.first.lat,
+    'lng': _points.first.lng,
+  };
 
-  Map<String, double> get endPoint =>
-      <String, double>{'lat': _points.last.lat, 'lng': _points.last.lng};
+  Map<String, double> get endPoint => <String, double>{
+    'lat': _points.last.lat,
+    'lng': _points.last.lng,
+  };
 
   factory SunRunRoute.generate(SunRunConfig config) {
     final _Rng rng = _Rng(config.seed * 2654435761 + 97);
     final _LocalFrame frame = _LocalFrame(config.startLat, config.startLng);
-    final double targetM =
-        (config.targetKm * 1000).clamp(200.0, 100000.0).toDouble();
+    final double targetM = (config.targetKm * 1000)
+        .clamp(200.0, 100000.0)
+        .toDouble();
     final List<_XY> dense = <_XY>[];
 
     if (config.loop) {
-
       final double baseR = rng.range(260, 420);
       final double a2 = rng.range(0.05, 0.11);
       final double a3 = rng.range(0.03, 0.07);
@@ -306,7 +309,8 @@ class SunRunRoute {
       const int n = 1440;
       for (int i = 0; i < n; i++) {
         final double t = 2 * math.pi * i / n;
-        final double radius = baseR *
+        final double radius =
+            baseR *
             (1 +
                 a2 * math.cos(2 * t + p2) +
                 a3 * math.cos(3 * t + p3) +
@@ -317,7 +321,6 @@ class SunRunRoute {
 
       dense.add(_XY(dense.first.x, dense.first.y));
     } else {
-
       const double baseLen = 2600;
       final double p1 = rng.range(0, 2 * math.pi);
       final double p2 = rng.range(0, 2 * math.pi);
@@ -325,9 +328,8 @@ class SunRunRoute {
       for (int i = 0; i <= n; i++) {
         final double t = i / n;
         final double x = baseLen * t;
-        final double y = 180 *
-                math.sin(2 * math.pi * 1.3 * t + p1) *
-                (0.35 + 0.65 * t) +
+        final double y =
+            180 * math.sin(2 * math.pi * 1.3 * t + p1) * (0.35 + 0.65 * t) +
             70 * math.sin(2 * math.pi * 2.7 * t + p2) * t;
         dense.add(_XY(x, y));
       }
@@ -339,8 +341,7 @@ class SunRunRoute {
       final double dy = dense[i].y - dense[i - 1].y;
       baseLength += math.sqrt(dx * dx + dy * dy);
     }
-    final double scale =
-        baseLength <= 0 ? 1.0 : targetM / baseLength;
+    final double scale = baseLength <= 0 ? 1.0 : targetM / baseLength;
     final List<_XY> world = <_XY>[
       for (final _XY p in dense) _XY(p.x * scale, p.y * scale),
     ];
@@ -372,7 +373,11 @@ class SunRunRoute {
       final double y = world[lo].y + (world[hi].y - world[lo].y) * f;
       final Map<String, double> ll = frame.toLatLng(x, y);
       return _RoutePoint(
-          lat: ll['lat']!, lng: ll['lng']!, distanceM: clamped, bearing: 0);
+        lat: ll['lat']!,
+        lng: ll['lng']!,
+        distanceM: clamped,
+        bearing: 0,
+      );
     }
 
     final List<_RoutePoint> points = <_RoutePoint>[];
@@ -381,21 +386,23 @@ class SunRunRoute {
     }
     final _RoutePoint tail = sampleAt(total);
     if (config.loop) {
-
-      points.add(_RoutePoint(
-        lat: points.first.lat,
-        lng: points.first.lng,
-        distanceM: total,
-        bearing: 0,
-      ));
+      points.add(
+        _RoutePoint(
+          lat: points.first.lat,
+          lng: points.first.lng,
+          distanceM: total,
+          bearing: 0,
+        ),
+      );
     } else {
       points.add(tail);
     }
 
     for (int i = 0; i < points.length; i++) {
       final _RoutePoint prev = i > 0 ? points[i - 1] : points[i];
-      final _RoutePoint next =
-          i < points.length - 1 ? points[i + 1] : points[i];
+      final _RoutePoint next = i < points.length - 1
+          ? points[i + 1]
+          : points[i];
       final double dx = (next.lng - prev.lng) * frame.mPerDegLng;
       final double dy = (next.lat - prev.lat) * _LocalFrame.mPerDegLat;
       double bearing = math.atan2(dx, dy) * 180.0 / math.pi;
@@ -456,20 +463,20 @@ class SunRunRoute {
 
 class SunRunEngine {
   SunRunEngine(this.config, {DateTime? startTs})
-      : _startTs = startTs ?? DateTime.utc(2026, 1, 1),
-        route = SunRunRoute.generate(config),
-        _rngPace = _Rng(config.seed * 1664525 + 1013904223),
-        _rngStop = _Rng(config.seed * 1103515245 + 12345),
-        _rngGps = _Rng(config.seed * 2654435761 + 7),
-        _rngSat = _Rng(config.seed * 40503 + 3) {
+    : _startTs = startTs ?? DateTime.utc(2026, 1, 1),
+      route = SunRunRoute.generate(config),
+      _rngPace = _Rng(config.seed * 1664525 + 1013904223),
+      _rngStop = _Rng(config.seed * 1103515245 + 12345),
+      _rngGps = _Rng(config.seed * 2654435761 + 7),
+      _rngSat = _Rng(config.seed * 40503 + 3) {
     _realism = config.realism.clamp(0.0, 1.0).toDouble();
-    _baseSpeed =
-        config.paceSecPerKm > 0 ? 1000.0 / config.paceSecPerKm : config.mode.baseSpeedMps;
+    _baseSpeed = config.paceSecPerKm > 0
+        ? 1000.0 / config.paceSecPerKm
+        : config.mode.baseSpeedMps;
     _maxAccel = config.mode == SunRunMode.ride ? 1.2 : 0.8;
     _fatigueRate = 0.03 + 0.03 * _realism;
     _noiseSigma = 1.0 + 1.5 * _realism;
-    _targetDistanceM =
-        math.min(config.targetKm * 1000.0, route.lengthM);
+    _targetDistanceM = math.min(config.targetKm * 1000.0, route.lengthM);
     _nextPaceChange = _rngPace.range(10, 20);
     _nextStopAt = _rngStop.range(45, 120);
     _nextBurstAt = _rngGps.range(40, 90);
@@ -540,17 +547,16 @@ class SunRunEngine {
   SunRunStats get status => stats;
 
   SunRunStats get stats => SunRunStats(
-        distanceM: _distanceM,
-        elapsedSec: _elapsedSec,
-        speedMps: _speed,
-        paceSecPerKm:
-            _distanceM > 1 ? _elapsedSec / _distanceM * 1000.0 : 0.0,
-        calories: config.mode.met * config.weightKg * (_elapsedSec / 3600.0),
-        steps: _steps,
-        cadence: _cadence,
-        fixes: _fixCount,
-        state: _state,
-      );
+    distanceM: _distanceM,
+    elapsedSec: _elapsedSec,
+    speedMps: _speed,
+    paceSecPerKm: _distanceM > 1 ? _elapsedSec / _distanceM * 1000.0 : 0.0,
+    calories: config.mode.met * config.weightKg * (_elapsedSec / 3600.0),
+    steps: _steps,
+    cadence: _cadence,
+    fixes: _fixCount,
+    state: _state,
+  );
 
   void pause() {
     if (_state == 'running') _state = 'paused';
@@ -580,10 +586,9 @@ class SunRunEngine {
 
     _elapsedSec += dt;
 
-    final double fatigue =
-        (1.0 - _fatigueRate * (_elapsedSec / 900.0))
-            .clamp(0.70, 1.0)
-            .toDouble();
+    final double fatigue = (1.0 - _fatigueRate * (_elapsedSec / 900.0))
+        .clamp(0.70, 1.0)
+        .toDouble();
 
     if (_elapsedSec >= _nextPaceChange) {
       _targetPaceFactor = _rngPace.range(0.92, 1.08);
@@ -596,8 +601,7 @@ class SunRunEngine {
     if (config.loop) {
       if (_stopRemaining <= 0 && _elapsedSec >= _nextStopAt) {
         _stopRemaining = _rngStop.range(3, 12);
-        _nextStopAt =
-            _elapsedSec + _stopRemaining + _rngStop.range(45, 120);
+        _nextStopAt = _elapsedSec + _stopRemaining + _rngStop.range(45, 120);
       }
       if (_stopRemaining > 0) {
         _stopRemaining = math.max(0.0, _stopRemaining - dt);
@@ -605,8 +609,9 @@ class SunRunEngine {
       }
     }
 
-    final double targetSpeed =
-        _manualActive ? _manualSpeed : _baseSpeed * fatigue * _paceFactor * (stopping ? 0.0 : 1.0);
+    final double targetSpeed = _manualActive
+        ? _manualSpeed
+        : _baseSpeed * fatigue * _paceFactor * (stopping ? 0.0 : 1.0);
     _approachSpeed(targetSpeed, dt);
 
     _distanceM += _speed * dt;
@@ -624,8 +629,8 @@ class SunRunEngine {
       _cadence = _speed < 0.2
           ? 0.0
           : (150.0 + (_speed - config.mode.baseSpeedMps) * 7.0)
-              .clamp(150.0, 185.0)
-              .toDouble();
+                .clamp(150.0, 185.0)
+                .toDouble();
       if (_speed >= 0.2) _steps += _cadence / 60.0 * dt;
     }
 
@@ -635,8 +640,7 @@ class SunRunEngine {
   }
 
   void _approachSpeed(double target, double dt) {
-    final double lowpass =
-        target + (_speed - target) * math.exp(-dt / 2.0);
+    final double lowpass = target + (_speed - target) * math.exp(-dt / 2.0);
     final double maxDelta = _maxAccel * dt;
     double next = lowpass;
     if (next - _speed > maxDelta) next = _speed + maxDelta;
@@ -677,10 +681,10 @@ class SunRunEngine {
 
   SunRunFix _buildFix() {
     final Map<String, double> base = route.pointAt(_distanceM);
-    final double east = _noiseE + _manualE +
-        (_burstRemaining > 0 ? _burstE : 0);
-    final double north = _noiseN + _manualN +
-        (_burstRemaining > 0 ? _burstN : 0);
+    final double east =
+        _noiseE + _manualE + (_burstRemaining > 0 ? _burstE : 0);
+    final double north =
+        _noiseN + _manualN + (_burstRemaining > 0 ? _burstN : 0);
     final _LocalFrame frame = _LocalFrame(config.startLat, config.startLng);
     final Map<String, double> shifted = frame.toLatLng(
       (base['lng']! - config.startLng) * frame.mPerDegLng + east,
@@ -688,26 +692,26 @@ class SunRunEngine {
     );
 
     final double noiseMag = math.sqrt(east * east + north * north);
-    final double accuracy =
-        (3.0 + noiseMag * 0.9 + _rngGps.range(-0.2, 0.8))
-            .clamp(3.0, 8.0)
-            .toDouble();
+    final double accuracy = (3.0 + noiseMag * 0.9 + _rngGps.range(-0.2, 0.8))
+        .clamp(3.0, 8.0)
+        .toDouble();
     final double verticalAccuracy = _rngGps.range(1, 4);
     final double altitude =
         _altBase + 2.2 * math.sin(_elapsedSec / 180.0 + _altPhase);
-    final double cn0 = (_cn0 + _rngGps.range(-2, 2)).clamp(26.0, 46.0).toDouble();
+    final double cn0 = (_cn0 + _rngGps.range(-2, 2))
+        .clamp(26.0, 46.0)
+        .toDouble();
     final double bearing = _speed < 0.3
         ? 0.0
         : (_manualActive
-                ? _manualBearing
-                : base['bearing']! +
-                    (_rngGps.nextDouble() < 0.5 ? -1 : 1) *
-                        _rngGps.range(1, 3)) %
-            360;
+                  ? _manualBearing
+                  : base['bearing']! +
+                        (_rngGps.nextDouble() < 0.5 ? -1 : 1) *
+                            _rngGps.range(1, 3)) %
+              360;
 
     return SunRunFix(
-      ts: _startTs.add(
-          Duration(milliseconds: (_elapsedSec * 1000).round())),
+      ts: _startTs.add(Duration(milliseconds: (_elapsedSec * 1000).round())),
       lat: shifted['lat']!,
       lng: shifted['lng']!,
       altitude: altitude,
@@ -771,13 +775,18 @@ class SunRunRuntime {
     final Object? raw = args['config'];
     if (raw is Map) {
       return SunRunConfig.fromJson(
-          raw.map((dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v)));
+        raw.map(
+          (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v),
+        ),
+      );
     }
     return SunRunConfig.fromJson(args);
   }
 
   Future<Map<String, dynamic>> handle(
-      Object? method, Map<String, dynamic> args) async {
+    Object? method,
+    Map<String, dynamic> args,
+  ) async {
     final String action = (method ?? '').toString();
     switch (action) {
       case 'start':
@@ -828,8 +837,7 @@ class SunRunRuntime {
   Future<Map<String, dynamic>> history() => _history();
 
   Future<Map<String, dynamic>> _start(Map<String, dynamic> args) async {
-    if (_timer != null ||
-        (_engine != null && _engine!.state != 'finished')) {
+    if (_timer != null || (_engine != null && _engine!.state != 'finished')) {
       return <String, dynamic>{'ok': false, 'error': '已有进行中的会话'};
     }
     try {
@@ -850,11 +858,7 @@ class SunRunRuntime {
       _nativeStatus = await SunRunNative.start(_lastFix);
       _timer = Timer.periodic(const Duration(seconds: 1), _onTick);
       unawaited(_ensureStore());
-      return <String, dynamic>{
-        'ok': true,
-        'state': _state,
-        ..._livePayload(),
-      };
+      return <String, dynamic>{'ok': true, 'state': _state, ..._livePayload()};
     } on Object catch (e) {
       return <String, dynamic>{'ok': false, 'error': '启动失败：$e'};
     }
@@ -1037,8 +1041,12 @@ class SunRunRuntime {
       final List<dynamic> raw = await store.readList(historyFile);
       final List<Map<String, dynamic>> items = raw
           .whereType<Map>()
-          .map((Map<dynamic, dynamic> m) =>
-              m.map((dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v)))
+          .map(
+            (Map<dynamic, dynamic> m) => m.map(
+              (dynamic k, dynamic v) =>
+                  MapEntry<String, dynamic>(k.toString(), v),
+            ),
+          )
           .toList();
       return <String, dynamic>{'ok': true, 'items': items};
     } on Object catch (e) {
@@ -1047,7 +1055,8 @@ class SunRunRuntime {
   }
 
   Future<Map<String, dynamic>> _writeHistory(
-      Map<String, dynamic> summary) async {
+    Map<String, dynamic> summary,
+  ) async {
     final HarnessStore? store = await _ensureStore();
     if (store == null) {
       return <String, dynamic>{
@@ -1059,8 +1068,12 @@ class SunRunRuntime {
       final List<dynamic> raw = await store.readList(historyFile);
       final List<Map<String, dynamic>> items = raw
           .whereType<Map>()
-          .map((Map<dynamic, dynamic> m) =>
-              m.map((dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v)))
+          .map(
+            (Map<dynamic, dynamic> m) => m.map(
+              (dynamic k, dynamic v) =>
+                  MapEntry<String, dynamic>(k.toString(), v),
+            ),
+          )
           .toList();
       items.insert(0, summary);
       while (items.length > 50) {

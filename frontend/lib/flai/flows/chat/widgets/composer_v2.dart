@@ -27,13 +27,7 @@ import 'model_selector_sheet.dart';
 typedef FlaiSendHandler =
     void Function(String text, bool thinking, bool search);
 
-enum _VoiceFinish {
-    send,
-
-    insert,
-
-    none,
-}
+enum _VoiceFinish { send, insert, none }
 
 class FlaiComposerV2 extends StatefulWidget {
   final ChatExperienceConfig config;
@@ -100,17 +94,17 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   final FocusNode _focusNode = FocusNode();
   bool _focused = false;
 
-    final GlobalKey _modelEntryKey = GlobalKey();
+  final GlobalKey _modelEntryKey = GlobalKey();
 
   bool _voiceCancelArmed = false;
 
-    bool _voiceTranscribeArmed = false;
+  bool _voiceTranscribeArmed = false;
 
-        _VoiceFinish _voiceFinish = _VoiceFinish.none;
+  _VoiceFinish _voiceFinish = _VoiceFinish.none;
 
   bool _holdVoiceActive = false;
 
-    bool _voiceMode = false;
+  bool _voiceMode = false;
 
   int _appliedTranscriptSeq = 0;
 
@@ -181,9 +175,9 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       _appliedTranscriptSeq = widget.voiceTranscriptSeq;
 
       final _VoiceFinish finish = _voiceFinish;
-            _voiceFinish = _VoiceFinish.none;
+      _voiceFinish = _VoiceFinish.none;
 
-            if (finish == _VoiceFinish.none) return;
+      if (finish == _VoiceFinish.none) return;
 
       final String incoming = widget.voiceTranscript!.trim();
       final String existing = _textController.text.trim();
@@ -198,13 +192,13 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
       _hasText.value = true;
 
       if (finish == _VoiceFinish.send) {
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           if (_voiceMode) setState(() => _voiceMode = false);
           _handleSend();
         });
       } else {
-                if (_voiceMode) setState(() => _voiceMode = false);
+        if (_voiceMode) setState(() => _voiceMode = false);
         _focusNode.requestFocus();
       }
     }
@@ -395,7 +389,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     await registry.refresh();
     if (!mounted) return;
 
-        Rect? anchor;
+    Rect? anchor;
     final RenderBox? box =
         _modelEntryKey.currentContext?.findRenderObject() as RenderBox?;
     if (box != null && box.hasSize) {
@@ -420,14 +414,14 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
   }
 
   void _handleMicTap() {
-            HapticFeedback.selectionClick();
+    HapticFeedback.selectionClick();
     _focusNode.unfocus();
     setState(() => _voiceMode = true);
   }
 
   void _exitVoiceMode() {
     if (!_voiceMode) return;
-        if (widget.isRecording) widget.onVoiceCancel?.call();
+    if (widget.isRecording) widget.onVoiceCancel?.call();
     _voiceFinish = _VoiceFinish.none;
     setState(() => _voiceMode = false);
     _focusNode.requestFocus();
@@ -446,7 +440,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
 
   void _holdMove(LongPressMoveUpdateDetails details) {
     final double dy = details.offsetFromOrigin.dy;
-        final bool cancelArmed = dy < -64;
+    final bool cancelArmed = dy < -64;
     final bool transcribeArmed = !cancelArmed && dy > 64;
     if (cancelArmed == _voiceCancelArmed &&
         transcribeArmed == _voiceTranscribeArmed) {
@@ -627,7 +621,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
           : context.t('home.voiceInput', zh: '按住说话'),
       child: TgaGlassIconButton(
         icon: widget.isRecording ? Icons.graphic_eq_rounded : Icons.mic_rounded,
-                        onTap: _handleMicTap,
+        onTap: _handleMicTap,
         tooltip: null,
         expanded: widget.isRecording,
         size: 32,
@@ -638,21 +632,21 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
     );
   }
 
-        Widget _buildHoldToTalkRow(DshPalette c) {
+  Widget _buildHoldToTalkRow(DshPalette c) {
     final bool active = _holdVoiceActive;
-            const double keyboardSlot = 48;
-            return Padding(
+    const double keyboardSlot = 48;
+    return Padding(
       padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
       child: AnimatedContainer(
         duration: DshMotion.reduced(context) ? Duration.zero : DshMotion.fast,
         height: 44,
-                                decoration: BoxDecoration(
+        decoration: BoxDecoration(
           color: active ? c.brandPrimary.withValues(alpha: 0.10) : null,
           borderRadius: BorderRadius.circular(15),
         ),
         child: Row(
           children: <Widget>[
-                        const SizedBox(width: keyboardSlot),
+            const SizedBox(width: keyboardSlot),
             Expanded(
               child: Semantics(
                 button: true,
@@ -663,7 +657,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                   onLongPressMoveUpdate: _holdMove,
                   onLongPressEnd: _holdEnd,
                   onTap: () {
-                                        HapticFeedback.selectionClick();
+                    HapticFeedback.selectionClick();
                     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                       TgaGlassSnackBar(
                         content: Text(
@@ -713,7 +707,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                 ),
               ),
             ),
-                        SizedBox(
+            SizedBox(
               width: keyboardSlot,
               child: Semantics(
                 button: true,
@@ -773,7 +767,7 @@ class _FlaiComposerV2State extends State<FlaiComposerV2> {
                         color: Colors.transparent,
                       ),
                       child: TgaTextField(
-                                                                        borderless: true,
+                        borderless: true,
                         controller: _textController,
                         focusNode: _focusNode,
                         maxLines: 8,
@@ -1146,11 +1140,11 @@ class _InlineWaveformState extends State<_InlineWaveform>
     super.initState();
     widget.amplitude?.addListener(_onAmplitude);
 
-                _pulse = AnimationController(
+    _pulse = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat();
-        
+
     _timerTick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() => _elapsedSeconds++);
@@ -1196,7 +1190,7 @@ class _InlineWaveformState extends State<_InlineWaveform>
 
   @override
   Widget build(BuildContext context) {
-            final bool useRealSamples = _samples.isNotEmpty;
+    final bool useRealSamples = _samples.isNotEmpty;
     return Row(
       children: <Widget>[
         Expanded(
@@ -1209,7 +1203,7 @@ class _InlineWaveformState extends State<_InlineWaveform>
                   samples: useRealSamples ? _samples : null,
                   pulse: useRealSamples ? null : _pulse,
                   maxSamples: _maxSamples,
-                                                      repaint: useRealSamples ? null : _pulse,
+                  repaint: useRealSamples ? null : _pulse,
                 ),
               ),
             ),
@@ -1232,11 +1226,11 @@ class _WaveformPainter extends CustomPainter {
   });
 
   final Color color;
-    final List<double>? samples;
+  final List<double>? samples;
   final Animation<double>? pulse;
   final int maxSamples;
 
-    List<double> _breathSamples() {
+  List<double> _breathSamples() {
     final double phase = (pulse?.value ?? 0) * 2 * math.pi;
     return List<double>.generate(maxSamples, (int i) {
       final double envelope = 0.5 + 0.5 * math.sin(phase + i * 0.45);
@@ -1281,7 +1275,7 @@ class _WaveformPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WaveformPainter oldDelegate) {
-            if (pulse != null) return false;
+    if (pulse != null) return false;
     return oldDelegate.color != color || oldDelegate.samples != samples;
   }
 }

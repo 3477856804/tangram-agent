@@ -28,7 +28,6 @@ class TgaPersonaPage extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(Tga.pagePad, 8, Tga.pagePad, 40),
         children: <Widget>[
-
           Center(
             child: Column(
               children: <Widget>[
@@ -47,12 +46,15 @@ class TgaPersonaPage extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Flexible(
-                        child: Text(store.activePersona.name,
-                            style: Tga.h1)),
+                      child: Text(store.activePersona.name, style: Tga.h1),
+                    ),
                     TgaIconButton(
                       tooltip: '修改当前人格名字',
-                      icon: Icon(Icons.edit_outlined,
-                          size: 16, color: Tga.textSub),
+                      icon: Icon(
+                        Icons.edit_outlined,
+                        size: 16,
+                        color: Tga.textSub,
+                      ),
                       onPressed: () async {
                         final String? name = await _promptText(
                           context,
@@ -77,8 +79,7 @@ class TgaPersonaPage extends StatelessWidget {
             '人格列表',
             trailing: TgaIconButton(
               tooltip: '新建人格',
-              icon: Icon(Icons.add_rounded,
-                  size: 20, color: Tga.primary),
+              icon: Icon(Icons.add_rounded, size: 20, color: Tga.primary),
               onPressed: () async {
                 final String? name = await _promptText(
                   context,
@@ -110,7 +111,11 @@ class TgaPersonaPage extends StatelessWidget {
 
                     onTap: () => store.setActivePersonaId(store.personas[i].id),
                     onLongPress: () => _onPersonaLongPress(
-                        context, backend, store, store.personas[i]),
+                      context,
+                      backend,
+                      store,
+                      store.personas[i],
+                    ),
                   ),
                 ],
               ],
@@ -155,20 +160,24 @@ class TgaPersonaPage extends StatelessWidget {
             child: GestureDetector(
               onTap: () => lastPersona
                   ? _confirmResetCompanion(context, backend, store)
-                  : _confirmDeletePersona(
-                      context, store, store.activePersona),
+                  : _confirmDeletePersona(context, store, store.activePersona),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 28, vertical: 11),
+                  horizontal: 28,
+                  vertical: 11,
+                ),
                 decoration: BoxDecoration(
                   color: Tga.iconRedBg,
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: Text(lastPersona ? '重置伙伴' : '删除伙伴',
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Tga.red)),
+                child: Text(
+                  lastPersona ? '重置伙伴' : '删除伙伴',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Tga.red,
+                  ),
+                ),
               ),
             ),
           ),
@@ -178,13 +187,17 @@ class TgaPersonaPage extends StatelessWidget {
   }
 
   void _push(BuildContext context, Widget page) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (BuildContext _) => page),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (BuildContext _) => page));
   }
 
-  Future<void> _onPersonaLongPress(BuildContext context,
-      BackendClient backend, PersonaStore store, Persona p) async {
+  Future<void> _onPersonaLongPress(
+    BuildContext context,
+    BackendClient backend,
+    PersonaStore store,
+    Persona p,
+  ) async {
     if (store.personas.length > 1) {
       await _confirmDeletePersona(context, store, p);
     } else {
@@ -193,7 +206,10 @@ class TgaPersonaPage extends StatelessWidget {
   }
 
   Future<void> _confirmDeletePersona(
-      BuildContext context, PersonaStore store, Persona p) async {
+    BuildContext context,
+    PersonaStore store,
+    Persona p,
+  ) async {
     final bool ok = await _confirm(
       context,
       title: '删除人格「${p.name}」',
@@ -207,32 +223,41 @@ class TgaPersonaPage extends StatelessWidget {
   }
 
   Future<void> _confirmResetCompanion(
-      BuildContext context, BackendClient backend, PersonaStore store) async {
+    BuildContext context,
+    BackendClient backend,
+    PersonaStore store,
+  ) async {
     final bool ok = await _confirm(
       context,
       title: '重置伙伴',
-      message: '这是最后一个人格，不能删除。将重置为默认人格设定，'
+      message:
+          '这是最后一个人格，不能删除。将重置为默认人格设定，'
           '并真实清空全部定时任务与我的日记，不可恢复。',
       okLabel: '重置',
     );
     if (!ok) return;
     store.resetActivePersona();
     try {
-
       final BridgeEnvelope list = await backend.sendControl(
-          'proactive_task', <String, dynamic>{'action': 'list'});
+        'proactive_task',
+        <String, dynamic>{'action': 'list'},
+      );
       final dynamic payload = list.payload;
       if (payload is Map && payload['rules'] is List) {
         for (final dynamic r in payload['rules'] as List<dynamic>) {
           if (r is Map && r['id'] != null) {
-            await backend.sendControl('proactive_task',
-                <String, dynamic>{'action': 'delete', 'id': r['id']});
+            await backend.sendControl('proactive_task', <String, dynamic>{
+              'action': 'delete',
+              'id': r['id'],
+            });
           }
         }
       }
 
       final BridgeEnvelope diary = await backend.sendControl(
-          'memory_event', <String, dynamic>{'action': 'diary'});
+        'memory_event',
+        <String, dynamic>{'action': 'diary'},
+      );
       final dynamic dp = diary.payload;
       if (dp is Map && dp['days'] is List) {
         for (final dynamic d in dp['days'] as List<dynamic>) {
@@ -270,8 +295,9 @@ class _Avatar extends StatelessWidget {
 
   Future<void> _pick(BuildContext context) async {
     try {
-      final XFile? picked =
-          await ImagePicker().pickImage(source: ImageSource.gallery);
+      final XFile? picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+      );
       if (picked == null) return;
       final Persona p = store.activePersona;
       final Directory docs = await getApplicationDocumentsDirectory();
@@ -299,10 +325,10 @@ class _PersonaAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-
     final String? path = avatarPath;
-    final File? custom =
-        (path != null && File(path).existsSync()) ? File(path) : null;
+    final File? custom = (path != null && File(path).existsSync())
+        ? File(path)
+        : null;
     return Container(
       width: size,
       height: size,
@@ -330,14 +356,13 @@ class _PersonaAvatar extends StatelessWidget {
   }
 
   Widget _defaultLogo() => Image.asset(
-        'assets/brand/tga_mascot_avatar.webp',
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (BuildContext _, Object _, StackTrace? _) =>
-            Icon(Icons.smart_toy_rounded,
-                size: size * 0.45, color: Tga.onPrimary),
-      );
+    'assets/brand/tga_mascot_avatar.webp',
+    width: size,
+    height: size,
+    fit: BoxFit.cover,
+    errorBuilder: (BuildContext _, Object _, StackTrace? _) =>
+        Icon(Icons.smart_toy_rounded, size: size * 0.45, color: Tga.onPrimary),
+  );
 }
 
 class _PersonaTile extends StatelessWidget {
@@ -374,16 +399,14 @@ class _PersonaTile extends StatelessWidget {
                     Text(persona.name, style: Tga.body),
                     const SizedBox(height: 3),
                     Text(
-                        active
-                            ? '当前人格 · 长按可删除/重置'
-                            : '点选切换 · 长按可删除',
-                        style: Tga.sub),
+                      active ? '当前人格 · 长按可删除/重置' : '点选切换 · 长按可删除',
+                      style: Tga.sub,
+                    ),
                   ],
                 ),
               ),
               if (active)
-                Icon(Icons.check_circle_rounded,
-                    size: 18, color: Tga.green),
+                Icon(Icons.check_circle_rounded, size: 18, color: Tga.green),
             ],
           ),
         ),
@@ -428,9 +451,7 @@ class _IdentitySubPageState extends State<_IdentitySubPage> {
       final AudienceLevel level = await ExplanationLevelPref.load(store);
       if (!mounted) return;
       setState(() => _audience = level);
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _setAudience(AudienceLevel level) async {
@@ -482,8 +503,7 @@ class _IdentitySubPageState extends State<_IdentitySubPage> {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(Icons.badge_outlined,
-                        size: 18, color: Tga.primary),
+                    Icon(Icons.badge_outlined, size: 18, color: Tga.primary),
                     const SizedBox(width: 8),
                     Text(_files[_tab], style: Tga.body),
                   ],
@@ -491,7 +511,9 @@ class _IdentitySubPageState extends State<_IdentitySubPage> {
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 10),
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: Tga.cardAlt,
                     borderRadius: BorderRadius.circular(10),
@@ -524,17 +546,14 @@ class _IdentitySubPageState extends State<_IdentitySubPage> {
             ),
           ),
           const SizedBox(height: 14),
-          TgaCard(
-            child: Text(_hintFor(_tabs[_tab]), style: Tga.sub),
-          ),
+          TgaCard(child: Text(_hintFor(_tabs[_tab]), style: Tga.sub)),
           const SizedBox(height: 14),
           const TgaGroupTitle('讲解层级'),
           TgaCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('按你的水平调整讲解深度，选择后立即保存并应用于后续对话。',
-                    style: Tga.sub),
+                Text('按你的水平调整讲解深度，选择后立即保存并应用于后续对话。', style: Tga.sub),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
@@ -596,8 +615,7 @@ class _IdentitySubPageState extends State<_IdentitySubPage> {
 }
 
 class _DiaryEntry {
-  const _DiaryEntry(
-      {required this.role, required this.text, required this.ts});
+  const _DiaryEntry({required this.role, required this.text, required this.ts});
   final String role;
   final String text;
   final double ts;
@@ -641,7 +659,9 @@ class _DiarySubPageState extends State<_DiarySubPage> {
     try {
       final BackendClient backend = context.read<BackendClient>();
       final BridgeEnvelope env = await backend.sendControl(
-          'memory_event', <String, dynamic>{'action': 'diary'});
+        'memory_event',
+        <String, dynamic>{'action': 'diary'},
+      );
       final dynamic payload = env.payload;
       if (payload is! Map || payload['days'] is! List) {
         throw StateError('后端返回了非预期结构');
@@ -654,11 +674,13 @@ class _DiarySubPageState extends State<_DiarySubPage> {
         if (rawEntries is List) {
           for (final dynamic e in rawEntries) {
             if (e is! Map) continue;
-            entries.add(_DiaryEntry(
-              role: (e['role'] ?? 'user').toString(),
-              text: (e['text'] ?? '').toString(),
-              ts: e['ts'] is num ? (e['ts'] as num).toDouble() : 0,
-            ));
+            entries.add(
+              _DiaryEntry(
+                role: (e['role'] ?? 'user').toString(),
+                text: (e['text'] ?? '').toString(),
+                ts: e['ts'] is num ? (e['ts'] as num).toDouble() : 0,
+              ),
+            );
           }
         }
         entries.sort((_DiaryEntry a, _DiaryEntry b) => a.ts.compareTo(b.ts));
@@ -721,7 +743,8 @@ class _DiarySubPageState extends State<_DiarySubPage> {
                       icon: Icons.calendar_month_rounded,
                       color: _calendarOpen ? Tga.primary : Tga.textSub,
                       filled: _calendarOpen,
-                      onTap: () => setState(() => _calendarOpen = !_calendarOpen),
+                      onTap: () =>
+                          setState(() => _calendarOpen = !_calendarOpen),
                     ),
                   ],
                 ),
@@ -729,10 +752,12 @@ class _DiarySubPageState extends State<_DiarySubPage> {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: GestureDetector(
-
                       onTap: () => setState(() => _pinnedDay = null),
-                      child: TgaTag('只看 ${_shortDay(_pinnedDay!)} ✕',
-                          color: Tga.purple, filled: true),
+                      child: TgaTag(
+                        '只看 ${_shortDay(_pinnedDay!)} ✕',
+                        color: Tga.purple,
+                        filled: true,
+                      ),
                     ),
                   ),
                 if (_calendarOpen) _calendar(),
@@ -743,29 +768,34 @@ class _DiarySubPageState extends State<_DiarySubPage> {
             child: _loading
                 ? Center(
                     child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Tga.primary)))
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Tga.primary,
+                      ),
+                    ),
+                  )
                 : _error != null
-                    ? TgaEmpty('日记读取失败：$_error',
-                        icon: Icons.error_outline_rounded)
-                    : shown.isEmpty
-                        ? TgaEmpty('还没有日记，先和 ${store.aiName} 聊聊天',
-                            icon: Icons.menu_book_outlined)
-                        : GridView.builder(
-                            padding: const EdgeInsets.all(Tga.pagePad),
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 12,
-                              mainAxisSpacing: 12,
-                              childAspectRatio: 0.92,
-                            ),
-                            itemCount: shown.length,
-                            itemBuilder: (BuildContext context, int i) =>
-                                _diaryCard(shown[i], store.aiName),
-                          ),
+                ? TgaEmpty('日记读取失败：$_error', icon: Icons.error_outline_rounded)
+                : shown.isEmpty
+                ? TgaEmpty(
+                    '还没有日记，先和 ${store.aiName} 聊聊天',
+                    icon: Icons.menu_book_outlined,
+                  )
+                : GridView.builder(
+                    padding: const EdgeInsets.all(Tga.pagePad),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.92,
+                        ),
+                    itemCount: shown.length,
+                    itemBuilder: (BuildContext context, int i) =>
+                        _diaryCard(shown[i], store.aiName),
+                  ),
           ),
         ],
       ),
@@ -776,13 +806,16 @@ class _DiarySubPageState extends State<_DiarySubPage> {
     final String summary = day.entries.isEmpty
         ? '（无内容）'
         : _roleLabel(day.entries.first.role, aiName) +
-            '：${day.entries.first.text}';
+              '：${day.entries.first.text}';
     return TgaCard(
       padding: const EdgeInsets.all(13),
       onTap: () async {
-        await Navigator.of(context).push(MaterialPageRoute<bool>(
-          builder: (BuildContext _) => _DiaryDayPage(day: day, aiName: aiName),
-        ));
+        await Navigator.of(context).push(
+          MaterialPageRoute<bool>(
+            builder: (BuildContext _) =>
+                _DiaryDayPage(day: day, aiName: aiName),
+          ),
+        );
         if (!mounted) return;
         _load();
       },
@@ -798,16 +831,23 @@ class _DiarySubPageState extends State<_DiarySubPage> {
           ),
           const SizedBox(height: 10),
           Expanded(
-            child: Text(summary,
-                style: Tga.sub, maxLines: 6, overflow: TextOverflow.ellipsis),
+            child: Text(
+              summary,
+              style: Tga.sub,
+              maxLines: 6,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           Align(
             alignment: Alignment.bottomLeft,
-            child: Text('偷看',
-                style: TextStyle(
-                    fontSize: 11.5,
-                    color: Tga.primary,
-                    fontWeight: FontWeight.w600)),
+            child: Text(
+              '偷看',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: Tga.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),
@@ -821,7 +861,13 @@ class _DiarySubPageState extends State<_DiarySubPage> {
     final int daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
     final int leading = first.weekday % 7;
     final List<String> weekdays = const <String>[
-      '日', '一', '二', '三', '四', '五', '六'
+      '日',
+      '一',
+      '二',
+      '三',
+      '四',
+      '五',
+      '六',
     ];
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -833,17 +879,25 @@ class _DiarySubPageState extends State<_DiarySubPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
                 TgaIconButton(
-                  icon: Icon(Icons.chevron_left_rounded,
-                      size: 20, color: Tga.primary),
-                  onPressed: () => setState(() => _month =
-                      DateTime(_month.year, _month.month - 1)),
+                  icon: Icon(
+                    Icons.chevron_left_rounded,
+                    size: 20,
+                    color: Tga.primary,
+                  ),
+                  onPressed: () => setState(
+                    () => _month = DateTime(_month.year, _month.month - 1),
+                  ),
                 ),
                 Text('${_month.year} 年 ${_month.month} 月', style: Tga.body),
                 TgaIconButton(
-                  icon: Icon(Icons.chevron_right_rounded,
-                      size: 20, color: Tga.primary),
-                  onPressed: () => setState(() => _month =
-                      DateTime(_month.year, _month.month + 1)),
+                  icon: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: Tga.primary,
+                  ),
+                  onPressed: () => setState(
+                    () => _month = DateTime(_month.year, _month.month + 1),
+                  ),
                 ),
               ],
             ),
@@ -860,17 +914,21 @@ class _DiarySubPageState extends State<_DiarySubPage> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 7, childAspectRatio: 1.0),
+                crossAxisCount: 7,
+                childAspectRatio: 1.0,
+              ),
               itemCount: leading + daysInMonth,
               itemBuilder: (BuildContext context, int i) {
                 if (i < leading) return const SizedBox.shrink();
                 final int d = i - leading + 1;
-                final String key = _dayKey(DateTime(_month.year, _month.month, d));
+                final String key = _dayKey(
+                  DateTime(_month.year, _month.month, d),
+                );
                 final bool selected = _pinnedDay == key;
                 final bool isToday = key == _dayKey(today);
                 return GestureDetector(
-                  onTap: () => setState(() =>
-                      _pinnedDay = selected ? null : key),
+                  onTap: () =>
+                      setState(() => _pinnedDay = selected ? null : key),
                   child: Container(
                     margin: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
@@ -883,13 +941,14 @@ class _DiarySubPageState extends State<_DiarySubPage> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
-                        Text('$d',
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: selected
-                                    ? Tga.onPrimary
-                                    : Tga.text)),
+                        Text(
+                          '$d',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: selected ? Tga.onPrimary : Tga.text,
+                          ),
+                        ),
                         Container(
                           width: 4,
                           height: 4,
@@ -934,19 +993,22 @@ class _DiaryDayPage extends StatelessWidget {
       actions: <Widget>[
         TgaIconButton(
           tooltip: '删除这一天',
-          icon: Icon(Icons.delete_outline_rounded,
-              size: 20, color: Tga.red),
+          icon: Icon(Icons.delete_outline_rounded, size: 20, color: Tga.red),
           onPressed: () async {
-            final bool ok = await _confirm(context,
-                title: '删除 ${day.day} 的日记',
-                message: '将真实删除该天全部对话记录（共 ${day.entries.length} 条），不可恢复。',
-                okLabel: '删除');
+            final bool ok = await _confirm(
+              context,
+              title: '删除 ${day.day} 的日记',
+              message: '将真实删除该天全部对话记录（共 ${day.entries.length} 条），不可恢复。',
+              okLabel: '删除',
+            );
             if (!ok) return;
             if (!context.mounted) return;
             try {
               final BackendClient backend = context.read<BackendClient>();
-              await backend.sendControl('memory_event',
-                  <String, dynamic>{'action': 'delete_day', 'day': day.day});
+              await backend.sendControl('memory_event', <String, dynamic>{
+                'action': 'delete_day',
+                'day': day.day,
+              });
               if (!context.mounted) return;
               Navigator.of(context).pop(true);
             } on Object catch (e) {
@@ -959,11 +1021,13 @@ class _DiaryDayPage extends StatelessWidget {
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(Tga.pagePad, 6, Tga.pagePad, 40),
         itemCount: day.entries.length,
-        separatorBuilder: (BuildContext _, int __) => const SizedBox(height: 10),
+        separatorBuilder: (BuildContext _, int __) =>
+            const SizedBox(height: 10),
         itemBuilder: (BuildContext context, int i) {
           final _DiaryEntry e = day.entries[i];
-          final DateTime t =
-              DateTime.fromMillisecondsSinceEpoch((e.ts * 1000).round());
+          final DateTime t = DateTime.fromMillisecondsSinceEpoch(
+            (e.ts * 1000).round(),
+          );
           final bool mine = e.role == 'user';
           return TgaCard(
             child: Column(
@@ -971,13 +1035,17 @@ class _DiaryDayPage extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    TgaTag(_roleLabel(e.role, aiName),
-                        color: mine ? Tga.primary : Tga.cyan, filled: true),
+                    TgaTag(
+                      _roleLabel(e.role, aiName),
+                      color: mine ? Tga.primary : Tga.cyan,
+                      filled: true,
+                    ),
                     const SizedBox(width: 8),
                     Text(
-                        '${t.hour.toString().padLeft(2, '0')}:'
-                        '${t.minute.toString().padLeft(2, '0')}',
-                        style: Tga.caption),
+                      '${t.hour.toString().padLeft(2, '0')}:'
+                      '${t.minute.toString().padLeft(2, '0')}',
+                      style: Tga.caption,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -1058,7 +1126,9 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
     try {
       final BackendClient backend = context.read<BackendClient>();
       final BridgeEnvelope env = await backend.sendControl(
-          'proactive_task', <String, dynamic>{'action': 'list'});
+        'proactive_task',
+        <String, dynamic>{'action': 'list'},
+      );
       final dynamic payload = env.payload;
       if (payload is! Map || payload['rules'] is! List) {
         throw StateError('后端返回了非预期结构');
@@ -1067,13 +1137,15 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
       for (final dynamic r in payload['rules'] as List<dynamic>) {
         if (r is! Map) continue;
         final String title = (r['title'] ?? r['name'] ?? '').toString();
-        rules.add(_TaskRule(
-          id: r['id'] is num ? (r['id'] as num).toInt() : 0,
-          title: title,
-          name: title.split('\n').first,
-          enabled: r['enabled'] == true,
-          scheduled: TaskScheduler.parseTitle(title),
-        ));
+        rules.add(
+          _TaskRule(
+            id: r['id'] is num ? (r['id'] as num).toInt() : 0,
+            title: title,
+            name: title.split('\n').first,
+            enabled: r['enabled'] == true,
+            scheduled: TaskScheduler.parseTitle(title),
+          ),
+        );
       }
       if (!mounted) return;
       setState(() {
@@ -1094,7 +1166,9 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
     try {
       final BackendClient backend = context.read<BackendClient>();
       final BridgeEnvelope env = await backend.sendControl(
-          'memory_event', <String, dynamic>{'action': 'diary'});
+        'memory_event',
+        <String, dynamic>{'action': 'diary'},
+      );
       final dynamic payload = env.payload;
       if (payload is! Map || payload['days'] is! List) {
         throw StateError('后端返回了非预期结构');
@@ -1111,11 +1185,13 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
           if ((e['role'] ?? '').toString() != 'assistant') continue;
           final String text = (e['text'] ?? '').toString();
           if (text.isEmpty) continue;
-          execs.add(_ExecRecord(
-            day: day,
-            ts: e['ts'] is num ? (e['ts'] as num).toDouble() : 0,
-            text: text,
-          ));
+          execs.add(
+            _ExecRecord(
+              day: day,
+              ts: e['ts'] is num ? (e['ts'] as num).toDouble() : 0,
+              text: text,
+            ),
+          );
         }
       }
       execs.sort((_ExecRecord a, _ExecRecord b) => b.ts.compareTo(a.ts));
@@ -1141,7 +1217,6 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
     Tga.syncFrom(context);
     final PersonaStore store = context.watch<PersonaStore>();
     return Scaffold(
-
       backgroundColor: Tga.bg,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -1157,9 +1232,11 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
         iconSize: 24,
         size: 52,
         onTap: () async {
-          await Navigator.of(context).push(MaterialPageRoute<bool>(
-            builder: (BuildContext _) => const _TaskEditPage(),
-          ));
+          await Navigator.of(context).push(
+            MaterialPageRoute<bool>(
+              builder: (BuildContext _) => const _TaskEditPage(),
+            ),
+          );
           if (!mounted) return;
           _load();
         },
@@ -1168,88 +1245,98 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
         child: _loading
             ? Center(
                 child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Tga.primary)))
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Tga.primary,
+                  ),
+                ),
+              )
             : _error != null
-                ? TgaEmpty('任务读取失败：$_error',
-                    icon: Icons.error_outline_rounded)
-                : _rules.isEmpty
-                    ? RefreshIndicator(
-                        onRefresh: _refresh,
-                        child: ListView(
-                          padding: const EdgeInsets.all(Tga.pagePad),
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          children: <Widget>[
-                            const TgaEmpty('还没有定时任务，点右下角「+」新建一条',
-                                icon: Icons.schedule_rounded),
-                            const SizedBox(height: 10),
-                            TgaCard(
-                              child: Text(
-                                '任务按标题里的「@HH:mm」每天执行一次：到点后 ${store.aiName} '
-                                '会经对话链路真实执行，结果写入对话记录'
-                                '（可在「我的日记」与下方「最近执行」查看）。',
-                                style: Tga.sub,
-                              ),
-                            ),
-                            _recentExecSection(),
-                          ],
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _refresh,
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(
-                              Tga.pagePad, 6, Tga.pagePad, 80),
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          children: <Widget>[
-                            TgaCard(
-                              padding: const EdgeInsets.symmetric(vertical: 6),
-                              child: Column(
-                                children: <Widget>[
-                                  for (int i = 0; i < _rules.length;
-                                      i++) ...<Widget>[
-                                    if (i > 0) const TgaTileDivider(),
-                                    TgaIconTile(
-                                      icon: _rules[i].scheduled != null &&
-                                              _rules[i].scheduled!.hour < 12
-                                          ? Icons.wb_sunny_outlined
-                                          : Icons.nightlight_outlined,
-                                      iconBg: _rules[i].enabled
-                                          ? Tga.iconGoldBg
-                                          : Tga.divider,
-                                      iconColor: _rules[i].enabled
-                                          ? Tga.iconGold
-                                          : Tga.textDim,
-                                      title: _rules[i].scheduled?.name ??
-                                          _rules[i].name,
-                                      subtitle: _subtitleFor(_rules[i], store),
-                                      showArrow: true,
-                                      trailing: TgaTag(
-                                          _rules[i].enabled ? '已启用' : '已停用',
-                                          color: _rules[i].enabled
-                                              ? Tga.green
-                                              : Tga.textDim),
-                                      onTap: () async {
-                                        await Navigator.of(context).push(
-                                          MaterialPageRoute<bool>(
-                                            builder: (BuildContext _) =>
-                                                _TaskEditPage(rule: _rules[i]),
-                                          ),
-                                        );
-                                        if (!mounted) return;
-                                        _load();
-                                      },
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            _recentExecSection(),
-                          ],
-                        ),
+            ? TgaEmpty('任务读取失败：$_error', icon: Icons.error_outline_rounded)
+            : _rules.isEmpty
+            ? RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: const EdgeInsets.all(Tga.pagePad),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: <Widget>[
+                    const TgaEmpty(
+                      '还没有定时任务，点右下角「+」新建一条',
+                      icon: Icons.schedule_rounded,
+                    ),
+                    const SizedBox(height: 10),
+                    TgaCard(
+                      child: Text(
+                        '任务按标题里的「@HH:mm」每天执行一次：到点后 ${store.aiName} '
+                        '会经对话链路真实执行，结果写入对话记录'
+                        '（可在「我的日记」与下方「最近执行」查看）。',
+                        style: Tga.sub,
                       ),
+                    ),
+                    _recentExecSection(),
+                  ],
+                ),
+              )
+            : RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    Tga.pagePad,
+                    6,
+                    Tga.pagePad,
+                    80,
+                  ),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: <Widget>[
+                    TgaCard(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        children: <Widget>[
+                          for (int i = 0; i < _rules.length; i++) ...<Widget>[
+                            if (i > 0) const TgaTileDivider(),
+                            TgaIconTile(
+                              icon:
+                                  _rules[i].scheduled != null &&
+                                      _rules[i].scheduled!.hour < 12
+                                  ? Icons.wb_sunny_outlined
+                                  : Icons.nightlight_outlined,
+                              iconBg: _rules[i].enabled
+                                  ? Tga.iconGoldBg
+                                  : Tga.divider,
+                              iconColor: _rules[i].enabled
+                                  ? Tga.iconGold
+                                  : Tga.textDim,
+                              title:
+                                  _rules[i].scheduled?.name ?? _rules[i].name,
+                              subtitle: _subtitleFor(_rules[i], store),
+                              showArrow: true,
+                              trailing: TgaTag(
+                                _rules[i].enabled ? '已启用' : '已停用',
+                                color: _rules[i].enabled
+                                    ? Tga.green
+                                    : Tga.textDim,
+                              ),
+                              onTap: () async {
+                                await Navigator.of(context).push(
+                                  MaterialPageRoute<bool>(
+                                    builder: (BuildContext _) =>
+                                        _TaskEditPage(rule: _rules[i]),
+                                  ),
+                                );
+                                if (!mounted) return;
+                                _load();
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    _recentExecSection(),
+                  ],
+                ),
+              ),
       ),
     );
   }
@@ -1274,30 +1361,36 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
                   padding: const EdgeInsets.all(14),
                   child: Row(
                     children: <Widget>[
-                      Icon(Icons.error_outline_rounded,
-                          size: 16, color: Tga.red),
+                      Icon(
+                        Icons.error_outline_rounded,
+                        size: 16,
+                        color: Tga.red,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
-                          child: Text('执行记录读取失败：$_execError',
-                              style: Tga.sub)),
+                        child: Text('执行记录读取失败：$_execError', style: Tga.sub),
+                      ),
                       TgaGlassButton(
-                          kind: TgaGlassButtonKind.text,
-                          onPressed: _loadExecs, child: const Text('重试')),
+                        kind: TgaGlassButtonKind.text,
+                        onPressed: _loadExecs,
+                        child: const Text('重试'),
+                      ),
                     ],
                   ),
                 )
               : _execs.isEmpty
-                  ? const TgaEmpty(
-                      '还没有执行记录，任务到点后结果会出现在这里',
-                      icon: Icons.hourglass_empty_rounded)
-                  : Column(
-                      children: <Widget>[
-                        for (int i = 0; i < _execs.length; i++) ...<Widget>[
-                          if (i > 0) const TgaTileDivider(),
-                          _execTile(_execs[i], i),
-                        ],
-                      ],
-                    ),
+              ? const TgaEmpty(
+                  '还没有执行记录，任务到点后结果会出现在这里',
+                  icon: Icons.hourglass_empty_rounded,
+                )
+              : Column(
+                  children: <Widget>[
+                    for (int i = 0; i < _execs.length; i++) ...<Widget>[
+                      if (i > 0) const TgaTileDivider(),
+                      _execTile(_execs[i], i),
+                    ],
+                  ],
+                ),
         ),
       ],
     );
@@ -1320,20 +1413,28 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(Icons.check_circle_outline_rounded,
-                    size: 15, color: Tga.green),
+                Icon(
+                  Icons.check_circle_outline_rounded,
+                  size: 15,
+                  color: Tga.green,
+                ),
                 const SizedBox(width: 6),
                 Text(_fmtExecTime(r.ts), style: Tga.caption),
                 const Spacer(),
-                Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                    size: 16, color: Tga.textDim),
+                Icon(
+                  open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                  size: 16,
+                  color: Tga.textDim,
+                ),
               ],
             ),
             const SizedBox(height: 6),
-            Text(r.text,
-                style: Tga.sub,
-                maxLines: open ? null : 2,
-                overflow: TextOverflow.ellipsis),
+            Text(
+              r.text,
+              style: Tga.sub,
+              maxLines: open ? null : 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ],
         ),
       ),
@@ -1342,8 +1443,9 @@ class _ScheduleSubPageState extends State<_ScheduleSubPage> {
 
   static String _fmtExecTime(double tsSeconds) {
     if (tsSeconds <= 0) return '时间未知';
-    final DateTime t =
-        DateTime.fromMillisecondsSinceEpoch((tsSeconds * 1000).round());
+    final DateTime t = DateTime.fromMillisecondsSinceEpoch(
+      (tsSeconds * 1000).round(),
+    );
     String two(int n) => n.toString().padLeft(2, '0');
     return '${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
   }
@@ -1422,7 +1524,9 @@ class _TaskEditPageState extends State<_TaskEditPage> {
                       filled: false,
                       onTap: () async {
                         final TimeOfDay? t = await showTimePicker(
-                            context: context, initialTime: _time);
+                          context: context,
+                          initialTime: _time,
+                        );
                         if (t != null) setState(() => _time = t);
                       },
                     ),
@@ -1502,23 +1606,30 @@ class _TaskEditPageState extends State<_TaskEditPage> {
     setState(() => _saving = true);
     try {
       final BackendClient backend = context.read<BackendClient>();
-      final String title =
-          TaskScheduler.encodeTitle(name, _timeLabel, _desc.text);
+      final String title = TaskScheduler.encodeTitle(
+        name,
+        _timeLabel,
+        _desc.text,
+      );
       final _TaskRule? r = widget.rule;
       if (r == null) {
-        await backend.sendControl(
-            'proactive_task', <String, dynamic>{'action': 'add', 'title': title});
+        await backend.sendControl('proactive_task', <String, dynamic>{
+          'action': 'add',
+          'title': title,
+        });
       } else {
         final bool titleChanged = title != r.title;
         if (titleChanged) {
-
-          await backend.sendControl('proactive_task',
-              <String, dynamic>{'action': 'delete', 'id': r.id});
-          await backend.sendControl('proactive_task',
-              <String, dynamic>{'action': 'add', 'title': title});
+          await backend.sendControl('proactive_task', <String, dynamic>{
+            'action': 'delete',
+            'id': r.id,
+          });
+          await backend.sendControl('proactive_task', <String, dynamic>{
+            'action': 'add',
+            'title': title,
+          });
         }
         if (titleChanged || _enabled != r.enabled) {
-
           await backend.sendControl('proactive_task', <String, dynamic>{
             'action': 'set_rule',
             'name': titleChanged ? title : r.title,
@@ -1538,16 +1649,20 @@ class _TaskEditPageState extends State<_TaskEditPage> {
   Future<void> _delete() async {
     final _TaskRule? r = widget.rule;
     if (r == null) return;
-    final bool ok = await _confirm(context,
-        title: '删除任务「${r.scheduled?.name ?? r.name}」',
-        message: '删除后不会再自动执行，不可恢复。',
-        okLabel: '删除');
+    final bool ok = await _confirm(
+      context,
+      title: '删除任务「${r.scheduled?.name ?? r.name}」',
+      message: '删除后不会再自动执行，不可恢复。',
+      okLabel: '删除',
+    );
     if (!ok) return;
     if (!mounted) return;
     try {
       final BackendClient backend = context.read<BackendClient>();
-      await backend.sendControl(
-          'proactive_task', <String, dynamic>{'action': 'delete', 'id': r.id});
+      await backend.sendControl('proactive_task', <String, dynamic>{
+        'action': 'delete',
+        'id': r.id,
+      });
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } on Object catch (e) {
@@ -1560,16 +1675,21 @@ class _TaskEditPageState extends State<_TaskEditPage> {
 void _toast(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(TgaGlassSnackBar(
+    ..showSnackBar(
+      TgaGlassSnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(12)));
+        margin: const EdgeInsets.all(12),
+      ),
+    );
 }
 
-Future<bool> _confirm(BuildContext context,
-    {required String title,
-    required String message,
-    String okLabel = '确定'}) async {
+Future<bool> _confirm(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String okLabel = '确定',
+}) async {
   final bool? r = await showTgaGlassDialog<bool>(
     context: context,
     builder: (BuildContext ctx) => TgaGlassAlertDialog(
@@ -1577,24 +1697,28 @@ Future<bool> _confirm(BuildContext context,
       content: Text(message, style: Tga.body),
       actions: <Widget>[
         TgaGlassButton(
-            kind: TgaGlassButtonKind.text,
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消')),
+          kind: TgaGlassButtonKind.text,
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('取消'),
+        ),
         TgaGlassButton(
-            kind: TgaGlassButtonKind.text,
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(okLabel,
-                style: TextStyle(color: Tga.red))),
+          kind: TgaGlassButtonKind.text,
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(okLabel, style: TextStyle(color: Tga.red)),
+        ),
       ],
     ),
   );
   return r == true;
 }
 
-Future<String?> _promptText(BuildContext context,
-    {required String title, required String initial, String hint = ''}) async {
-  final TextEditingController controller =
-      TextEditingController(text: initial);
+Future<String?> _promptText(
+  BuildContext context, {
+  required String title,
+  required String initial,
+  String hint = '',
+}) async {
+  final TextEditingController controller = TextEditingController(text: initial);
   final String? r = await showTgaGlassDialog<String>(
     context: context,
     builder: (BuildContext ctx) => TgaGlassAlertDialog(
@@ -1611,12 +1735,13 @@ Future<String?> _promptText(BuildContext context,
       ),
       actions: <Widget>[
         TgaGlassButton(
-            kind: TgaGlassButtonKind.text,
-            onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
+          kind: TgaGlassButtonKind.text,
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('取消'),
+        ),
         TgaGlassButton(
           kind: TgaGlassButtonKind.text,
-          onPressed: () =>
-              Navigator.of(ctx).pop(controller.text.trim()),
+          onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
           child: const Text('确定'),
         ),
       ],

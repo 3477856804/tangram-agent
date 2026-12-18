@@ -17,7 +17,7 @@ Future<ModelOption?> showModelSelector({
   final MediaQueryData media = MediaQuery.of(context);
   final NavigatorState navigator = Navigator.of(context);
 
-    const double maxPanelWidth = 352.0;
+  const double maxPanelWidth = 352.0;
   final double width = (media.size.width - 24).clamp(240.0, maxPanelWidth);
 
   double right = 12;
@@ -25,12 +25,12 @@ Future<ModelOption?> showModelSelector({
   double? bottom = 88;
 
   if (anchor != null) {
-        final double rightEdge = anchor.right.clamp(
+    final double rightEdge = anchor.right.clamp(
       width + 12.0,
       media.size.width - 12.0,
     );
     right = media.size.width - rightEdge;
-        final double above = anchor.top - media.padding.top - 16;
+    final double above = anchor.top - media.padding.top - 16;
     if (above >= 210) {
       top = null;
       bottom = media.size.height - anchor.top + 8;
@@ -59,19 +59,26 @@ Future<ModelOption?> showModelSelector({
         bottom: bottom,
         maxHeight: maxHeight,
       ),
-      transitionsBuilder: (BuildContext context, Animation<double> anim,
-          Animation<double> secondary, Widget child) {
-        final CurvedAnimation curved =
-            CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
-        return FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.94, end: 1).animate(curved),
-            alignment: Alignment.bottomRight,
-            child: child,
-          ),
-        );
-      },
+      transitionsBuilder:
+          (
+            BuildContext context,
+            Animation<double> anim,
+            Animation<double> secondary,
+            Widget child,
+          ) {
+            final CurvedAnimation curved = CurvedAnimation(
+              parent: anim,
+              curve: Curves.easeOutCubic,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.94, end: 1).animate(curved),
+                alignment: Alignment.bottomRight,
+                child: child,
+              ),
+            );
+          },
     ),
   );
 }
@@ -126,7 +133,7 @@ class _ModelSelectorPopup extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-                        Padding(
+            Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
               child: Text(
                 '选择模型',
@@ -201,100 +208,109 @@ class _ModelSelectorPopup extends StatelessWidget {
     for (final ModelOption model in models) {
       final String? g = model.group;
       if (g != null && g != lastGroup) {
-        out.add(Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 3),
-          child: Text(
-            g,
-            style: theme.typography.sm.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.colors.mutedForeground,
-              letterSpacing: 0.4,
+        out.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 3),
+            child: Text(
+              g,
+              style: theme.typography.sm.copyWith(
+                fontWeight: FontWeight.w600,
+                color: theme.colors.mutedForeground,
+                letterSpacing: 0.4,
+              ),
             ),
           ),
-        ));
+        );
         lastGroup = g;
       }
       final bool isSelected = model.id == currentModelId;
-      out.add(Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: Material(
-          key: ValueKey<String>(
-            'model-option-${model.id}${model.isRollback ? '-rollback' : ''}',
-          ),
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(11),
-            onTap: () => Navigator.of(context).pop(model),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 110),
-              height: 46,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: TgaGlass.surface(
-                context: context,
-                radius: 11,
-                opacity: isSelected
-                    ? 0.16
-                    : model.isRollback
-                        ? 0.10
-                        : 0.05,
-                borderColor: isSelected || model.isRollback
-                    ? theme.colors.primary.withValues(
-                        alpha: model.isRollback ? 0.20 : 0.30,
-                      )
-                    : null,
-              ),
-              child: Row(
-                children: <Widget>[
-                  if (model.icon != null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 9),
-                      child: Icon(
-                        model.icon,
-                        size: 17,
-                        color: model.isRollback
-                            ? theme.colors.primary
-                            : theme.colors.foreground,
-                      ),
-                    ),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          model.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: DshType.xs13m.copyWith(
-                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                            color: theme.colors.foreground,
-                          ),
+      out.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          child: Material(
+            key: ValueKey<String>(
+              'model-option-${model.id}${model.isRollback ? '-rollback' : ''}',
+            ),
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(11),
+              onTap: () => Navigator.of(context).pop(model),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 110),
+                height: 46,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: TgaGlass.surface(
+                  context: context,
+                  radius: 11,
+                  opacity: isSelected
+                      ? 0.16
+                      : model.isRollback
+                      ? 0.10
+                      : 0.05,
+                  borderColor: isSelected || model.isRollback
+                      ? theme.colors.primary.withValues(
+                          alpha: model.isRollback ? 0.20 : 0.30,
+                        )
+                      : null,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    if (model.icon != null)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 9),
+                        child: Icon(
+                          model.icon,
+                          size: 17,
+                          color: model.isRollback
+                              ? theme.colors.primary
+                              : theme.colors.foreground,
                         ),
-                        if (model.description != null)
+                      ),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
                           Text(
-                            model.description!,
+                            model.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.typography.sm.copyWith(
-                              color: theme.colors.mutedForeground,
-                              fontSize: 11,
+                            style: DshType.xs13m.copyWith(
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: theme.colors.foreground,
                             ),
                           ),
-                      ],
+                          if (model.description != null)
+                            Text(
+                              model.description!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.sm.copyWith(
+                                color: theme.colors.mutedForeground,
+                                fontSize: 11,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (isSelected)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6),
-                      child: Icon(Icons.check_circle_rounded,
-                          size: 17, color: theme.colors.primary),
-                    ),
-                ],
+                    if (isSelected)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Icon(
+                          Icons.check_circle_rounded,
+                          size: 17,
+                          color: theme.colors.primary,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ));
+      );
     }
     return out;
   }

@@ -36,13 +36,14 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
   }
 
   Future<Map<String, dynamic>> _call(
-      String action, [Map<String, dynamic> payload = const <String, dynamic>{}]) async {
+    String action, [
+    Map<String, dynamic> payload = const <String, dynamic>{},
+  ]) async {
     final BackendClient backend = context.read<BackendClient>();
-    final envelope =
-        await backend.sendControl('knowledge_base', <String, dynamic>{
-      'action': action,
-      ...payload,
-    });
+    final envelope = await backend.sendControl(
+      'knowledge_base',
+      <String, dynamic>{'action': action, ...payload},
+    );
     final dynamic raw = envelope.payload;
     return raw is Map
         ? raw.map((dynamic k, dynamic v) => MapEntry(k.toString(), v))
@@ -54,8 +55,9 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
       final Map<String, dynamic> r = await _call('list');
       final Map<String, dynamic> v = await _call('vector_stats');
       if (!mounted) return;
-      final List<dynamic> libs =
-          r['libraries'] is List ? r['libraries'] as List : <dynamic>[];
+      final List<dynamic> libs = r['libraries'] is List
+          ? r['libraries'] as List
+          : <dynamic>[];
       setState(() {
         _libraries = libs
             .whereType<Map>()
@@ -64,7 +66,9 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
         _vector = v;
         _loading = false;
         if (_selectedId != null &&
-            !_libraries.any((Map<String, dynamic> l) => l['id'] == _selectedId)) {
+            !_libraries.any(
+              (Map<String, dynamic> l) => l['id'] == _selectedId,
+            )) {
           _selectedId = null;
         }
       });
@@ -78,21 +82,25 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
 
   Future<void> _loadDocs(String libraryId) async {
     try {
-      final Map<String, dynamic> r =
-          await _call('docs', <String, dynamic>{'library_id': libraryId});
-      final Map<String, dynamic> s =
-          await _call('snapshots', <String, dynamic>{'library_id': libraryId});
+      final Map<String, dynamic> r = await _call('docs', <String, dynamic>{
+        'library_id': libraryId,
+      });
+      final Map<String, dynamic> s = await _call('snapshots', <String, dynamic>{
+        'library_id': libraryId,
+      });
       if (!mounted) return;
       setState(() {
         _selectedId = libraryId;
-        _documents = (r['documents'] is List ? r['documents'] as List : <dynamic>[])
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList();
-        _snapshots = (s['snapshots'] is List ? s['snapshots'] as List : <dynamic>[])
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList();
+        _documents =
+            (r['documents'] is List ? r['documents'] as List : <dynamic>[])
+                .whereType<Map>()
+                .map((Map e) => Map<String, dynamic>.from(e))
+                .toList();
+        _snapshots =
+            (s['snapshots'] is List ? s['snapshots'] as List : <dynamic>[])
+                .whereType<Map>()
+                .map((Map e) => Map<String, dynamic>.from(e))
+                .toList();
       });
     } on Object catch (e) {
       _toast('读取文档失败：$e');
@@ -123,18 +131,20 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
               decoration: const InputDecoration(hintText: '用途说明（可选）'),
             ),
             const SizedBox(height: 8),
-            Text('每个库独立存储、独立检索；可绑定人格或为不同项目隔离。',
-                style: Tga.caption),
+            Text('每个库独立存储、独立检索；可绑定人格或为不同项目隔离。', style: Tga.caption),
           ],
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true), child: const Text('创建')),
+            kind: TgaGlassButtonKind.filled,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('创建'),
+          ),
         ],
       ),
     );
@@ -171,29 +181,32 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
   }
 
   Future<void> _deleteLibrary(Map<String, dynamic> lib) async {
-    final bool ok = await showTgaGlassDialog<bool>(
+    final bool ok =
+        await showTgaGlassDialog<bool>(
           context: context,
           builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
             title: Text('删除知识库「${lib['name']}」？', style: Tga.h2),
-            content: Text('将删除该库的全部文档与检索片段；已做过的快照文件保留在本地。',
-                style: Tga.body),
+            content: Text('将删除该库的全部文档与检索片段；已做过的快照文件保留在本地。', style: Tga.body),
             actions: <Widget>[
               TgaGlassButton(
-                  kind: TgaGlassButtonKind.text,
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text('取消', style: TextStyle(color: Tga.textSub))),
+                kind: TgaGlassButtonKind.text,
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text('取消', style: TextStyle(color: Tga.textSub)),
+              ),
               TgaGlassButton(
-                  kind: TgaGlassButtonKind.text,
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  child: Text('删除', style: TextStyle(color: Tga.red))),
+                kind: TgaGlassButtonKind.text,
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text('删除', style: TextStyle(color: Tga.red)),
+              ),
             ],
           ),
         ) ??
         false;
     if (!ok) return;
-    final Map<String, dynamic> r =
-        await _call('delete', <String, dynamic>{'id': lib['id']});
+    final Map<String, dynamic> r = await _call('delete', <String, dynamic>{
+      'id': lib['id'],
+    });
     if (!mounted) return;
     if (r['ok'] != true) {
       _toast((r['error'] ?? '删除失败').toString());
@@ -224,11 +237,14 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
         errors.add('${f.name}：无法读取路径');
         continue;
       }
-      final Map<String, dynamic> r = await _call('ingest_file', <String, dynamic>{
-        'library_id': libraryId,
-        'path': path,
-        'name': f.name,
-      });
+      final Map<String, dynamic> r = await _call(
+        'ingest_file',
+        <String, dynamic>{
+          'library_id': libraryId,
+          'path': path,
+          'name': f.name,
+        },
+      );
       if (r['ok'] == true) {
         ok += 1;
       } else {
@@ -237,9 +253,11 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
     }
     if (!mounted) return;
     await _loadDocs(libraryId);
-    _toast(errors.isEmpty
-        ? '已入库 $ok 个文件'
-        : '入库 $ok 个；${errors.length} 个失败：${errors.first}');
+    _toast(
+      errors.isEmpty
+          ? '已入库 $ok 个文件'
+          : '入库 $ok 个；${errors.length} 个失败：${errors.first}',
+    );
   }
 
   Future<void> _ingestText() async {
@@ -269,19 +287,23 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                 maxLines: 12,
                 style: TextStyle(color: Tga.text),
                 decoration: const InputDecoration(
-                    hintText: '粘贴 Markdown / 纯文本 / 代码片段…'),
+                  hintText: '粘贴 Markdown / 纯文本 / 代码片段…',
+                ),
               ),
             ],
           ),
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true), child: const Text('入库')),
+            kind: TgaGlassButtonKind.filled,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('入库'),
+          ),
         ],
       ),
     );
@@ -319,16 +341,21 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
           controller: url,
           autofocus: true,
           style: TextStyle(color: Tga.text),
-          decoration: const InputDecoration(hintText: 'https://example.com/article'),
+          decoration: const InputDecoration(
+            hintText: 'https://example.com/article',
+          ),
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true), child: const Text('抓取')),
+            kind: TgaGlassButtonKind.filled,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('抓取'),
+          ),
         ],
       ),
     );
@@ -370,24 +397,28 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
   Future<void> _restore(Map<String, dynamic> snap) async {
     final String? libraryId = _selectedId;
     if (libraryId == null) return;
-    final bool ok = await showTgaGlassDialog<bool>(
+    final bool ok =
+        await showTgaGlassDialog<bool>(
           context: context,
           builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
             title: Text('恢复快照？', style: Tga.h2),
             content: Text(
-                '将把当前库的文档与片段替换为 ${snap['created_at']} 的版本'
-                '（${snap['documents']} 篇 / ${snap['chunks']} 片段）。',
-                style: Tga.body),
+              '将把当前库的文档与片段替换为 ${snap['created_at']} 的版本'
+              '（${snap['documents']} 篇 / ${snap['chunks']} 片段）。',
+              style: Tga.body,
+            ),
             actions: <Widget>[
               TgaGlassButton(
-                  kind: TgaGlassButtonKind.text,
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text('取消', style: TextStyle(color: Tga.textSub))),
+                kind: TgaGlassButtonKind.text,
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text('取消', style: TextStyle(color: Tga.textSub)),
+              ),
               TgaGlassButton(
-                  kind: TgaGlassButtonKind.filled,
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  child: const Text('恢复')),
+                kind: TgaGlassButtonKind.filled,
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('恢复'),
+              ),
             ],
           ),
         ) ??
@@ -407,8 +438,9 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
   }
 
   Future<void> _deleteDoc(Map<String, dynamic> doc) async {
-    final Map<String, dynamic> r =
-        await _call('delete_doc', <String, dynamic>{'document_id': doc['id']});
+    final Map<String, dynamic> r = await _call('delete_doc', <String, dynamic>{
+      'document_id': doc['id'],
+    });
     if (!mounted) return;
     if (r['ok'] != true) {
       _toast((r['error'] ?? '删除失败').toString());
@@ -423,12 +455,12 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
     final Map<String, dynamic> r = await _call('search', <String, dynamic>{
       'query': q,
       'top_k': 8,
-      if (_selectedId != null)
-        'library_ids': <String>[_selectedId!],
+      if (_selectedId != null) 'library_ids': <String>[_selectedId!],
     });
     if (!mounted) return;
-    final List<dynamic> list =
-        r['results'] is List ? r['results'] as List : <dynamic>[];
+    final List<dynamic> list = r['results'] is List
+        ? r['results'] as List
+        : <dynamic>[];
     setState(() {
       _results = list
           .whereType<Map>()
@@ -441,7 +473,12 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+      ..showSnackBar(
+        TgaGlassSnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   @override
@@ -450,7 +487,8 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
         ? null
         : _libraries.cast<Map<String, dynamic>?>().firstWhere(
             (Map<String, dynamic>? l) => l?['id'] == _selectedId,
-            orElse: () => null);
+            orElse: () => null,
+          );
     return TgaPage(
       title: '私有知识库',
       actions: <Widget>[
@@ -468,11 +506,21 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
       child: _loading
           ? Center(
               child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Tga.primary)))
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Tga.primary,
+                ),
+              ),
+            )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 TgaCard(
                   child: Column(
@@ -488,7 +536,10 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                           hintStyle: Tga.sub,
                           border: InputBorder.none,
                           suffixIcon: TgaIconButton(
-                            icon: Icon(Icons.search_rounded, color: Tga.primary),
+                            icon: Icon(
+                              Icons.search_rounded,
+                              color: Tga.primary,
+                            ),
                             onPressed: _searchRun,
                           ),
                         ),
@@ -505,7 +556,9 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                                 Text(
                                   '「${r['library_name']}」/ ${r['document_name']} '
                                   '#${r['ordinal']} · ${r['score']}',
-                                  style: Tga.sub.copyWith(fontWeight: FontWeight.w600),
+                                  style: Tga.sub.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(r['snippet'].toString(), style: Tga.body),
@@ -533,16 +586,21 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                       TgaGlassButton(
                         kind: TgaGlassButtonKind.text,
                         onPressed: () async {
-                          final Map<String, dynamic> r =
-                              await _call('rebuild_vectors');
+                          final Map<String, dynamic> r = await _call(
+                            'rebuild_vectors',
+                          );
                           if (!mounted) return;
-                          _toast(r['ok'] == true
-                              ? '向量已重建：${r['upserted'] ?? 0} 个'
-                              : (r['error'] ?? '重建失败').toString());
+                          _toast(
+                            r['ok'] == true
+                                ? '向量已重建：${r['upserted'] ?? 0} 个'
+                                : (r['error'] ?? '重建失败').toString(),
+                          );
                           await _load();
                         },
-                        child: Text('重建索引',
-                            style: TextStyle(color: Tga.primary, fontSize: 12)),
+                        child: Text(
+                          '重建索引',
+                          style: TextStyle(color: Tga.primary, fontSize: 12),
+                        ),
                       ),
                     ],
                   ),
@@ -570,8 +628,11 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                                 color: Tga.iconBlueBg,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Icon(Icons.menu_book_rounded,
-                                  size: 19, color: Tga.iconBlue),
+                              child: Icon(
+                                Icons.menu_book_rounded,
+                                size: 19,
+                                color: Tga.iconBlue,
+                              ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -599,14 +660,26 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                               color: Tga.card,
                               onSelected: (String v) {
                                 if (v == 'delete') _deleteLibrary(lib);
-                                if (v == 'open') _loadDocs(lib['id'].toString());
+                                if (v == 'open')
+                                  _loadDocs(lib['id'].toString());
                               },
-                              itemBuilder: (BuildContext ctx) => <PopupMenuEntry<String>>[
-                                PopupMenuItem<String>(
-                                    value: 'open', child: Text('打开', style: TextStyle(color: Tga.text))),
-                                PopupMenuItem<String>(
-                                    value: 'delete', child: Text('删除', style: TextStyle(color: Tga.red))),
-                              ],
+                              itemBuilder: (BuildContext ctx) =>
+                                  <PopupMenuEntry<String>>[
+                                    PopupMenuItem<String>(
+                                      value: 'open',
+                                      child: Text(
+                                        '打开',
+                                        style: TextStyle(color: Tga.text),
+                                      ),
+                                    ),
+                                    PopupMenuItem<String>(
+                                      value: 'delete',
+                                      child: Text(
+                                        '删除',
+                                        style: TextStyle(color: Tga.red),
+                                      ),
+                                    ),
+                                  ],
                             ),
                           ],
                         ),
@@ -618,7 +691,10 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                     trailing: TgaGlassButton(
                       kind: TgaGlassButtonKind.text,
                       onPressed: _snapshot,
-                      child: Text('保存快照', style: TextStyle(color: Tga.primary, fontSize: 12)),
+                      child: Text(
+                        '保存快照',
+                        style: TextStyle(color: Tga.primary, fontSize: 12),
+                      ),
                     ),
                   ),
                   TgaCard(
@@ -627,38 +703,49 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                       runSpacing: 8,
                       children: <Widget>[
                         TgaButton(
-                            label: '选择文件',
-                            icon: Icons.upload_file_rounded,
-                            onTap: _ingestFiles),
+                          label: '选择文件',
+                          icon: Icons.upload_file_rounded,
+                          onTap: _ingestFiles,
+                        ),
                         TgaButton(
-                            label: '粘贴文本',
-                            icon: Icons.content_paste_rounded,
-                            filled: false,
-                            onTap: _ingestText),
+                          label: '粘贴文本',
+                          icon: Icons.content_paste_rounded,
+                          filled: false,
+                          onTap: _ingestText,
+                        ),
                         TgaButton(
-                            label: '抓取网页',
-                            icon: Icons.language_rounded,
-                            filled: false,
-                            onTap: _ingestUrl),
+                          label: '抓取网页',
+                          icon: Icons.language_rounded,
+                          filled: false,
+                          onTap: _ingestUrl,
+                        ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 10),
                   if (_documents.isEmpty)
                     TgaCard(
-                        child: TgaEmpty('这个库还没有文档',
-                            icon: Icons.description_outlined))
+                      child: TgaEmpty(
+                        '这个库还没有文档',
+                        icon: Icons.description_outlined,
+                      ),
+                    )
                   else
                     for (final Map<String, dynamic> d in _documents)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: TgaCard(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                           child: Row(
                             children: <Widget>[
-                              Icon(Icons.insert_drive_file_outlined,
-                                  size: 17, color: Tga.textSub),
+                              Icon(
+                                Icons.insert_drive_file_outlined,
+                                size: 17,
+                                color: Tga.textSub,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Column(
@@ -674,8 +761,11 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                                 ),
                               ),
                               TgaIconButton(
-                                icon: Icon(Icons.delete_outline_rounded,
-                                    size: 18, color: Tga.red),
+                                icon: Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 18,
+                                  color: Tga.red,
+                                ),
                                 onPressed: () => _deleteDoc(d),
                               ),
                             ],
@@ -689,11 +779,16 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                         padding: const EdgeInsets.only(bottom: 8),
                         child: TgaCard(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 8),
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                           child: Row(
                             children: <Widget>[
-                              Icon(Icons.history_rounded,
-                                  size: 17, color: Tga.textSub),
+                              Icon(
+                                Icons.history_rounded,
+                                size: 17,
+                                color: Tga.textSub,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -705,8 +800,13 @@ class _TgaKnowledgePageState extends State<TgaKnowledgePage> {
                               TgaGlassButton(
                                 kind: TgaGlassButtonKind.text,
                                 onPressed: () => _restore(s),
-                                child: Text('恢复',
-                                    style: TextStyle(color: Tga.primary, fontSize: 12)),
+                                child: Text(
+                                  '恢复',
+                                  style: TextStyle(
+                                    color: Tga.primary,
+                                    fontSize: 12,
+                                  ),
+                                ),
                               ),
                             ],
                           ),

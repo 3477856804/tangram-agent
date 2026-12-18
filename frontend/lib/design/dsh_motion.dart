@@ -6,7 +6,7 @@ import 'tga_glass_controls.dart';
 class DshMotion {
   const DshMotion._();
 
-      static const Duration instant = Duration(milliseconds: 80);
+  static const Duration instant = Duration(milliseconds: 80);
 
   static const Duration fast = Duration(milliseconds: 120);
 
@@ -18,11 +18,11 @@ class DshMotion {
 
   static const Curve gentle = Curves.easeInOutCubic;
 
-    static const Curve spring = Curves.easeOutBack;
+  static const Curve spring = Curves.easeOutBack;
 
-    static Curve get springReverse => Curves.easeInBack;
+  static Curve get springReverse => Curves.easeInBack;
 
-    static const Curve pressSpring = Curves.easeOutBack;
+  static const Curve pressSpring = Curves.easeOutBack;
 
   static const double pressScale = 0.965;
 
@@ -61,7 +61,7 @@ class DshFadeSlideIn extends StatelessWidget {
       curve: Interval(start, 1.0, curve: curve),
       child: child,
       builder: (BuildContext context, double t, Widget? cached) {
-                return Opacity(
+        return Opacity(
           opacity: t.clamp(0.0, 1.0),
           child: Transform.translate(
             offset: Offset(0, offsetY * (1 - t)),
@@ -145,7 +145,7 @@ class _DshPressableState extends State<DshPressable> {
         ),
         child: AnimatedScale(
           scale: _pressed && allowScale ? widget.scale : 1.0,
-                    duration: reduced ? Duration.zero : DshMotion.fast,
+          duration: reduced ? Duration.zero : DshMotion.fast,
           curve: DshMotion.pressSpring,
           child: widget.child,
         ),

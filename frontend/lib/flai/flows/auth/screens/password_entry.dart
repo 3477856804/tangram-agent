@@ -6,10 +6,7 @@ import '../widgets/auth_text_field.dart';
 import '../../../../design/tga_glass_controls.dart';
 
 class FlaiPasswordEntry extends StatefulWidget {
-  const FlaiPasswordEntry({
-    super.key,
-    required this.controller,
-  });
+  const FlaiPasswordEntry({super.key, required this.controller});
 
   final AuthController controller;
 
@@ -70,9 +67,8 @@ class _FlaiPasswordEntryState extends State<FlaiPasswordEntry> {
                         else
                           const SizedBox(width: 24),
                         TgaIconButton(
-                          onPressed: () => widget.controller.goTo(
-                            AuthScreen.loginLanding,
-                          ),
+                          onPressed: () =>
+                              widget.controller.goTo(AuthScreen.loginLanding),
                           icon: Icon(
                             Icons.close,
                             color: theme.colors.mutedForeground,
@@ -139,7 +135,9 @@ class _FlaiPasswordEntryState extends State<FlaiPasswordEntry> {
                         foregroundColor: theme.colors.background,
                         disabledBackgroundColor: theme.colors.muted,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(theme.radius.full),
+                          borderRadius: BorderRadius.circular(
+                            theme.radius.full,
+                          ),
                         ),
                       ),
                       child: widget.controller.isLoading
@@ -161,9 +159,8 @@ class _FlaiPasswordEntryState extends State<FlaiPasswordEntry> {
                       height: 48,
                       child: TgaGlassButton(
                         kind: TgaGlassButtonKind.text,
-                        onPressed: () => widget.controller.goTo(
-                          AuthScreen.forgotPassword,
-                        ),
+                        onPressed: () =>
+                            widget.controller.goTo(AuthScreen.forgotPassword),
                         child: Text(
                           'Forgot password?',
                           style: theme.typography.base.copyWith(

@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:math';
 
@@ -52,8 +51,8 @@ class IlinkInboundMessage {
 
 class IlinkWeChat {
   IlinkWeChat(this.store, {http.Client? client, String? baseUrl})
-      : _client = client ?? http.Client(),
-        base = baseUrl ?? _kDefaultBase;
+    : _client = client ?? http.Client(),
+      base = baseUrl ?? _kDefaultBase;
 
   static const String _kDefaultBase = 'https://ilinkai.weixin.qq.com';
   static const String botType = '3';
@@ -98,21 +97,25 @@ class IlinkWeChat {
       (_rng.nextInt(100000) * 100000 + _rng.nextInt(100000)).toString();
 
   Map<String, String> _headers() => <String, String>{
-        'AuthorizationType': 'ilink_bot_token',
-        'X-WECHAT-UIN': _uin(),
-        'Content-Type': 'application/json',
-        if (token.isNotEmpty) 'Authorization': 'Bearer $token',
-      };
+    'AuthorizationType': 'ilink_bot_token',
+    'X-WECHAT-UIN': _uin(),
+    'Content-Type': 'application/json',
+    if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+  };
 
   static Map<String, dynamic> _baseInfo() => <String, dynamic>{
-        'channel_version': '2.4.10-tangram',
-        'bot_agent': 'Tangram',
-      };
+    'channel_version': '2.4.10-tangram',
+    'bot_agent': 'Tangram',
+  };
 
-  Uri _u(String pathAndQuery) => Uri.parse('$base/${pathAndQuery.replaceFirst(RegExp(r'^/+'), '')}');
+  Uri _u(String pathAndQuery) =>
+      Uri.parse('$base/${pathAndQuery.replaceFirst(RegExp(r'^/+'), '')}');
 
-  Future<Map<String, dynamic>?> _postJson(String ep, Map<String, dynamic> body,
-      {Duration timeout = const Duration(seconds: 40)}) async {
+  Future<Map<String, dynamic>?> _postJson(
+    String ep,
+    Map<String, dynamic> body, {
+    Duration timeout = const Duration(seconds: 40),
+  }) async {
     final res = await _client
         .post(_u(ep), headers: _headers(), body: jsonEncode(body))
         .timeout(timeout);
@@ -141,10 +144,10 @@ class IlinkWeChat {
   }
 
   Future<IlinkPollResult> pollQrStatus(String qrcode) async {
-    final ep = 'ilink/bot/get_qrcode_status?qrcode=${Uri.encodeQueryComponent(qrcode)}';
+    final ep =
+        'ilink/bot/get_qrcode_status?qrcode=${Uri.encodeQueryComponent(qrcode)}';
     Map<String, dynamic>? resp;
     try {
-
       final res = await _client
           .get(_u(ep), headers: _headers())
           .timeout(const Duration(seconds: 40));
@@ -160,13 +163,17 @@ class IlinkWeChat {
       botId = (resp['ilink_bot_id'] ?? '').toString();
       await _saveCred();
       return IlinkPollResult(
-          status: 'confirmed', botToken: token, botId: botId);
+        status: 'confirmed',
+        botToken: token,
+        botId: botId,
+      );
     }
     return IlinkPollResult(status: status);
   }
 
-  Future<List<IlinkInboundMessage>> getUpdates(
-      {Duration timeout = const Duration(seconds: 35)}) async {
+  Future<List<IlinkInboundMessage>> getUpdates({
+    Duration timeout = const Duration(seconds: 35),
+  }) async {
     await loadCred();
     if (token.isEmpty) return <IlinkInboundMessage>[];
     Map<String, dynamic>? resp;
@@ -186,8 +193,9 @@ class IlinkWeChat {
       _buf = nextBuf;
       await _saveCred();
     }
-    final List<dynamic> msgs =
-        resp['msgs'] is List ? resp['msgs'] as List : <dynamic>[];
+    final List<dynamic> msgs = resp['msgs'] is List
+        ? resp['msgs'] as List
+        : <dynamic>[];
     return msgs.whereType<Map>().map(_parseInbound).toList();
   }
 
@@ -201,7 +209,6 @@ class IlinkWeChat {
       if (t == _itemText) {
         texts.add(((item['text_item'] as Map?)?['text'] ?? '').toString());
       } else if (t == _itemVoice) {
-
         final v = (item['voice_item'] as Map?)?['text'];
         if (v != null && v.toString().isNotEmpty) texts.add(v.toString());
       }
@@ -214,8 +221,11 @@ class IlinkWeChat {
     );
   }
 
-  Future<void> sendText(String toUserId, String text,
-      {String contextToken = ''}) async {
+  Future<void> sendText(
+    String toUserId,
+    String text, {
+    String contextToken = '',
+  }) async {
     if (token.isEmpty) {
       throw StateError('iLink 尚未完成扫码登录（不伪造发送）');
     }
@@ -240,7 +250,8 @@ class IlinkWeChat {
     if (resp == null) throw StateError('iLink 发送无响应');
     if (resp['ret'] != null && resp['ret'] != 0) {
       throw StateError(
-          'iLink 发送失败 ret=${resp['ret']}: ${(resp['errmsg'] ?? '')}');
+        'iLink 发送失败 ret=${resp['ret']}: ${(resp['errmsg'] ?? '')}',
+      );
     }
   }
 

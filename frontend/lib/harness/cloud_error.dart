@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:io' show HttpDate;
 
@@ -55,7 +54,12 @@ String? _messageFromString(String value, int depth) {
 String? _findJsonMessage(Object? node, {int depth = 0}) {
   if (node == null || depth > 5) return null;
   if (node is Map) {
-    for (final key in const ['message', 'errorMessage', 'msg', 'error_description']) {
+    for (final key in const [
+      'message',
+      'errorMessage',
+      'msg',
+      'error_description',
+    ]) {
       final value = node[key];
       if (value is String) {
         final message = _messageFromString(value, depth);
@@ -79,7 +83,6 @@ String? _findJsonMessage(Object? node, {int depth = 0}) {
 }
 
 String _unescapeJsonFragment(String value) {
-
   const String placeholder = '\u0000';
   return value
       .replaceAll(r'\\', placeholder)
@@ -96,9 +99,7 @@ String _extractMessage(String raw) {
       final decoded = jsonDecode(raw.substring(objectStart));
       final message = _findJsonMessage(decoded);
       if (message != null && message.isNotEmpty) return message;
-    } catch (_) {
-
-    }
+    } catch (_) {}
   }
   final RegExp msgRe = RegExp(
     r'"(?:error\.)?message"\s*:\s*"((?:[^"\\]|\\.)*)"',
@@ -116,7 +117,9 @@ String? extractCloudProviderMessage(String raw) {
   try {
     return _findJsonMessage(jsonDecode(raw.substring(start)));
   } catch (_) {
-    final match = RegExp(r'"message"\s*:\s*"((?:[^"\\]|\\.)*)"').firstMatch(raw);
+    final match = RegExp(
+      r'"message"\s*:\s*"((?:[^"\\]|\\.)*)"',
+    ).firstMatch(raw);
     if (match == null) return null;
     final value = _unescapeJsonFragment(match.group(1) ?? '');
     return value.isEmpty ? null : value;
@@ -152,7 +155,11 @@ int? parseCloudRetryAfterMs(String? value, {DateTime? now}) {
   }
 }
 
-Duration cloudRateLimitBackoff(int attempt, {int baseMs = 900, int maxMs = 4000}) {
+Duration cloudRateLimitBackoff(
+  int attempt, {
+  int baseMs = 900,
+  int maxMs = 4000,
+}) {
   final safeAttempt = attempt < 0 ? 0 : attempt;
   var delay = baseMs.clamp(0, maxMs);
   for (var i = 0; i < safeAttempt; i++) {

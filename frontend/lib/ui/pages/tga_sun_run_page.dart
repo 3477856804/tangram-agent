@@ -50,7 +50,6 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
 
   @override
   void dispose() {
-
     _timer?.cancel();
     _paceController.dispose();
     super.dispose();
@@ -68,8 +67,10 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
   }
 
   Future<void> _refreshStatus() async {
-    final Map<String, dynamic> r =
-        await _runtime.handle('status', const <String, dynamic>{});
+    final Map<String, dynamic> r = await _runtime.handle(
+      'status',
+      const <String, dynamic>{},
+    );
     if (!mounted) return;
     final String state = (r['state'] ?? 'idle').toString();
     setState(() {
@@ -82,14 +83,16 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
     });
     final bool justStopped =
         (state == 'finished' || state == 'idle') &&
-            (_previousState == 'running' || _previousState == 'paused');
+        (_previousState == 'running' || _previousState == 'paused');
     _previousState = state;
     if (justStopped) unawaited(_loadHistory());
   }
 
   Future<void> _loadHistory() async {
-    final Map<String, dynamic> r =
-        await _runtime.handle('history', const <String, dynamic>{});
+    final Map<String, dynamic> r = await _runtime.handle(
+      'history',
+      const <String, dynamic>{},
+    );
     if (!mounted) return;
     if (r['ok'] == true) {
       setState(() => _history = _mapList(r['items']));
@@ -97,16 +100,16 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
   }
 
   Map<String, dynamic> _buildConfig() => <String, dynamic>{
-        'mode': _mode.name,
-        'targetKm': _targetKm.toDouble(),
-        'paceSecPerKm': int.tryParse(_paceController.text.trim()) ?? 0,
-        'seed': DateTime.now().millisecondsSinceEpoch % 1000000,
-        'startLat': _startLat,
-        'startLng': _startLng,
-        'loop': true,
-        'realism': 0.75,
-        'weightKg': 65,
-      };
+    'mode': _mode.name,
+    'targetKm': _targetKm.toDouble(),
+    'paceSecPerKm': int.tryParse(_paceController.text.trim()) ?? 0,
+    'seed': DateTime.now().millisecondsSinceEpoch % 1000000,
+    'startLat': _startLat,
+    'startLng': _startLng,
+    'loop': true,
+    'realism': 0.75,
+    'weightKg': 65,
+  };
 
   Future<void> _run(String action) async {
     if (_busy) return;
@@ -140,23 +143,30 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(TgaGlassSnackBar(
-        content: Text(text),
-        duration: const Duration(seconds: 3),
-      ));
+      ..showSnackBar(
+        TgaGlassSnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   Map<String, dynamic> _asMap(Object? raw) => raw is Map
-      ? raw.map((dynamic k, dynamic v) =>
-          MapEntry<String, dynamic>(k.toString(), v))
+      ? raw.map(
+          (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v),
+        )
       : <String, dynamic>{};
 
   List<Map<String, dynamic>> _mapList(Object? raw) => raw is List
       ? raw
-          .whereType<Map>()
-          .map((Map<dynamic, dynamic> m) => m.map(
-              (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v)))
-          .toList()
+            .whereType<Map>()
+            .map(
+              (Map<dynamic, dynamic> m) => m.map(
+                (dynamic k, dynamic v) =>
+                    MapEntry<String, dynamic>(k.toString(), v),
+              ),
+            )
+            .toList()
       : <Map<String, dynamic>>[];
 
   double _num(Map<String, dynamic> m, String key) {
@@ -165,18 +175,18 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
   }
 
   String _stateLabel(String state) => switch (state) {
-        'running' => '运行中',
-        'paused' => '已暂停',
-        'finished' => '已完成',
-        _ => '待机',
-      };
+    'running' => '运行中',
+    'paused' => '已暂停',
+    'finished' => '已完成',
+    _ => '待机',
+  };
 
   Color _stateColor(String state) => switch (state) {
-        'running' => Tga.green,
-        'paused' => Tga.orange,
-        'finished' => Tga.primary,
-        _ => Tga.textDim,
-      };
+    'running' => Tga.green,
+    'paused' => Tga.orange,
+    'finished' => Tga.primary,
+    _ => Tga.textDim,
+  };
 
   String _fmtDuration(double seconds) {
     final int total = seconds.round();
@@ -212,13 +222,13 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
     final Map<String, dynamic> current = _asMap(_status['current']);
     final Map<String, dynamic> config = _asMap(_status['config']);
     final Map<String, dynamic> liveNative = _asMap(_status['native']);
-    final Map<String, dynamic> native =
-        liveNative.isEmpty ? _native : liveNative;
-    final bool nativeSupported = native['supported'] == true ||
-        (native['platform'] == 'android');
+    final Map<String, dynamic> native = liveNative.isEmpty
+        ? _native
+        : liveNative;
+    final bool nativeSupported =
+        native['supported'] == true || (native['platform'] == 'android');
     final bool mockAllowed = native['mock_allowed'] == true;
-    final List<Map<String, dynamic>> route =
-        _mapList(_status['route']);
+    final List<Map<String, dynamic>> route = _mapList(_status['route']);
     final String state = (_status['state'] ?? 'idle').toString();
     final double distanceM = _num(stats, 'distanceM');
     final double distanceKm = distanceM / 1000.0;
@@ -234,8 +244,9 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
         : 0;
     final double accuracy = _num(current, 'accuracyM');
     final double routeKm = _num(_status, 'route_length_m') / 1000.0;
-    final String modeLabel =
-        (config['mode'] is String) ? _modeLabelOf(config['mode']) : _mode.label;
+    final String modeLabel = (config['mode'] is String)
+        ? _modeLabelOf(config['mode'])
+        : _mode.label;
 
     return TgaPage(
       title: '爱阳光跑',
@@ -251,8 +262,7 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
         children: <Widget>[
           if (_error.isNotEmpty)
             TgaCard(
-              child: Text(_error,
-                  style: Tga.body.copyWith(color: Tga.red)),
+              child: Text(_error, style: Tga.body.copyWith(color: Tga.red)),
             ),
           TgaGroupTitle('当前状态'),
           TgaCard(
@@ -305,13 +315,14 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
                     _metric('配速', _fmtPace(pace)),
                     _metric('卡路里', calories.toStringAsFixed(0)),
                     _metric('步数', steps.toStringAsFixed(0)),
-                    _metric('卫星',
-                        satellites > 0 ? '$satellitesUsed/$satellites' : '--'),
                     _metric(
-                        '精度',
-                        accuracy > 0
-                            ? '±${accuracy.toStringAsFixed(1)} m'
-                            : '--'),
+                      '卫星',
+                      satellites > 0 ? '$satellitesUsed/$satellites' : '--',
+                    ),
+                    _metric(
+                      '精度',
+                      accuracy > 0 ? '±${accuracy.toStringAsFixed(1)} m' : '--',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -319,8 +330,8 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
                   state == 'idle'
                       ? '待机：配置参数后开始一次模拟。'
                       : '目标 ${_num(config, 'targetKm').toStringAsFixed(0)} km'
-                          '${config['loop'] == false ? ' · 点到点' : ' · 闭合环线'}'
-                          ' · 路线 ${routeKm.toStringAsFixed(2)} km',
+                            '${config['loop'] == false ? ' · 点到点' : ' · 闭合环线'}'
+                            ' · 路线 ${routeKm.toStringAsFixed(2)} km',
                   style: Tga.caption,
                 ),
               ],
@@ -361,8 +372,7 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
                     isDense: true,
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide:
-                          BorderSide(color: Tga.border, width: 0.8),
+                      borderSide: BorderSide(color: Tga.border, width: 0.8),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -426,7 +436,8 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
                   width: double.infinity,
                   child: ClipRRect(
                     borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(Tga.rCard)),
+                      top: Radius.circular(Tga.rCard),
+                    ),
                     child: Stack(
                       children: <Widget>[
                         Positioned.fill(child: _buildMap(route, current)),
@@ -454,8 +465,10 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
                       const SizedBox(width: 14),
                       _legend(Tga.primary, '当前位置'),
                       const Spacer(),
-                      Text('已走 ${distanceKm.toStringAsFixed(2)} km',
-                          style: Tga.body),
+                      Text(
+                        '已走 ${distanceKm.toStringAsFixed(2)} km',
+                        style: Tga.body,
+                      ),
                     ],
                   ),
                 ),
@@ -465,13 +478,11 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
           TgaGroupTitle('历史记录'),
           TgaCard(
             child: _history.isEmpty
-                ? Text('暂无历史会话：结束一次模拟后会写入本地记录。',
-                    style: Tga.sub)
+                ? Text('暂无历史会话：结束一次模拟后会写入本地记录。', style: Tga.sub)
                 : Column(
                     children: <Widget>[
                       for (int i = 0; i < _history.length; i++) ...<Widget>[
-                        if (i > 0)
-                          Divider(height: 14, color: Tga.divider),
+                        if (i > 0) Divider(height: 14, color: Tga.divider),
                         _historyRow(_history[i]),
                       ],
                     ],
@@ -504,28 +515,29 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
   String _modeLabelOf(Object? raw) => SunRunMode.parse(raw).label;
 
   Widget _metric(String label, String value) => SizedBox(
-        width: 88,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(value,
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: Tga.text,
-                )),
-            const SizedBox(height: 2),
-            Text(label, style: Tga.caption),
-          ],
+    width: 88,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: Tga.text,
+          ),
         ),
-      );
+        const SizedBox(height: 2),
+        Text(label, style: Tga.caption),
+      ],
+    ),
+  );
 
   Widget _buildMap(
     List<Map<String, dynamic>> route,
     Map<String, dynamic> current,
   ) {
-
     if (BaiduMapView.supported) {
       return BaiduMapView(
         startLat: _startLat,
@@ -537,8 +549,7 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
             _startLat = lat;
             _startLng = lng;
           });
-          _toast(
-              '起点已设为 ${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}');
+          _toast('起点已设为 ${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}');
         },
       );
     }
@@ -592,7 +603,8 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
                 _startLng = point.longitude;
               });
               _toast(
-                  '起点已设为 ${_startLat.toStringAsFixed(5)}, ${_startLng.toStringAsFixed(5)}');
+                '起点已设为 ${_startLat.toStringAsFixed(5)}, ${_startLng.toStringAsFixed(5)}',
+              );
             },
           ),
           children: <Widget>[
@@ -626,12 +638,16 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
             children: <Widget>[
               _mapButton(Icons.add_rounded, () {
                 _mapController.move(
-                    _mapController.camera.center, _mapController.camera.zoom + 1);
+                  _mapController.camera.center,
+                  _mapController.camera.zoom + 1,
+                );
               }),
               const SizedBox(height: 8),
               _mapButton(Icons.remove_rounded, () {
                 _mapController.move(
-                    _mapController.camera.center, _mapController.camera.zoom - 1);
+                  _mapController.camera.center,
+                  _mapController.camera.zoom - 1,
+                );
               }),
               const SizedBox(height: 8),
               _mapButton(Icons.my_location_rounded, () {
@@ -649,8 +665,10 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
               color: Tga.card.withValues(alpha: 0.92),
               borderRadius: BorderRadius.circular(999),
             ),
-            child: Text('点击地图设起点',
-                style: Tga.caption.copyWith(color: Tga.textSub)),
+            child: Text(
+              '点击地图设起点',
+              style: Tga.caption.copyWith(color: Tga.textSub),
+            ),
           ),
         ),
       ],
@@ -658,47 +676,47 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
   }
 
   Widget _mapButton(IconData icon, VoidCallback onTap) => Material(
-        color: Tga.card.withValues(alpha: 0.95),
-        shape: const CircleBorder(),
-        elevation: 2,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(7),
-            child: Icon(icon, size: 20, color: Tga.primary),
-          ),
-        ),
-      );
+    color: Tga.card.withValues(alpha: 0.95),
+    shape: const CircleBorder(),
+    elevation: 2,
+    child: InkWell(
+      customBorder: const CircleBorder(),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(7),
+        child: Icon(icon, size: 20, color: Tga.primary),
+      ),
+    ),
+  );
 
   Widget _pin(Color color, IconData icon) => Container(
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 2.5),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: color.withValues(alpha: 0.35),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+    decoration: BoxDecoration(
+      color: color,
+      shape: BoxShape.circle,
+      border: Border.all(color: Colors.white, width: 2.5),
+      boxShadow: <BoxShadow>[
+        BoxShadow(
+          color: color.withValues(alpha: 0.35),
+          blurRadius: 8,
+          offset: const Offset(0, 2),
         ),
-        child: Icon(icon, size: 16, color: Colors.white),
-      );
+      ],
+    ),
+    child: Icon(icon, size: 16, color: Colors.white),
+  );
 
   Widget _legend(Color color, String label) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Container(
-              width: 8,
-              height: 8,
-              decoration:
-                  BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 5),
-          Text(label, style: Tga.caption),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 5),
+      Text(label, style: Tga.caption),
+    ],
+  );
 
   Widget _historyRow(Map<String, dynamic> item) {
     final String label = (item['mode_label'] ?? '--').toString();
@@ -712,11 +730,13 @@ class _TgaSunRunPageState extends State<TgaSunRunPage> {
           decoration: BoxDecoration(
             color: Tga.iconBlueBg,
             shape: BoxShape.circle,
-            border:
-                Border.all(color: Tga.iconBlue.withValues(alpha: 0.14)),
+            border: Border.all(color: Tga.iconBlue.withValues(alpha: 0.14)),
           ),
-          child: Icon(Icons.directions_run_rounded,
-              size: 17, color: Tga.iconBlue),
+          child: Icon(
+            Icons.directions_run_rounded,
+            size: 17,
+            color: Tga.iconBlue,
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -757,8 +777,7 @@ class _JoystickPadState extends State<_JoystickPad> {
     if (len > _radius) next = next / len * _radius;
     setState(() => _offset = next);
     final double speed = (len.clamp(0.0, _radius) / _radius) * 6.0;
-    final double bearing =
-        math.atan2(next.dx, -next.dy) * 180.0 / math.pi;
+    final double bearing = math.atan2(next.dx, -next.dy) * 180.0 / math.pi;
     widget.onMove(speed, (bearing + 360) % 360);
   }
 
@@ -796,8 +815,7 @@ class _JoystickPadState extends State<_JoystickPad> {
               height: 52,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(
-                    color: const Color(0x224C6FFF), width: 1),
+                border: Border.all(color: const Color(0x224C6FFF), width: 1),
               ),
             ),
             Transform.translate(
@@ -813,8 +831,11 @@ class _JoystickPadState extends State<_JoystickPad> {
                     end: Alignment.bottomRight,
                   ),
                 ),
-                child: const Icon(Icons.open_with_rounded,
-                    size: 18, color: Colors.white),
+                child: const Icon(
+                  Icons.open_with_rounded,
+                  size: 18,
+                  color: Colors.white,
+                ),
               ),
             ),
           ],

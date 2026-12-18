@@ -51,9 +51,14 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
   Future<void> _load() async {
     final Map<String, dynamic> status = await _call('status');
     final Map<String, dynamic> facts = await _call('facts');
-    final Map<String, dynamic> summary = await _call('summary', <String, dynamic>{
-      'session': _session.text.trim().isEmpty ? 'default' : _session.text.trim(),
-    });
+    final Map<String, dynamic> summary = await _call(
+      'summary',
+      <String, dynamic>{
+        'session': _session.text.trim().isEmpty
+            ? 'default'
+            : _session.text.trim(),
+      },
+    );
     if (!mounted) return;
     setState(() {
       _stats = status;
@@ -61,9 +66,10 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
           .whereType<Map>()
           .map((Map e) => Map<String, dynamic>.from(e))
           .toList();
-      _points = (summary['points'] is List ? summary['points'] as List : <dynamic>[])
-          .map((dynamic e) => '$e')
-          .toList();
+      _points =
+          (summary['points'] is List ? summary['points'] as List : <dynamic>[])
+              .map((dynamic e) => '$e')
+              .toList();
       _loading = false;
     });
   }
@@ -102,59 +108,63 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
     final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
-          backgroundColor: Tga.card,
-          title: Text('记住一条事实', style: Tga.h2),
-          content: SizedBox(
-            width: 520,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                TgaTextField(
-                  controller: text,
-                  autofocus: true,
-                  minLines: 2,
-                  maxLines: 6,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(hintText: '要长期记住的事实'),
+        builder: (BuildContext ctx, StateSetter setLocal) =>
+            TgaGlassAlertDialog(
+              backgroundColor: Tga.card,
+              title: Text('记住一条事实', style: Tga.h2),
+              content: SizedBox(
+                width: 520,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    TgaTextField(
+                      controller: text,
+                      autofocus: true,
+                      minLines: 2,
+                      maxLines: 6,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(hintText: '要长期记住的事实'),
+                    ),
+                    TgaTextField(
+                      controller: source,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(labelText: '来源'),
+                    ),
+                    TgaTextField(
+                      controller: tags,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(
+                        labelText: '标签（逗号分隔，可选）',
+                      ),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeTrackColor: Tga.primary,
+                      value: shared,
+                      title: Text('共享给其它 bot', style: Tga.body),
+                      subtitle: Text(
+                        '默认 private；开启后记为 shared',
+                        style: Tga.caption,
+                      ),
+                      onChanged: (bool v) => setLocal(() => shared = v),
+                    ),
+                    Text('包含凭据/密钥的内容会被拒绝保存。', style: Tga.caption),
+                  ],
                 ),
-                TgaTextField(
-                  controller: source,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(labelText: '来源'),
+              ),
+              actions: <Widget>[
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text('取消', style: TextStyle(color: Tga.textSub)),
                 ),
-                TgaTextField(
-                  controller: tags,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(
-                    labelText: '标签（逗号分隔，可选）',
-                  ),
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('保存'),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  activeTrackColor: Tga.primary,
-                  value: shared,
-                  title: Text('共享给其它 bot', style: Tga.body),
-                  subtitle: Text('默认 private；开启后记为 shared', style: Tga.caption),
-                  onChanged: (bool v) => setLocal(() => shared = v),
-                ),
-                Text('包含凭据/密钥的内容会被拒绝保存。', style: Tga.caption),
               ],
             ),
-          ),
-          actions: <Widget>[
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub)),
-            ),
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('保存'),
-            ),
-          ],
-        ),
       ),
     );
     final String body = text.text.trim();
@@ -198,8 +208,9 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
     final String session = _session.text.trim().isEmpty
         ? 'default'
         : _session.text.trim();
-    final Map<String, dynamic> r =
-        await _call('summary', <String, dynamic>{'session': session});
+    final Map<String, dynamic> r = await _call('summary', <String, dynamic>{
+      'session': session,
+    });
     if (!mounted) return;
     setState(() {
       _points = (r['points'] is List ? r['points'] as List : <dynamic>[])
@@ -212,8 +223,10 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
     final String session = _session.text.trim().isEmpty
         ? 'default'
         : _session.text.trim();
-    final Map<String, dynamic> r =
-        await _call('clear_summary', <String, dynamic>{'session': session});
+    final Map<String, dynamic> r = await _call(
+      'clear_summary',
+      <String, dynamic>{'session': session},
+    );
     if (!mounted) return;
     if (r['ok'] != true) {
       _toast('${r['error'] ?? '清空失败'}');
@@ -257,7 +270,12 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 TgaCard(
                   child: Column(
@@ -284,7 +302,10 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
                         activeTrackColor: Tga.primary,
                         value: _stats['remember'] == true,
                         title: Text('允许显式写入长期事实', style: Tga.body),
-                        subtitle: Text('关闭后 memory_save 会被拒绝', style: Tga.caption),
+                        subtitle: Text(
+                          '关闭后 memory_save 会被拒绝',
+                          style: Tga.caption,
+                        ),
                         onChanged: (bool v) => _toggle('remember', v),
                       ),
                     ],
@@ -307,7 +328,10 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
                     ),
                     TgaIconButton(
                       onPressed: _searchFacts,
-                      icon: Icon(Icons.arrow_forward_rounded, color: Tga.primary),
+                      icon: Icon(
+                        Icons.arrow_forward_rounded,
+                        color: Tga.primary,
+                      ),
                     ),
                   ],
                 ),
@@ -325,7 +349,9 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: TgaCard(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
@@ -355,8 +381,11 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
                               ),
                             ),
                             TgaIconButton(
-                              icon: Icon(Icons.delete_outline_rounded,
-                                  size: 18, color: Tga.red),
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 18,
+                                color: Tga.red,
+                              ),
                               onPressed: () => _forget(f),
                             ),
                           ],
@@ -384,14 +413,21 @@ class _TgaMemoryPageState extends State<TgaMemoryPage> {
                           TgaGlassButton(
                             kind: TgaGlassButtonKind.text,
                             onPressed: _loadSummary,
-                            child: Text('读取',
-                                style: TextStyle(color: Tga.primary, fontSize: 12)),
+                            child: Text(
+                              '读取',
+                              style: TextStyle(
+                                color: Tga.primary,
+                                fontSize: 12,
+                              ),
+                            ),
                           ),
                           TgaGlassButton(
                             kind: TgaGlassButtonKind.text,
                             onPressed: _clearSummary,
-                            child: Text('清空',
-                                style: TextStyle(color: Tga.red, fontSize: 12)),
+                            child: Text(
+                              '清空',
+                              style: TextStyle(color: Tga.red, fontSize: 12),
+                            ),
                           ),
                         ],
                       ),

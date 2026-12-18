@@ -21,9 +21,13 @@ class TgaStorePage extends StatefulWidget {
 }
 
 class _TgaStorePageState extends State<TgaStorePage> {
-
   static const List<String> _cats = <String>[
-    '全部', '文本生成', '文生图', '视觉多模态', '语音合成', '其他',
+    '全部',
+    '文本生成',
+    '文生图',
+    '视觉多模态',
+    '语音合成',
+    '其他',
   ];
 
   static const String _defaultQuery = 'GGUF';
@@ -85,14 +89,14 @@ class _TgaStorePageState extends State<TgaStorePage> {
   Future<void> _loadHardware() async {
     try {
       final env = await context.read<BackendClient>().sendControl(
-          'model_store', <String, dynamic>{'action': 'hardware'});
+        'model_store',
+        <String, dynamic>{'action': 'hardware'},
+      );
       final dynamic p = env.payload;
       if (!mounted) return;
       final dynamic v = p is Map ? p['memory_gb'] : null;
       setState(() => _memoryGb = v is num ? v.toDouble() : null);
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   double? get _effectiveGb => _manualGb ?? _memoryGb;
@@ -101,9 +105,8 @@ class _TgaStorePageState extends State<TgaStorePage> {
     final double? gb = _effectiveGb;
     if (gb == null || gb <= 0) return <_Tier>[];
     final double budget = gb * 0.6;
-    final List<_Tier> can =
-        _tiers.where((_Tier t) => t.gb <= budget).toList()
-          ..sort((_Tier a, _Tier b) => b.gb.compareTo(a.gb));
+    final List<_Tier> can = _tiers.where((_Tier t) => t.gb <= budget).toList()
+      ..sort((_Tier a, _Tier b) => b.gb.compareTo(a.gb));
     return can.take(3).toList();
   }
 
@@ -145,31 +148,40 @@ class _TgaStorePageState extends State<TgaStorePage> {
             final String owner = (md['owner'] ?? '').toString();
             final List<String> tasks = md['tasks'] is List
                 ? (md['tasks'] as List)
-                    .map((dynamic t) => t.toString())
-                    .where((String s) => s.isNotEmpty)
-                    .toList()
+                      .map((dynamic t) => t.toString())
+                      .where((String s) => s.isNotEmpty)
+                      .toList()
                 : <String>[];
             final List<String> tags = md['tags'] is List
                 ? (md['tags'] as List).map((dynamic t) => t.toString()).toList()
                 : <String>[];
-            final int? downloads =
-                md['downloads'] is num ? (md['downloads'] as num).toInt() : null;
-            online.add(_ModelItem(
-              id: path,
-              name: cn.isNotEmpty ? cn : name,
-              desc: path,
-              type: _classify(<String>[...tasks, ...tags, name, path].join(' ')),
-              owner: owner.isEmpty ? '魔搭社区' : owner,
-              downloadsText: downloads != null ? _fmtThousands(downloads) : '—',
-              tasks: tasks,
-              online: true,
-            ));
+            final int? downloads = md['downloads'] is num
+                ? (md['downloads'] as num).toInt()
+                : null;
+            online.add(
+              _ModelItem(
+                id: path,
+                name: cn.isNotEmpty ? cn : name,
+                desc: path,
+                type: _classify(
+                  <String>[...tasks, ...tags, name, path].join(' '),
+                ),
+                owner: owner.isEmpty ? '魔搭社区' : owner,
+                downloadsText: downloads != null
+                    ? _fmtThousands(downloads)
+                    : '—',
+                tasks: tasks,
+                online: true,
+              ),
+            );
           }
         }
-        note = '在线结果来自 ${(p['source'] ?? 'modelscope.cn')} · '
+        note =
+            '在线结果来自 ${(p['source'] ?? 'modelscope.cn')} · '
             '本页 ${online.length} 个真实模型仓库';
       } else {
-        error = '在线搜索失败：'
+        error =
+            '在线搜索失败：'
             '${p is Map ? p['error'] ?? '后端返回非预期结构' : '后端返回非预期结构'}';
       }
     } on Object catch (e) {
@@ -178,36 +190,37 @@ class _TgaStorePageState extends State<TgaStorePage> {
 
     _ggufCount.clear();
     if (error.isEmpty && online.isNotEmpty) {
-      await Future.wait(online.map((_ModelItem it) async {
-        int n = 0;
-        try {
-          final env = await backend.sendControl('model_store',
-              <String, dynamic>{'action': 'ms_files', 'model_path': it.id});
-          final dynamic p = env.payload;
-          if (p is Map && p['ok'] == true && p['files'] is List) {
-            n = (p['files'] as List).length;
+      await Future.wait(
+        online.map((_ModelItem it) async {
+          int n = 0;
+          try {
+            final env = await backend.sendControl(
+              'model_store',
+              <String, dynamic>{'action': 'ms_files', 'model_path': it.id},
+            );
+            final dynamic p = env.payload;
+            if (p is Map && p['ok'] == true && p['files'] is List) {
+              n = (p['files'] as List).length;
+            }
+          } on Object {
+            n = 0;
           }
-        } on Object {
-          n = 0;
-        }
-        if (gen == _searchGen) _ggufCount[it.id] = n;
-      }));
+          if (gen == _searchGen) _ggufCount[it.id] = n;
+        }),
+      );
       if (gen != _searchGen) return;
 
-      final List<int> idx =
-          List<int>.generate(online.length, (int i) => i);
+      final List<int> idx = List<int>.generate(online.length, (int i) => i);
       idx.sort((int a, int b) {
         final int ga = (_ggufCount[online[a].id] ?? 0) > 0 ? 0 : 1;
         final int gb = (_ggufCount[online[b].id] ?? 0) > 0 ? 0 : 1;
         return ga != gb ? ga.compareTo(gb) : a.compareTo(b);
       });
-      final List<_ModelItem> sorted =
-          idx.map((int i) => online[i]).toList();
+      final List<_ModelItem> sorted = idx.map((int i) => online[i]).toList();
       online
         ..clear()
         ..addAll(sorted);
-      final int ggufN =
-          _ggufCount.values.where((int v) => v > 0).length;
+      final int ggufN = _ggufCount.values.where((int v) => v > 0).length;
       note += ' · 其中 $ggufN 个含可直接下载的 GGUF（已优先展示）';
     }
 
@@ -225,19 +238,22 @@ class _TgaStorePageState extends State<TgaStorePage> {
           if (fname.isEmpty) continue;
           final int bytes = fd['size'] is num ? (fd['size'] as num).toInt() : 0;
           final GgufPathInfo role = classifyGgufPath(fname);
-          local.add(_ModelItem(
-            id: (fd['path'] ?? 'file:$fname').toString(),
-            name: fname,
-            desc: role.canRunAlone ? '本地已下载主模型' : role.roleLabel,
-            type: _classify(fname),
-            owner: '本地',
-            sizeText: bytes > 0 ? _fmtBytes(bytes) : '—',
-            downloaded: true,
-            role: role,
-          ));
+          local.add(
+            _ModelItem(
+              id: (fd['path'] ?? 'file:$fname').toString(),
+              name: fname,
+              desc: role.canRunAlone ? '本地已下载主模型' : role.roleLabel,
+              type: _classify(fname),
+              owner: '本地',
+              sizeText: bytes > 0 ? _fmtBytes(bytes) : '—',
+              downloaded: true,
+              role: role,
+            ),
+          );
         }
       } else {
-        localError = '本地文件扫描失败：'
+        localError =
+            '本地文件扫描失败：'
             '${p is Map ? p['error'] ?? '后端返回非预期结构' : '后端返回非预期结构'}';
       }
     } on Object catch (e) {
@@ -262,26 +278,30 @@ class _TgaStorePageState extends State<TgaStorePage> {
         s.contains('text-to-image') ||
         s.contains('image-generation') ||
         s.contains('diffusion') ||
-        s.contains('stable-diffusion')) return '文生图';
+        s.contains('stable-diffusion'))
+      return '文生图';
     if (s.contains('语音合成') ||
         s.contains('语音') ||
         s.contains('tts') ||
         s.contains('speech-synthesis') ||
         s.contains('cosyvoice') ||
-        s.contains('voice-clone')) return '语音合成';
+        s.contains('voice-clone'))
+      return '语音合成';
     if (s.contains('视觉') ||
         s.contains('多模态') ||
         s.contains('图文') ||
         s.contains('vision') ||
         s.contains('multimodal') ||
         s.contains('visual') ||
-        s.contains('image-caption')) return '视觉多模态';
+        s.contains('image-caption'))
+      return '视觉多模态';
     if (s.contains('文本生成') ||
         s.contains('text-generation') ||
         s.contains('instruct') ||
         s.contains('chat') ||
         s.contains('llm') ||
-        s.contains('nlp')) return '文本生成';
+        s.contains('nlp'))
+      return '文本生成';
     return '其他';
   }
 
@@ -299,8 +319,7 @@ class _TgaStorePageState extends State<TgaStorePage> {
               children: <Widget>[
                 Icon(Icons.tune_rounded, size: 16, color: Tga.primary),
                 const SizedBox(width: 8),
-                Expanded(
-                    child: Text('为你推荐 · 按本机可运行规格', style: Tga.body)),
+                Expanded(child: Text('为你推荐 · 按本机可运行规格', style: Tga.body)),
               ],
             ),
             const SizedBox(height: 6),
@@ -308,7 +327,7 @@ class _TgaStorePageState extends State<TgaStorePage> {
               gb == null
                   ? '未能读取本机内存，请选设备内存档位；推荐仍走魔搭真实搜索。'
                   : '检测到约 ${gb.toStringAsFixed(1)} GB 内存，按约 60% 可用于模型估算；'
-                      '以 GGUF 文件实际大小为准。',
+                        '以 GGUF 文件实际大小为准。',
               style: Tga.caption,
             ),
             if (_memoryGb == null) ...<Widget>[
@@ -320,9 +339,11 @@ class _TgaStorePageState extends State<TgaStorePage> {
                   for (final _MemChoice c in _memChoices)
                     GestureDetector(
                       onTap: () => setState(() => _manualGb = c.gb),
-                      child: TgaTag(c.label,
-                          color: _manualGb == c.gb ? Tga.primary : Tga.textSub,
-                          filled: _manualGb == c.gb),
+                      child: TgaTag(
+                        c.label,
+                        color: _manualGb == c.gb ? Tga.primary : Tga.textSub,
+                        filled: _manualGb == c.gb,
+                      ),
                     ),
                 ],
               ),
@@ -345,18 +366,25 @@ class _TgaStorePageState extends State<TgaStorePage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
-                                Text('${t.label} · ${t.params}', style: Tga.sub),
+                                Text(
+                                  '${t.label} · ${t.params}',
+                                  style: Tga.sub,
+                                ),
                                 const SizedBox(height: 4),
                                 Text(
-                                    '${t.quant} · 约 ${t.gb.toStringAsFixed(1)} GB',
-                                    style: Tga.caption),
+                                  '${t.quant} · 约 ${t.gb.toStringAsFixed(1)} GB',
+                                  style: Tga.caption,
+                                ),
                                 const SizedBox(height: 6),
                                 Row(
                                   children: <Widget>[
                                     TgaTag('搜索', color: Tga.primary),
                                     const Spacer(),
-                                    Icon(Icons.chevron_right_rounded,
-                                        size: 16, color: Tga.textDim),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 16,
+                                      color: Tga.textDim,
+                                    ),
                                   ],
                                 ),
                               ],
@@ -369,8 +397,7 @@ class _TgaStorePageState extends State<TgaStorePage> {
               ),
             ] else if (gb != null) ...<Widget>[
               const SizedBox(height: 8),
-              Text('该内存档位没有合适的端侧 GGUF 规格，可自行搜索。',
-                  style: Tga.caption),
+              Text('该内存档位没有合适的端侧 GGUF 规格，可自行搜索。', style: Tga.caption),
             ],
           ],
         ),
@@ -446,17 +473,16 @@ class _TgaStorePageState extends State<TgaStorePage> {
       await registry.refresh();
       ModelEntry? match;
       for (final e in registry.localEntries) {
-        if (e.path == item.id ||
-            e.path?.endsWith('/${item.name}') == true) {
+        if (e.path == item.id || e.path?.endsWith('/${item.name}') == true) {
           match = e;
           break;
         }
       }
       if (match == null) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          TgaGlassSnackBar(content: Text('权重还没合并完成，暂时不能运行')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(TgaGlassSnackBar(content: Text('权重还没合并完成，暂时不能运行')));
         return;
       }
       await registry.setSelected(match.id);
@@ -464,8 +490,9 @@ class _TgaStorePageState extends State<TgaStorePage> {
       Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
     } on Object catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(TgaGlassSnackBar(content: Text('启动失败：$e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(TgaGlassSnackBar(content: Text('启动失败：$e')));
     }
   }
 
@@ -502,11 +529,13 @@ class _TgaStorePageState extends State<TgaStorePage> {
       final store = await HarnessStore.instance();
       final dir = store.sub('downloads');
       await dir.create(recursive: true);
-      final name = path.split(RegExp(r'[\\/]')).last.replaceAll(
-          RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final name = path
+          .split(RegExp(r'[\\/]'))
+          .last
+          .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
       final target = File('${dir.path}/$name');
-      if (await target.exists() && await target.length() == await src.length()) {
-
+      if (await target.exists() &&
+          await target.length() == await src.length()) {
       } else {
         await src.copy(target.path);
       }
@@ -517,13 +546,14 @@ class _TgaStorePageState extends State<TgaStorePage> {
       setState(() => _mode = '已装');
       await _search(quiet: true);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        TgaGlassSnackBar(content: Text('已导入 $name，可在「已装」里运行')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(TgaGlassSnackBar(content: Text('已导入 $name，可在「已装」里运行')));
     } on Object catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(TgaGlassSnackBar(content: Text('导入失败：$e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(TgaGlassSnackBar(content: Text('导入失败：$e')));
     }
   }
 
@@ -533,8 +563,8 @@ class _TgaStorePageState extends State<TgaStorePage> {
     final List<_ModelItem> online = installed || _mode == '抱脸'
         ? <_ModelItem>[]
         : _cat == '全部'
-            ? _online
-            : _online.where((_ModelItem i) => i.type == _cat).toList();
+        ? _online
+        : _online.where((_ModelItem i) => i.type == _cat).toList();
     final List<_ModelItem> local = _cat == '全部'
         ? _local
         : _local.where((_ModelItem i) => i.type == _cat).toList();
@@ -573,7 +603,12 @@ class _TgaStorePageState extends State<TgaStorePage> {
           ),
           if (_mode != '抱脸')
             Padding(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 8, Tga.pagePad, 0),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                8,
+                Tga.pagePad,
+                0,
+              ),
               child: TgaSearchField(
                 hint: '搜索魔搭模型，例如 qwen',
                 controller: _searchCtrl,
@@ -582,12 +617,17 @@ class _TgaStorePageState extends State<TgaStorePage> {
             ),
           if (_mode != '抱脸')
             Padding(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 8, Tga.pagePad, 0),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                8,
+                Tga.pagePad,
+                0,
+              ),
               child: Text(
                 caption.isNotEmpty
                     ? caption
                     : '魔搭真实模型 · 含 GGUF 的仓库优先 · '
-                        '无 GGUF 仓库自动推荐量化版',
+                          '无 GGUF 仓库自动推荐量化版',
                 style: Tga.caption,
               ),
             ),
@@ -610,7 +650,9 @@ class _TgaStorePageState extends State<TgaStorePage> {
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Tga.primary),
+                        strokeWidth: 2,
+                        color: Tga.primary,
+                      ),
                     ),
                   const SizedBox(width: Tga.pagePad),
                 ],
@@ -618,27 +660,30 @@ class _TgaStorePageState extends State<TgaStorePage> {
             ),
           if (_mode == '抱脸')
             Expanded(
-              child: TgaHfPanel(
-                onDownloaded: () => _search(quiet: true),
-              ),
+              child: TgaHfPanel(onDownloaded: () => _search(quiet: true)),
             )
           else
             Expanded(
               child: allEmpty
                   ? (_loading
-                      ? TgaEmpty('正在加载…', icon: Icons.storefront_outlined)
-                      : _error.isNotEmpty
-                          ? _errorArea()
-                          : TgaEmpty(
-                              installed
-                                  ? '还没有已下载的模型'
-                                  : _cat == '全部'
-                                      ? '没有找到相关模型'
-                                      : '该分类暂无模型',
-                              icon: Icons.storefront_outlined))
+                        ? TgaEmpty('正在加载…', icon: Icons.storefront_outlined)
+                        : _error.isNotEmpty
+                        ? _errorArea()
+                        : TgaEmpty(
+                            installed
+                                ? '还没有已下载的模型'
+                                : _cat == '全部'
+                                ? '没有找到相关模型'
+                                : '该分类暂无模型',
+                            icon: Icons.storefront_outlined,
+                          ))
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(
-                          Tga.pagePad, 0, Tga.pagePad, 24),
+                        Tga.pagePad,
+                        0,
+                        Tga.pagePad,
+                        24,
+                      ),
                       children: <Widget>[
                         if (online.isNotEmpty) _sectionTitle('在线模型 · 魔搭社区'),
                         for (final _ModelItem it in online)
@@ -677,27 +722,30 @@ class _TgaStorePageState extends State<TgaStorePage> {
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(_error,
-                style: Tga.sub,
-                textAlign: TextAlign.center,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis),
+            child: Text(
+              _error,
+              style: Tga.sub,
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           const SizedBox(height: 12),
           TgaButton(
-              label: '重试',
-              onTap: () => _search(),
-              icon: Icons.refresh_rounded,
-              filled: false),
+            label: '重试',
+            onTap: () => _search(),
+            icon: Icons.refresh_rounded,
+            filled: false,
+          ),
         ],
       ),
     );
   }
 
   Widget _sectionTitle(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(0, 2, 0, 8),
-        child: Text(t, style: Tga.sub),
-      );
+    padding: const EdgeInsets.fromLTRB(0, 2, 0, 8),
+    child: Text(t, style: Tga.sub),
+  );
 }
 
 class _Tier {
@@ -751,8 +799,12 @@ class _ModelItem {
 }
 
 class _StoreCard extends StatelessWidget {
-  const _StoreCard(
-      {required this.item, required this.onTap, this.onRun, this.ggufCount});
+  const _StoreCard({
+    required this.item,
+    required this.onTap,
+    this.onRun,
+    this.ggufCount,
+  });
   final _ModelItem item;
   final VoidCallback onTap;
   final VoidCallback? onRun;
@@ -775,10 +827,14 @@ class _StoreCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                    color: item.color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10)),
-                child: Icon(Icons.auto_awesome_outlined,
-                    size: 20, color: item.color),
+                  color: item.color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.auto_awesome_outlined,
+                  size: 20,
+                  color: item.color,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -786,16 +842,20 @@ class _StoreCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(item.name,
-                        style: Tga.body,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
+                    Text(
+                      item.name,
+                      style: Tga.body,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     if (item.desc.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 4),
-                      Text(item.desc,
-                          style: Tga.caption,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
+                      Text(
+                        item.desc,
+                        style: Tga.caption,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                     const SizedBox(height: 6),
                     Wrap(
@@ -820,14 +880,15 @@ class _StoreCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: <Widget>[
-              Icon(Icons.person_outline_rounded,
-                  size: 13, color: Tga.textDim),
+              Icon(Icons.person_outline_rounded, size: 13, color: Tga.textDim),
               const SizedBox(width: 5),
               Expanded(
-                child: Text(item.owner,
-                    style: Tga.sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                child: Text(
+                  item.owner,
+                  style: Tga.sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               if (item.online) ...<Widget>[
                 Icon(Icons.download_outlined, size: 13, color: Tga.textDim),
@@ -854,8 +915,8 @@ class _StoreCard extends StatelessWidget {
             ggufCount == null
                 ? 'GGUF 文件'
                 : hasGguf
-                    ? 'GGUF×$ggufCount'
-                    : '切换量化版',
+                ? 'GGUF×$ggufCount'
+                : '切换量化版',
             style: Tga.caption,
           ),
           Icon(Icons.chevron_right_rounded, size: 18, color: Tga.textDim),
@@ -923,7 +984,6 @@ class _MsFilesSheet extends StatefulWidget {
 
 class _MsFilesSheetState extends State<_MsFilesSheet>
     with WidgetsBindingObserver {
-
   late String _repoPath;
   late String _repoName;
   late String _repoDesc;
@@ -979,8 +1039,10 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
       _error = '';
     });
     try {
-      final env = await widget.backend.sendControl('model_store',
-          <String, dynamic>{'action': 'ms_files', 'model_path': _repoPath});
+      final env = await widget.backend.sendControl(
+        'model_store',
+        <String, dynamic>{'action': 'ms_files', 'model_path': _repoPath},
+      );
       final dynamic p = env.payload;
       if (p is Map && p['ok'] == true) {
         final List<_MsFile> files = <_MsFile>[];
@@ -990,11 +1052,13 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
             final Map<String, dynamic> fd = _asMap(f);
             final String path = (fd['path'] ?? '').toString();
             if (path.isEmpty) continue;
-            files.add(_MsFile(
-              path: path,
-              name: (fd['name'] ?? path.split('/').last).toString(),
-              size: fd['size'] is num ? (fd['size'] as num).toInt() : 0,
-            ));
+            files.add(
+              _MsFile(
+                path: path,
+                name: (fd['name'] ?? path.split('/').last).toString(),
+                size: fd['size'] is num ? (fd['size'] as num).toInt() : 0,
+              ),
+            );
           }
         }
         if (!mounted) return;
@@ -1009,7 +1073,8 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
       } else {
         if (!mounted) return;
         setState(() {
-          _error = '读取文件列表失败：'
+          _error =
+              '读取文件列表失败：'
               '${p is Map ? p['error'] ?? '后端返回非预期结构' : '后端返回非预期结构'}';
           _loading = false;
         });
@@ -1031,8 +1096,10 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
     });
     final String short = _repoPath.split('/').last;
     try {
-      final env = await widget.backend.sendControl('model_store',
-          <String, dynamic>{'action': 'ms_search', 'query': '$short GGUF'});
+      final env = await widget.backend.sendControl(
+        'model_store',
+        <String, dynamic>{'action': 'ms_search', 'query': '$short GGUF'},
+      );
       final dynamic p = env.payload;
       final List<String> candidates = <String>[];
       final Map<String, String> names = <String, String>{};
@@ -1050,22 +1117,29 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
         }
       }
       final List<_QuantRepo> found = <_QuantRepo>[];
-      await Future.wait(candidates.map((String path) async {
-        try {
-          final e2 = await widget.backend.sendControl('model_store',
-              <String, dynamic>{'action': 'ms_files', 'model_path': path});
-          final dynamic p2 = e2.payload;
-          if (p2 is Map && p2['ok'] == true && p2['files'] is List) {
-            final int n = (p2['files'] as List).length;
-            if (n > 0) {
-              found.add(_QuantRepo(
-                  path: path, name: names[path] ?? path, ggufCount: n));
+      await Future.wait(
+        candidates.map((String path) async {
+          try {
+            final e2 = await widget.backend.sendControl(
+              'model_store',
+              <String, dynamic>{'action': 'ms_files', 'model_path': path},
+            );
+            final dynamic p2 = e2.payload;
+            if (p2 is Map && p2['ok'] == true && p2['files'] is List) {
+              final int n = (p2['files'] as List).length;
+              if (n > 0) {
+                found.add(
+                  _QuantRepo(
+                    path: path,
+                    name: names[path] ?? path,
+                    ggufCount: n,
+                  ),
+                );
+              }
             }
-          }
-        } on Object {
-
-        }
-      }));
+          } on Object {}
+        }),
+      );
       if (!mounted) return;
       found.sort((_QuantRepo a, _QuantRepo b) => a.path.compareTo(b.path));
       setState(() {
@@ -1095,13 +1169,13 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
 
   Future<void> _startDownload(_MsFile f) async {
     try {
-      final env = await widget.backend.sendControl('model_store',
-          <String, dynamic>{
-        'action': 'ms_download',
-        'model_path': _repoPath,
-        'file': f.path,
-        'size': f.size,
-      });
+      final env = await widget.backend
+          .sendControl('model_store', <String, dynamic>{
+            'action': 'ms_download',
+            'model_path': _repoPath,
+            'file': f.path,
+            'size': f.size,
+          });
       final dynamic p = env.payload;
       if (p is Map && p['ok'] == true) {
         setState(() {
@@ -1112,8 +1186,10 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
         });
         _ensureTimer();
       } else {
-        _toast('下载未启动：'
-            '${p is Map ? p['error'] ?? '未知原因' : '后端返回非预期结构'}');
+        _toast(
+          '下载未启动：'
+          '${p is Map ? p['error'] ?? '未知原因' : '后端返回非预期结构'}',
+        );
       }
     } on Object catch (e) {
       _toast('下载请求失败：$e');
@@ -1140,19 +1216,25 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
     try {
       for (final MapEntry<String, _FileJob> e in running) {
         try {
-          final env = await widget.backend.sendControl('model_store',
-              <String, dynamic>{
-                'action': 'download_status',
-                'job_id': e.value.jobId,
-              });
+          final env = await widget.backend.sendControl(
+            'model_store',
+            <String, dynamic>{
+              'action': 'download_status',
+              'job_id': e.value.jobId,
+            },
+          );
           final dynamic p = env.payload;
           if (p is Map && p['job'] is Map) {
             final Map<String, dynamic> job = _asMap(p['job'] as Map);
-            e.value.percent =
-                job['percent'] is num ? (job['percent'] as num).toDouble() : 0;
-            e.value.downloaded =
-                job['downloaded'] is num ? (job['downloaded'] as num).toInt() : 0;
-            e.value.total = job['total'] is num ? (job['total'] as num).toInt() : 0;
+            e.value.percent = job['percent'] is num
+                ? (job['percent'] as num).toDouble()
+                : 0;
+            e.value.downloaded = job['downloaded'] is num
+                ? (job['downloaded'] as num).toInt()
+                : 0;
+            e.value.total = job['total'] is num
+                ? (job['total'] as num).toInt()
+                : 0;
             final String status = (job['status'] ?? '').toString();
             if (status == 'done') {
               e.value.status = 'done';
@@ -1163,7 +1245,6 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
               e.value.error = (job['error'] ?? '').toString();
             }
           } else {
-
             e.value.status = 'failed';
             e.value.error =
                 '${p is Map ? p['error'] ?? '后端返回非预期结构' : '后端返回非预期结构'}';
@@ -1203,15 +1284,19 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        Text(_repoName,
-                            style: Tga.body,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
+                        Text(
+                          _repoName,
+                          style: Tga.body,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         const SizedBox(height: 4),
-                        Text(_repoDesc,
-                            style: Tga.caption,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
+                        Text(
+                          _repoDesc,
+                          style: Tga.caption,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),
@@ -1242,18 +1327,21 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Text(_error,
-                  style: Tga.sub,
-                  textAlign: TextAlign.center,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis),
+              child: Text(
+                _error,
+                style: Tga.sub,
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             const SizedBox(height: 12),
             TgaButton(
-                label: '重试',
-                onTap: _loadFiles,
-                icon: Icons.refresh_rounded,
-                filled: false),
+              label: '重试',
+              onTap: _loadFiles,
+              icon: Icons.refresh_rounded,
+              filled: false,
+            ),
           ],
         ),
       );
@@ -1264,11 +1352,13 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              CircularProgressIndicator(
-                  strokeWidth: 2, color: Tga.primary),
+              CircularProgressIndicator(strokeWidth: 2, color: Tga.primary),
               const SizedBox(height: 12),
-              Text('该仓库没有 GGUF，正在魔搭自动搜索量化版…',
-                  style: Tga.sub, textAlign: TextAlign.center),
+              Text(
+                '该仓库没有 GGUF，正在魔搭自动搜索量化版…',
+                style: Tga.sub,
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         );
@@ -1290,35 +1380,47 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: TgaCard(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                   onTap: () => _switchRepo(r),
                   child: Row(
                     children: <Widget>[
-                      Icon(Icons.auto_awesome_outlined,
-                          size: 18, color: Tga.primary),
+                      Icon(
+                        Icons.auto_awesome_outlined,
+                        size: 18,
+                        color: Tga.primary,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
-                            Text(r.name,
-                                style: Tga.body,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis),
+                            Text(
+                              r.name,
+                              style: Tga.body,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                             const SizedBox(height: 4),
-                            Text(r.path,
-                                style: Tga.caption,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis),
+                            Text(
+                              r.path,
+                              style: Tga.caption,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
                       TgaTag('GGUF×${r.ggufCount}', color: Tga.green),
-                      Icon(Icons.chevron_right_rounded,
-                          size: 18, color: Tga.textDim),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: Tga.textDim,
+                      ),
                     ],
                   ),
                 ),
@@ -1333,18 +1435,21 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
             children: <Widget>[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: Text(_quantError,
-                    style: Tga.sub,
-                    textAlign: TextAlign.center,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis),
+                child: Text(
+                  _quantError,
+                  style: Tga.sub,
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               const SizedBox(height: 12),
               TgaButton(
-                  label: '重试搜索量化版',
-                  onTap: _findQuantRepos,
-                  icon: Icons.refresh_rounded,
-                  filled: false),
+                label: '重试搜索量化版',
+                onTap: _findQuantRepos,
+                icon: Icons.refresh_rounded,
+                filled: false,
+              ),
             ],
           ),
         );
@@ -1352,9 +1457,12 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
       return Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Text('该仓库没有可直接下载的 GGUF 文件，'
-              '也未在魔搭搜到含 GGUF 的量化版仓库', style: Tga.sub,
-              textAlign: TextAlign.center),
+          child: Text(
+            '该仓库没有可直接下载的 GGUF 文件，'
+            '也未在魔搭搜到含 GGUF 的量化版仓库',
+            style: Tga.sub,
+            textAlign: TextAlign.center,
+          ),
         ),
       );
     }
@@ -1387,24 +1495,29 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(f.name,
-                    key: ValueKey<String>('model-file-${f.path}'),
-                    style: Tga.body,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                Text(
+                  f.name,
+                  key: ValueKey<String>('model-file-${f.path}'),
+                  style: Tga.body,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 const SizedBox(height: 4),
-                Text(f.role.roleLabel,
-                    style: Tga.caption.copyWith(
-                      color: f.role.canRunAlone ? Tga.textSub : Tga.gold,
-                    )),
+                Text(
+                  f.role.roleLabel,
+                  style: Tga.caption.copyWith(
+                    color: f.role.canRunAlone ? Tga.textSub : Tga.gold,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 if (running) ...<Widget>[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
-                        value: (job.percent / 100).clamp(0.0, 1.0),
-                        minHeight: 6,
-                        backgroundColor: Tga.divider),
+                      value: (job.percent / 100).clamp(0.0, 1.0),
+                      minHeight: 6,
+                      backgroundColor: Tga.divider,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1417,9 +1530,10 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
                   Text(_fmtBytes(f.size), style: Tga.caption),
                   if (failed)
                     Text(
-                        '${job.status == 'cancelled' ? '下载已取消' : '下载失败'}'
-                        '${job.error.isEmpty ? '' : '：${job.error}'}',
-                        style: Tga.caption.copyWith(color: Tga.red)),
+                      '${job.status == 'cancelled' ? '下载已取消' : '下载失败'}'
+                      '${job.error.isEmpty ? '' : '：${job.error}'}',
+                      style: Tga.caption.copyWith(color: Tga.red),
+                    ),
                 ],
               ],
             ),
@@ -1431,10 +1545,11 @@ class _MsFilesSheetState extends State<_MsFilesSheet>
             TgaTag('已下载', color: Tga.green)
           else
             TgaButton(
-                label: failed ? '重试' : '下载',
-                onTap: () => _startDownload(f),
-                icon: Icons.download_rounded,
-                filled: false),
+              label: failed ? '重试' : '下载',
+              onTap: () => _startDownload(f),
+              icon: Icons.download_rounded,
+              filled: false,
+            ),
         ],
       ),
     );

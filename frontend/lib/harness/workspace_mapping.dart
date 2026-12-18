@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'sandbox_provider.dart';
@@ -49,7 +48,6 @@ class WorkspaceMappingService {
         .map<Map<String, dynamic>>((Map e) => Map<String, dynamic>.from(e))
         .toList();
     for (final Map<String, dynamic> m in list) {
-
       m['bind_mode'] = _bindModeOf(m);
       m['access'] = _isReadOnly(m) ? 'ro' : 'rw';
       m['link_target'] = (m['link_target'] ?? '').toString();
@@ -85,7 +83,9 @@ class WorkspaceMappingService {
   }
 
   Future<Map<String, dynamic>> handle(
-      String action, Map<String, dynamic> p) async {
+    String action,
+    Map<String, dynamic> p,
+  ) async {
     switch (action) {
       case 'list':
         return <String, dynamic>{
@@ -95,9 +95,9 @@ class WorkspaceMappingService {
           'bind_supported': bindSupported,
           'note': bindSupported
               ? '桌面端用目录链接，Android 用 proot 用户态 -b 绑定（无需 root）；'
-                  '也可选 mode=copy 复制同步；敏感目录默认拒绝。'
+                    '也可选 mode=copy 复制同步；敏感目录默认拒绝。'
               : '当前平台不支持目录链接映射，移动端为文件同步复制（mode=copy）；'
-                  '敏感目录默认拒绝。',
+                    '敏感目录默认拒绝。',
         };
       case 'add':
         return await _add(p);
@@ -120,9 +120,21 @@ class WorkspaceMappingService {
   bool _sensitive(String path) {
     final String p = path.replaceAll('\\', '/').toLowerCase();
     const List<String> deny = <String>[
-      '/etc', '/proc', '/sys', '/dev', '/boot', '/root',
-      '.ssh', '.gnupg', '.aws', '.config/gcloud',
-      'id_rsa', 'id_ed25519', 'credentials', 'secrets', '.env',
+      '/etc',
+      '/proc',
+      '/sys',
+      '/dev',
+      '/boot',
+      '/root',
+      '.ssh',
+      '.gnupg',
+      '.aws',
+      '.config/gcloud',
+      'id_rsa',
+      'id_ed25519',
+      'credentials',
+      'secrets',
+      '.env',
     ];
     return deny.any(p.contains);
   }
@@ -135,7 +147,6 @@ class WorkspaceMappingService {
     final String requested = (p['mode'] ?? '').toString();
     final bool wantsLink = requested == 'link';
     if (wantsLink && !bindSupported) {
-
       return <String, dynamic>{
         'ok': false,
         'error': '当前平台不支持目录链接映射，请使用 mode=copy',
@@ -148,10 +159,7 @@ class WorkspaceMappingService {
     }
     final String resolved = dir.absolute.path;
     if (_sensitive(resolved)) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '安全策略拒绝映射敏感目录：$resolved',
-      };
+      return <String, dynamic>{'ok': false, 'error': '安全策略拒绝映射敏感目录：$resolved'};
     }
     final List<Map<String, dynamic>> all = await _all();
     if (all.any((Map<String, dynamic> m) => m['host_path'] == resolved)) {
@@ -180,18 +188,16 @@ class WorkspaceMappingService {
     };
     final String sandboxPath = '${store.root.path}/${mapping['sandbox_rel']}';
     if (bindMode == 'link') {
-      await Directory('${store.root.path}/sandbox/mounts')
-          .create(recursive: true);
+      await Directory(
+        '${store.root.path}/sandbox/mounts',
+      ).create(recursive: true);
       if (Platform.isAndroid) {
-
         await Directory(sandboxPath).create(recursive: true);
         mapping['proot_bind'] = true;
       } else {
         try {
-
           await Link(sandboxPath).create(resolved);
         } on Object catch (e) {
-
           return <String, dynamic>{
             'ok': false,
             'error': '创建目录链接失败：$e',
@@ -204,8 +210,7 @@ class WorkspaceMappingService {
       await Directory(sandboxPath).create(recursive: true);
     }
     await _save(<Map<String, dynamic>>[...all, mapping]);
-    await _audit(mapping, 'add',
-        bindMode == 'link' ? '创建目录链接映射' : '创建复制映射');
+    await _audit(mapping, 'add', bindMode == 'link' ? '创建目录链接映射' : '创建复制映射');
     return <String, dynamic>{
       'ok': true,
       'mapping': mapping,
@@ -235,7 +240,9 @@ class WorkspaceMappingService {
       return <String, dynamic>{'ok': false, 'error': '映射不存在'};
     }
     final Map<String, dynamic>? denied = await _guardDenied(
-        'delete', target['host_path'].toString());
+      'delete',
+      target['host_path'].toString(),
+    );
     if (denied != null) return denied;
     all.removeWhere((Map<String, dynamic> m) => m['id'] == id);
     if (all.length == before) {
@@ -243,10 +250,8 @@ class WorkspaceMappingService {
     }
     await _save(all);
     if (p['delete_files'] == true) {
-      final String sandboxPath =
-          '${store.root.path}/${target['sandbox_rel']}';
+      final String sandboxPath = '${store.root.path}/${target['sandbox_rel']}';
       if (_bindModeOf(target) == 'link') {
-
         final Link link = Link(sandboxPath);
         if (await link.exists()) await link.delete();
       } else {
@@ -293,14 +298,15 @@ class WorkspaceMappingService {
     }
     final Map<String, dynamic>? denied = await _guardDenied('copy', src.path);
     if (denied != null) return denied;
-    final Directory dst =
-        Directory('${store.root.path}/${m['sandbox_rel']}');
+    final Directory dst = Directory('${store.root.path}/${m['sandbox_rel']}');
     await dst.create(recursive: true);
     int files = 0;
     int bytes = 0;
     final List<String> errors = <String>[];
-    await for (final FileSystemEntity e
-        in src.list(recursive: true, followLinks: false)) {
+    await for (final FileSystemEntity e in src.list(
+      recursive: true,
+      followLinks: false,
+    )) {
       if (files >= _maxFiles || bytes > _maxBytes) {
         errors.add('超过同步上限（$_maxFiles 个文件 / 200MB），已截断');
         break;
@@ -347,8 +353,7 @@ class WorkspaceMappingService {
       return <String, dynamic>{'ok': false, 'error': '只读映射禁止回写宿主目录'};
     }
     final bool isLink = _bindModeOf(m) == 'link';
-    final Directory src =
-        Directory('${store.root.path}/${m['sandbox_rel']}');
+    final Directory src = Directory('${store.root.path}/${m['sandbox_rel']}');
     if (!await src.exists()) {
       return <String, dynamic>{'ok': false, 'error': '沙箱映射目录不存在'};
     }
@@ -357,9 +362,10 @@ class WorkspaceMappingService {
       return <String, dynamic>{'ok': false, 'error': '宿主目录已不存在'};
     }
     if (isLink) {
-
-      final Map<String, dynamic>? denied =
-          await _guardDenied('write', dst.path);
+      final Map<String, dynamic>? denied = await _guardDenied(
+        'write',
+        dst.path,
+      );
       if (denied != null) return <String, dynamic>{...denied, 'mode': 'link'};
       m['last_sync_at'] = DateTime.now().toIso8601String();
       await _update(m);
@@ -380,8 +386,10 @@ class WorkspaceMappingService {
     int files = 0;
     int bytes = 0;
     final List<String> errors = <String>[];
-    await for (final FileSystemEntity e
-        in src.list(recursive: true, followLinks: false)) {
+    await for (final FileSystemEntity e in src.list(
+      recursive: true,
+      followLinks: false,
+    )) {
       if (e is Link) continue;
       if (e is! File) continue;
       final String rel = e.path.substring(src.path.length + 1);
@@ -417,11 +425,9 @@ class WorkspaceMappingService {
     final Map<String, dynamic>? m = await _find(p);
     if (m == null) return <String, dynamic>{'ok': false, 'error': '映射不存在'};
     final bool isLink = _bindModeOf(m) == 'link';
-    final Directory dir =
-        Directory('${store.root.path}/${m['sandbox_rel']}');
+    final Directory dir = Directory('${store.root.path}/${m['sandbox_rel']}');
 
-    final String guardPath =
-        isLink ? m['host_path'].toString() : dir.path;
+    final String guardPath = isLink ? m['host_path'].toString() : dir.path;
     final Map<String, dynamic>? denied = await _guardDenied('read', guardPath);
     if (denied != null) return denied;
     if (isLink && !await Link(dir.path).exists()) {
@@ -435,8 +441,10 @@ class WorkspaceMappingService {
       return <String, dynamic>{'ok': true, 'entries': <dynamic>[]};
     }
     final List<Map<String, dynamic>> entries = <Map<String, dynamic>>[];
-    await for (final FileSystemEntity e
-        in dir.list(recursive: true, followLinks: false)) {
+    await for (final FileSystemEntity e in dir.list(
+      recursive: true,
+      followLinks: false,
+    )) {
       if (entries.length >= 200) break;
       final String rel = e.path.substring(dir.path.length + 1);
       if (e is File) {
@@ -450,8 +458,10 @@ class WorkspaceMappingService {
         entries.add(<String, dynamic>{'path': '$rel/', 'is_dir': true});
       }
     }
-    entries.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        a['path'].toString().compareTo(b['path'].toString()));
+    entries.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          a['path'].toString().compareTo(b['path'].toString()),
+    );
     return <String, dynamic>{
       'ok': true,
       'entries': entries,
@@ -477,14 +487,12 @@ class WorkspaceMappingService {
     };
     if (p['write'] == true) {
       if (readonly) {
-        return <String, dynamic>{
-          ...base,
-          'ok': false,
-          'error': '只读映射禁止写入',
-        };
+        return <String, dynamic>{...base, 'ok': false, 'error': '只读映射禁止写入'};
       }
-      final Map<String, dynamic>? denied =
-          await _guardDenied('write', hostPath);
+      final Map<String, dynamic>? denied = await _guardDenied(
+        'write',
+        hostPath,
+      );
       if (denied != null) return <String, dynamic>{...base, ...denied};
     }
     if (bindMode == 'link') {
@@ -496,7 +504,6 @@ class WorkspaceMappingService {
         };
       }
       if (Platform.isAndroid) {
-
         final String guestPath = '/mnt/tga/${m['id']}';
         return <String, dynamic>{
           ...base,
@@ -544,15 +551,19 @@ class WorkspaceMappingService {
 
   Future<void> _update(Map<String, dynamic> mapping) async {
     final List<Map<String, dynamic>> all = await _all();
-    final int idx = all.indexWhere((Map<String, dynamic> m) => m['id'] == mapping['id']);
+    final int idx = all.indexWhere(
+      (Map<String, dynamic> m) => m['id'] == mapping['id'],
+    );
     if (idx < 0) return;
     all[idx] = Map<String, dynamic>.from(mapping);
     await _save(all);
   }
 
   Future<void> _audit(
-      Map<String, dynamic> mapping, String action, String detail) async {
-
+    Map<String, dynamic> mapping,
+    String action,
+    String detail,
+  ) async {
     await store.insert('workspace_mapping_audit', <String, dynamic>{
       'mapping_id': mapping['id'],
       'action': action,

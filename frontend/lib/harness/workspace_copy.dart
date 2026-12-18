@@ -88,11 +88,9 @@ abstract final class WorkspaceCopy {
         }
         await Directory(targetPath).create(recursive: true);
         directories++;
-        await for (final FileSystemEntity entity
-            in Directory(sourcePath).list(
-              recursive: true,
-              followLinks: false,
-            )) {
+        await for (final FileSystemEntity entity in Directory(
+          sourcePath,
+        ).list(recursive: true, followLinks: false)) {
           final String relative = p.relative(entity.path, from: sourcePath);
           final String output = p.join(targetPath, relative);
           if (entity is Link) {

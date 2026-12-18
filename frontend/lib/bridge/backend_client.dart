@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -23,9 +22,9 @@ class BackendNotConnected implements Exception {
 }
 
 class BackendClient {
-
-  static const MethodChannel _embeddedChannel =
-      MethodChannel('tangram/embedded_bridge');
+  static const MethodChannel _embeddedChannel = MethodChannel(
+    'tangram/embedded_bridge',
+  );
 
   BackendClient({
     this.mode = BridgeMode.inProcess,
@@ -86,8 +85,7 @@ class BackendClient {
     _setConnState(BridgeConnectionState.connecting);
     try {
       if (mode == BridgeMode.inProcess) {
-
-                                await _embeddedHotSub?.cancel();
+        await _embeddedHotSub?.cancel();
         _embeddedHotSub = null;
         _embedded = await EmbeddedBackend.instance();
         _embeddedHotSub = _embedded!.onHotPath.listen((Map<String, dynamic> e) {
@@ -102,15 +100,12 @@ class BackendClient {
           'data_dir': _embedded!.store.root.path,
         };
       } else if (mode == BridgeMode.embedded) {
-
         final String? raw = await _embeddedChannel.invokeMethod<String>('init');
         final Map<String, dynamic> info = raw == null
             ? <String, dynamic>{'ok': false, 'error': '原生层返回空结果'}
             : Map<String, dynamic>.from(jsonDecode(raw) as Map);
         if (info['ok'] != true) {
-          throw StateError(
-            '内置 Python 启动失败：${info['error'] ?? '未知原因'}',
-          );
+          throw StateError('内置 Python 启动失败：${info['error'] ?? '未知原因'}');
         }
         _embeddedInfo = info;
       } else if (mode == BridgeMode.tcp) {
@@ -150,7 +145,6 @@ class BackendClient {
     String topic,
     Map<String, dynamic> payload,
   ) async {
-
     if (!_ready) {
       throw const BackendNotConnected();
     }
@@ -162,30 +156,30 @@ class BackendClient {
       final Duration budget = (topic == 'agent_command' || topic == 'chat')
           ? const Duration(minutes: 10)
           : (topic == 'distill' &&
-                  (payload['action'] == 'train_sft' ||
-                      payload['action'] == 'install_trainer')
-              ? const Duration(minutes: 65)
-              : requestTimeout);
+                    (payload['action'] == 'train_sft' ||
+                        payload['action'] == 'install_trainer')
+                ? const Duration(minutes: 65)
+                : requestTimeout);
       final reply = await backend.dispatch(topic, payload).timeout(budget);
 
-      return BridgeEnvelope(BridgeChannel.control, topic, reply.payload, '', id);
+      return BridgeEnvelope(
+        BridgeChannel.control,
+        topic,
+        reply.payload,
+        '',
+        id,
+      );
     }
     if (mode == BridgeMode.embedded) {
       final String? raw = await _embeddedChannel
-          .invokeMethod<String>(
-            'call',
-            <String, dynamic>{
-              'topic': topic,
-              'payload': jsonEncode(payload),
-              'msg_id': id,
-            },
-          )
+          .invokeMethod<String>('call', <String, dynamic>{
+            'topic': topic,
+            'payload': jsonEncode(payload),
+            'msg_id': id,
+          })
           .timeout(requestTimeout);
       final dynamic decoded = raw == null
-          ? <String, dynamic>{
-              'ok': false,
-              'error': '原生层返回空结果',
-            }
+          ? <String, dynamic>{'ok': false, 'error': '原生层返回空结果'}
           : jsonDecode(raw);
       return BridgeEnvelope(BridgeChannel.control, topic, decoded, '', id);
     }
@@ -216,11 +210,7 @@ class BackendClient {
     if (payload is Map) {
       return payload.map((dynamic k, dynamic v) => MapEntry(k.toString(), v));
     }
-    return <String, dynamic>{
-      'ok': false,
-      'op': action,
-      'error': '后端返回了非预期结构',
-    };
+    return <String, dynamic>{'ok': false, 'op': action, 'error': '后端返回了非预期结构'};
   }
 
   Future<Map<String, dynamic>> distill(
@@ -247,7 +237,6 @@ class BackendClient {
   }
 
   void pushHotPath(BridgeEnvelope env) {
-
     if (mode == BridgeMode.inProcess) {
       if (!_hotStream.isClosed) _hotStream.add(env);
       return;
@@ -303,7 +292,6 @@ class BackendClient {
   }
 
   void _write(Uint8List frame) {
-
     if (mode == BridgeMode.inProcess || mode == BridgeMode.embedded) return;
     if (_socket != null) {
       _socket!.add(frame);
@@ -330,8 +318,7 @@ class BackendClient {
     if (!_closed) {
       _pending.clear();
       _setConnState(BridgeConnectionState.disconnected);
-      reconnect().catchError((_) {
-      });
+      reconnect().catchError((_) {});
     }
   }
 

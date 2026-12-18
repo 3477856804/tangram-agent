@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -30,28 +29,28 @@ class SuperTrigger {
   String get dedupKey => '$source|$thread|$kind|${text.trim().toLowerCase()}';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'source': source,
-        'kind': kind,
-        'text': text,
-        'thread': thread,
-        'author': author,
-        'meta': meta,
-        'ts': ts,
-      };
+    'id': id,
+    'source': source,
+    'kind': kind,
+    'text': text,
+    'thread': thread,
+    'author': author,
+    'meta': meta,
+    'ts': ts,
+  };
 
   static SuperTrigger fromJson(Map<String, dynamic> m) => SuperTrigger(
-        id: (m['id'] ?? '').toString(),
-        source: (m['source'] ?? '').toString(),
-        kind: (m['kind'] ?? '').toString(),
-        text: (m['text'] ?? '').toString(),
-        thread: (m['thread'] ?? '').toString(),
-        author: (m['author'] ?? '').toString(),
-        meta: m['meta'] is Map
-            ? Map<String, dynamic>.from(m['meta'] as Map)
-            : <String, dynamic>{},
-        ts: (m['ts'] ?? '').toString(),
-      );
+    id: (m['id'] ?? '').toString(),
+    source: (m['source'] ?? '').toString(),
+    kind: (m['kind'] ?? '').toString(),
+    text: (m['text'] ?? '').toString(),
+    thread: (m['thread'] ?? '').toString(),
+    author: (m['author'] ?? '').toString(),
+    meta: m['meta'] is Map
+        ? Map<String, dynamic>.from(m['meta'] as Map)
+        : <String, dynamic>{},
+    ts: (m['ts'] ?? '').toString(),
+  );
 }
 
 class Mandate {
@@ -67,24 +66,22 @@ class Mandate {
   final List<String> allowedTools;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'scope': scope,
-        'max_steps': maxSteps,
-        'deadline_seconds': deadlineSeconds,
-        'allowed_tools': allowedTools,
-      };
+    'scope': scope,
+    'max_steps': maxSteps,
+    'deadline_seconds': deadlineSeconds,
+    'allowed_tools': allowedTools,
+  };
 
   static Mandate fromJson(Map<String, dynamic> m) => Mandate(
-        scope: (m['scope'] ?? '').toString(),
-        maxSteps: (m['max_steps'] is num) ? (m['max_steps'] as num).toInt() : 3,
-        deadlineSeconds: (m['deadline_seconds'] is num)
-            ? (m['deadline_seconds'] as num).toInt()
-            : 180,
-        allowedTools: (m['allowed_tools'] is List)
-            ? (m['allowed_tools'] as List)
-                .map((dynamic e) => e.toString())
-                .toList()
-            : const <String>['chat'],
-      );
+    scope: (m['scope'] ?? '').toString(),
+    maxSteps: (m['max_steps'] is num) ? (m['max_steps'] as num).toInt() : 3,
+    deadlineSeconds: (m['deadline_seconds'] is num)
+        ? (m['deadline_seconds'] as num).toInt()
+        : 180,
+    allowedTools: (m['allowed_tools'] is List)
+        ? (m['allowed_tools'] as List).map((dynamic e) => e.toString()).toList()
+        : const <String>['chat'],
+  );
 }
 
 enum TicketStatus { queued, running, done, failed, stopped, stalled, paused }
@@ -102,8 +99,8 @@ class SuperTicket {
     this.status = TicketStatus.queued,
     String? createdAt,
     String? updatedAt,
-  })  : createdAt = createdAt ?? DateTime.now().toIso8601String(),
-        updatedAt = updatedAt ?? DateTime.now().toIso8601String();
+  }) : createdAt = createdAt ?? DateTime.now().toIso8601String(),
+       updatedAt = updatedAt ?? DateTime.now().toIso8601String();
 
   final String id;
   final String goal;
@@ -143,37 +140,39 @@ class SuperTicket {
   final List<String> clarifications = <String>[];
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'goal': goal,
-        'source': source,
-        'thread': thread,
-        'parent': parentId,
-        'priority': priority,
-        'not_before': notBefore,
-        'status': status.name,
-        'mandate': mandate.toJson(),
-        'created_at': createdAt,
-        'updated_at': updatedAt,
-        'history': List<String>.of(history),
-        'subscriptions': List<String>.of(subscriptions),
-        'watchdog_notes': List<String>.of(watchdogNotes),
-        'reviews': reviews.map((Map<String, dynamic> r) => Map<String, dynamic>.of(r)).toList(),
-        'context_summary': contextSummary,
-        'spill_refs': List<int>.of(spillRefs),
-        'result': result,
-        'engine': engine,
-        'steps': steps,
-        'worker_session': workerSession,
-        'work_dir': workDir,
-        'replanned': replanned,
-        'persona': Map<String, dynamic>.of(persona),
-        'role': role,
-        'risk_notes': List<String>.of(riskNotes),
-        'clarifications': List<String>.of(clarifications),
-        'agent_id': agentId,
-        'agent_name': agentName,
-        'agent_memory_scope': agentMemoryScope,
-      };
+    'id': id,
+    'goal': goal,
+    'source': source,
+    'thread': thread,
+    'parent': parentId,
+    'priority': priority,
+    'not_before': notBefore,
+    'status': status.name,
+    'mandate': mandate.toJson(),
+    'created_at': createdAt,
+    'updated_at': updatedAt,
+    'history': List<String>.of(history),
+    'subscriptions': List<String>.of(subscriptions),
+    'watchdog_notes': List<String>.of(watchdogNotes),
+    'reviews': reviews
+        .map((Map<String, dynamic> r) => Map<String, dynamic>.of(r))
+        .toList(),
+    'context_summary': contextSummary,
+    'spill_refs': List<int>.of(spillRefs),
+    'result': result,
+    'engine': engine,
+    'steps': steps,
+    'worker_session': workerSession,
+    'work_dir': workDir,
+    'replanned': replanned,
+    'persona': Map<String, dynamic>.of(persona),
+    'role': role,
+    'risk_notes': List<String>.of(riskNotes),
+    'clarifications': List<String>.of(clarifications),
+    'agent_id': agentId,
+    'agent_name': agentName,
+    'agent_memory_scope': agentMemoryScope,
+  };
 
   static SuperTicket fromJson(Map<String, dynamic> m) {
     final SuperTicket t = SuperTicket(
@@ -182,11 +181,15 @@ class SuperTicket {
       source: (m['source'] ?? '').toString(),
       thread: (m['thread'] ?? '').toString(),
       parentId: m['parent']?.toString(),
-      priority: (m['priority'] is num) ? (m['priority'] as num).toInt().clamp(0, 9) : 5,
+      priority: (m['priority'] is num)
+          ? (m['priority'] as num).toInt().clamp(0, 9)
+          : 5,
       notBefore: m['not_before']?.toString(),
-      mandate: Mandate.fromJson(m['mandate'] is Map
-          ? Map<String, dynamic>.from(m['mandate'] as Map)
-          : <String, dynamic>{}),
+      mandate: Mandate.fromJson(
+        m['mandate'] is Map
+            ? Map<String, dynamic>.from(m['mandate'] as Map)
+            : <String, dynamic>{},
+      ),
       status: TicketStatus.values.firstWhere(
         (TicketStatus s) => s.name == (m['status'] ?? '').toString(),
         orElse: () => TicketStatus.queued,
@@ -194,25 +197,34 @@ class SuperTicket {
       createdAt: (m['created_at'] ?? '').toString(),
       updatedAt: (m['updated_at'] ?? '').toString(),
     );
-    t.history.addAll((m['history'] is List)
-        ? (m['history'] as List).map((dynamic e) => e.toString())
-        : <String>[]);
-    t.subscriptions.addAll((m['subscriptions'] is List)
-        ? (m['subscriptions'] as List).map((dynamic e) => e.toString())
-        : <String>[]);
-    t.watchdogNotes.addAll((m['watchdog_notes'] is List)
-        ? (m['watchdog_notes'] as List).map((dynamic e) => e.toString())
-        : <String>[]);
-    t.reviews.addAll((m['reviews'] is List)
-        ? (m['reviews'] as List).whereType<Map>().map(
-            (Map e) => Map<String, dynamic>.from(e))
-        : <Map<String, dynamic>>[]);
+    t.history.addAll(
+      (m['history'] is List)
+          ? (m['history'] as List).map((dynamic e) => e.toString())
+          : <String>[],
+    );
+    t.subscriptions.addAll(
+      (m['subscriptions'] is List)
+          ? (m['subscriptions'] as List).map((dynamic e) => e.toString())
+          : <String>[],
+    );
+    t.watchdogNotes.addAll(
+      (m['watchdog_notes'] is List)
+          ? (m['watchdog_notes'] as List).map((dynamic e) => e.toString())
+          : <String>[],
+    );
+    t.reviews.addAll(
+      (m['reviews'] is List)
+          ? (m['reviews'] as List).whereType<Map>().map(
+              (Map e) => Map<String, dynamic>.from(e),
+            )
+          : <Map<String, dynamic>>[],
+    );
     t.contextSummary = (m['context_summary'] ?? '').toString();
-    t.spillRefs.addAll((m['spill_refs'] is List)
-        ? (m['spill_refs'] as List)
-            .whereType<num>()
-            .map((num e) => e.toInt())
-        : <int>[]);
+    t.spillRefs.addAll(
+      (m['spill_refs'] is List)
+          ? (m['spill_refs'] as List).whereType<num>().map((num e) => e.toInt())
+          : <int>[],
+    );
     t.result = (m['result'] ?? '').toString();
     t.engine = (m['engine'] ?? '').toString();
     t.steps = (m['steps'] is num) ? (m['steps'] as num).toInt() : 0;
@@ -220,22 +232,29 @@ class SuperTicket {
     t.workDir = (m['work_dir'] ?? '').toString();
     t.replanned = m['replanned'] == true;
     if (m['persona'] is Map) {
-      t.persona.addAll((m['persona'] as Map).map(
-          (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v)));
+      t.persona.addAll(
+        (m['persona'] as Map).map(
+          (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v),
+        ),
+      );
     }
     t.role = (m['role'] ?? '').toString();
-    t.riskNotes.addAll((m['risk_notes'] is List)
-        ? (m['risk_notes'] as List).map((dynamic e) => e.toString())
-        : <String>[]);
-    t.clarifications.addAll((m['clarifications'] is List)
-        ? (m['clarifications'] as List).map((dynamic e) => e.toString())
-        : <String>[]);
+    t.riskNotes.addAll(
+      (m['risk_notes'] is List)
+          ? (m['risk_notes'] as List).map((dynamic e) => e.toString())
+          : <String>[],
+    );
+    t.clarifications.addAll(
+      (m['clarifications'] is List)
+          ? (m['clarifications'] as List).map((dynamic e) => e.toString())
+          : <String>[],
+    );
     t.agentId = (m['agent_id'] ?? '').toString();
     t.agentName = (m['agent_name'] ?? '').toString();
     t.agentMemoryScope =
         (m['agent_memory_scope'] ?? 'isolated').toString() == 'shared'
-            ? 'shared'
-            : 'isolated';
+        ? 'shared'
+        : 'isolated';
     return t;
   }
 }
@@ -264,16 +283,16 @@ class FilterDecision {
   final String ts;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'trigger_id': triggerId,
-        'stage1': stage1,
-        'stage1_rule': stage1Rule,
-        'stage2': stage2,
-        'stage2_reason': stage2Reason,
-        'decision': decision,
-        'ticket_id': ticketId,
-        'ts': ts,
-      };
+    'id': id,
+    'trigger_id': triggerId,
+    'stage1': stage1,
+    'stage1_rule': stage1Rule,
+    'stage2': stage2,
+    'stage2_reason': stage2Reason,
+    'decision': decision,
+    'ticket_id': ticketId,
+    'ts': ts,
+  };
 }
 
 class SourceState {
@@ -286,17 +305,17 @@ class SourceState {
   int received = 0;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'kind': kind,
-        'connected': connected,
-        'note': note,
-        'read_position': readPosition,
-        'received': received,
-      };
+    'id': id,
+    'kind': kind,
+    'connected': connected,
+    'note': note,
+    'read_position': readPosition,
+    'received': received,
+  };
 }
 
-typedef SuperAgentChat = Future<Map<String, dynamic>> Function(
-    Map<String, dynamic> p);
+typedef SuperAgentChat =
+    Future<Map<String, dynamic>> Function(Map<String, dynamic> p);
 
 class SuperAgent {
   SuperAgent({
@@ -356,19 +375,23 @@ class SuperAgent {
     defaultDeadlineSeconds = (cfg['default_deadline_seconds'] is num)
         ? (cfg['default_deadline_seconds'] as num).toInt()
         : 180;
-    autoReview = cfg.containsKey('auto_review') ? cfg['auto_review'] == true : true;
+    autoReview = cfg.containsKey('auto_review')
+        ? cfg['auto_review'] == true
+        : true;
     if (cfg['rules'] is Map) {
       _rules = Map<String, dynamic>.from(cfg['rules'] as Map);
     }
     _seq = (cfg['seq'] is num) ? (cfg['seq'] as num).toInt() : 0;
 
-    _triggers.addAll((await store.readRecords('super_triggers'))
-        .map(SuperTrigger.fromJson));
+    _triggers.addAll(
+      (await store.readRecords('super_triggers')).map(SuperTrigger.fromJson),
+    );
     for (final SuperTrigger t in _triggers) {
       _seenDedup.add(t.dedupKey);
     }
-    for (final Map<String, dynamic> m
-        in await store.readRecords('super_tickets')) {
+    for (final Map<String, dynamic> m in await store.readRecords(
+      'super_tickets',
+    )) {
       final SuperTicket t = SuperTicket.fromJson(m);
       _tickets[t.id] = t;
     }
@@ -379,24 +402,39 @@ class SuperAgent {
     final List<dynamic> ctx = await store.readList('super_router_context.json');
     _routerContext.addAll(ctx.map((dynamic e) => e.toString()));
 
-    final Map<String, dynamic> savedSources =
-        await store.readJson('super_sources.json');
+    final Map<String, dynamic> savedSources = await store.readJson(
+      'super_sources.json',
+    );
     _sources['manual'] = SourceState('manual', 'local', true, '本地注入通道，真实可用');
-    _sources['im'] = SourceState('im', 'gateway', false,
-        '需在「更多通信」完成真实扫码/凭据连接后由网关转发入站消息');
-    _sources['schedule'] = SourceState('schedule', 'timer', true,
-        '读取 proactive_rules 真实规则；由 Router 按需触发');
-    _sources['github'] =
-        SourceState('github', 'webhook', false, '未配置仓库/令牌，不假装监听');
+    _sources['im'] = SourceState(
+      'im',
+      'gateway',
+      false,
+      '需在「更多通信」完成真实扫码/凭据连接后由网关转发入站消息',
+    );
+    _sources['schedule'] = SourceState(
+      'schedule',
+      'timer',
+      true,
+      '读取 proactive_rules 真实规则；由 Router 按需触发',
+    );
+    _sources['github'] = SourceState(
+      'github',
+      'webhook',
+      false,
+      '未配置仓库/令牌，不假装监听',
+    );
     _sources['ci'] = SourceState('ci', 'webhook', false, '未配置 CI 回调，不假装监听');
-    _sources['email'] =
-        SourceState('email', 'imap', false, '未配置邮箱凭据，不假装监听');
+    _sources['email'] = SourceState('email', 'imap', false, '未配置邮箱凭据，不假装监听');
     for (final MapEntry<String, SourceState> e in _sources.entries) {
       final dynamic s = savedSources[e.key];
       if (s is Map) {
-        e.value.readPosition =
-            (s['read_position'] is num) ? (s['read_position'] as num).toInt() : 0;
-        e.value.received = (s['received'] is num) ? (s['received'] as num).toInt() : 0;
+        e.value.readPosition = (s['read_position'] is num)
+            ? (s['read_position'] as num).toInt()
+            : 0;
+        e.value.received = (s['received'] is num)
+            ? (s['received'] as num).toInt()
+            : 0;
       }
     }
     _initialized = true;
@@ -425,9 +463,7 @@ class SuperAgent {
   Future<void> _persistLog(Map<String, dynamic> ev) async {
     try {
       await store.insert('super_events', ev);
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   final List<String> _persistErrors = <String>[];
@@ -462,8 +498,9 @@ class SuperAgent {
     final String text = reply.trim();
     if (text.isEmpty) return <String, dynamic>{};
     final List<String> candidates = <String>[];
-    final RegExpMatch? fenced =
-        RegExp(r'```(?:json)?\s*([\s\S]*?)```').firstMatch(text);
+    final RegExpMatch? fenced = RegExp(
+      r'```(?:json)?\s*([\s\S]*?)```',
+    ).firstMatch(text);
     if (fenced != null) candidates.add(fenced.group(1)!.trim());
     candidates.add(text);
     final RegExpMatch? braced = RegExp(r'\{[\s\S]*\}').firstMatch(text);
@@ -474,11 +511,11 @@ class SuperAgent {
         final dynamic decoded = jsonDecode(c);
         if (decoded is Map) {
           return decoded.map(
-              (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v));
+            (dynamic k, dynamic v) =>
+                MapEntry<String, dynamic>(k.toString(), v),
+          );
         }
-      } on Object {
-
-      }
+      } on Object {}
     }
     return <String, dynamic>{};
   }
@@ -525,7 +562,10 @@ class SuperAgent {
 
   Future<Map<String, dynamic>> _chatFor(String prompt, String session) async {
     try {
-      return await chat(<String, dynamic>{'text': prompt, 'session_id': session});
+      return await chat(<String, dynamic>{
+        'text': prompt,
+        'session_id': session,
+      });
     } on Object catch (e) {
       return <String, dynamic>{'ok': false, 'engine': 'error', 'error': '$e'};
     }
@@ -539,19 +579,28 @@ class SuperAgent {
     final String context = (p['context'] ?? '').toString().trim();
     final StringBuffer b = StringBuffer()
       ..writeln('你是 Super Agent 的需求澄清器（clarify），只输出一个 JSON 对象，不要解释。')
-      ..writeln('硬性要求：缺失的信息必须写进 questions 或 missing_conditions；'
-          '禁止脑补假设，不得把猜测写成 acceptance_criteria。')
+      ..writeln(
+        '硬性要求：缺失的信息必须写进 questions 或 missing_conditions；'
+        '禁止脑补假设，不得把猜测写成 acceptance_criteria。',
+      )
       ..writeln('目标：$goal');
     if (context.isNotEmpty) b.writeln('已知上下文：$context');
-    b.writeln('JSON 字段：questions(string[])、implicit_goal(string)、'
-        'missing_conditions(string[])、acceptance_criteria(string[])。');
-    final Map<String, dynamic> r = await _chatFor(b.toString(), 'super-clarify');
+    b.writeln(
+      'JSON 字段：questions(string[])、implicit_goal(string)、'
+      'missing_conditions(string[])、acceptance_criteria(string[])。',
+    );
+    final Map<String, dynamic> r = await _chatFor(
+      b.toString(),
+      'super-clarify',
+    );
     final String engine = (r['engine'] ?? '').toString();
     final String reply = (r['reply'] ?? r['error'] ?? '').toString();
     final Map<String, dynamic> parsed = _parseJsonObject(reply);
     final bool structured = parsed.isNotEmpty;
     final List<String> questions = _stringList(parsed['questions']);
-    final String implicitGoal = (parsed['implicit_goal'] ?? '').toString().trim();
+    final String implicitGoal = (parsed['implicit_goal'] ?? '')
+        .toString()
+        .trim();
     final List<String> missing = _stringList(parsed['missing_conditions']);
     final List<String> acceptance = _stringList(parsed['acceptance_criteria']);
     final Map<String, dynamic> record = <String, dynamic>{
@@ -595,18 +644,26 @@ class SuperAgent {
     final String context = (p['context'] ?? '').toString().trim();
     final StringBuffer b = StringBuffer()
       ..writeln('你是 Super Agent 的隐性目标分析器（implicit_goal），只输出一个 JSON 对象，不要解释。')
-      ..writeln('要求：只依据目标文字与已知上下文；不确定的推断必须放进 confirm_points，'
-          '禁止把猜测当成事实。')
+      ..writeln(
+        '要求：只依据目标文字与已知上下文；不确定的推断必须放进 confirm_points，'
+        '禁止把猜测当成事实。',
+      )
       ..writeln('目标：$goal');
     if (context.isNotEmpty) b.writeln('已知上下文：$context');
-    b.writeln('JSON 字段：surface_instruction(string)、implicit_goal(string)、'
-        'confirm_points(string[])。');
-    final Map<String, dynamic> r = await _chatFor(b.toString(), 'super-implicit');
+    b.writeln(
+      'JSON 字段：surface_instruction(string)、implicit_goal(string)、'
+      'confirm_points(string[])。',
+    );
+    final Map<String, dynamic> r = await _chatFor(
+      b.toString(),
+      'super-implicit',
+    );
     final String engine = (r['engine'] ?? '').toString();
     final String reply = (r['reply'] ?? r['error'] ?? '').toString();
     final Map<String, dynamic> parsed = _parseJsonObject(reply);
-    final String parsedSurface =
-        (parsed['surface_instruction'] ?? '').toString().trim();
+    final String parsedSurface = (parsed['surface_instruction'] ?? '')
+        .toString()
+        .trim();
     final String surface = parsedSurface.isEmpty ? goal : parsedSurface;
     final String implicit = (parsed['implicit_goal'] ?? '').toString().trim();
     final List<String> confirm = _stringList(parsed['confirm_points']);
@@ -650,8 +707,13 @@ class SuperAgent {
     final List<Map<String, dynamic>> risks = <Map<String, dynamic>>[];
     List<String> hits(List<String> words) =>
         words.where((String w) => text.contains(w.toLowerCase())).toList();
-    void add(String level, String type, String detail, String mitigation,
-        List<String> matched) {
+    void add(
+      String level,
+      String type,
+      String detail,
+      String mitigation,
+      List<String> matched,
+    ) {
       if (matched.isEmpty) return;
       risks.add(<String, dynamic>{
         'level': level,
@@ -673,59 +735,101 @@ class SuperAgent {
       'destroy',
       'erase',
     ]);
-    add('high', 'destructive', '涉及破坏性删除/清空操作',
-        '先在隔离副本演练，确认可回滚备份后再执行', destructive);
-    add('medium', 'overwrite', '涉及覆盖/覆写既有内容',
-        '保留旧版本备份，并确认覆盖范围与回滚方式',
-        hits(<String>['覆盖', '覆写', 'overwrite']));
-    final List<String> publishHits =
-        hits(<String>['发布', '上线', '部署', 'publish', 'deploy', 'release']);
-    final bool production =
-        hits(<String>['生产环境', '生产', 'prod', '线上环境']).isNotEmpty;
     add(
-        production ? 'high' : 'medium',
-        'publish',
-        production ? '涉及生产环境发布/上线' : '涉及发布或部署动作',
-        '灰度发布并准备回滚预案；生产发布必须人工二次确认',
-        publishHits);
-    add('high', 'secrets', '涉及密钥/密码/凭据操作',
-        '仅使用受控密钥引用，不写入日志与上下文，必要时先轮换',
-        hits(<String>[
-          '密钥',
-          '密码',
-          '私钥',
-          '凭据',
-          'token',
-          'api key',
-          'apikey',
-          'secret',
-          'credential',
-        ]));
-    add('high', 'disk', '涉及磁盘/分区/格式化等底层操作',
-        '先确认磁盘与快照，限制写入路径与配额',
-        hits(<String>['磁盘', '硬盘', '分区', '格式化', 'mkfs', 'fdisk', 'dd if=']));
-    add('medium', 'gpu', '涉及显存/GPU 资源占用',
-        '评估显存峰值，分批加载并准备回退',
-        hits(<String>['显存', 'gpu', 'vram', 'cuda', '显卡']));
-    add('high', 'permission', '涉及权限变更/提权',
-        '遵循最小权限；越权操作必须人工重新签发 Mandate',
-        hits(<String>['权限', 'chmod', 'chown', 'sudo', 'root', '提权']));
-    add(destructive.isNotEmpty ? 'high' : 'medium', 'batch', '涉及批量/全量操作',
-        '分批执行并设置中止阈值，先小范围验证',
-        hits(<String>['批量', '全部', '所有', '全量', 'bulk', 'all files']));
+      'high',
+      'destructive',
+      '涉及破坏性删除/清空操作',
+      '先在隔离副本演练，确认可回滚备份后再执行',
+      destructive,
+    );
+    add(
+      'medium',
+      'overwrite',
+      '涉及覆盖/覆写既有内容',
+      '保留旧版本备份，并确认覆盖范围与回滚方式',
+      hits(<String>['覆盖', '覆写', 'overwrite']),
+    );
+    final List<String> publishHits = hits(<String>[
+      '发布',
+      '上线',
+      '部署',
+      'publish',
+      'deploy',
+      'release',
+    ]);
+    final bool production = hits(<String>[
+      '生产环境',
+      '生产',
+      'prod',
+      '线上环境',
+    ]).isNotEmpty;
+    add(
+      production ? 'high' : 'medium',
+      'publish',
+      production ? '涉及生产环境发布/上线' : '涉及发布或部署动作',
+      '灰度发布并准备回滚预案；生产发布必须人工二次确认',
+      publishHits,
+    );
+    add(
+      'high',
+      'secrets',
+      '涉及密钥/密码/凭据操作',
+      '仅使用受控密钥引用，不写入日志与上下文，必要时先轮换',
+      hits(<String>[
+        '密钥',
+        '密码',
+        '私钥',
+        '凭据',
+        'token',
+        'api key',
+        'apikey',
+        'secret',
+        'credential',
+      ]),
+    );
+    add(
+      'high',
+      'disk',
+      '涉及磁盘/分区/格式化等底层操作',
+      '先确认磁盘与快照，限制写入路径与配额',
+      hits(<String>['磁盘', '硬盘', '分区', '格式化', 'mkfs', 'fdisk', 'dd if=']),
+    );
+    add(
+      'medium',
+      'gpu',
+      '涉及显存/GPU 资源占用',
+      '评估显存峰值，分批加载并准备回退',
+      hits(<String>['显存', 'gpu', 'vram', 'cuda', '显卡']),
+    );
+    add(
+      'high',
+      'permission',
+      '涉及权限变更/提权',
+      '遵循最小权限；越权操作必须人工重新签发 Mandate',
+      hits(<String>['权限', 'chmod', 'chown', 'sudo', 'root', '提权']),
+    );
+    add(
+      destructive.isNotEmpty ? 'high' : 'medium',
+      'batch',
+      '涉及批量/全量操作',
+      '分批执行并设置中止阈值，先小范围验证',
+      hits(<String>['批量', '全部', '所有', '全量', 'bulk', 'all files']),
+    );
 
     final List<String> allowed = (mandate?['allowed_tools'] is List)
         ? (mandate!['allowed_tools'] as List)
-            .map((dynamic e) => e.toString())
-            .toList()
+              .map((dynamic e) => e.toString())
+              .toList()
         : <String>['chat'];
-    final List<String> overreach =
-        requestedTools.where((String t) => !allowed.contains(t)).toList();
+    final List<String> overreach = requestedTools
+        .where((String t) => !allowed.contains(t))
+        .toList();
     if (overreach.isNotEmpty) {
       risks.add(<String, dynamic>{
         'level': 'high',
         'type': 'mandate',
-        'detail': '请求工具 ${overreach.join("、")} 超出 Mandate 授权范围'
+        'detail':
+            '请求工具 ${overreach.join("、")} 超出 Mandate 授权范围'
             '（允许：${allowed.join("、")}）',
         'mitigation': '需人工重新签发授权；系统不会自动放权',
         'source': 'rule',
@@ -765,8 +869,11 @@ class SuperAgent {
         ? Map<String, dynamic>.from(p['mandate'] as Map)
         : null;
     final List<String> tools = _stringList(p['tools']);
-    final List<Map<String, dynamic>> deterministic =
-        _deterministicRisks(goal, mandate, tools);
+    final List<Map<String, dynamic>> deterministic = _deterministicRisks(
+      goal,
+      mandate,
+      tools,
+    );
     final StringBuffer b = StringBuffer()
       ..writeln('你是 Super Agent 的风险扫描器（risk_scan），只输出一个 JSON 对象，不要解释。')
       ..writeln('要求：只补充下面程序规则未覆盖的风险；没有新增就返回空数组，禁止编造。')
@@ -774,28 +881,37 @@ class SuperAgent {
     if (mandate != null) b.writeln('授权 Mandate：${jsonEncode(mandate)}');
     if (tools.isNotEmpty) b.writeln('拟使用工具：${tools.join("、")}');
     b.writeln('程序规则已识别风险：${jsonEncode(deterministic)}');
-    b.writeln('JSON 字段：risks[{level(low|medium|high)、type、detail、mitigation}]。');
+    b.writeln(
+      'JSON 字段：risks[{level(low|medium|high)、type、detail、mitigation}]。',
+    );
     final Map<String, dynamic> r = await _chatFor(b.toString(), 'super-risk');
     final String engine = (r['engine'] ?? '').toString();
     final String reply = (r['reply'] ?? r['error'] ?? '').toString();
     final Map<String, dynamic> parsed = _parseJsonObject(reply);
-    final List<Map<String, dynamic>> modelRisks =
-        _normalizeModelRisks(parsed['risks']);
-    final List<Map<String, dynamic>> risks =
-        <Map<String, dynamic>>[...deterministic];
+    final List<Map<String, dynamic>> modelRisks = _normalizeModelRisks(
+      parsed['risks'],
+    );
+    final List<Map<String, dynamic>> risks = <Map<String, dynamic>>[
+      ...deterministic,
+    ];
     final Set<String> seen = risks
         .map((Map<String, dynamic> x) => '${x['type']}|${x['detail']}')
         .toSet();
     for (final Map<String, dynamic> m in modelRisks) {
       if (seen.add('${m['type']}|${m['detail']}')) risks.add(m);
     }
-    final bool highRisk = risks.any((Map<String, dynamic> x) =>
-        x['level'] == 'high' || x['level'] == 'critical');
+    final bool highRisk = risks.any(
+      (Map<String, dynamic> x) =>
+          x['level'] == 'high' || x['level'] == 'critical',
+    );
     int audited = 0;
-    for (final Map<String, dynamic> risk in risks
-        .where((Map<String, dynamic> x) =>
-            x['level'] == 'high' || x['level'] == 'critical')
-        .take(10)) {
+    for (final Map<String, dynamic> risk
+        in risks
+            .where(
+              (Map<String, dynamic> x) =>
+                  x['level'] == 'high' || x['level'] == 'critical',
+            )
+            .take(10)) {
       final Map<String, dynamic> audit = <String, dynamic>{
         'ts': DateTime.now().toIso8601String(),
         'goal': goal,
@@ -844,9 +960,14 @@ class SuperAgent {
       ..writeln('目标：$goal');
     if (context.isNotEmpty) b.writeln('已知上下文：$context');
     if (constraints.isNotEmpty) b.writeln('约束：${constraints.join("；")}');
-    b.writeln('JSON 字段：options[{name、benefits(string[])、costs(string[])、'
-        'risks(string[])、fit(string)、tradeoff(string)}]、recommendation(string)。');
-    final Map<String, dynamic> r = await _chatFor(b.toString(), 'super-options');
+    b.writeln(
+      'JSON 字段：options[{name、benefits(string[])、costs(string[])、'
+      'risks(string[])、fit(string)、tradeoff(string)}]、recommendation(string)。',
+    );
+    final Map<String, dynamic> r = await _chatFor(
+      b.toString(),
+      'super-options',
+    );
     final String engine = (r['engine'] ?? '').toString();
     final String reply = (r['reply'] ?? r['error'] ?? '').toString();
     final Map<String, dynamic> parsed = _parseJsonObject(reply);
@@ -866,8 +987,9 @@ class SuperAgent {
         if (options.length >= 3) break;
       }
     }
-    final String recommendation =
-        (parsed['recommendation'] ?? '').toString().trim();
+    final String recommendation = (parsed['recommendation'] ?? '')
+        .toString()
+        .trim();
     final Map<String, dynamic> record = <String, dynamic>{
       'ts': DateTime.now().toIso8601String(),
       'goal': goal,
@@ -935,8 +1057,10 @@ class SuperAgent {
     return <String, dynamic>{
       'ok': true,
       'limit': limit,
-      'decisions':
-          _decisions.reversed.take(limit).map((FilterDecision d) => d.toJson()).toList(),
+      'decisions': _decisions.reversed
+          .take(limit)
+          .map((FilterDecision d) => d.toJson())
+          .toList(),
       'reviews': reviews.reversed.take(limit).toList(),
       'options': _options.reversed.take(limit).toList(),
       'clarifications': _clarifications.reversed.take(limit).toList(),
@@ -950,8 +1074,9 @@ class SuperAgent {
     if (t == null) {
       return <String, dynamic>{'ok': false, 'error': '工单不存在'};
     }
-    final String feedback =
-        (p['feedback'] ?? p['text'] ?? '').toString().trim();
+    final String feedback = (p['feedback'] ?? p['text'] ?? '')
+        .toString()
+        .trim();
     if (feedback.isEmpty) {
       return <String, dynamic>{'ok': false, 'error': '反馈内容为空'};
     }
@@ -1004,32 +1129,37 @@ class SuperAgent {
   }
 
   Future<void> _persistConfig() => _safeWrite(() async {
-        await store.writeJson('super_config.json', <String, dynamic>{
-          'observe': observe,
-          'max_workers': maxWorkers,
-          'default_max_steps': defaultMaxSteps,
-          'default_deadline_seconds': defaultDeadlineSeconds,
-          'auto_review': autoReview,
-          'rules': _rules,
-          'seq': _seq,
-          'updated_at': DateTime.now().toIso8601String(),
-        });
-      }, 'super_config');
+    await store.writeJson('super_config.json', <String, dynamic>{
+      'observe': observe,
+      'max_workers': maxWorkers,
+      'default_max_steps': defaultMaxSteps,
+      'default_deadline_seconds': defaultDeadlineSeconds,
+      'auto_review': autoReview,
+      'rules': _rules,
+      'seq': _seq,
+      'updated_at': DateTime.now().toIso8601String(),
+    });
+  }, 'super_config');
 
   Future<void> _persistSources() => _safeWrite(() async {
-        await store.writeJson('super_sources.json',
-            _sources.map((String k, SourceState v) =>
-                MapEntry<String, dynamic>(k, v.toJson())));
-      }, 'super_sources');
+    await store.writeJson(
+      'super_sources.json',
+      _sources.map(
+        (String k, SourceState v) => MapEntry<String, dynamic>(k, v.toJson()),
+      ),
+    );
+  }, 'super_sources');
 
   Future<void> _persistTickets() => _safeWrite(() async {
-        await store.writeRecords('super_tickets',
-            _tickets.values.map((SuperTicket t) => t.toJson()).toList());
-      }, 'super_tickets');
+    await store.writeRecords(
+      'super_tickets',
+      _tickets.values.map((SuperTicket t) => t.toJson()).toList(),
+    );
+  }, 'super_tickets');
 
   Future<void> _persistRouterContext() => _safeWrite(() async {
-        await store.writeJson('super_router_context.json', _routerContext);
-      }, 'super_router_context');
+    await store.writeJson('super_router_context.json', _routerContext);
+  }, 'super_router_context');
 
   (String, String) _stage1(SuperTrigger t) {
     if (t.text.trim().length < ((_rules['min_length'] as num?)?.toInt() ?? 4)) {
@@ -1038,31 +1168,36 @@ class SuperAgent {
     if (_seenDedup.contains(t.dedupKey)) {
       return ('drop', 'duplicate');
     }
-    final List<dynamic> deny =
-        _rules['deny_keywords'] is List ? _rules['deny_keywords'] as List : <dynamic>[];
+    final List<dynamic> deny = _rules['deny_keywords'] is List
+        ? _rules['deny_keywords'] as List
+        : <dynamic>[];
     for (final dynamic k in deny) {
       if (t.text.toLowerCase().contains(k.toString().toLowerCase())) {
         return ('drop', 'deny_keyword:$k');
       }
     }
-    final List<dynamic> allowed =
-        _rules['allowed_sources'] is List
-            ? _rules['allowed_sources'] as List
-            : <dynamic>[];
+    final List<dynamic> allowed = _rules['allowed_sources'] is List
+        ? _rules['allowed_sources'] as List
+        : <dynamic>[];
     if (allowed.isNotEmpty && !allowed.contains(t.source)) {
       return ('drop', 'source_not_allowed:${t.source}');
     }
-    final List<dynamic> allow =
-        _rules['allow_keywords'] is List ? _rules['allow_keywords'] as List : <dynamic>[];
+    final List<dynamic> allow = _rules['allow_keywords'] is List
+        ? _rules['allow_keywords'] as List
+        : <dynamic>[];
     if (allow.isNotEmpty &&
-        !allow.any((dynamic k) => t.text.toLowerCase().contains(k.toString().toLowerCase()))) {
+        !allow.any(
+          (dynamic k) =>
+              t.text.toLowerCase().contains(k.toString().toLowerCase()),
+        )) {
       return ('drop', 'no_allow_keyword');
     }
     return ('pass', 'rules_ok');
   }
 
   Future<(String, String, bool)> _stage2(SuperTrigger t) async {
-    const String judge = '你是 Super Agent 的准入过滤器。仅依据下面这条环境事件判断'
+    const String judge =
+        '你是 Super Agent 的准入过滤器。仅依据下面这条环境事件判断'
         '是否需要 AI 主动介入处理（如明确的缺陷报告、修复请求、任务分派）。'
         '只回答一个词：ACT 或 IGNORE。不要解释。\n事件：';
     Map<String, dynamic> r;
@@ -1074,11 +1209,14 @@ class SuperAgent {
     final String engine = (r['engine'] ?? '').toString();
     final String reply = (r['reply'] ?? '').toString();
 
-    if (engine == 'builtin-agent-loop' || engine == 'remote-failed' ||
-        engine.isEmpty || r['ok'] == false) {
+    if (engine == 'builtin-agent-loop' ||
+        engine == 'remote-failed' ||
+        engine.isEmpty ||
+        r['ok'] == false) {
       return ('degraded', '无真实推理引擎（engine=$engine），保守不行动', false);
     }
-    final bool act = reply.toUpperCase().contains('ACT') &&
+    final bool act =
+        reply.toUpperCase().contains('ACT') &&
         !reply.toUpperCase().contains('IGNORE');
     return (act ? 'act' : 'ignore', 'model engine=$engine', act);
   }
@@ -1093,7 +1231,9 @@ class SuperAgent {
       src.readPosition += 1;
       await _persistSources();
     }
-    _routerContext.add('[${t.ts}] ${t.source}/${t.kind} from ${t.author}: ${t.text}');
+    _routerContext.add(
+      '[${t.ts}] ${t.source}/${t.kind} from ${t.author}: ${t.text}',
+    );
     if (_routerContext.length > 200) _routerContext.removeAt(0);
     await _persistRouterContext();
 
@@ -1104,13 +1244,26 @@ class SuperAgent {
     }
 
     if (observe) {
-      return await _recordDecision(t, 'pass', rule, 'skipped', 'observe_only',
-          reason: 'observe 模式：仅记录，不派发');
+      return await _recordDecision(
+        t,
+        'pass',
+        rule,
+        'skipped',
+        'observe_only',
+        reason: 'observe 模式：仅记录，不派发',
+      );
     }
 
     final (String s2, String reason, bool shouldAct) = await _stage2(t);
     if (s2 == 'degraded' || !shouldAct) {
-      return await _recordDecision(t, 'pass', rule, s2, 'ignore', reason: reason);
+      return await _recordDecision(
+        t,
+        'pass',
+        rule,
+        s2,
+        'ignore',
+        reason: reason,
+      );
     }
 
     final SuperTicket? existing = _activeTicketForThread(t.thread);
@@ -1123,20 +1276,41 @@ class SuperAgent {
         'ticket': existing.id,
         'trigger': t.id,
       });
-      return await _recordDecision(t, 'pass', rule, s2, 'attach',
-          ticketId: existing.id, reason: reason);
+      return await _recordDecision(
+        t,
+        'pass',
+        rule,
+        s2,
+        'attach',
+        ticketId: existing.id,
+        reason: reason,
+      );
     }
 
     if (_runningWorkers.length >= maxWorkers) {
       final SuperTicket queued = await _createTicket(t);
-      return await _recordDecision(t, 'pass', rule, s2, 'accept_new_ticket',
-          ticketId: queued.id, reason: '$reason；并发已满，工单排队');
+      return await _recordDecision(
+        t,
+        'pass',
+        rule,
+        s2,
+        'accept_new_ticket',
+        ticketId: queued.id,
+        reason: '$reason；并发已满，工单排队',
+      );
     }
 
     final SuperTicket ticket = await _createTicket(t);
     unawaited(_runWorker(ticket.id));
-    return await _recordDecision(t, 'pass', rule, s2, 'accept_new_ticket',
-        ticketId: ticket.id, reason: reason);
+    return await _recordDecision(
+      t,
+      'pass',
+      rule,
+      s2,
+      'accept_new_ticket',
+      ticketId: ticket.id,
+      reason: reason,
+    );
   }
 
   Future<Map<String, dynamic>> _recordDecision(
@@ -1165,10 +1339,7 @@ class SuperAgent {
       'decision': decision,
       'stage2': stage2,
     });
-    return <String, dynamic>{
-      'ok': true,
-      'decision': d.toJson(),
-    };
+    return <String, dynamic>{'ok': true, 'decision': d.toJson()};
   }
 
   SuperTicket? _activeTicketForThread(String thread) {
@@ -1321,12 +1492,15 @@ class SuperAgent {
 
         if (ticket.agentId.isNotEmpty) {
           try {
-            await AgentMemory(store, ticket.agentId,
-                    memoryScope: ticket.agentMemoryScope)
-                .append('assistant', reply,
-                    <String, dynamic>{'ticket': ticketId, 'step': step + 1});
+            await AgentMemory(
+              store,
+              ticket.agentId,
+              memoryScope: ticket.agentMemoryScope,
+            ).append('assistant', reply, <String, dynamic>{
+              'ticket': ticketId,
+              'step': step + 1,
+            });
           } on Object {
-
             ticket.watchdogNotes.add('角色记忆写入失败（不影响本步结果）');
           }
         }
@@ -1360,7 +1534,6 @@ class SuperAgent {
       }
     } finally {
       if (ticket.status == TicketStatus.running) {
-
         ticket.status = TicketStatus.done;
         ticket.updatedAt = DateTime.now().toIso8601String();
       }
@@ -1401,14 +1574,17 @@ class SuperAgent {
 
     t.spillRefs.add(_seq);
     t.watchdogNotes.add(
-        '上下文归档：${spilled.length} 条历史转入 Spill（ref #${t.spillRefs.last}）');
+      '上下文归档：${spilled.length} 条历史转入 Spill（ref #${t.spillRefs.last}）',
+    );
   }
 
   Future<String> _workerPrompt(SuperTicket t, int step) async {
     final StringBuffer b = StringBuffer();
     b.writeln('你是 Super Agent 的 Worker，处理一个隔离工单。');
-    b.writeln('授权范围（Mandate，不可扩张）：${t.mandate.scope}，'
-        '最多 ${t.mandate.maxSteps} 步，允许工具 ${t.mandate.allowedTools.join(",")}。');
+    b.writeln(
+      '授权范围（Mandate，不可扩张）：${t.mandate.scope}，'
+      '最多 ${t.mandate.maxSteps} 步，允许工具 ${t.mandate.allowedTools.join(",")}。',
+    );
     b.writeln('请针对目标给出本步真实的分析/处理结果；不要声称已完成未做的事。');
     if (t.role.trim().isNotEmpty) {
       b.writeln('角色设定：${t.role.trim()}（只在授权范围内行动，不得自行扩张权限）');
@@ -1428,18 +1604,25 @@ class SuperAgent {
       if (parts.isNotEmpty) b.writeln('人格设定：${parts.join('；')}');
     }
     if (t.agentId.isNotEmpty) {
-      b.writeln('角色 Agent：${t.agentName.isEmpty ? t.agentId : t.agentName}'
-          '（独立记忆作用域 ${t.agentMemoryScope}）');
+      b.writeln(
+        '角色 Agent：${t.agentName.isEmpty ? t.agentId : t.agentName}'
+        '（独立记忆作用域 ${t.agentMemoryScope}）',
+      );
       try {
-        final AgentMemory memory = AgentMemory(store, t.agentId,
-            memoryScope: t.agentMemoryScope);
+        final AgentMemory memory = AgentMemory(
+          store,
+          t.agentId,
+          memoryScope: t.agentMemoryScope,
+        );
         final List<Map<String, dynamic>> recent = await memory.recent(6);
         if (recent.isNotEmpty) {
           b.writeln('【该角色的独立记忆（最近 ${recent.length} 条）】');
           for (final Map<String, dynamic> e in recent) {
             final String text = (e['text'] ?? '').toString().trim();
             if (text.isEmpty) continue;
-            b.writeln('- ${e['role']}: ${text.length > 240 ? '${text.substring(0, 240)}…' : text}');
+            b.writeln(
+              '- ${e['role']}: ${text.length > 240 ? '${text.substring(0, 240)}…' : text}',
+            );
           }
         }
       } on Object {
@@ -1461,12 +1644,15 @@ class SuperAgent {
     b.writeln('--- 工单上下文（独立 session ${t.workerSession}）---');
     if (t.contextSummary.trim().isNotEmpty) {
       final String s = t.contextSummary.trim();
-      b.writeln('【已归档历史摘要 · Spill refs '
-          '${t.spillRefs.isEmpty ? "-" : t.spillRefs.join(",")}】');
+      b.writeln(
+        '【已归档历史摘要 · Spill refs '
+        '${t.spillRefs.isEmpty ? "-" : t.spillRefs.join(",")}】',
+      );
       b.writeln(s.length > 1600 ? s.substring(s.length - 1600) : s);
     }
     for (final String line in t.history.skip(
-        t.history.length > 12 ? t.history.length - 12 : 0)) {
+      t.history.length > 12 ? t.history.length - 12 : 0,
+    )) {
       b.writeln(line);
     }
     b.writeln('--- 第 ${step + 1} 步 ---');
@@ -1486,11 +1672,14 @@ class SuperAgent {
       b.writeln('历史摘要：${t.contextSummary.trim()}');
     }
     for (final String line in t.history.skip(
-        t.history.length > 8 ? t.history.length - 8 : 0)) {
+      t.history.length > 8 ? t.history.length - 8 : 0,
+    )) {
       b.writeln(line);
     }
-    b.writeln('JSON 字段：goal_match(bool), drift(bool), constraint_violation(bool),'
-        ' errors(string[]), better_path(string), confidence(0-1)。');
+    b.writeln(
+      'JSON 字段：goal_match(bool), drift(bool), constraint_violation(bool),'
+      ' errors(string[]), better_path(string), confidence(0-1)。',
+    );
     Map<String, dynamic> r = <String, dynamic>{};
     try {
       r = await chat(<String, dynamic>{
@@ -1509,14 +1698,16 @@ class SuperAgent {
         final dynamic decoded = jsonDecode(m.group(0)!);
         if (decoded is Map) {
           parsed = decoded.map(
-              (dynamic k, dynamic v) => MapEntry(k.toString(), v));
+            (dynamic k, dynamic v) => MapEntry(k.toString(), v),
+          );
         }
       } on Object {
         parsed = <String, dynamic>{};
       }
     }
     final bool structured = parsed.isNotEmpty;
-    final bool drift = parsed['drift'] == true ||
+    final bool drift =
+        parsed['drift'] == true ||
         parsed['goal_match'] == false ||
         parsed['constraint_violation'] == true;
     final Map<String, dynamic> review = <String, dynamic>{
@@ -1557,8 +1748,10 @@ class SuperAgent {
     }
     t.replanned = true;
     t.status = TicketStatus.stalled;
-    t.history.add('[Watchdog re-plan] 检测到$reason，请换一种思路重新分析目标，'
-        '给出与上一轮不同的结果。');
+    t.history.add(
+      '[Watchdog re-plan] 检测到$reason，请换一种思路重新分析目标，'
+      '给出与上一轮不同的结果。',
+    );
     await _persistTickets();
 
     return true;
@@ -1568,19 +1761,23 @@ class SuperAgent {
     if (_runningWorkers.length >= maxWorkers) return;
 
     final double now = DateTime.now().millisecondsSinceEpoch / 1000.0;
-    final List<SuperTicket> queued = _tickets.values
-        .where((SuperTicket t) =>
-            t.status == TicketStatus.queued && !_runningWorkers.contains(t.id))
-        .toList()
-      ..sort((SuperTicket a, SuperTicket b) {
-        final int byPriority = b.priority.compareTo(a.priority);
-        if (byPriority != 0) return byPriority;
-        return a.createdAt.compareTo(b.createdAt);
-      });
+    final List<SuperTicket> queued =
+        _tickets.values
+            .where(
+              (SuperTicket t) =>
+                  t.status == TicketStatus.queued &&
+                  !_runningWorkers.contains(t.id),
+            )
+            .toList()
+          ..sort((SuperTicket a, SuperTicket b) {
+            final int byPriority = b.priority.compareTo(a.priority);
+            if (byPriority != 0) return byPriority;
+            return a.createdAt.compareTo(b.createdAt);
+          });
     for (final SuperTicket t in queued) {
-      final double? notBefore = DateTime.tryParse(t.notBefore ?? '')
-          ?.millisecondsSinceEpoch
-          .toDouble();
+      final double? notBefore = DateTime.tryParse(
+        t.notBefore ?? '',
+      )?.millisecondsSinceEpoch.toDouble();
       if (notBefore != null && notBefore / 1000.0 > now) continue;
       unawaited(_runWorker(t.id));
       if (_runningWorkers.length >= maxWorkers) break;
@@ -1588,7 +1785,9 @@ class SuperAgent {
   }
 
   Future<Map<String, dynamic>> handle(
-      String action, Map<String, dynamic> p) async {
+    String action,
+    Map<String, dynamic> p,
+  ) async {
     await init();
     switch (action) {
       case 'describe':
@@ -1631,7 +1830,9 @@ class SuperAgent {
       case 'sources':
         return <String, dynamic>{
           'ok': true,
-          'sources': _sources.values.map((SourceState s) => s.toJson()).toList(),
+          'sources': _sources.values
+              .map((SourceState s) => s.toJson())
+              .toList(),
         };
       case 'triggers':
         return <String, dynamic>{
@@ -1649,150 +1850,159 @@ class SuperAgent {
               .map((FilterDecision d) => d.toJson())
               .toList(),
         };
-      case 'tickets': {
-
-        final String query = (p['query'] ?? '').toString().trim().toLowerCase();
-        final String statusFilter =
-            (p['status'] ?? '').toString().trim().toLowerCase();
-        final List<Map<String, dynamic>> all = _tickets.values
-            .map((SuperTicket t) => t.toJson())
-            .toList();
-        final List<Map<String, dynamic>> filtered =
-            all.where((Map<String, dynamic> t) {
-          if (statusFilter.isNotEmpty &&
-              (t['status'] ?? '').toString().toLowerCase() != statusFilter) {
-            return false;
-          }
-          if (query.isEmpty) return true;
-          return <String>[
-            (t['id'] ?? '').toString(),
-            (t['goal'] ?? '').toString(),
-            (t['source'] ?? '').toString(),
-            (t['thread'] ?? '').toString(),
-            (t['status'] ?? '').toString(),
-            (t['engine'] ?? '').toString(),
-          ].any((String v) => v.toLowerCase().contains(query));
-        }).toList();
-        return <String, dynamic>{
-          'ok': true,
-          'tickets': filtered,
-          'total': all.length,
-          'filtered': filtered.length,
-        };
-      }
+      case 'tickets':
+        {
+          final String query = (p['query'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+          final String statusFilter = (p['status'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+          final List<Map<String, dynamic>> all = _tickets.values
+              .map((SuperTicket t) => t.toJson())
+              .toList();
+          final List<Map<String, dynamic>> filtered = all.where((
+            Map<String, dynamic> t,
+          ) {
+            if (statusFilter.isNotEmpty &&
+                (t['status'] ?? '').toString().toLowerCase() != statusFilter) {
+              return false;
+            }
+            if (query.isEmpty) return true;
+            return <String>[
+              (t['id'] ?? '').toString(),
+              (t['goal'] ?? '').toString(),
+              (t['source'] ?? '').toString(),
+              (t['thread'] ?? '').toString(),
+              (t['status'] ?? '').toString(),
+              (t['engine'] ?? '').toString(),
+            ].any((String v) => v.toLowerCase().contains(query));
+          }).toList();
+          return <String, dynamic>{
+            'ok': true,
+            'tickets': filtered,
+            'total': all.length,
+            'filtered': filtered.length,
+          };
+        }
       case 'ticket':
         final SuperTicket? t = _tickets[(p['id'] ?? '').toString()];
         return t == null
             ? <String, dynamic>{'ok': false, 'error': '工单不存在'}
             : <String, dynamic>{'ok': true, 'ticket': t.toJson()};
-      case 'create_direct': {
-
-        final String goal = (p['goal'] ?? '').toString().trim();
-        if (goal.isEmpty) {
-          return <String, dynamic>{'ok': false, 'error': '目标内容为空'};
-        }
-        final String source = (p['source'] ?? '').toString().trim();
-        final String thread = (p['thread'] ?? '').toString().trim();
-        final Map<String, dynamic>? mandate = p['mandate'] is Map
-            ? Map<String, dynamic>.from(p['mandate'] as Map)
-            : null;
-        final int priority = p['priority'] is num
-            ? (p['priority'] as num).toInt()
-            : 5;
-        final String? notBefore = (p['not_before'] ?? '').toString().trim().isEmpty
-            ? null
-            : (p['not_before']).toString();
-        final SuperTicket directTicket = await _createTicketDirect(
-          goal: goal,
-          source: source.isEmpty ? 'manual' : source,
-          thread: thread,
-          mandate: mandate,
-          priority: priority,
-          notBefore: notBefore,
-          riskHints: _stringList(p['risk_hints']),
-          clarifications: _stringList(p['clarifications']),
-        );
-        await _drainQueue();
-        return <String, dynamic>{
-          'ok': true,
-          'id': directTicket.id,
-          'ticket': directTicket.toJson(),
-        };
-      }
-      case 'retry': {
-        final String id = (p['id'] ?? '').toString();
-        final SuperTicket? retryTicket = _tickets[id];
-        if (retryTicket == null) {
-          return <String, dynamic>{'ok': false, 'error': '工单不存在'};
-        }
-        if (retryTicket.status != TicketStatus.failed &&
-            retryTicket.status != TicketStatus.stalled &&
-            retryTicket.status != TicketStatus.stopped) {
+      case 'create_direct':
+        {
+          final String goal = (p['goal'] ?? '').toString().trim();
+          if (goal.isEmpty) {
+            return <String, dynamic>{'ok': false, 'error': '目标内容为空'};
+          }
+          final String source = (p['source'] ?? '').toString().trim();
+          final String thread = (p['thread'] ?? '').toString().trim();
+          final Map<String, dynamic>? mandate = p['mandate'] is Map
+              ? Map<String, dynamic>.from(p['mandate'] as Map)
+              : null;
+          final int priority = p['priority'] is num
+              ? (p['priority'] as num).toInt()
+              : 5;
+          final String? notBefore =
+              (p['not_before'] ?? '').toString().trim().isEmpty
+              ? null
+              : (p['not_before']).toString();
+          final SuperTicket directTicket = await _createTicketDirect(
+            goal: goal,
+            source: source.isEmpty ? 'manual' : source,
+            thread: thread,
+            mandate: mandate,
+            priority: priority,
+            notBefore: notBefore,
+            riskHints: _stringList(p['risk_hints']),
+            clarifications: _stringList(p['clarifications']),
+          );
+          await _drainQueue();
           return <String, dynamic>{
-            'ok': false,
-            'error':
-                '仅 failed/stalled/stopped 工单可重试，当前状态 ${retryTicket.status.name}',
+            'ok': true,
+            'id': directTicket.id,
+            'ticket': directTicket.toJson(),
           };
         }
-        final TicketStatus before = retryTicket.status;
-        retryTicket.status = TicketStatus.queued;
-        retryTicket.replanned = false;
-        retryTicket.updatedAt = DateTime.now().toIso8601String();
-        retryTicket.history.add('[人工重试] 由 ${before.name} 重置为 queued 重新入队');
-        await _persistTickets();
-        _log('super.ticket.retry', <String, dynamic>{
-          'ticket': id,
-          'from': before.name,
-        });
-        await _drainQueue();
-        return <String, dynamic>{
-          'ok': true,
-          'id': id,
-          'status': retryTicket.status.name,
-          'ticket': retryTicket.toJson(),
-        };
-      }
-      case 'batch_stop': {
-        final dynamic idsRaw = p['ids'];
-        if (idsRaw is! List) {
-          return <String, dynamic>{'ok': false, 'error': 'ids 必须为列表'};
+      case 'retry':
+        {
+          final String id = (p['id'] ?? '').toString();
+          final SuperTicket? retryTicket = _tickets[id];
+          if (retryTicket == null) {
+            return <String, dynamic>{'ok': false, 'error': '工单不存在'};
+          }
+          if (retryTicket.status != TicketStatus.failed &&
+              retryTicket.status != TicketStatus.stalled &&
+              retryTicket.status != TicketStatus.stopped) {
+            return <String, dynamic>{
+              'ok': false,
+              'error':
+                  '仅 failed/stalled/stopped 工单可重试，当前状态 ${retryTicket.status.name}',
+            };
+          }
+          final TicketStatus before = retryTicket.status;
+          retryTicket.status = TicketStatus.queued;
+          retryTicket.replanned = false;
+          retryTicket.updatedAt = DateTime.now().toIso8601String();
+          retryTicket.history.add('[人工重试] 由 ${before.name} 重置为 queued 重新入队');
+          await _persistTickets();
+          _log('super.ticket.retry', <String, dynamic>{
+            'ticket': id,
+            'from': before.name,
+          });
+          await _drainQueue();
+          return <String, dynamic>{
+            'ok': true,
+            'id': id,
+            'status': retryTicket.status.name,
+            'ticket': retryTicket.toJson(),
+          };
         }
-        final List<Map<String, dynamic>> results = <Map<String, dynamic>>[];
-        int succeeded = 0;
-        int failed = 0;
-        bool changed = false;
-        for (final dynamic raw in idsRaw) {
-          final String id = raw.toString();
-          final SuperTicket? stopTicket = _tickets[id];
-          if (stopTicket == null) {
+      case 'batch_stop':
+        {
+          final dynamic idsRaw = p['ids'];
+          if (idsRaw is! List) {
+            return <String, dynamic>{'ok': false, 'error': 'ids 必须为列表'};
+          }
+          final List<Map<String, dynamic>> results = <Map<String, dynamic>>[];
+          int succeeded = 0;
+          int failed = 0;
+          bool changed = false;
+          for (final dynamic raw in idsRaw) {
+            final String id = raw.toString();
+            final SuperTicket? stopTicket = _tickets[id];
+            if (stopTicket == null) {
+              results.add(<String, dynamic>{
+                'id': id,
+                'ok': false,
+                'error': '工单不存在',
+              });
+              failed += 1;
+              continue;
+            }
+            stopTicket.status = TicketStatus.stopped;
+            stopTicket.updatedAt = DateTime.now().toIso8601String();
             results.add(<String, dynamic>{
               'id': id,
-              'ok': false,
-              'error': '工单不存在',
+              'ok': true,
+              'status': stopTicket.status.name,
             });
-            failed += 1;
-            continue;
+            succeeded += 1;
+            changed = true;
+            _log('super.ticket.stop', <String, dynamic>{'ticket': id});
           }
-          stopTicket.status = TicketStatus.stopped;
-          stopTicket.updatedAt = DateTime.now().toIso8601String();
-          results.add(<String, dynamic>{
-            'id': id,
+          if (changed) await _persistTickets();
+          return <String, dynamic>{
             'ok': true,
-            'status': stopTicket.status.name,
-          });
-          succeeded += 1;
-          changed = true;
-          _log('super.ticket.stop', <String, dynamic>{'ticket': id});
+            'succeeded': succeeded,
+            'failed': failed,
+            'all_ok': failed == 0,
+            'results': results,
+          };
         }
-        if (changed) await _persistTickets();
-        return <String, dynamic>{
-          'ok': true,
-          'succeeded': succeeded,
-          'failed': failed,
-          'all_ok': failed == 0,
-          'results': results,
-        };
-      }
       case 'events':
         return <String, dynamic>{
           'ok': true,
@@ -1831,7 +2041,10 @@ class SuperAgent {
           maxWorkers = (p['max_workers'] as num).toInt().clamp(1, 16);
         }
         if (p['default_max_steps'] is num) {
-          defaultMaxSteps = (p['default_max_steps'] as num).toInt().clamp(1, 20);
+          defaultMaxSteps = (p['default_max_steps'] as num).toInt().clamp(
+            1,
+            20,
+          );
         }
         if (p['rules'] is Map) {
           _rules = Map<String, dynamic>.from(p['rules'] as Map);
@@ -1855,200 +2068,229 @@ class SuperAgent {
         };
       case 'rules':
         return <String, dynamic>{'ok': true, 'rules': _rules};
-      case 'queue': {
-
-        await _drainQueue();
-        final List<SuperTicket> queued = _tickets.values
-            .where((SuperTicket t) => t.status == TicketStatus.queued)
-            .toList()
-          ..sort((SuperTicket a, SuperTicket b) {
-            final int byPriority = b.priority.compareTo(a.priority);
-            return byPriority != 0
-                ? byPriority
-                : a.createdAt.compareTo(b.createdAt);
-          });
-        return <String, dynamic>{
-          'ok': true,
-          'running': _runningWorkers.toList(),
-          'capacity': maxWorkers,
-          'queued': queued.asMap().entries.map((MapEntry<int, SuperTicket> e) {
-            final double? nb =
-                DateTime.tryParse(e.value.notBefore ?? '')?.millisecondsSinceEpoch
-                    .toDouble();
-            return <String, dynamic>{
-              'id': e.value.id,
-              'goal': e.value.goal,
-              'priority': e.value.priority,
-              'position': e.key + 1,
-              'not_before': e.value.notBefore,
-              'eligible': nb == null ||
-                  nb / 1000.0 <=
-                      DateTime.now().millisecondsSinceEpoch / 1000.0,
-            };
-          }).toList(),
-        };
-      }
-      case 'set_priority': {
-        final SuperTicket? t = _tickets[(p['id'] ?? '').toString()];
-        if (t == null) {
-          return <String, dynamic>{'ok': false, 'error': '工单不存在'};
-        }
-        if (p['priority'] is! num) {
-          return <String, dynamic>{'ok': false, 'error': 'priority 必须为 0-9 的数字'};
-        }
-        final int before = t.priority;
-        t.priority = (p['priority'] as num).toInt().clamp(0, 9);
-        t.updatedAt = DateTime.now().toIso8601String();
-        await _persistTickets();
-        _log('super.ticket.priority', <String, dynamic>{
-          'ticket': t.id,
-          'before': before,
-          'after': t.priority,
-        });
-
-        int ahead = 0;
-        for (final SuperTicket other in _tickets.values) {
-          if (other.id == t.id || other.status != TicketStatus.queued) continue;
-          if (other.priority > t.priority ||
-              (other.priority == t.priority &&
-                  other.createdAt.compareTo(t.createdAt) < 0)) {
-            ahead += 1;
-          }
-        }
-        final String impact = t.status == TicketStatus.running
-            ? '运行中的工单不改步数，仅影响后续调度'
-            : (ahead + _runningWorkers.length >= maxWorkers
-                ? '需等待前面 ${ahead} 个工单完成，当前并发 ${_runningWorkers.length}/$maxWorkers'
-                : '预计下一轮调度即可开始（前方 $ahead 个，并发 '
-                    '${_runningWorkers.length}/$maxWorkers）');
-        await _drainQueue();
-        return <String, dynamic>{
-          'ok': true,
-          'id': t.id,
-          'priority': t.priority,
-          'queue_position': ahead + 1,
-          'impact': impact,
-          'ticket': t.toJson(),
-        };
-      }
-      case 'pause': {
-        final SuperTicket? t = _tickets[(p['id'] ?? '').toString()];
-        if (t == null) {
-          return <String, dynamic>{'ok': false, 'error': '工单不存在'};
-        }
-        if (t.status == TicketStatus.done ||
-            t.status == TicketStatus.failed ||
-            t.status == TicketStatus.stopped) {
+      case 'queue':
+        {
+          await _drainQueue();
+          final List<SuperTicket> queued =
+              _tickets.values
+                  .where((SuperTicket t) => t.status == TicketStatus.queued)
+                  .toList()
+                ..sort((SuperTicket a, SuperTicket b) {
+                  final int byPriority = b.priority.compareTo(a.priority);
+                  return byPriority != 0
+                      ? byPriority
+                      : a.createdAt.compareTo(b.createdAt);
+                });
           return <String, dynamic>{
-            'ok': false,
-            'error': '已结束工单不可暂停（${t.status.name}）',
+            'ok': true,
+            'running': _runningWorkers.toList(),
+            'capacity': maxWorkers,
+            'queued': queued.asMap().entries.map((
+              MapEntry<int, SuperTicket> e,
+            ) {
+              final double? nb = DateTime.tryParse(
+                e.value.notBefore ?? '',
+              )?.millisecondsSinceEpoch.toDouble();
+              return <String, dynamic>{
+                'id': e.value.id,
+                'goal': e.value.goal,
+                'priority': e.value.priority,
+                'position': e.key + 1,
+                'not_before': e.value.notBefore,
+                'eligible':
+                    nb == null ||
+                    nb / 1000.0 <=
+                        DateTime.now().millisecondsSinceEpoch / 1000.0,
+              };
+            }).toList(),
           };
         }
-        t.status = TicketStatus.paused;
-        t.updatedAt = DateTime.now().toIso8601String();
-        t.history.add('[人工暂停] 工单暂停，可在任意时间恢复');
-        await _persistTickets();
-        _log('super.ticket.pause', <String, dynamic>{'ticket': t.id});
-        return <String, dynamic>{'ok': true, 'id': t.id, 'status': t.status.name};
-      }
-      case 'resume': {
-        final SuperTicket? t = _tickets[(p['id'] ?? '').toString()];
-        if (t == null) {
-          return <String, dynamic>{'ok': false, 'error': '工单不存在'};
-        }
-        if (t.status != TicketStatus.paused &&
-            t.status != TicketStatus.stalled &&
-            !(t.status == TicketStatus.queued && t.notBefore != null)) {
-          return <String, dynamic>{
-            'ok': false,
-            'error': '仅 paused/stalled 或已延后的 queued 工单可恢复，当前 ${t.status.name}',
-          };
-        }
-        t.status = TicketStatus.queued;
-        t.notBefore = null;
-        t.replanned = false;
-        t.updatedAt = DateTime.now().toIso8601String();
-        t.history.add('[人工恢复] 重新入队');
-        await _persistTickets();
-        _log('super.ticket.resume', <String, dynamic>{'ticket': t.id});
-        await _drainQueue();
-        return <String, dynamic>{'ok': true, 'id': t.id, 'status': t.status.name};
-      }
-      case 'defer': {
-        final SuperTicket? t = _tickets[(p['id'] ?? '').toString()];
-        if (t == null) {
-          return <String, dynamic>{'ok': false, 'error': '工单不存在'};
-        }
-        if (t.status != TicketStatus.queued &&
-            t.status != TicketStatus.paused &&
-            t.status != TicketStatus.stalled) {
-          return <String, dynamic>{
-            'ok': false,
-            'error': '仅 queued/paused/stalled 工单可延后，运行中请先暂停',
-          };
-        }
-        final int seconds =
-            (p['seconds'] is num) ? (p['seconds'] as num).toInt().clamp(0, 604800) : 3600;
-        final DateTime at =
-            DateTime.now().add(Duration(seconds: seconds));
-        t.status = TicketStatus.queued;
-        t.notBefore = at.toIso8601String();
-        t.updatedAt = DateTime.now().toIso8601String();
-        t.history.add('[人工延后] $seconds 秒后（$at）再调度');
-        await _persistTickets();
-        _log('super.ticket.defer', <String, dynamic>{
-          'ticket': t.id,
-          'seconds': seconds,
-        });
-        return <String, dynamic>{
-          'ok': true,
-          'id': t.id,
-          'not_before': t.notBefore,
-          'status': t.status.name,
-        };
-      }
-      case 'context': {
-        final String id = (p['id'] ?? '').toString();
-        if (id.isNotEmpty) {
-          final SuperTicket? t = _tickets[id];
+      case 'set_priority':
+        {
+          final SuperTicket? t = _tickets[(p['id'] ?? '').toString()];
           if (t == null) {
             return <String, dynamic>{'ok': false, 'error': '工单不存在'};
           }
+          if (p['priority'] is! num) {
+            return <String, dynamic>{
+              'ok': false,
+              'error': 'priority 必须为 0-9 的数字',
+            };
+          }
+          final int before = t.priority;
+          t.priority = (p['priority'] as num).toInt().clamp(0, 9);
+          t.updatedAt = DateTime.now().toIso8601String();
+          await _persistTickets();
+          _log('super.ticket.priority', <String, dynamic>{
+            'ticket': t.id,
+            'before': before,
+            'after': t.priority,
+          });
+
+          int ahead = 0;
+          for (final SuperTicket other in _tickets.values) {
+            if (other.id == t.id || other.status != TicketStatus.queued)
+              continue;
+            if (other.priority > t.priority ||
+                (other.priority == t.priority &&
+                    other.createdAt.compareTo(t.createdAt) < 0)) {
+              ahead += 1;
+            }
+          }
+          final String impact = t.status == TicketStatus.running
+              ? '运行中的工单不改步数，仅影响后续调度'
+              : (ahead + _runningWorkers.length >= maxWorkers
+                    ? '需等待前面 ${ahead} 个工单完成，当前并发 ${_runningWorkers.length}/$maxWorkers'
+                    : '预计下一轮调度即可开始（前方 $ahead 个，并发 '
+                          '${_runningWorkers.length}/$maxWorkers）');
+          await _drainQueue();
           return <String, dynamic>{
             'ok': true,
-            'ticket': id,
-            'inline': t.history.length,
-            'summary_chars': t.contextSummary.length,
-            'spill_refs': t.spillRefs,
-            'summary': t.contextSummary,
+            'id': t.id,
+            'priority': t.priority,
+            'queue_position': ahead + 1,
+            'impact': impact,
+            'ticket': t.toJson(),
           };
         }
-        int inline = 0;
-        int spill = 0;
-        for (final SuperTicket t in _tickets.values) {
-          inline += t.history.length;
-          spill += t.spillRefs.length;
+      case 'pause':
+        {
+          final SuperTicket? t = _tickets[(p['id'] ?? '').toString()];
+          if (t == null) {
+            return <String, dynamic>{'ok': false, 'error': '工单不存在'};
+          }
+          if (t.status == TicketStatus.done ||
+              t.status == TicketStatus.failed ||
+              t.status == TicketStatus.stopped) {
+            return <String, dynamic>{
+              'ok': false,
+              'error': '已结束工单不可暂停（${t.status.name}）',
+            };
+          }
+          t.status = TicketStatus.paused;
+          t.updatedAt = DateTime.now().toIso8601String();
+          t.history.add('[人工暂停] 工单暂停，可在任意时间恢复');
+          await _persistTickets();
+          _log('super.ticket.pause', <String, dynamic>{'ticket': t.id});
+          return <String, dynamic>{
+            'ok': true,
+            'id': t.id,
+            'status': t.status.name,
+          };
         }
-        return <String, dynamic>{
-          'ok': true,
-          'inline_total': inline,
-          'spill_total': spill,
-          'tickets': _tickets.length,
-        };
-      }
-      case 'review': {
-        final SuperTicket? t = _tickets[(p['id'] ?? '').toString()];
-        if (t == null) {
-          return <String, dynamic>{'ok': false, 'error': '工单不存在'};
+      case 'resume':
+        {
+          final SuperTicket? t = _tickets[(p['id'] ?? '').toString()];
+          if (t == null) {
+            return <String, dynamic>{'ok': false, 'error': '工单不存在'};
+          }
+          if (t.status != TicketStatus.paused &&
+              t.status != TicketStatus.stalled &&
+              !(t.status == TicketStatus.queued && t.notBefore != null)) {
+            return <String, dynamic>{
+              'ok': false,
+              'error':
+                  '仅 paused/stalled 或已延后的 queued 工单可恢复，当前 ${t.status.name}',
+            };
+          }
+          t.status = TicketStatus.queued;
+          t.notBefore = null;
+          t.replanned = false;
+          t.updatedAt = DateTime.now().toIso8601String();
+          t.history.add('[人工恢复] 重新入队');
+          await _persistTickets();
+          _log('super.ticket.resume', <String, dynamic>{'ticket': t.id});
+          await _drainQueue();
+          return <String, dynamic>{
+            'ok': true,
+            'id': t.id,
+            'status': t.status.name,
+          };
         }
-        return await _reviewTicket(t);
-      }
+      case 'defer':
+        {
+          final SuperTicket? t = _tickets[(p['id'] ?? '').toString()];
+          if (t == null) {
+            return <String, dynamic>{'ok': false, 'error': '工单不存在'};
+          }
+          if (t.status != TicketStatus.queued &&
+              t.status != TicketStatus.paused &&
+              t.status != TicketStatus.stalled) {
+            return <String, dynamic>{
+              'ok': false,
+              'error': '仅 queued/paused/stalled 工单可延后，运行中请先暂停',
+            };
+          }
+          final int seconds = (p['seconds'] is num)
+              ? (p['seconds'] as num).toInt().clamp(0, 604800)
+              : 3600;
+          final DateTime at = DateTime.now().add(Duration(seconds: seconds));
+          t.status = TicketStatus.queued;
+          t.notBefore = at.toIso8601String();
+          t.updatedAt = DateTime.now().toIso8601String();
+          t.history.add('[人工延后] $seconds 秒后（$at）再调度');
+          await _persistTickets();
+          _log('super.ticket.defer', <String, dynamic>{
+            'ticket': t.id,
+            'seconds': seconds,
+          });
+          return <String, dynamic>{
+            'ok': true,
+            'id': t.id,
+            'not_before': t.notBefore,
+            'status': t.status.name,
+          };
+        }
+      case 'context':
+        {
+          final String id = (p['id'] ?? '').toString();
+          if (id.isNotEmpty) {
+            final SuperTicket? t = _tickets[id];
+            if (t == null) {
+              return <String, dynamic>{'ok': false, 'error': '工单不存在'};
+            }
+            return <String, dynamic>{
+              'ok': true,
+              'ticket': id,
+              'inline': t.history.length,
+              'summary_chars': t.contextSummary.length,
+              'spill_refs': t.spillRefs,
+              'summary': t.contextSummary,
+            };
+          }
+          int inline = 0;
+          int spill = 0;
+          for (final SuperTicket t in _tickets.values) {
+            inline += t.history.length;
+            spill += t.spillRefs.length;
+          }
+          return <String, dynamic>{
+            'ok': true,
+            'inline_total': inline,
+            'spill_total': spill,
+            'tickets': _tickets.length,
+          };
+        }
+      case 'review':
+        {
+          final SuperTicket? t = _tickets[(p['id'] ?? '').toString()];
+          if (t == null) {
+            return <String, dynamic>{'ok': false, 'error': '工单不存在'};
+          }
+          return await _reviewTicket(t);
+        }
       case 'reviews':
         return <String, dynamic>{
           'ok': true,
           'reviews': _tickets.values
-              .expand((SuperTicket t) => t.reviews.map(
-                  (Map<String, dynamic> r) => <String, dynamic>{'ticket': t.id, ...r}))
+              .expand(
+                (SuperTicket t) => t.reviews.map(
+                  (Map<String, dynamic> r) => <String, dynamic>{
+                    'ticket': t.id,
+                    ...r,
+                  },
+                ),
+              )
               .toList()
               .reversed
               .take(100)
@@ -2103,7 +2345,10 @@ class SuperAgent {
               : null,
         );
       default:
-        return <String, dynamic>{'ok': false, 'error': '未知 Super Agent 动作：$action'};
+        return <String, dynamic>{
+          'ok': false,
+          'error': '未知 Super Agent 动作：$action',
+        };
     }
   }
 
@@ -2111,14 +2356,15 @@ class SuperAgent {
     final List<String> flagged = <String>[];
     final double now = DateTime.now().millisecondsSinceEpoch / 1000.0;
     for (final SuperTicket t in _tickets.values) {
-      if (t.status != TicketStatus.running && t.status != TicketStatus.stalled) {
+      if (t.status != TicketStatus.running &&
+          t.status != TicketStatus.stalled) {
         continue;
       }
-      final double created = DateTime.tryParse(t.createdAt)?.millisecondsSinceEpoch
-              .toDouble() ??
+      final double created =
+          DateTime.tryParse(t.createdAt)?.millisecondsSinceEpoch.toDouble() ??
           0;
-      final bool timedOut = created > 0 &&
-          (now - created / 1000.0) > t.mandate.deadlineSeconds;
+      final bool timedOut =
+          created > 0 && (now - created / 1000.0) > t.mandate.deadlineSeconds;
       if (timedOut && !t.replanned) {
         await _watchdog(t, '超过 Mandate 时限 ${t.mandate.deadlineSeconds}s');
         flagged.add(t.id);
@@ -2176,8 +2422,8 @@ class SuperAgent {
       child.agentName = (agent?['name'] ?? '').toString();
       child.agentMemoryScope =
           (agent?['memoryScope'] ?? 'isolated').toString() == 'shared'
-              ? 'shared'
-              : 'isolated';
+          ? 'shared'
+          : 'isolated';
       if (child.role.isEmpty) {
         child.role = (agent?['role'] ?? '').toString();
       }

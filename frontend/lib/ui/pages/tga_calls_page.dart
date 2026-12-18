@@ -29,9 +29,7 @@ Future<void> startDirectCall(BuildContext context, {String? botName}) async {
           .where((String n) => n.isNotEmpty)
           .toList();
       if (names.isNotEmpty) resolved = names.first;
-    } on Object {
-
-    }
+    } on Object {}
   }
   if (resolved.isEmpty) resolved = '助手';
   if (!context.mounted) return;
@@ -85,12 +83,12 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
     List<String> names = <String>['助手'];
     try {
       final AgentsStore agents = await AgentsStore.instance();
-      final List<String> list =
-          agents.agents.map((TgaAgent a) => a.name.trim()).where((String n) => n.isNotEmpty).toList();
+      final List<String> list = agents.agents
+          .map((TgaAgent a) => a.name.trim())
+          .where((String n) => n.isNotEmpty)
+          .toList();
       if (list.isNotEmpty) names = <String>[...list, '助手'];
-    } on Object {
-
-    }
+    } on Object {}
     if (!mounted) return;
     setState(() {
       _calls = (r['calls'] is List ? r['calls'] as List : <dynamic>[])
@@ -103,7 +101,6 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
   }
 
   Future<void> _start() async {
-
     await startDirectCall(
       context,
       botName: _botNames.isEmpty ? null : _botNames.first,
@@ -120,8 +117,9 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
       _toast('${r['error'] ?? '读取通话失败'}');
       return;
     }
-    final Map<String, dynamic> full =
-        Map<String, dynamic>.from(r['call'] as Map);
+    final Map<String, dynamic> full = Map<String, dynamic>.from(
+      r['call'] as Map,
+    );
     final List<dynamic> entries =
         (full['transcript'] as List?) ?? const <dynamic>[];
     await showTgaGlassDialog<void>(
@@ -155,8 +153,8 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
                               '${raw['speaker']}' == 'user'
                                   ? '你'
                                   : '${raw['speaker']}' == 'bot'
-                                      ? '${full['bot_name']}'
-                                      : '系统',
+                                  ? '${full['bot_name']}'
+                                  : '系统',
                               style: Tga.caption,
                             ),
                             Text('${raw['text']}', style: Tga.body),
@@ -225,7 +223,12 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 TgaCard(
                   child: Text(
@@ -248,7 +251,10 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: TgaCard(
                         onTap: () => _open(call),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         child: Row(
                           children: <Widget>[
                             Icon(
@@ -256,7 +262,9 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
                                   ? Icons.call_made_rounded
                                   : Icons.call_missed_rounded,
                               size: 18,
-                              color: call['status'] == 'completed' ? Tga.green : Tga.red,
+                              color: call['status'] == 'completed'
+                                  ? Tga.green
+                                  : Tga.red,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -274,11 +282,18 @@ class _TgaCallsPageState extends State<TgaCallsPage> {
                               ),
                             ),
                             Text(
-                              '${call['started_at'] ?? ''}'.replaceFirst('T', ' ').split('.').first,
+                              '${call['started_at'] ?? ''}'
+                                  .replaceFirst('T', ' ')
+                                  .split('.')
+                                  .first,
                               style: Tga.caption,
                             ),
                             TgaIconButton(
-                              icon: Icon(Icons.delete_outline_rounded, size: 17, color: Tga.red),
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 17,
+                                color: Tga.red,
+                              ),
                               onPressed: () => _delete(call),
                             ),
                           ],
@@ -393,7 +408,7 @@ class _CallSheetState extends State<_CallSheet> {
     await _voice.stopConversation();
   }
 
-      Future<void> _send(String text) async {
+  Future<void> _send(String text) async {
     final String value = text.trim();
     if (value.isEmpty || _thinking || _ended) return;
     final String now = DateTime.now().toIso8601String();
@@ -403,7 +418,7 @@ class _CallSheetState extends State<_CallSheet> {
         'text': value,
         'ts': now,
       });
-            _entries.add(<String, dynamic>{
+      _entries.add(<String, dynamic>{
         'speaker': 'bot',
         'text': '',
         'ts': DateTime.now().toIso8601String(),
@@ -417,7 +432,7 @@ class _CallSheetState extends State<_CallSheet> {
 
     final StringBuffer reply = StringBuffer();
     final StringBuffer spoken = StringBuffer();
-        void flushSentence({bool force = false}) {
+    void flushSentence({bool force = false}) {
       final String pending = reply.toString().substring(spoken.length);
       if (pending.trim().isEmpty) return;
       final int boundary = _lastSentenceBoundary(pending);
@@ -426,7 +441,9 @@ class _CallSheetState extends State<_CallSheet> {
       final String sentence = pending.substring(0, end).trim();
       spoken.write(pending.substring(0, end));
       if (sentence.isNotEmpty && !_muted) {
-        _ttsTail = _ttsTail.then((_) => _speak(sentence)).catchError((Object _) {});
+        _ttsTail = _ttsTail
+            .then((_) => _speak(sentence))
+            .catchError((Object _) {});
       }
     }
 
@@ -464,8 +481,9 @@ class _CallSheetState extends State<_CallSheet> {
     if (!mounted || _ended) return;
     final String finalText = reply.toString().trim();
     setState(() {
-      _entries[_botEntryIndex]['text'] =
-          finalText.isEmpty ? '（没有回复）' : finalText;
+      _entries[_botEntryIndex]['text'] = finalText.isEmpty
+          ? '（没有回复）'
+          : finalText;
       _thinking = false;
       _status = '正在朗读…';
     });
@@ -477,7 +495,7 @@ class _CallSheetState extends State<_CallSheet> {
     });
   }
 
-    static int _lastSentenceBoundary(String s) {
+  static int _lastSentenceBoundary(String s) {
     const String marks = '。！？!?；;';
     for (int i = s.length - 1; i >= 0; i--) {
       if (marks.contains(s[i])) return i;
@@ -494,7 +512,7 @@ class _CallSheetState extends State<_CallSheet> {
       );
       if (!mounted || _ended) return;
       await _player.stop();
-            final Completer<void> done = Completer<void>();
+      final Completer<void> done = Completer<void>();
       late final StreamSubscription<void> completeSub;
       completeSub = _player.onPlayerComplete.listen((_) {
         completeSub.cancel();
@@ -541,9 +559,7 @@ class _CallSheetState extends State<_CallSheet> {
     final BackendClient backend = context.read<BackendClient>();
     try {
       await _voice.stopConversation();
-    } on Object {
-
-    }
+    } on Object {}
     await _player.stop();
     try {
       await backend.sendControl('call', <String, dynamic>{
@@ -555,9 +571,7 @@ class _CallSheetState extends State<_CallSheet> {
         'muted': _muted,
         'transcript': _entries,
       });
-    } on Object {
-
-    }
+    } on Object {}
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -651,7 +665,6 @@ class _CallSheetState extends State<_CallSheet> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-
                           Image.asset(
                             'assets/brand/tga_mascot_white.webp',
                             width: 96,
@@ -679,15 +692,16 @@ class _CallSheetState extends State<_CallSheet> {
                           child: Container(
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            constraints:
-                                const BoxConstraints(maxWidth: 320),
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            constraints: const BoxConstraints(maxWidth: 320),
                             decoration: BoxDecoration(
                               color: system
                                   ? Tga.bgSoft
                                   : mine
-                                      ? Tga.primary
-                                      : Tga.card,
+                                  ? Tga.primary
+                                  : Tga.card,
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: Text(
@@ -698,8 +712,8 @@ class _CallSheetState extends State<_CallSheet> {
                                 color: system
                                     ? Tga.textSub
                                     : mine
-                                        ? Tga.onPrimary
-                                        : Tga.text,
+                                    ? Tga.onPrimary
+                                    : Tga.text,
                               ),
                             ),
                           ),

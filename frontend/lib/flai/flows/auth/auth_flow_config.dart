@@ -54,13 +54,14 @@ class AuthFlowConfig {
   final VoidCallback? onGuestContinue;
 
   List<SocialAuthType> get enabledSocialAuth {
-
     final bool appleSupported =
-        kIsWeb || defaultTargetPlatform == TargetPlatform.iOS ||
-            defaultTargetPlatform == TargetPlatform.macOS;
+        kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS;
     final bool googleSupported =
-        kIsWeb || defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS;
+        kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
     return [
       if (showAppleSignIn && appleSupported) SocialAuthType.apple,
       if (showGoogleSignIn && googleSupported) SocialAuthType.google,

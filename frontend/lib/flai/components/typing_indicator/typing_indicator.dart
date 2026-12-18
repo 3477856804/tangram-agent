@@ -34,16 +34,14 @@ class _FlaiTypingIndicatorState extends State<FlaiTypingIndicator>
     super.initState();
 
     _controllers = List.generate(_dotCount, (_) {
-      return AnimationController(
-        duration: _animationDuration,
-        vsync: this,
-      );
+      return AnimationController(duration: _animationDuration, vsync: this);
     });
 
     _animations = _controllers.map((controller) {
-      return Tween<double>(begin: 0, end: -widget.bounceHeight).animate(
-        CurvedAnimation(parent: controller, curve: Curves.easeInOut),
-      );
+      return Tween<double>(
+        begin: 0,
+        end: -widget.bounceHeight,
+      ).animate(CurvedAnimation(parent: controller, curve: Curves.easeInOut));
     }).toList();
 
     for (var i = 0; i < _dotCount; i++) {

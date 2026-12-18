@@ -20,7 +20,6 @@ class TgaSphereGraphPage extends StatefulWidget {
 
 class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-
   double _rotY = 0.5;
   double _rotX = -0.35;
   double _zoom = 1.0;
@@ -112,9 +111,7 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
       _appResumed &&
       !_dragging &&
       _names.isNotEmpty &&
-      (_velY.abs() >= 0.00012 ||
-          _velX.abs() >= 0.00012 ||
-          _selT < 1.0);
+      (_velY.abs() >= 0.00012 || _velX.abs() >= 0.00012 || _selT < 1.0);
 
   void _syncTicker() {
     if (!mounted) return;
@@ -138,7 +135,6 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
         _velY *= 0.94;
         _velX *= 0.94;
       } else {
-
         _velY = 0;
         _velX = 0;
       }
@@ -153,10 +149,13 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
     });
     try {
       final BridgeEnvelope env = await client.sendControl(
-          'rpc', <String, dynamic>{'action': 'graph_query'});
+        'rpc',
+        <String, dynamic>{'action': 'graph_query'},
+      );
       final dynamic p = env.payload;
-      final Map<String, dynamic> m =
-          p is Map ? Map<String, dynamic>.from(p) : <String, dynamic>{};
+      final Map<String, dynamic> m = p is Map
+          ? Map<String, dynamic>.from(p)
+          : <String, dynamic>{};
       if (m['ok'] != true) {
         throw StateError((m['error'] ?? 'graph_query 未返回数据').toString());
       }
@@ -255,7 +254,6 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
       }
     }
     if (bi >= 0) {
-
       setState(() {
         _selected = bi;
         _selT = 0.0;
@@ -300,8 +298,7 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
           onPressed: _loading ? null : _load,
         ),
         TgaIconButton(
-          icon: Icon(Icons.center_focus_strong_outlined,
-              color: Tga.textSub),
+          icon: Icon(Icons.center_focus_strong_outlined, color: Tga.textSub),
           tooltip: '复位视角',
           onPressed: () => setState(() {
             _rotY = 0.5;
@@ -318,8 +315,7 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text('拖拽旋转（带惯性）· 双指/滚轮缩放 · 点击节点查看详情',
-                  style: Tga.sub),
+              child: Text('拖拽旋转（带惯性）· 双指/滚轮缩放 · 点击节点查看详情', style: Tga.sub),
             ),
           ),
           if (!_loading && _names.isNotEmpty)
@@ -331,13 +327,18 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
                 decoration: InputDecoration(
                   hintText: '搜索实体节点，回车定位高亮',
                   hintStyle: TextStyle(color: Tga.textDim, fontSize: 13),
-                  prefixIcon: Icon(Icons.search_rounded,
-                      size: 18, color: Tga.textSub),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    size: 18,
+                    color: Tga.textSub,
+                  ),
                   isDense: true,
                   filled: true,
                   fillColor: Tga.card,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(color: Tga.divider),
@@ -351,7 +352,8 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
                   if (!_searchNode(value)) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       TgaGlassSnackBar(
-                          content: Text('未找到匹配“${value.trim()}”的节点')),
+                        content: Text('未找到匹配“${value.trim()}”的节点'),
+                      ),
                     );
                   } else {
                     _showDetails(_selected);
@@ -363,29 +365,31 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
             child: _loading
                 ? Center(
                     child: SizedBox(
-                        width: 30,
-                        height: 30,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2.6, color: Tga.primary)),
+                      width: 30,
+                      height: 30,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.6,
+                        color: Tga.primary,
+                      ),
+                    ),
                   )
                 : _names.isEmpty
-                    ? _emptyState()
-                    : _sphereView(),
+                ? _emptyState()
+                : _sphereView(),
           ),
           if (_error.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
               child: TgaCard(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: <Widget>[
-                    Icon(Icons.error_outline_rounded,
-                        size: 16, color: Tga.red),
+                    Icon(Icons.error_outline_rounded, size: 16, color: Tga.red),
                     const SizedBox(width: 10),
-                    Expanded(
-                        child: Text('图谱数据获取失败：$_error',
-                            style: Tga.sub)),
+                    Expanded(child: Text('图谱数据获取失败：$_error', style: Tga.sub)),
                     TgaButton(label: '重试', onTap: _load, filled: false),
                   ],
                 ),
@@ -401,16 +405,16 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(Icons.account_tree_outlined,
-              size: 42, color: Tga.textDim),
+          Icon(Icons.account_tree_outlined, size: 42, color: Tga.textDim),
           const SizedBox(height: 12),
           Text('还没有对话记录，聊几句就会生成知识图谱', style: Tga.sub),
           const SizedBox(height: 16),
           TgaButton(
-              label: '刷新',
-              onTap: _load,
-              icon: Icons.refresh_rounded,
-              filled: false),
+            label: '刷新',
+            onTap: _load,
+            icon: Icons.refresh_rounded,
+            filled: false,
+          ),
         ],
       ),
     );
@@ -422,7 +426,6 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
         final double size =
             math.min(constraints.maxWidth, constraints.maxHeight) * 0.86;
         return Container(
-
           decoration: BoxDecoration(
             color: Tga.bg,
             gradient: RadialGradient(
@@ -437,73 +440,71 @@ class _TgaSphereGraphPageState extends State<TgaSphereGraphPage>
           ),
           child: Center(
             child: SizedBox(
-            width: size,
-            height: size,
-            child: GestureDetector(
-              onTapUp: _onTapUp,
-              onScaleStart: (ScaleStartDetails _) {
-                _lastScale = 1.0;
-                _dragging = true;
-                _syncTicker();
-              },
-              onScaleUpdate: (ScaleUpdateDetails d) {
-                setState(() {
-                  if (d.pointerCount >= 2) {
-
-                    _zoom = (_zoom * (d.scale / _lastScale))
-                        .clamp(0.6, 2.4)
-                        .toDouble();
-                    _lastScale = d.scale;
-                  } else {
-
-                    final double dy = d.focalPointDelta.dx * 0.008;
-                    final double dx = -d.focalPointDelta.dy * 0.008;
-                    _rotY += dy;
-                    _rotX = (_rotX + dx).clamp(-1.4, 1.4).toDouble();
-                    _velY = _velY * 0.6 + dy * 0.4;
-                    _velX = _velX * 0.6 + dx * 0.4;
-                  }
-                });
-              },
-              onScaleEnd: (ScaleEndDetails _) {
-                _dragging = false;
-                _syncTicker();
-              },
-              child: Listener(
-                onPointerSignal: (PointerSignalEvent e) {
-                  if (e is PointerScrollEvent) {
-                    setState(() {
-                      _zoom = (_zoom - e.scrollDelta.dy * 0.0012)
+              width: size,
+              height: size,
+              child: GestureDetector(
+                onTapUp: _onTapUp,
+                onScaleStart: (ScaleStartDetails _) {
+                  _lastScale = 1.0;
+                  _dragging = true;
+                  _syncTicker();
+                },
+                onScaleUpdate: (ScaleUpdateDetails d) {
+                  setState(() {
+                    if (d.pointerCount >= 2) {
+                      _zoom = (_zoom * (d.scale / _lastScale))
                           .clamp(0.6, 2.4)
                           .toDouble();
-                    });
-                  }
+                      _lastScale = d.scale;
+                    } else {
+                      final double dy = d.focalPointDelta.dx * 0.008;
+                      final double dx = -d.focalPointDelta.dy * 0.008;
+                      _rotY += dy;
+                      _rotX = (_rotX + dx).clamp(-1.4, 1.4).toDouble();
+                      _velY = _velY * 0.6 + dy * 0.4;
+                      _velX = _velX * 0.6 + dx * 0.4;
+                    }
+                  });
                 },
-                child: CustomPaint(
-                  painter: _SpherePainter(
-                    rotX: _rotX,
-                    rotY: _rotY,
-                    zoom: _zoom,
-                    pos: _pos,
-                    degrees: _degrees,
-                    names: _names,
-                    rank: _rank,
-                    edges: _edges,
-                    maxWeight: _maxWeight,
-                    revision: _revision,
-                    screen: _screen,
-                    zs: _zs,
-                    selected: _selected,
-                    selT: _selT,
-                    searchTerm: _searchTerm,
+                onScaleEnd: (ScaleEndDetails _) {
+                  _dragging = false;
+                  _syncTicker();
+                },
+                child: Listener(
+                  onPointerSignal: (PointerSignalEvent e) {
+                    if (e is PointerScrollEvent) {
+                      setState(() {
+                        _zoom = (_zoom - e.scrollDelta.dy * 0.0012)
+                            .clamp(0.6, 2.4)
+                            .toDouble();
+                      });
+                    }
+                  },
+                  child: CustomPaint(
+                    painter: _SpherePainter(
+                      rotX: _rotX,
+                      rotY: _rotY,
+                      zoom: _zoom,
+                      pos: _pos,
+                      degrees: _degrees,
+                      names: _names,
+                      rank: _rank,
+                      edges: _edges,
+                      maxWeight: _maxWeight,
+                      revision: _revision,
+                      screen: _screen,
+                      zs: _zs,
+                      selected: _selected,
+                      selT: _selT,
+                      searchTerm: _searchTerm,
+                    ),
+                    size: Size(size, size),
                   ),
-                  size: Size(size, size),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
       },
     );
   }
@@ -585,8 +586,12 @@ class _SpherePainter extends CustomPainter {
     for (final _V3 v in pos) {
       final _V3 r = v.rotateX(rotX).rotateY(rotY);
       final double persp = 1 + r.z * 0.32;
-      screen.add(Offset(center.dx + r.x * radius * persp,
-          center.dy + r.y * radius * persp));
+      screen.add(
+        Offset(
+          center.dx + r.x * radius * persp,
+          center.dy + r.y * radius * persp,
+        ),
+      );
       zs.add(r.z);
       rot.add(r);
     }
@@ -612,7 +617,6 @@ class _SpherePainter extends CustomPainter {
       });
     final double invMax = 1.0 / math.max(1, maxWeight);
     for (final _Edge e in sortedEdges) {
-
       final Offset sea = screen[e.a], seb = screen[e.b];
       if ((sea.dx - center.dx).abs() > viewR &&
           (seb.dx - center.dx).abs() > viewR &&
@@ -629,14 +633,17 @@ class _SpherePainter extends CustomPainter {
 
       final _V3 a = rot[e.a], b = rot[e.b];
       final _V3 sum = _V3(a.x + b.x, a.y + b.y, a.z + b.z);
-      final double sl =
-          math.sqrt(sum.x * sum.x + sum.y * sum.y + sum.z * sum.z);
+      final double sl = math.sqrt(
+        sum.x * sum.x + sum.y * sum.y + sum.z * sum.z,
+      );
       final _V3 ctrl = sl < 1e-3
           ? _V3(a.x, a.y + 0.5, a.z)
           : _V3(sum.x / sl * 1.05, sum.y / sl * 1.05, sum.z / sl * 1.05);
       final double cp = 1 + ctrl.z * 0.32;
-      final Offset c = Offset(center.dx + ctrl.x * radius * cp,
-          center.dy + ctrl.y * radius * cp);
+      final Offset c = Offset(
+        center.dx + ctrl.x * radius * cp,
+        center.dy + ctrl.y * radius * cp,
+      );
 
       final Path path = Path()
         ..moveTo(screen[e.a].dx, screen[e.a].dy)
@@ -690,7 +697,7 @@ class _SpherePainter extends CustomPainter {
 
       final double glowA =
           (back ? 0.22 * 0.35 : 0.22 * (0.45 + depth * 0.55)) +
-              (isSel ? 0.10 : 0.0);
+          (isSel ? 0.10 : 0.0);
       final double haloR = nodeR * 1.85;
       canvas.drawCircle(
         screen[i],
@@ -765,8 +772,9 @@ class _SpherePainter extends CustomPainter {
     final Map<int, List<Rect>> grid = <int, List<Rect>>{};
     for (final int i in cands) {
       final bool isSel = i == selected;
-      final double alpha =
-          zs[i] < 0 ? 0.32 : 0.55 + 0.45 * zs[i].clamp(0.0, 1.0);
+      final double alpha = zs[i] < 0
+          ? 0.32
+          : 0.55 + 0.45 * zs[i].clamp(0.0, 1.0);
       final TextPainter tp = TextPainter(
         text: TextSpan(
           text: names[i],
@@ -788,10 +796,13 @@ class _SpherePainter extends CustomPainter {
       final double dy = (screen[i].dy - tp.height / 2)
           .clamp(padY, size.height - tp.height - padY * 2)
           .toDouble();
-      final Rect pill =
-          Rect.fromLTWH(dx, dy, tp.width + padX * 2, tp.height + padY * 2);
+      final Rect pill = Rect.fromLTWH(
+        dx,
+        dy,
+        tp.width + padX * 2,
+        tp.height + padY * 2,
+      );
       if (!isSel) {
-
         bool hit = false;
         final int x0 = (pill.left ~/ cell), x1 = (pill.right ~/ cell);
         final int y0 = (pill.top ~/ cell), y1 = (pill.bottom ~/ cell);
@@ -823,14 +834,14 @@ class _SpherePainter extends CustomPainter {
       canvas.drawRRect(
         bg,
         Paint()
-          ..color =
-              Tga.card.withValues(alpha: 0.82 * alpha.clamp(0.35, 1.0)),
+          ..color = Tga.card.withValues(alpha: 0.82 * alpha.clamp(0.35, 1.0)),
       );
       canvas.drawRRect(
         bg,
         Paint()
-          ..color = (isSel ? Tga.primary : Tga.divider)
-              .withValues(alpha: isSel ? 0.75 : 0.6 * alpha)
+          ..color = (isSel ? Tga.primary : Tga.divider).withValues(
+            alpha: isSel ? 0.75 : 0.6 * alpha,
+          )
           ..style = PaintingStyle.stroke
           ..strokeWidth = isSel ? 1.1 : 0.7,
       );
@@ -857,7 +868,9 @@ class _SpherePainter extends CustomPainter {
         final _V3 r = gen(k % steps, steps).rotateX(rotX).rotateY(rotY);
         final double persp = 1 + r.z * 0.32;
         final Offset o = Offset(
-            center.dx + r.x * radius * persp, center.dy + r.y * radius * persp);
+          center.dx + r.x * radius * persp,
+          center.dy + r.y * radius * persp,
+        );
         if (!started) {
           path.moveTo(o.dx, o.dy);
           started = true;
@@ -884,8 +897,11 @@ class _SpherePainter extends CustomPainter {
     ]) {
       drawCircle3D((int k, int steps) {
         final double t = k / steps * 2 * math.pi;
-        return _V3(math.cos(t) * math.cos(ph), math.sin(t),
-            -math.cos(t) * math.sin(ph));
+        return _V3(
+          math.cos(t) * math.cos(ph),
+          math.sin(t),
+          -math.cos(t) * math.sin(ph),
+        );
       });
     }
   }
@@ -962,8 +978,7 @@ class _NodeDetailSheet extends StatefulWidget {
 }
 
 class _NodeDetailSheetState extends State<_NodeDetailSheet> {
-  static final RegExp _urlRe =
-      RegExp(r"""https?://[^\s，。；、！？)）】>"'<>]+""");
+  static final RegExp _urlRe = RegExp(r"""https?://[^\s，。；、！？)）】>"'<>]+""");
 
   bool _loading = true;
   String _error = '';
@@ -977,11 +992,14 @@ class _NodeDetailSheetState extends State<_NodeDetailSheet> {
 
   Future<void> _loadExcerpts() async {
     try {
-      final BridgeEnvelope env = await widget.client
-          .sendControl('memory_event', <String, dynamic>{'action': 'diary'});
+      final BridgeEnvelope env = await widget.client.sendControl(
+        'memory_event',
+        <String, dynamic>{'action': 'diary'},
+      );
       final dynamic p = env.payload;
-      final Map<String, dynamic> m =
-          p is Map ? Map<String, dynamic>.from(p) : <String, dynamic>{};
+      final Map<String, dynamic> m = p is Map
+          ? Map<String, dynamic>.from(p)
+          : <String, dynamic>{};
       final List<_Excerpt> out = <_Excerpt>[];
       for (final dynamic d in (m['days'] as List? ?? <dynamic>[])) {
         if (d is! Map) continue;
@@ -1011,17 +1029,18 @@ class _NodeDetailSheetState extends State<_NodeDetailSheet> {
   }
 
   String _roleLabel(String role) => switch (role) {
-        'user' => '我',
-        'assistant' => 'AI',
-        'memory' => '记忆',
-        _ => role.isEmpty ? '记录' : role,
-      };
+    'user' => '我',
+    'assistant' => 'AI',
+    'memory' => '记忆',
+    _ => role.isEmpty ? '记录' : role,
+  };
 
   Future<void> _copyUrl(String url) async {
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        TgaGlassSnackBar(content: Text('链接已复制到剪贴板')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(TgaGlassSnackBar(content: Text('链接已复制到剪贴板')));
   }
 
   @override
@@ -1052,18 +1071,22 @@ class _NodeDetailSheetState extends State<_NodeDetailSheet> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                    color: Tga.divider,
-                    borderRadius: BorderRadius.circular(2)),
+                  color: Tga.divider,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
             const SizedBox(height: 14),
             Row(
               children: <Widget>[
                 Expanded(
-                    child: Text(widget.name,
-                        style: Tga.h2,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis)),
+                  child: Text(
+                    widget.name,
+                    style: Tga.h2,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 TgaTag('度数 ${widget.degree}', color: Tga.cyan),
               ],
             ),
@@ -1077,7 +1100,8 @@ class _NodeDetailSheetState extends State<_NodeDetailSheet> {
                 spacing: 6,
                 runSpacing: 6,
                 children: <Widget>[
-                  for (final String r in widget.related) TgaTag(r, color: Tga.purple),
+                  for (final String r in widget.related)
+                    TgaTag(r, color: Tga.purple),
                 ],
               ),
             const SizedBox(height: 16),
@@ -1087,11 +1111,15 @@ class _NodeDetailSheetState extends State<_NodeDetailSheet> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Center(
-                    child: SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2.2, color: Tga.primary))),
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: Tga.primary,
+                    ),
+                  ),
+                ),
               )
             else if (_error.isNotEmpty)
               Text('摘录检索失败：$_error', style: Tga.sub)
@@ -1111,13 +1139,17 @@ class _NodeDetailSheetState extends State<_NodeDetailSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text('${e.day} · ${_roleLabel(e.role)}',
-                            style: Tga.caption),
+                        Text(
+                          '${e.day} · ${_roleLabel(e.role)}',
+                          style: Tga.caption,
+                        ),
                         const SizedBox(height: 4),
-                        Text(e.text,
-                            style: Tga.sub,
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis),
+                        Text(
+                          e.text,
+                          style: Tga.sub,
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),
@@ -1132,14 +1164,19 @@ class _NodeDetailSheetState extends State<_NodeDetailSheet> {
                   child: Row(
                     children: <Widget>[
                       Expanded(
-                          child: Text(u,
-                              style: TextStyle(
-                                  fontSize: 12, color: Tga.primary),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis)),
+                        child: Text(
+                          u,
+                          style: TextStyle(fontSize: 12, color: Tga.primary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                       TgaIconButton(
-                        icon: Icon(Icons.copy_rounded,
-                            size: 16, color: Tga.textSub),
+                        icon: Icon(
+                          Icons.copy_rounded,
+                          size: 16,
+                          color: Tga.textSub,
+                        ),
                         tooltip: '复制链接',
                         onPressed: () => _copyUrl(u),
                       ),

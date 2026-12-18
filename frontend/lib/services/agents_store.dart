@@ -22,14 +22,14 @@ class TgaAgent {
     this.modelVersion = 1,
     String? owner,
     String? kind,
-  })  : role = normalizeRole(role),
-        knowledgeIds = normalizeKnowledgeIds(knowledgeIds),
-        permissions = permissions ?? defaultPermissions(),
-        maxSteps = clampMaxSteps(maxSteps),
-        modelId = normalizeModelId(modelId),
-        memoryScope = normalizeMemoryScope(memoryScope),
-        owner = normalizeOwner(owner),
-        kind = normalizeKind(kind);
+  }) : role = normalizeRole(role),
+       knowledgeIds = normalizeKnowledgeIds(knowledgeIds),
+       permissions = permissions ?? defaultPermissions(),
+       maxSteps = clampMaxSteps(maxSteps),
+       modelId = normalizeModelId(modelId),
+       memoryScope = normalizeMemoryScope(memoryScope),
+       owner = normalizeOwner(owner),
+       kind = normalizeKind(kind);
 
   static const int defaultMaxSteps = 6;
   static const int minMaxSteps = 1;
@@ -71,14 +71,14 @@ class TgaAgent {
   final String kind;
 
   static Map<String, dynamic> defaultPermissions() => <String, dynamic>{
-        'tools': <String, dynamic>{
-          'allow': <String>[],
-          'ask': <String>[],
-          'deny': <String>['*'],
-        },
-        'files': '',
-        'note': '',
-      };
+    'tools': <String, dynamic>{
+      'allow': <String>[],
+      'ask': <String>[],
+      'deny': <String>['*'],
+    },
+    'files': '',
+    'note': '',
+  };
 
   static int clampMaxSteps(int value) =>
       value.clamp(minMaxSteps, maxMaxSteps).toInt();
@@ -101,7 +101,12 @@ class TgaAgent {
     return v.isEmpty ? 'user' : v;
   }
 
-  static const Set<String> kinds = <String>{'super', 'worker', 'role', 'external'};
+  static const Set<String> kinds = <String>{
+    'super',
+    'worker',
+    'role',
+    'external',
+  };
 
   static String normalizeKind(String? value) {
     final String v = (value ?? '').trim();
@@ -179,13 +184,13 @@ class TgaAgent {
     return null;
   }
 
-  static Map<String, dynamic> normalizePermissions(
-      Map<String, dynamic>? raw) {
+  static Map<String, dynamic> normalizePermissions(Map<String, dynamic>? raw) {
     if (raw == null || raw.isEmpty) return defaultPermissions();
     if (validatePermissions(raw) != null) return defaultPermissions();
     final dynamic rawTools = raw['tools'];
-    final Map<String, dynamic> tools =
-        rawTools is Map ? Map<String, dynamic>.from(rawTools) : <String, dynamic>{};
+    final Map<String, dynamic> tools = rawTools is Map
+        ? Map<String, dynamic>.from(rawTools)
+        : <String, dynamic>{};
     final String files = (raw['files'] ?? '').toString().trim();
     final String note = (raw['note'] ?? '').toString().trim();
     return <String, dynamic>{
@@ -201,8 +206,9 @@ class TgaAgent {
 
   static Map<String, dynamic> _sanitizePermissions(dynamic raw) {
     if (raw is Map) {
-      final Map<String, dynamic> m = raw.map((dynamic k, dynamic v) =>
-          MapEntry<String, dynamic>(k.toString(), v));
+      final Map<String, dynamic> m = raw.map(
+        (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v),
+      );
       return normalizePermissions(m);
     }
     return defaultPermissions();
@@ -224,8 +230,9 @@ class TgaAgent {
 
   String get _filesRule => (permissions['files'] ?? '').toString().trim();
   String get _note => (permissions['note'] ?? '').toString().trim();
-  Map<dynamic, dynamic> get _tools =>
-      permissions['tools'] is Map ? permissions['tools'] as Map : const <dynamic, dynamic>{};
+  Map<dynamic, dynamic> get _tools => permissions['tools'] is Map
+      ? permissions['tools'] as Map
+      : const <dynamic, dynamic>{};
 
   String get permissionSummary =>
       '工具 允许$toolAllowCount/确认$toolAskCount/禁止$toolDenyCount'
@@ -238,24 +245,24 @@ class TgaAgent {
       '${_note.isEmpty ? '' : '；备注已配置'}';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'description': description,
-        'systemPrompt': systemPrompt,
-        'enabled': enabled,
-        'role': role,
-        'knowledgeIds': knowledgeIds,
-        'permissions': permissions,
-        'maxSteps': maxSteps,
-        'executionEnabled': executionEnabled,
-        'modelId': modelId,
-        'memoryScope': memoryScope,
-        'updatedAt': updatedAt,
-        'instructionVersion': instructionVersion,
-        'modelVersion': modelVersion,
-        'owner': owner,
-        'kind': kind,
-      };
+    'id': id,
+    'name': name,
+    'description': description,
+    'systemPrompt': systemPrompt,
+    'enabled': enabled,
+    'role': role,
+    'knowledgeIds': knowledgeIds,
+    'permissions': permissions,
+    'maxSteps': maxSteps,
+    'executionEnabled': executionEnabled,
+    'modelId': modelId,
+    'memoryScope': memoryScope,
+    'updatedAt': updatedAt,
+    'instructionVersion': instructionVersion,
+    'modelVersion': modelVersion,
+    'owner': owner,
+    'kind': kind,
+  };
 
   factory TgaAgent.fromJson(Map<String, dynamic> m) {
     final dynamic rawKnowledge = m['knowledgeIds'];
@@ -323,26 +330,25 @@ class TgaAgent {
     int? modelVersion,
     String? owner,
     String? kind,
-  }) =>
-      TgaAgent(
-        id: id ?? this.id,
-        name: name ?? this.name,
-        description: description ?? this.description,
-        systemPrompt: systemPrompt ?? this.systemPrompt,
-        enabled: enabled ?? this.enabled,
-        role: identical(role, _unset) ? this.role : role as String?,
-        knowledgeIds: knowledgeIds ?? this.knowledgeIds,
-        permissions: permissions ?? this.permissions,
-        maxSteps: maxSteps ?? this.maxSteps,
-        executionEnabled: executionEnabled ?? this.executionEnabled,
-        modelId: identical(modelId, _unset) ? this.modelId : modelId as String?,
-        memoryScope: memoryScope ?? this.memoryScope,
-        updatedAt: updatedAt ?? this.updatedAt,
-        instructionVersion: instructionVersion ?? this.instructionVersion,
-        modelVersion: modelVersion ?? this.modelVersion,
-        owner: owner ?? this.owner,
-        kind: kind ?? this.kind,
-      );
+  }) => TgaAgent(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    systemPrompt: systemPrompt ?? this.systemPrompt,
+    enabled: enabled ?? this.enabled,
+    role: identical(role, _unset) ? this.role : role as String?,
+    knowledgeIds: knowledgeIds ?? this.knowledgeIds,
+    permissions: permissions ?? this.permissions,
+    maxSteps: maxSteps ?? this.maxSteps,
+    executionEnabled: executionEnabled ?? this.executionEnabled,
+    modelId: identical(modelId, _unset) ? this.modelId : modelId as String?,
+    memoryScope: memoryScope ?? this.memoryScope,
+    updatedAt: updatedAt ?? this.updatedAt,
+    instructionVersion: instructionVersion ?? this.instructionVersion,
+    modelVersion: modelVersion ?? this.modelVersion,
+    owner: owner ?? this.owner,
+    kind: kind ?? this.kind,
+  );
 }
 
 class AgentsStore {
@@ -387,24 +393,28 @@ class AgentsStore {
       if (raw is! List) return;
       _agents
         ..clear()
-        ..addAll(raw.whereType<Map>().map((Map<dynamic, dynamic> m) =>
-            TgaAgent.fromJson(m.map((dynamic k, dynamic v) =>
-                MapEntry<String, dynamic>(k.toString(), v)))));
-    } on Object {
-
-    }
+        ..addAll(
+          raw.whereType<Map>().map(
+            (Map<dynamic, dynamic> m) => TgaAgent.fromJson(
+              m.map(
+                (dynamic k, dynamic v) =>
+                    MapEntry<String, dynamic>(k.toString(), v),
+              ),
+            ),
+          ),
+        );
+    } on Object {}
   }
 
   Future<void> _save() async {
     try {
       final File tmp = File('${_file.path}.tmp');
       await tmp.writeAsString(
-          jsonEncode(_agents.map((TgaAgent a) => a.toJson()).toList()),
-          flush: true);
+        jsonEncode(_agents.map((TgaAgent a) => a.toJson()).toList()),
+        flush: true,
+      );
       await tmp.rename(_file.path);
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   static int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -421,8 +431,7 @@ class AgentsStore {
     String? modelId,
     String memoryScope = TgaAgent.scopeIsolated,
   }) async {
-    final String? permissionError =
-        TgaAgent.validatePermissions(permissions);
+    final String? permissionError = TgaAgent.validatePermissions(permissions);
     if (permissionError != null) throw ArgumentError(permissionError);
     final TgaAgent agent = TgaAgent(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -431,8 +440,9 @@ class AgentsStore {
       systemPrompt: systemPrompt.trim(),
       role: role,
       knowledgeIds: knowledgeIds,
-      permissions:
-          permissions == null ? null : TgaAgent.normalizePermissions(permissions),
+      permissions: permissions == null
+          ? null
+          : TgaAgent.normalizePermissions(permissions),
       maxSteps: maxSteps,
       executionEnabled: executionEnabled,
       modelId: modelId,
@@ -449,8 +459,9 @@ class AgentsStore {
   Future<void> update(TgaAgent agent) async {
     final int idx = _agents.indexWhere((TgaAgent a) => a.id == agent.id);
     if (idx < 0) return;
-    final String? permissionError =
-        TgaAgent.validatePermissions(agent.permissions);
+    final String? permissionError = TgaAgent.validatePermissions(
+      agent.permissions,
+    );
     if (permissionError != null) throw ArgumentError(permissionError);
     final TgaAgent next = agent.copyWith(
       name: agent.name.trim(),
@@ -471,8 +482,10 @@ class AgentsStore {
   Future<void> setEnabled(String id, bool enabled) async {
     final TgaAgent? agent = resolve(id);
     if (agent == null || agent.enabled == enabled) return;
-    _agents[_agents.indexOf(agent)] =
-        agent.copyWith(enabled: enabled, updatedAt: _now());
+    _agents[_agents.indexOf(agent)] = agent.copyWith(
+      enabled: enabled,
+      updatedAt: _now(),
+    );
     await _save();
   }
 
@@ -487,8 +500,10 @@ class AgentsStore {
   Future<void> setExecution(String id, bool enabled) async {
     final TgaAgent? agent = resolve(id);
     if (agent == null || agent.executionEnabled == enabled) return;
-    _agents[_agents.indexOf(agent)] =
-        agent.copyWith(executionEnabled: enabled, updatedAt: _now());
+    _agents[_agents.indexOf(agent)] = agent.copyWith(
+      executionEnabled: enabled,
+      updatedAt: _now(),
+    );
     await _save();
   }
 
@@ -514,9 +529,9 @@ class AgentsStore {
     return null;
   }
 
-  String exportJson() =>
-      const JsonEncoder.withIndent('  ').convert(
-          _agents.map((TgaAgent a) => a.toJson()).toList(growable: false));
+  String exportJson() => const JsonEncoder.withIndent(
+    '  ',
+  ).convert(_agents.map((TgaAgent a) => a.toJson()).toList(growable: false));
 
   Future<Map<String, dynamic>> importJson(String json) async {
     dynamic decoded;
@@ -543,13 +558,11 @@ class AgentsStore {
       if (raw is! Map) {
         return <String, dynamic>{'ok': false, 'error': '第 ${i + 1} 条不是对象'};
       }
-      final Map<String, dynamic> m = raw.map((dynamic k, dynamic v) =>
-          MapEntry<String, dynamic>(k.toString(), v));
+      final Map<String, dynamic> m = raw.map(
+        (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v),
+      );
       if ((m['name'] ?? '').toString().trim().isEmpty) {
-        return <String, dynamic>{
-          'ok': false,
-          'error': '第 ${i + 1} 条名称不能为空',
-        };
+        return <String, dynamic>{'ok': false, 'error': '第 ${i + 1} 条名称不能为空'};
       }
       final dynamic rawPermissions = m['permissions'];
       if (rawPermissions != null) {
@@ -559,11 +572,12 @@ class AgentsStore {
             'error': '第 ${i + 1} 条 permissions 必须是对象',
           };
         }
-        final Map<String, dynamic> permissions = rawPermissions
-            .map((dynamic k, dynamic v) =>
-                MapEntry<String, dynamic>(k.toString(), v));
-        final String? permissionError =
-            TgaAgent.validatePermissions(permissions);
+        final Map<String, dynamic> permissions = rawPermissions.map(
+          (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v),
+        );
+        final String? permissionError = TgaAgent.validatePermissions(
+          permissions,
+        );
         if (permissionError != null) {
           return <String, dynamic>{
             'ok': false,
@@ -574,7 +588,8 @@ class AgentsStore {
       TgaAgent agent = TgaAgent.fromJson(m);
       if (agent.id.trim().isEmpty) {
         agent = agent.copyWith(
-            id: '${DateTime.now().microsecondsSinceEpoch}-$i');
+          id: '${DateTime.now().microsecondsSinceEpoch}-$i',
+        );
       }
       if (!seenIds.add(agent.id)) {
         return <String, dynamic>{
@@ -606,14 +621,15 @@ class AgentsStore {
           .where((TgaAgent a) => a.enabled && a.systemPrompt.trim().isNotEmpty)
           .toList();
       if (on.isEmpty) return '';
-      final StringBuffer sb =
-          StringBuffer('【自定义智能体人设（用户已启用，请在对话中遵循）】');
+      final StringBuffer sb = StringBuffer('【自定义智能体人设（用户已启用，请在对话中遵循）】');
       for (final TgaAgent a in on) {
         sb.write('\n「${a.name}」：${a.systemPrompt.trim()}');
         final String role = a.role ?? '';
         if (role.isNotEmpty) sb.write('\n  角色：$role');
-        sb.write('\n  权限边界：${a.permissionBoundarySummary}；'
-            '记忆：${a.memoryScope}');
+        sb.write(
+          '\n  权限边界：${a.permissionBoundarySummary}；'
+          '记忆：${a.memoryScope}',
+        );
       }
       return sb.toString();
     } on Object {

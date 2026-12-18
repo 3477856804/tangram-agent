@@ -244,7 +244,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
 
     final bool grouped =
         (uiStore?.apply(uiStore.scope).sidebarGrouping ?? true) &&
-            widget.config.navItems.length > 8;
+        widget.config.navItems.length > 8;
     final DshPalette c = DshPalette.of(context);
     final List<ConversationItem> starred = _filtered(widget.starred);
     final List<ConversationItem> recents = _filtered(widget.recents);
@@ -277,7 +277,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Padding(
-                                                            padding: const EdgeInsets.fromLTRB(
+                    padding: const EdgeInsets.fromLTRB(
                       DshDs.s40 + DshDs.gap16,
                       DshSpace.x12,
                       DshSpace.x16,
@@ -314,7 +314,7 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                   ),
                   if (widget.config.onNewGroupChat != null)
                     Padding(
-                                            padding: const EdgeInsets.fromLTRB(
+                      padding: const EdgeInsets.fromLTRB(
                         DshSpace.x12,
                         DshSpace.x8,
                         DshSpace.x12,
@@ -566,11 +566,11 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
                                   _searchQuery.isEmpty
                                       ? context.t('sidebar.empty', zh: '还没有会话')
                                       : context
-                                          .t(
-                                            'sidebar.noMatch',
-                                            zh: '没有匹配“{q}”的会话',
-                                          )
-                                          .replaceAll('{q}', _searchQuery),
+                                            .t(
+                                              'sidebar.noMatch',
+                                              zh: '没有匹配“{q}”的会话',
+                                            )
+                                            .replaceAll('{q}', _searchQuery),
                                   textAlign: TextAlign.center,
                                   style: DshType.xs13.copyWith(
                                     color: c.labelTertiary,
@@ -671,8 +671,8 @@ class _FlaiSidebarDrawerState extends State<FlaiSidebarDrawer> {
     final String subtitle = session.preview.isNotEmpty
         ? session.preview
         : (session.modelNames.isEmpty
-            ? context.t('sidebar.groupChatEmpty', zh: '多模型讨论 · 尚无记录')
-            : session.modelNames.join(' · '));
+              ? context.t('sidebar.groupChatEmpty', zh: '多模型讨论 · 尚无记录')
+              : session.modelNames.join(' · '));
     return InkWell(
       borderRadius: BorderRadius.circular(DshR.sm),
       onTap: () {
@@ -830,7 +830,7 @@ class _NavRow extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(DshR.md),
           child: Container(
-                        height: DshDs.minTap,
+            height: DshDs.minTap,
             margin: const EdgeInsets.symmetric(horizontal: DshDs.gap8),
             padding: const EdgeInsets.symmetric(horizontal: DshDs.gap12),
             child: Row(

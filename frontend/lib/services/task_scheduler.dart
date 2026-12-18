@@ -58,8 +58,9 @@ class TaskScheduler extends ChangeNotifier {
 
   static ParsedTask? parseTitle(String title) {
     final List<String> lines = title.split('\n');
-    final RegExpMatch? m =
-        RegExp(r'^(.*?)\s*@(\d{1,2}):(\d{2})\s*$').firstMatch(lines.first);
+    final RegExpMatch? m = RegExp(
+      r'^(.*?)\s*@(\d{1,2}):(\d{2})\s*$',
+    ).firstMatch(lines.first);
     if (m == null) return null;
     final int hour = int.tryParse(m.group(2) ?? '') ?? -1;
     final int minute = int.tryParse(m.group(3) ?? '') ?? -1;
@@ -68,7 +69,11 @@ class TaskScheduler extends ChangeNotifier {
     if (name.isEmpty) return null;
     final String desc = lines.skip(1).join('\n').trim();
     return ParsedTask(
-        name: name, hour: hour, minute: minute, description: desc);
+      name: name,
+      hour: hour,
+      minute: minute,
+      description: desc,
+    );
   }
 
   static String encodeTitle(String name, String timeLabel, String description) {
@@ -118,8 +123,9 @@ class TaskScheduler extends ChangeNotifier {
       await _ensureStateLoaded();
 
       await _processDueRetries();
-      final env = await backend.sendControl(
-          'proactive_task', <String, dynamic>{'action': 'list'});
+      final env = await backend.sendControl('proactive_task', <String, dynamic>{
+        'action': 'list',
+      });
       final dynamic payload = env.payload;
       if (payload is! Map || payload['ok'] != true) return;
       final List<dynamic> rules =
@@ -135,25 +141,31 @@ class TaskScheduler extends ChangeNotifier {
         if (id.isEmpty) continue;
 
         if (persona.taskLastRun[id] == today) continue;
-        final DateTime scheduled =
-            DateTime(now.year, now.month, now.day, task.hour, task.minute);
+        final DateTime scheduled = DateTime(
+          now.year,
+          now.month,
+          now.day,
+          task.hour,
+          task.minute,
+        );
         if (now.isBefore(scheduled)) continue;
 
         final dynamic ts = r['ts'];
         if (ts is num) {
-          final DateTime created =
-              DateTime.fromMillisecondsSinceEpoch((ts * 1000).round());
+          final DateTime created = DateTime.fromMillisecondsSinceEpoch(
+            (ts * 1000).round(),
+          );
           if (created.isAfter(scheduled)) continue;
         }
         await _runTask(id: id, task: task, dayKey: today);
       }
 
-      final env2 = await backend.sendControl(
-          'workflow', <String, dynamic>{'action': 'due'});
+      final env2 = await backend.sendControl('workflow', <String, dynamic>{
+        'action': 'due',
+      });
       final dynamic wp = env2.payload;
       if (wp is Map && wp['ok'] == true) {
-        final List<dynamic> due =
-            (wp['due'] as List?) ?? const <dynamic>[];
+        final List<dynamic> due = (wp['due'] as List?) ?? const <dynamic>[];
         for (final dynamic raw in due) {
           if (raw is! Map) continue;
           final String id = '${raw['id'] ?? ''}';
@@ -167,48 +179,49 @@ class TaskScheduler extends ChangeNotifier {
       }
 
       try {
-        await backend.sendControl(
-            'super_agent', <String, dynamic>{'action': 'queue'});
-      } on Object {
-
-      }
+        await backend.sendControl('super_agent', <String, dynamic>{
+          'action': 'queue',
+        });
+      } on Object {}
 
       try {
-        final env3 = await backend.sendControl(
-            'routine', <String, dynamic>{'action': 'due'});
+        final env3 = await backend.sendControl('routine', <String, dynamic>{
+          'action': 'due',
+        });
         final dynamic rp = env3.payload;
         if (rp is Map && rp['ok'] == true) {
-          final List<dynamic> due =
-              (rp['due'] as List?) ?? const <dynamic>[];
+          final List<dynamic> due = (rp['due'] as List?) ?? const <dynamic>[];
           for (final dynamic raw in due) {
             if (raw is! Map) continue;
             final String id = '${raw['id'] ?? ''}';
             if (id.isEmpty) continue;
 
-            unawaited(backend.sendControl('routine', <String, dynamic>{
-              'action': 'run',
-              'id': id,
-              'scheduled': true,
-            }));
+            unawaited(
+              backend.sendControl('routine', <String, dynamic>{
+                'action': 'run',
+                'id': id,
+                'scheduled': true,
+              }),
+            );
             notifyListeners();
           }
         }
-      } on Object {
+      } on Object {}
 
-      }
-
-      try {        if (!_routineReconciled) {
+      try {
+        if (!_routineReconciled) {
           _routineReconciled = true;
           try {
-            await backend.sendControl(
-                'routine', <String, dynamic>{'action': 'reconcile'});
+            await backend.sendControl('routine', <String, dynamic>{
+              'action': 'reconcile',
+            });
           } on Object {
-
             _routineReconciled = false;
           }
         }
-        final env4 = await backend.sendControl(
-            'routine', <String, dynamic>{'action': 'retry_due'});
+        final env4 = await backend.sendControl('routine', <String, dynamic>{
+          'action': 'retry_due',
+        });
         final dynamic rp4 = env4.payload;
         if (rp4 is Map && rp4['ok'] == true) {
           final List<dynamic> retries =
@@ -218,20 +231,19 @@ class TaskScheduler extends ChangeNotifier {
             final String runId = '${raw['id'] ?? ''}';
             if (runId.isEmpty) continue;
 
-            unawaited(backend.sendControl('routine', <String, dynamic>{
-              'action': 'retry',
-              'run_id': runId,
-            }));
+            unawaited(
+              backend.sendControl('routine', <String, dynamic>{
+                'action': 'retry',
+                'run_id': runId,
+              }),
+            );
             notifyListeners();
           }
         }
-      } on Object {
-
-      }
+      } on Object {}
 
       await _publishDueDrafts();
     } on Object {
-
     } finally {
       _running = false;
     }
@@ -249,9 +261,7 @@ class TaskScheduler extends ChangeNotifier {
       });
       final dynamic payload = env.payload;
       if (payload is Map) {
-        return payload.map(
-          (dynamic k, dynamic v) => MapEntry(k.toString(), v),
-        );
+        return payload.map((dynamic k, dynamic v) => MapEntry(k.toString(), v));
       }
       return <String, dynamic>{'ok': false, 'error': '后端返回了非预期结构'};
     } on Object catch (e) {
@@ -260,7 +270,6 @@ class TaskScheduler extends ChangeNotifier {
   }
 
   Future<void> _publishDueDrafts() async {
-
     final EmbeddedBackend? embedded = backend.embeddedBackend;
     if (embedded == null) return;
     try {
@@ -272,22 +281,26 @@ class TaskScheduler extends ChangeNotifier {
         _recordPublishNote('定时发布失败：${r['error'] ?? 'ok=false'}');
         return;
       }
-      final int published =
-          (r['published'] is num) ? (r['published'] as num).toInt() : 0;
-      final int failed =
-          (r['failed'] is num) ? (r['failed'] as num).toInt() : 0;
-      final int skipped =
-          (r['skipped'] is num) ? (r['skipped'] as num).toInt() : 0;
+      final int published = (r['published'] is num)
+          ? (r['published'] as num).toInt()
+          : 0;
+      final int failed = (r['failed'] is num)
+          ? (r['failed'] as num).toInt()
+          : 0;
+      final int skipped = (r['skipped'] is num)
+          ? (r['skipped'] as num).toInt()
+          : 0;
       if (published == 0 && failed == 0 && skipped == 0) return;
-      _recordPublishNote(
-          '定时发布：成功 $published，失败 $failed，跳过 $skipped');
+      _recordPublishNote('定时发布：成功 $published，失败 $failed，跳过 $skipped');
     } on Object catch (e) {
       _recordPublishNote('定时发布异常：$e');
     }
   }
 
   void _recordPublishNote(String note) {
-    final String short = note.length > 200 ? '${note.substring(0, 200)}…' : note;
+    final String short = note.length > 200
+        ? '${note.substring(0, 200)}…'
+        : note;
     _lastPublishNote = '${DateTime.now().toIso8601String()} $short';
     _publishLog.add(_lastPublishNote);
     if (_publishLog.length > 20) _publishLog.removeAt(0);
@@ -301,14 +314,13 @@ class TaskScheduler extends ChangeNotifier {
     required String dayKey,
     int attempt = 0,
   }) async {
-
     persona.setTaskLastRun(id, dayKey);
     final String prompt = task.description.isEmpty
         ? '【定时任务 · ${task.name}】现在是约定时间 ${task.timeLabel}，'
-            '请执行这项任务并把结果如实汇报。'
+              '请执行这项任务并把结果如实汇报。'
         : '【定时任务 · ${task.name}】现在是约定时间 ${task.timeLabel}。\n'
-            '任务说明：${task.description}\n'
-            '请执行这项任务并把结果如实汇报。';
+              '任务说明：${task.description}\n'
+              '请执行这项任务并把结果如实汇报。';
     String error = '';
     bool ok = false;
     try {
@@ -328,7 +340,6 @@ class TaskScheduler extends ChangeNotifier {
     }
 
     if (ok) {
-
       _retries.removeWhere((String _, _RetryState s) => s.id == id);
       _appendHistory(id, task.name, attempt, true, '', 'success');
       _schedulePersist();
@@ -353,7 +364,8 @@ class TaskScheduler extends ChangeNotifier {
     );
     _appendHistory(id, task.name, attempt, false, error, 'retry_scheduled');
     _recordPublishNote(
-        '定时任务 ${task.name} 第 ${attempt + 1} 次失败，${delay}s 后重试：$error');
+      '定时任务 ${task.name} 第 ${attempt + 1} 次失败，${delay}s 后重试：$error',
+    );
     _schedulePersist();
     notifyListeners();
   }
@@ -403,7 +415,9 @@ class TaskScheduler extends ChangeNotifier {
 
   Future<void> _loadState(EmbeddedBackend embedded) async {
     try {
-      final Map<String, dynamic> raw = await embedded.store.readJson(_statePath);
+      final Map<String, dynamic> raw = await embedded.store.readJson(
+        _statePath,
+      );
       final List<dynamic> rawRetries =
           (raw['retries'] as List?) ?? const <dynamic>[];
       for (final dynamic r in rawRetries) {
@@ -415,16 +429,15 @@ class TaskScheduler extends ChangeNotifier {
       for (final dynamic h in rawHistory) {
         if (h is Map) {
           _runHistory.add(
-              h.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)));
+            h.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
+          );
         }
       }
       while (_runHistory.length > TaskRetryPolicy.maxRunHistory) {
         _runHistory.removeAt(0);
       }
       if (_retries.isNotEmpty || _runHistory.isNotEmpty) notifyListeners();
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   void _schedulePersist() {
@@ -432,7 +445,6 @@ class TaskScheduler extends ChangeNotifier {
   }
 
   Future<void> _persistState() async {
-
     final EmbeddedBackend? embedded = backend.embeddedBackend;
     if (embedded == null) return;
     try {
@@ -440,9 +452,7 @@ class TaskScheduler extends ChangeNotifier {
         'retries': _retries.values.map((_RetryState s) => s.toJson()).toList(),
         'history': _runHistory,
       });
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   static String _dayKey(DateTime d) =>
@@ -470,17 +480,17 @@ class _RetryState {
   String get key => '$id@$dayKey';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'day_key': dayKey,
-        'attempt': attempt,
-        'next_at': nextAt.toIso8601String(),
-        'task': <String, dynamic>{
-          'name': task.name,
-          'hour': task.hour,
-          'minute': task.minute,
-          'description': task.description,
-        },
-      };
+    'id': id,
+    'day_key': dayKey,
+    'attempt': attempt,
+    'next_at': nextAt.toIso8601String(),
+    'task': <String, dynamic>{
+      'name': task.name,
+      'hour': task.hour,
+      'minute': task.minute,
+      'description': task.description,
+    },
+  };
 
   static _RetryState? fromJson(dynamic raw) {
     if (raw is! Map) return null;

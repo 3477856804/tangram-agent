@@ -94,7 +94,9 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
   }
 
   void _snack(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(content: Text(text)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   Future<void> _add() async {
@@ -114,45 +116,46 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
     final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
-          backgroundColor: Tga.card,
-          title: Text('映射目录', style: Tga.h2),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(dir, style: Tga.caption, maxLines: 2),
-              TgaTextField(
-                controller: name,
-                style: TextStyle(color: Tga.text),
-                decoration: const InputDecoration(hintText: '映射名称'),
+        builder: (BuildContext ctx, StateSetter setLocal) =>
+            TgaGlassAlertDialog(
+              backgroundColor: Tga.card,
+              title: Text('映射目录', style: Tga.h2),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(dir, style: Tga.caption, maxLines: 2),
+                  TgaTextField(
+                    controller: name,
+                    style: TextStyle(color: Tga.text),
+                    decoration: const InputDecoration(hintText: '映射名称'),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: readOnly,
+                    onChanged: (bool v) => setLocal(() => readOnly = v),
+                    title: Text('只读（禁止回写宿主目录）', style: Tga.body),
+                  ),
+                  Text(
+                    '敏感目录（.ssh/.gnupg/系统目录）会被拒绝；'
+                    '同步上限 5000 个文件 / 200MB。',
+                    style: Tga.caption,
+                  ),
+                ],
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: readOnly,
-                onChanged: (bool v) => setLocal(() => readOnly = v),
-                title: Text('只读（禁止回写宿主目录）', style: Tga.body),
-              ),
-              Text(
-                '敏感目录（.ssh/.gnupg/系统目录）会被拒绝；'
-                '同步上限 5000 个文件 / 200MB。',
-                style: Tga.caption,
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub)),
+              actions: <Widget>[
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text('取消', style: TextStyle(color: Tga.textSub)),
+                ),
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('映射'),
+                ),
+              ],
             ),
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('映射'),
-            ),
-          ],
-        ),
       ),
     );
     final String n = name.text.trim();
@@ -287,7 +290,10 @@ class _TgaMappingPageState extends State<TgaMappingPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)),
+        TgaGlassSnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 3),
+        ),
       );
   }
 

@@ -8,22 +8,22 @@ import 'dsh_tokens.dart';
 class TgaGlass {
   const TgaGlass._();
 
-        static const double defaultBlurSigma = 16;
+  static const double defaultBlurSigma = 16;
   static const double defaultSaturation = 1.08;
 
-    static const Color clearWhite = Color(0xFFF4F8FF);
+  static const Color clearWhite = Color(0xFFF4F8FF);
   static const Color inkEdge = Color(0xFF050912);
 
-    static const double stateHover = 0.06;
+  static const double stateHover = 0.06;
   static const double statePressed = 0.14;
   static const double stateExpanded = 0.10;
   static const double disabledOpacity = 0.42;
 
-    static const double bezelWidth = 1.0;
+  static const double bezelWidth = 1.0;
 
   static const double rimLuminance = 0.92;
 
-        static final Map<double, ImageFilter> _blurCache = <double, ImageFilter>{};
+  static final Map<double, ImageFilter> _blurCache = <double, ImageFilter>{};
   static final Map<double, ColorFilter> _saturateCache =
       <double, ColorFilter>{};
   static final Map<String, ImageFilter> _glassCache = <String, ImageFilter>{};
@@ -83,21 +83,16 @@ class TgaGlass {
     bool innerHighlight = true,
   }) {
     final DshPalette c = DshPalette.of(context);
-    final Color fill =
-        tint ??
-        clearWhite.withValues(
-          alpha: opacity,
-        );
+    final Color fill = tint ?? clearWhite.withValues(alpha: opacity);
     final Color hairline =
-        borderColor ??
-        clearWhite.withValues(alpha: c.isDark ? 0.24 : 0.62);
+        borderColor ?? clearWhite.withValues(alpha: c.isDark ? 0.24 : 0.62);
     return BoxDecoration(
       color: fill,
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(color: hairline, width: 1),
       boxShadow: <BoxShadow>[
         if (innerHighlight) ...<BoxShadow>[
-                    BoxShadow(
+          BoxShadow(
             color: clearWhite.withValues(
               alpha: c.isDark ? 0.22 : rimLuminance * 0.62,
             ),
@@ -111,14 +106,14 @@ class TgaGlass {
             blurRadius: 0,
             spreadRadius: -1,
           ),
-                    BoxShadow(
+          BoxShadow(
             color: inkEdge.withValues(alpha: c.isDark ? 0.20 : 0.045),
             offset: const Offset(1, 1),
             blurRadius: 0,
             spreadRadius: -1,
           ),
         ],
-                BoxShadow(
+        BoxShadow(
           color: inkEdge.withValues(alpha: c.isDark ? 0.16 : 0.03),
           blurRadius: 8,
           offset: const Offset(0, 2),
@@ -132,9 +127,9 @@ class TgaGlass {
     );
   }
 
-      static const double panelOpacityLight = 0.10;
+  static const double panelOpacityLight = 0.10;
   static const double panelOpacityDark = 0.05;
-    static const double surfaceBlurSigma = defaultBlurSigma;
+  static const double surfaceBlurSigma = defaultBlurSigma;
   static const double drawerBlurSigma = defaultBlurSigma;
   static const double barBlurSigma = defaultBlurSigma;
   static const double controlFillAlphaLight = 0.04;
@@ -153,8 +148,8 @@ class TgaGlass {
       radius: radius,
       opacity: opacity ?? (c.isDark ? panelOpacityDark : panelOpacityLight),
       tint: tint,
-            borderColor: borderColor ??
-          clearWhite.withValues(alpha: c.isDark ? 0.16 : 0.72),
+      borderColor:
+          borderColor ?? clearWhite.withValues(alpha: c.isDark ? 0.16 : 0.72),
     );
   }
 
@@ -220,7 +215,7 @@ class TgaLiquidGlass extends StatelessWidget {
         child: content,
       );
     }
-            return CustomPaint(
+    return CustomPaint(
       foregroundPainter: _RimPainter(radius: radius),
       child: ClipRRect(
         borderRadius: shape,
@@ -268,9 +263,7 @@ class TgaGlassBarBackground extends StatelessWidget {
             context: context,
             radius: 0,
             opacity: opacity ?? (c.isDark ? 0.075 : 0.20),
-          ).copyWith(
-            border: Border(bottom: hairline),
-          ),
+          ).copyWith(border: Border(bottom: hairline)),
         ),
       ),
     );

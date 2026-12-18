@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'store.dart';
@@ -48,12 +47,12 @@ class EmotionReading {
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'label': label.name,
-        'valence': valence,
-        'arousal': arousal,
-        'confidence': confidence,
-        'hits': List<String>.of(hits),
-      };
+    'label': label.name,
+    'valence': valence,
+    'arousal': arousal,
+    'confidence': confidence,
+    'hits': List<String>.of(hits),
+  };
 
   static EmotionReading? fromJson(Map<String, dynamic>? raw) {
     if (raw == null || raw.isEmpty) return null;
@@ -87,118 +86,116 @@ class _Term {
 }
 
 abstract final class EmotionLexicon {
-
   static const Map<EmotionLabel, List<_Term>> _terms =
       <EmotionLabel, List<_Term>>{
-    EmotionLabel.joy: <_Term>[
-      _Term('开心', 1.0),
-      _Term('高兴', 0.9),
-      _Term('愉快', 0.8),
-      _Term('兴奋', 0.8),
-      _Term('太好了', 0.9),
-      _Term('好棒', 0.8),
-      _Term('喜欢', 0.7),
-      _Term('满意', 0.6),
-      _Term('哈哈', 0.6),
-      _Term('谢谢', 0.5),
-      _Term('happy', 0.9),
-      _Term('great', 0.8),
-      _Term('awesome', 0.9),
-      _Term('love', 0.8),
-      _Term('thanks', 0.5),
-      _Term('good', 0.5),
-    ],
-    EmotionLabel.calm: <_Term>[
-      _Term('平静', 0.9),
-      _Term('放松', 0.8),
-      _Term('安心', 0.8),
-      _Term('踏实', 0.7),
-      _Term('稳定', 0.6),
-      _Term('淡定', 0.6),
-      _Term('舒服', 0.6),
-      _Term('还好', 0.4),
-      _Term('没问题', 0.5),
-      _Term('calm', 0.8),
-      _Term('relaxed', 0.8),
-      _Term('okay', 0.4),
-      _Term('fine', 0.4),
-      _Term('chill', 0.5),
-    ],
-    EmotionLabel.sad: <_Term>[
-      _Term('难过', 1.0),
-      _Term('伤心', 1.0),
-      _Term('失落', 0.8),
-      _Term('沮丧', 0.9),
-      _Term('想哭', 0.9),
-      _Term('委屈', 0.8),
-      _Term('孤单', 0.7),
-      _Term('失望', 0.8),
-      _Term('低落', 0.7),
-      _Term('郁闷', 0.7),
-      _Term('sad', 0.9),
-      _Term('upset', 0.8),
-      _Term('lonely', 0.8),
-      _Term('down', 0.6),
-      _Term('cry', 0.7),
-    ],
-    EmotionLabel.angry: <_Term>[
-      _Term('生气', 0.9),
-      _Term('愤怒', 1.0),
-      _Term('烦死', 0.9),
-      _Term('火大', 0.9),
-      _Term('气死', 0.9),
-      _Term('受不了', 0.8),
-      _Term('无语', 0.6),
-      _Term('崩溃', 0.8),
-      _Term('恼火', 0.8),
-      _Term('好烦', 0.8),
-      _Term('太烦', 0.8),
-      _Term('难受', 0.5),
-      _Term('angry', 0.9),
-      _Term('mad', 0.8),
-      _Term('furious', 1.0),
-      _Term('annoyed', 0.8),
-      _Term('hate', 0.8),
-    ],
-    EmotionLabel.anxious: <_Term>[
-      _Term('焦虑', 1.0),
-      _Term('紧张', 0.8),
-      _Term('担心', 0.8),
-      _Term('害怕', 0.8),
-      _Term('不安', 0.7),
-      _Term('压力', 0.7),
-      _Term('心慌', 0.8),
-      _Term('睡不着', 0.7),
-      _Term('恐惧', 0.9),
-      _Term('anxious', 0.9),
-      _Term('nervous', 0.8),
-      _Term('worried', 0.8),
-      _Term('afraid', 0.8),
-      _Term('panic', 0.9),
-    ],
-    EmotionLabel.tired: <_Term>[
-      _Term('好累', 0.9),
-      _Term('很累', 0.9),
-      _Term('累死', 0.9),
-      _Term('累', 0.7),
-      _Term('疲惫', 0.8),
-      _Term('困了', 0.7),
-      _Term('好困', 0.8),
-      _Term('很困', 0.8),
-      _Term('想睡', 0.7),
-      _Term('熬夜', 0.6),
-      _Term('撑不住', 0.8),
-      _Term('没力气', 0.7),
-      _Term('头疼', 0.5),
-      _Term('tired', 0.9),
-      _Term('exhausted', 1.0),
-      _Term('sleepy', 0.7),
-      _Term('drained', 0.8),
-    ],
-  };
+        EmotionLabel.joy: <_Term>[
+          _Term('开心', 1.0),
+          _Term('高兴', 0.9),
+          _Term('愉快', 0.8),
+          _Term('兴奋', 0.8),
+          _Term('太好了', 0.9),
+          _Term('好棒', 0.8),
+          _Term('喜欢', 0.7),
+          _Term('满意', 0.6),
+          _Term('哈哈', 0.6),
+          _Term('谢谢', 0.5),
+          _Term('happy', 0.9),
+          _Term('great', 0.8),
+          _Term('awesome', 0.9),
+          _Term('love', 0.8),
+          _Term('thanks', 0.5),
+          _Term('good', 0.5),
+        ],
+        EmotionLabel.calm: <_Term>[
+          _Term('平静', 0.9),
+          _Term('放松', 0.8),
+          _Term('安心', 0.8),
+          _Term('踏实', 0.7),
+          _Term('稳定', 0.6),
+          _Term('淡定', 0.6),
+          _Term('舒服', 0.6),
+          _Term('还好', 0.4),
+          _Term('没问题', 0.5),
+          _Term('calm', 0.8),
+          _Term('relaxed', 0.8),
+          _Term('okay', 0.4),
+          _Term('fine', 0.4),
+          _Term('chill', 0.5),
+        ],
+        EmotionLabel.sad: <_Term>[
+          _Term('难过', 1.0),
+          _Term('伤心', 1.0),
+          _Term('失落', 0.8),
+          _Term('沮丧', 0.9),
+          _Term('想哭', 0.9),
+          _Term('委屈', 0.8),
+          _Term('孤单', 0.7),
+          _Term('失望', 0.8),
+          _Term('低落', 0.7),
+          _Term('郁闷', 0.7),
+          _Term('sad', 0.9),
+          _Term('upset', 0.8),
+          _Term('lonely', 0.8),
+          _Term('down', 0.6),
+          _Term('cry', 0.7),
+        ],
+        EmotionLabel.angry: <_Term>[
+          _Term('生气', 0.9),
+          _Term('愤怒', 1.0),
+          _Term('烦死', 0.9),
+          _Term('火大', 0.9),
+          _Term('气死', 0.9),
+          _Term('受不了', 0.8),
+          _Term('无语', 0.6),
+          _Term('崩溃', 0.8),
+          _Term('恼火', 0.8),
+          _Term('好烦', 0.8),
+          _Term('太烦', 0.8),
+          _Term('难受', 0.5),
+          _Term('angry', 0.9),
+          _Term('mad', 0.8),
+          _Term('furious', 1.0),
+          _Term('annoyed', 0.8),
+          _Term('hate', 0.8),
+        ],
+        EmotionLabel.anxious: <_Term>[
+          _Term('焦虑', 1.0),
+          _Term('紧张', 0.8),
+          _Term('担心', 0.8),
+          _Term('害怕', 0.8),
+          _Term('不安', 0.7),
+          _Term('压力', 0.7),
+          _Term('心慌', 0.8),
+          _Term('睡不着', 0.7),
+          _Term('恐惧', 0.9),
+          _Term('anxious', 0.9),
+          _Term('nervous', 0.8),
+          _Term('worried', 0.8),
+          _Term('afraid', 0.8),
+          _Term('panic', 0.9),
+        ],
+        EmotionLabel.tired: <_Term>[
+          _Term('好累', 0.9),
+          _Term('很累', 0.9),
+          _Term('累死', 0.9),
+          _Term('累', 0.7),
+          _Term('疲惫', 0.8),
+          _Term('困了', 0.7),
+          _Term('好困', 0.8),
+          _Term('很困', 0.8),
+          _Term('想睡', 0.7),
+          _Term('熬夜', 0.6),
+          _Term('撑不住', 0.8),
+          _Term('没力气', 0.7),
+          _Term('头疼', 0.5),
+          _Term('tired', 0.9),
+          _Term('exhausted', 1.0),
+          _Term('sleepy', 0.7),
+          _Term('drained', 0.8),
+        ],
+      };
 
-  static const Map<EmotionLabel, double> _baseArousal =
-      <EmotionLabel, double>{
+  static const Map<EmotionLabel, double> _baseArousal = <EmotionLabel, double>{
     EmotionLabel.joy: 0.65,
     EmotionLabel.calm: 0.25,
     EmotionLabel.sad: 0.35,
@@ -210,13 +207,13 @@ abstract final class EmotionLexicon {
 
   static const Map<EmotionLabel, EmotionLabel> _inverted =
       <EmotionLabel, EmotionLabel>{
-    EmotionLabel.joy: EmotionLabel.sad,
-    EmotionLabel.calm: EmotionLabel.anxious,
-    EmotionLabel.sad: EmotionLabel.calm,
-    EmotionLabel.angry: EmotionLabel.calm,
-    EmotionLabel.anxious: EmotionLabel.calm,
-    EmotionLabel.tired: EmotionLabel.calm,
-  };
+        EmotionLabel.joy: EmotionLabel.sad,
+        EmotionLabel.calm: EmotionLabel.anxious,
+        EmotionLabel.sad: EmotionLabel.calm,
+        EmotionLabel.angry: EmotionLabel.calm,
+        EmotionLabel.anxious: EmotionLabel.calm,
+        EmotionLabel.tired: EmotionLabel.calm,
+      };
 
   static const List<String> _zhNegators = <String>['不', '没', '别', '无', '非'];
 
@@ -295,8 +292,7 @@ abstract final class EmotionLexicon {
     }
 
     final bool negatedLabel = bestSigned < 0;
-    final EmotionLabel label =
-        negatedLabel ? (_inverted[best] ?? best) : best;
+    final EmotionLabel label = negatedLabel ? (_inverted[best] ?? best) : best;
 
     final int exclamations = _count(text, '!') + _count(text, '！');
     final int questions = _count(text, '?') + _count(text, '？');
@@ -308,7 +304,8 @@ abstract final class EmotionLexicon {
 
     final double magnitude = (bestAbs / 2.0).clamp(0.0, 1.0).toDouble();
 
-    final bool negativeLabel = label == EmotionLabel.sad ||
+    final bool negativeLabel =
+        label == EmotionLabel.sad ||
         label == EmotionLabel.angry ||
         label == EmotionLabel.anxious ||
         label == EmotionLabel.tired;
@@ -316,9 +313,7 @@ abstract final class EmotionLexicon {
       label: label,
       valence: _clampSigned(negativeLabel ? -magnitude : magnitude),
       arousal: arousal,
-      confidence: _clamp01(
-        0.3 + (bestAbs * 0.25).clamp(0.0, 0.65).toDouble(),
-      ),
+      confidence: _clamp01(0.3 + (bestAbs * 0.25).clamp(0.0, 0.65).toDouble()),
       hits: hits,
     );
   }
@@ -384,8 +379,8 @@ abstract final class EmotionLexicon {
 
 class EmotionContinuity {
   EmotionContinuity({HarnessStore? store, EmotionReading? initial})
-      : _store = store,
-        current = initial ?? EmotionReading.neutral;
+    : _store = store,
+      current = initial ?? EmotionReading.neutral;
 
   static const String filePath = 'presence/emotion_state.json';
   static const int maxHistory = 20;
@@ -426,19 +421,19 @@ class EmotionContinuity {
           c.history.removeRange(0, c.history.length - maxHistory);
         }
       }
-      final DateTime? at =
-          DateTime.tryParse((doc['updatedAt'] ?? '').toString());
+      final DateTime? at = DateTime.tryParse(
+        (doc['updatedAt'] ?? '').toString(),
+      );
       if (at != null) c.updatedAt = at;
-    } on Object {
-
-    }
+    } on Object {}
     return c;
   }
 
   EmotionReading update(EmotionReading reading) {
     if (reading.confidence <= 0) return current;
-    final EmotionLabel label =
-        reading.confidence >= current.confidence ? reading.label : current.label;
+    final EmotionLabel label = reading.confidence >= current.confidence
+        ? reading.label
+        : current.label;
     current = EmotionReading(
       label: label,
       valence: _clampSigned(
@@ -462,10 +457,9 @@ class EmotionContinuity {
   EmotionReading decay() {
     final double valence = _clampSigned(current.valence * 0.9);
     final double confidence = _clamp01(current.confidence * 0.9);
-    final EmotionLabel label =
-        confidence < 0.15 || valence.abs() < 0.08
-            ? EmotionLabel.neutral
-            : current.label;
+    final EmotionLabel label = confidence < 0.15 || valence.abs() < 0.08
+        ? EmotionLabel.neutral
+        : current.label;
     current = EmotionReading(
       label: label,
       valence: valence,
@@ -479,11 +473,12 @@ class EmotionContinuity {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'current': current.toJson(),
-        'history':
-            history.map((EmotionReading r) => r.toJson()).toList(growable: false),
-        'updatedAt': updatedAt.toIso8601String(),
-      };
+    'current': current.toJson(),
+    'history': history
+        .map((EmotionReading r) => r.toJson())
+        .toList(growable: false),
+    'updatedAt': updatedAt.toIso8601String(),
+  };
 
   Future<void> _persist() {
     final HarnessStore? store = _store;
@@ -491,9 +486,7 @@ class EmotionContinuity {
     _pendingSave = _pendingSave.then((_) async {
       try {
         await store.writeJson(filePath, toJson());
-      } on Object {
-
-      }
+      } on Object {}
     });
     return _pendingSave;
   }

@@ -132,7 +132,6 @@ class _FlaiAppState extends State<FlaiApp> {
 
   @override
   Widget build(BuildContext context) {
-
     final PersonaStore persona = context.watch<PersonaStore>();
     final UiCustomizationConfig uiConfig = _uiConfig(context);
     final ThemeMode mode = _resolveThemeMode(

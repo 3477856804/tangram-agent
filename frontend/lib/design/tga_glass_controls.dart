@@ -41,7 +41,7 @@ class TgaGlassAlertDialog extends StatelessWidget {
   final MainAxisAlignment? actionsAlignment;
   final bool scrollable;
 
-    final Color? backgroundColor;
+  final Color? backgroundColor;
   final Color? surfaceTintColor;
   final double? elevation;
   final ShapeBorder? shape;
@@ -57,8 +57,8 @@ class TgaGlassAlertDialog extends StatelessWidget {
         titlePadding ?? const EdgeInsets.fromLTRB(24, 22, 24, 0);
     final EdgeInsets effectiveContentPadding =
         (contentPadding ?? const EdgeInsets.fromLTRB(24, 14, 24, 20)).resolve(
-      Directionality.of(context),
-    );
+          Directionality.of(context),
+        );
     final EdgeInsetsGeometry effectiveActionsPadding =
         actionsPadding ?? const EdgeInsets.fromLTRB(16, 0, 16, 14);
 
@@ -67,7 +67,8 @@ class TgaGlassAlertDialog extends StatelessWidget {
         : Padding(
             padding: effectiveTitlePadding,
             child: DefaultTextStyle(
-              style: titleTextStyle ??
+              style:
+                  titleTextStyle ??
                   dialogTheme.titleTextStyle ??
                   theme.textTheme.titleLarge ??
                   const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
@@ -80,7 +81,8 @@ class TgaGlassAlertDialog extends StatelessWidget {
             child: SingleChildScrollView(
               padding: effectiveContentPadding,
               child: DefaultTextStyle(
-                style: contentTextStyle ??
+                style:
+                    contentTextStyle ??
                     dialogTheme.contentTextStyle ??
                     theme.textTheme.bodyMedium ??
                     const TextStyle(fontSize: 14),
@@ -251,7 +253,7 @@ class TgaTextField extends StatefulWidget {
   final TextAlign textAlign;
   final TextAlignVertical? textAlignVertical;
 
-      final bool borderless;
+  final bool borderless;
 
   @override
   State<TgaTextField> createState() => _TgaTextFieldState();
@@ -295,24 +297,25 @@ class _TgaTextFieldState extends State<TgaTextField> {
 
   @override
   Widget build(BuildContext context) {
-    final bool alreadyGlass = context
-            .findAncestorWidgetOfExactType<TgaLiquidGlass>() !=
-        null;
+    final bool alreadyGlass =
+        context.findAncestorWidgetOfExactType<TgaLiquidGlass>() != null;
     final DshPalette c = DshPalette.of(context);
     final InputDecoration base = widget.decoration ?? const InputDecoration();
-    final Color border = widget.decoration?.errorText != null ||
-            widget.decoration?.error != null
+    final Color border =
+        widget.decoration?.errorText != null || widget.decoration?.error != null
         ? c.error.withValues(alpha: .72)
         : _focused
-            ? c.brandPrimary.withValues(alpha: .62)
-            : TgaGlass.clearWhite.withValues(alpha: c.isDark ? .18 : .46);
+        ? c.brandPrimary.withValues(alpha: .62)
+        : TgaGlass.clearWhite.withValues(alpha: c.isDark ? .18 : .46);
     final Color secondaryText = c.labelSecondary.withValues(alpha: .88);
     final InputDecoration decoration = base.copyWith(
       filled: base.filled ?? !alreadyGlass,
       fillColor: Colors.transparent,
-      hintStyle: base.hintStyle ??
+      hintStyle:
+          base.hintStyle ??
           (widget.style ?? const TextStyle()).copyWith(color: secondaryText),
-      labelStyle: base.labelStyle ??
+      labelStyle:
+          base.labelStyle ??
           (widget.style ?? const TextStyle()).copyWith(color: secondaryText),
       prefixIconColor: base.prefixIconColor ?? c.labelSecondary,
       suffixIconColor: base.suffixIconColor ?? c.labelSecondary,
@@ -322,7 +325,8 @@ class _TgaTextFieldState extends State<TgaTextField> {
       disabledBorder: InputBorder.none,
       errorBorder: InputBorder.none,
       focusedErrorBorder: InputBorder.none,
-      contentPadding: base.contentPadding ??
+      contentPadding:
+          base.contentPadding ??
           (alreadyGlass
               ? EdgeInsets.zero
               : const EdgeInsets.symmetric(horizontal: 12, vertical: 11)),
@@ -452,9 +456,7 @@ class TgaDropdownButton<T> extends StatelessWidget {
       opacity: c.isDark
           ? TgaGlass.controlFillAlphaDark
           : TgaGlass.controlFillAlphaLight,
-      borderColor: TgaGlass.clearWhite.withValues(
-        alpha: c.isDark ? .18 : .46,
-      ),
+      borderColor: TgaGlass.clearWhite.withValues(alpha: c.isDark ? .18 : .46),
       child: dropdown,
     );
   }
@@ -488,7 +490,8 @@ class TgaDropdownButtonFormField<T> extends StatelessWidget {
         border: base.border ?? InputBorder.none,
         enabledBorder: base.enabledBorder ?? InputBorder.none,
         focusedBorder: base.focusedBorder ?? InputBorder.none,
-        contentPadding: base.contentPadding ??
+        contentPadding:
+            base.contentPadding ??
             const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       ),
       child: TgaDropdownButton<T>(
@@ -517,8 +520,8 @@ class TgaGlassButton extends StatelessWidget {
     this.autofocus = false,
     this.clipBehavior = Clip.none,
     this.kind = TgaGlassButtonKind.filled,
-  })  : icon = null,
-        label = null;
+  }) : icon = null,
+       label = null;
 
   const TgaGlassButton.icon({
     super.key,
@@ -766,7 +769,8 @@ class TgaIconButton extends StatelessWidget {
         }
         return Colors.transparent;
       }),
-      shape: style?.shape ??
+      shape:
+          style?.shape ??
           const WidgetStatePropertyAll<OutlinedBorder>(
             RoundedRectangleBorder(
               borderRadius: BorderRadius.all(Radius.circular(12)),
@@ -838,10 +842,10 @@ class TgaGlassIconButton extends StatefulWidget {
   final double size;
   final double iconSize;
 
-    final double? radius;
+  final double? radius;
   final Color? foreground;
 
-    final Color? background;
+  final Color? background;
 
   @override
   State<TgaGlassIconButton> createState() => _TgaGlassIconButtonState();
@@ -859,14 +863,14 @@ class _TgaGlassIconButtonState extends State<TgaGlassIconButton> {
     final double stateAlpha = !enabled
         ? 0
         : _pressed
-            ? TgaGlass.statePressed
-            : _hovered
-                ? TgaGlass.stateHover
-                : widget.expanded
-                    ? TgaGlass.stateExpanded
-                    : _focused
-                        ? TgaGlass.stateHover
-                        : 0;
+        ? TgaGlass.statePressed
+        : _hovered
+        ? TgaGlass.stateHover
+        : widget.expanded
+        ? TgaGlass.stateExpanded
+        : _focused
+        ? TgaGlass.stateHover
+        : 0;
     final Color state = c.labelPrimary.withValues(alpha: stateAlpha);
 
     Widget button = Focus(
@@ -949,11 +953,7 @@ class TgaGlassTooltip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             child: Text(
               message,
-              style: TextStyle(
-                color: foreground,
-                fontSize: 12,
-                height: 1.25,
-              ),
+              style: TextStyle(color: foreground, fontSize: 12, height: 1.25),
             ),
           ),
         );
@@ -1033,7 +1033,7 @@ class TgaPopupMenuButton<T> extends StatelessWidget {
   final PopupMenuPosition? position;
   final BoxConstraints? constraints;
 
-    final Color? color;
+  final Color? color;
   final double? elevation;
   final Color? shadowColor;
   final Color? surfaceTintColor;
@@ -1044,86 +1044,92 @@ class TgaPopupMenuButton<T> extends StatelessWidget {
     final RenderBox box = context.findRenderObject()! as RenderBox;
     final RenderBox overlay =
         Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
-    final Offset topLeft = box.localToGlobal(
-      Offset.zero,
-      ancestor: overlay,
-    );
+    final Offset topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
     final List<PopupMenuEntry<T>> items = itemBuilder(context);
     if (items.isEmpty) return;
     onOpened?.call();
-    final bool under = (position ?? PopupMenuPosition.over) ==
-        PopupMenuPosition.under;
+    final bool under =
+        (position ?? PopupMenuPosition.over) == PopupMenuPosition.under;
     final double estimatedWidth = constraints?.minWidth ?? 184;
     final double left = (topLeft.dx + offset.dx)
         .clamp(8.0, math.max(8.0, overlay.size.width - estimatedWidth - 8))
         .toDouble();
-    final double top = topLeft.dy +
-        offset.dy +
-        (under ? box.size.height + 6 : 0);
+    final double top =
+        topLeft.dy + offset.dy + (under ? box.size.height + 6 : 0);
     final T? value = await showGeneralDialog<T>(
       context: context,
       barrierDismissible: true,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: Colors.black26,
       transitionDuration: const Duration(milliseconds: 110),
-      pageBuilder: (BuildContext ctx, Animation<double> animation,
-          Animation<double> secondary) {
-        final double maxHeight = math.max(
-          160,
-          overlay.size.height - top - 24,
-        );
-        return Stack(
-          children: <Widget>[
-            Positioned(
-              left: left,
-              top: top,
-              child: ConstrainedBox(
-                constraints: constraints ??
-                    BoxConstraints(
-                      minWidth: estimatedWidth,
-                      maxWidth: math.min(320, overlay.size.width - 16),
-                      maxHeight: maxHeight,
-                    ),
-                child: TgaLiquidGlass(
-                  radius: 16,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Semantics(
-                    role: SemanticsRole.menu,
-                    explicitChildNodes: true,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: SingleChildScrollView(
-                        child: IntrinsicWidth(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: items,
+      pageBuilder:
+          (
+            BuildContext ctx,
+            Animation<double> animation,
+            Animation<double> secondary,
+          ) {
+            final double maxHeight = math.max(
+              160,
+              overlay.size.height - top - 24,
+            );
+            return Stack(
+              children: <Widget>[
+                Positioned(
+                  left: left,
+                  top: top,
+                  child: ConstrainedBox(
+                    constraints:
+                        constraints ??
+                        BoxConstraints(
+                          minWidth: estimatedWidth,
+                          maxWidth: math.min(320, overlay.size.width - 16),
+                          maxHeight: maxHeight,
+                        ),
+                    child: TgaLiquidGlass(
+                      radius: 16,
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Semantics(
+                        role: SemanticsRole.menu,
+                        explicitChildNodes: true,
+                        child: Material(
+                          color: Colors.transparent,
+                          child: SingleChildScrollView(
+                            child: IntrinsicWidth(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: items,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
+              ],
+            );
+          },
+      transitionBuilder:
+          (
+            BuildContext ctx,
+            Animation<double> animation,
+            Animation<double> secondary,
+            Widget child,
+          ) {
+            final CurvedAnimation curve = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+            );
+            return FadeTransition(
+              opacity: curve,
+              child: ScaleTransition(
+                alignment: Alignment.topRight,
+                scale: Tween<double>(begin: .96, end: 1).animate(curve),
+                child: child,
               ),
-            ),
-          ],
-        );
-      },
-      transitionBuilder: (BuildContext ctx, Animation<double> animation,
-          Animation<double> secondary, Widget child) {
-        final CurvedAnimation curve = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
-        return FadeTransition(
-          opacity: curve,
-          child: ScaleTransition(
-            alignment: Alignment.topRight,
-            scale: Tween<double>(begin: .96, end: 1).animate(curve),
-            child: child,
-          ),
-        );
-      },
+            );
+          },
     );
     if (value != null) {
       onSelected?.call(value);
@@ -1160,7 +1166,8 @@ Future<T?> showTgaGlassDialog<T>({
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
-    barrierColor: barrierColor ??
+    barrierColor:
+        barrierColor ??
         (Theme.of(context).brightness == Brightness.dark
             ? Colors.black54
             : Colors.black26),

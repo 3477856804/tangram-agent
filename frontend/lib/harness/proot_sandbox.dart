@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -14,8 +13,10 @@ import 'package:tangram/harness/sandbox_provider.dart';
 import 'package:tangram/harness/store.dart';
 
 class SandboxProcessResources {
-  SandboxProcessResources(this.rootPid,
-      {this.interval = const Duration(milliseconds: 100)});
+  SandboxProcessResources(
+    this.rootPid, {
+    this.interval = const Duration(milliseconds: 100),
+  });
 
   final int rootPid;
   final Duration interval;
@@ -44,39 +45,38 @@ class SandboxProcessResources {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'peak_rss_kib': peakRssKib,
-        'samples': samples,
-        'scope': 'sampled_process_tree_sum',
-      };
+    'peak_rss_kib': peakRssKib,
+    'samples': samples,
+    'scope': 'sampled_process_tree_sum',
+  };
 }
 
 class SandboxProcessTree {
   static Map<int, int> parentPids({String procRoot = '/proc'}) {
     final Map<int, int> parents = <int, int>{};
     try {
-      for (final FileSystemEntity entity
-          in Directory(procRoot).listSync(followLinks: false)) {
+      for (final FileSystemEntity entity in Directory(
+        procRoot,
+      ).listSync(followLinks: false)) {
         if (entity is! Directory) continue;
         final int? pid = int.tryParse(
-            entity.uri.pathSegments.where((String s) => s.isNotEmpty).last);
+          entity.uri.pathSegments.where((String s) => s.isNotEmpty).last,
+        );
         if (pid == null) continue;
         try {
           final String stat = File('${entity.path}/stat').readAsStringSync();
 
           final int end = stat.lastIndexOf(')');
           if (end < 0 || end + 2 >= stat.length) continue;
-          final List<String> fields =
-              stat.substring(end + 2).split(RegExp(r'\s+'));
+          final List<String> fields = stat
+              .substring(end + 2)
+              .split(RegExp(r'\s+'));
           if (fields.length < 2) continue;
           final int? ppid = int.tryParse(fields[1]);
           if (ppid != null) parents[pid] = ppid;
-        } on Object {
-
-        }
+        } on Object {}
       }
-    } on Object {
-
-    }
+    } on Object {}
     return parents;
   }
 
@@ -98,11 +98,13 @@ class SandboxProcessTree {
 
   static int? rssKibForPid(int pid, {String procRoot = '/proc'}) {
     try {
-      for (final String line
-          in File('$procRoot/$pid/status').readAsLinesSync()) {
+      for (final String line in File(
+        '$procRoot/$pid/status',
+      ).readAsLinesSync()) {
         if (line.startsWith('VmRSS:')) {
-          final Match? match =
-              RegExp(r'VmRSS:\s*([0-9]+)\s+kB').firstMatch(line);
+          final Match? match = RegExp(
+            r'VmRSS:\s*([0-9]+)\s+kB',
+          ).firstMatch(line);
           return match == null ? null : int.tryParse(match.group(1) ?? '');
         }
       }
@@ -177,9 +179,8 @@ class ProotSandbox {
     return '';
   }
 
-  static List<String> rootfsMirrorsFor(String profile) => profile == 'alpine'
-      ? kAlpineRootfsMirrors
-      : kUbuntuRootfsMirrors;
+  static List<String> rootfsMirrorsFor(String profile) =>
+      profile == 'alpine' ? kAlpineRootfsMirrors : kUbuntuRootfsMirrors;
 
   static const String kDefaultProfile = 'ubuntu';
 
@@ -204,14 +205,18 @@ class ProotSandbox {
     Map<String, String> env,
   ) {
     final bool cn = env['TANGRAM_SANDBOX_NO_CN_MIRROR'] != '1';
-    final String pip = (env['TANGRAM_SANDBOX_PIP_INDEX'] ??
-            (cn
-                ? 'https://pypi.tuna.tsinghua.edu.cn/simple'
-                : 'https://pypi.org/simple'))
-        .trim();
-    final String npm = (env['TANGRAM_SANDBOX_NPM_REGISTRY'] ??
-            (cn ? 'https://registry.npmmirror.com' : 'https://registry.npmjs.org'))
-        .trim();
+    final String pip =
+        (env['TANGRAM_SANDBOX_PIP_INDEX'] ??
+                (cn
+                    ? 'https://pypi.tuna.tsinghua.edu.cn/simple'
+                    : 'https://pypi.org/simple'))
+            .trim();
+    final String npm =
+        (env['TANGRAM_SANDBOX_NPM_REGISTRY'] ??
+                (cn
+                    ? 'https://registry.npmmirror.com'
+                    : 'https://registry.npmjs.org'))
+            .trim();
     return (pipIndex: pip, npmRegistry: npm);
   }
 
@@ -220,11 +225,13 @@ class ProotSandbox {
     int cores, {
     int? availableCores,
   }) {
-    final int? override = int.tryParse(env['TANGRAM_SANDBOX_THREADS']?.trim() ?? '');
+    final int? override = int.tryParse(
+      env['TANGRAM_SANDBOX_THREADS']?.trim() ?? '',
+    );
     if (override != null && override > 0 && override <= 0x7fffffff) {
       return override.toString();
     }
-                final int effective = (availableCores ?? cores).clamp(1, 256);
+    final int effective = (availableCores ?? cores).clamp(1, 256);
     return effective >= 2 ? '2' : '1';
   }
 
@@ -236,14 +243,14 @@ class ProotSandbox {
     final int? override = int.tryParse(
       env['TANGRAM_SANDBOX_TRAIN_THREADS']?.trim() ?? '',
     );
-        if (override != null && override > 0 && override <= 64) {
+    if (override != null && override > 0 && override <= 64) {
       return '$override';
     }
     final int effective = (availableCores ?? cores).clamp(1, 256);
     return effective <= 2 ? '1' : '${(effective - 2).clamp(1, 4).toInt()}';
   }
 
-    static int? cgroupCpuLimit({String root = '/sys/fs/cgroup'}) {
+  static int? cgroupCpuLimit({String root = '/sys/fs/cgroup'}) {
     int? quota;
     int? period;
     try {
@@ -253,8 +260,7 @@ class ProotSandbox {
         quota = int.tryParse(fields[0]);
         period = int.tryParse(fields[1]);
       }
-    } on Object {
-          }
+    } on Object {}
     if (quota == null || period == null || period <= 0 || quota <= 0) {
       try {
         quota = int.tryParse(
@@ -273,7 +279,7 @@ class ProotSandbox {
     return (quota / period).floor().clamp(1, 256);
   }
 
-    static int availableCpuCount({
+  static int availableCpuCount({
     int? reportedCores,
     String procRoot = '/proc',
     String cgroupRoot = '/sys/fs/cgroup',
@@ -301,8 +307,7 @@ class ProotSandbox {
           available = math.min(available, affinity.clamp(1, 256));
         }
       }
-    } on Object {
-          }
+    } on Object {}
     final int? quota = cgroupCpuLimit(root: cgroupRoot);
     if (quota != null) available = math.min(available, quota);
     return available.clamp(1, 256);
@@ -334,9 +339,9 @@ class ProotSandbox {
       RegExp(r'(^|[\s,])-l(?:,|\s)').hasMatch(help);
 
   static List<String> extraBindArgs(List<String> binds) => <String>[
-        for (final String bind in binds)
-          if (bind.trim().isNotEmpty) ...<String>['-b', bind],
-      ];
+    for (final String bind in binds)
+      if (bind.trim().isNotEmpty) ...<String>['-b', bind],
+  ];
 
   Future<bool> _supportsLink2symlink() async {
     final bool? cached = _link2symlinkSupported;
@@ -355,15 +360,20 @@ class ProotSandbox {
       _link2symlinkSupported = supported;
       return supported;
     } on Object {
-
       return true;
     }
   }
 
   static Map<String, String> proxyEnvironment(Map<String, String> env) {
     const List<String> names = <String>[
-      'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY',
-      'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy',
+      'HTTP_PROXY',
+      'HTTPS_PROXY',
+      'ALL_PROXY',
+      'NO_PROXY',
+      'http_proxy',
+      'https_proxy',
+      'all_proxy',
+      'no_proxy',
     ];
     return <String, String>{
       for (final String name in names)
@@ -404,7 +414,9 @@ class ProotSandbox {
     try {
       if (!readyFile.existsSync()) return const <String, dynamic>{};
       final Object? v = jsonDecode(readyFile.readAsStringSync());
-      return v is Map ? Map<String, dynamic>.from(v) : const <String, dynamic>{};
+      return v is Map
+          ? Map<String, dynamic>.from(v)
+          : const <String, dynamic>{};
     } on Object {
       return const <String, dynamic>{};
     }
@@ -430,7 +442,7 @@ class ProotSandbox {
       (profile == 'alpine'
           ? File('${rootfsDir.path}/bin/busybox').existsSync()
           : (File('${rootfsDir.path}/bin/bash').existsSync() ||
-              File('${rootfsDir.path}/usr/bin/apt-get').existsSync()));
+                File('${rootfsDir.path}/usr/bin/apt-get').existsSync()));
 
   static bool _present(String path) =>
       FileSystemEntity.typeSync(path, followLinks: false) !=
@@ -452,13 +464,14 @@ class ProotSandbox {
   int _winBytes = 0;
   DateTime _emitAt = DateTime.now();
   void Function(String phase, int received, int total, double bytesPerSec)?
-      _onProgress;
+  _onProgress;
 
   Map<String, dynamic> status() {
     final String p = profile;
     final int rootfsBytes = rootfsBytesFor(p);
-    final int total =
-        _total > 0 ? _total : kProotBytes + kTallocBytes + rootfsBytes;
+    final int total = _total > 0
+        ? _total
+        : kProotBytes + kTallocBytes + rootfsBytes;
     final String pkg = p == 'alpine' ? 'apk/python/pip' : 'apt/dpkg/python/pip';
     return <String, dynamic>{
       'ok': true,
@@ -471,12 +484,15 @@ class ProotSandbox {
       'downloaded': _received,
       'total': total,
       'rootfs_bytes': rootfsBytes,
-      'percent': total > 0 ? (_received * 100 / total).clamp(0, 100).toDouble() : 0.0,
+      'percent': total > 0
+          ? (_received * 100 / total).clamp(0, 100).toDouble()
+          : 0.0,
       'speed': _speed,
       if (_error != null) 'error': _error,
       'rootfs': installed ? rootfsDir.path : '',
       'proot': prootBin.existsSync() ? prootBin.path : '',
-      'note': '${distroLabelFor(p)} + proot（UserLAnd arm64 官方二进制），'
+      'note':
+          '${distroLabelFor(p)} + proot（UserLAnd arm64 官方二进制），'
           '共约 ${(total / 1000000).toStringAsFixed(0)} MB；'
           '流式下载按真实接收字节上报进度，'
           '$pkg 在用户态真实执行。',
@@ -496,7 +512,7 @@ class ProotSandbox {
   Future<Map<String, dynamic>> install({
     String profile = kDefaultProfile,
     void Function(String phase, int received, int total, double bytesPerSec)?
-        onProgress,
+    onProgress,
   }) async {
     final String target = normalizeProfile(profile);
     if (installed) {
@@ -529,7 +545,8 @@ class ProotSandbox {
     return <String, dynamic>{
       'ok': true,
       'profile': target,
-      'note': '真实流式下载中：${distroLabelFor(target)}，'
+      'note':
+          '真实流式下载中：${distroLabelFor(target)}，'
           '进度按接收字节实时上报（约 ${(_total / 1000000).toStringAsFixed(0)} MB）。',
     };
   }
@@ -539,24 +556,41 @@ class ProotSandbox {
     try {
       if (!extDir.existsSync()) extDir.createSync(recursive: true);
       final int rootfsBytes = rootfsBytesFor(profile);
-      final File rootfsTmp =
-          File('${extDir.path}/${rootfsArchiveFor(profile)}');
+      final File rootfsTmp = File(
+        '${extDir.path}/${rootfsArchiveFor(profile)}',
+      );
 
-                  final bool bundled = await _loadBundledSandboxAssets(
+      final bool bundled = await _loadBundledSandboxAssets(
         profile: profile,
         rootfsTmp: rootfsTmp,
       );
       if (!bundled) {
         await _downloadStream(
-            client, kProotMirrors, prootBin, kTallocBytes + rootfsBytes,
-            label: 'proot', expectedSha256: kProotSha256);
-        await _downloadStream(client, kTallocMirrors, tallocLib, rootfsBytes,
-            label: 'libtalloc', expectedSha256: kTallocSha256);
+          client,
+          kProotMirrors,
+          prootBin,
+          kTallocBytes + rootfsBytes,
+          label: 'proot',
+          expectedSha256: kProotSha256,
+        );
         await _downloadStream(
-            client, rootfsMirrorsFor(profile), rootfsTmp, 0,
-            label: '${distroLabelFor(profile)} rootfs',
-            expectedSha256:
-                profile == 'alpine' ? kRootfsSha256 : kUbuntuRootfsSha256);
+          client,
+          kTallocMirrors,
+          tallocLib,
+          rootfsBytes,
+          label: 'libtalloc',
+          expectedSha256: kTallocSha256,
+        );
+        await _downloadStream(
+          client,
+          rootfsMirrorsFor(profile),
+          rootfsTmp,
+          0,
+          label: '${distroLabelFor(profile)} rootfs',
+          expectedSha256: profile == 'alpine'
+              ? kRootfsSha256
+              : kUbuntuRootfsSha256,
+        );
       } else {
         _report('bundled', _total, _total, 0);
       }
@@ -566,8 +600,7 @@ class ProotSandbox {
 
       final bytes = await rootfsTmp.readAsBytes();
       final int rootfsActual = bytes.length;
-      final Uint8List tar =
-          Uint8List.fromList(GZipCodec().decode(bytes));
+      final Uint8List tar = Uint8List.fromList(GZipCodec().decode(bytes));
       _extractTar(tar, rootfsDir);
       await rootfsTmp.delete();
 
@@ -602,17 +635,20 @@ class ProotSandbox {
       final Map<String, dynamic> js = await provisionJs(profile: profile);
       final Map<String, dynamic> video = await provisionVideo(profile: profile);
 
-      await readyFile.writeAsString(jsonEncode(<String, dynamic>{
-        'installed_at': DateTime.now().toIso8601String(),
-        'profile': profile,
-        'distro': distroLabelFor(profile),
-        'rootfs': rootfsDistroFor(profile),
-        'proot_bytes': prootBin.lengthSync(),
-        'talloc_bytes': tallocLib.lengthSync(),
-        'rootfs_bytes': rootfsActual,
-        'js': js,
-        'video': video,
-      }), flush: true);
+      await readyFile.writeAsString(
+        jsonEncode(<String, dynamic>{
+          'installed_at': DateTime.now().toIso8601String(),
+          'profile': profile,
+          'distro': distroLabelFor(profile),
+          'rootfs': rootfsDistroFor(profile),
+          'proot_bytes': prootBin.lengthSync(),
+          'talloc_bytes': tallocLib.lengthSync(),
+          'rootfs_bytes': rootfsActual,
+          'js': js,
+          'video': video,
+        }),
+        flush: true,
+      );
       _step = 'ready';
     } on Object catch (e) {
       _step = 'failed';
@@ -629,7 +665,7 @@ class ProotSandbox {
     }
   }
 
-        Future<bool> _loadBundledSandboxAssets({
+  Future<bool> _loadBundledSandboxAssets({
     required String profile,
     required File rootfsTmp,
   }) async {
@@ -638,30 +674,25 @@ class ProotSandbox {
         : 'assets/sandbox/ubuntu-base-rootfs.tar.gz';
     final List<({String asset, File target, String sha})> items =
         <({String asset, File target, String sha})>[
-      (
-        asset: 'assets/sandbox/proot',
-        target: prootBin,
-        sha: kProotSha256,
-      ),
-      (
-        asset: 'assets/sandbox/libtalloc.so.2',
-        target: tallocLib,
-        sha: kTallocSha256,
-      ),
-      (
-        asset: rootfsAsset,
-        target: rootfsTmp,
-        sha: profile == 'alpine' ? kRootfsSha256 : kUbuntuRootfsSha256,
-      ),
-    ];
+          (asset: 'assets/sandbox/proot', target: prootBin, sha: kProotSha256),
+          (
+            asset: 'assets/sandbox/libtalloc.so.2',
+            target: tallocLib,
+            sha: kTallocSha256,
+          ),
+          (
+            asset: rootfsAsset,
+            target: rootfsTmp,
+            sha: profile == 'alpine' ? kRootfsSha256 : kUbuntuRootfsSha256,
+          ),
+        ];
     try {
       final List<List<int>> payloads = <List<int>>[];
       for (final item in items) {
         final ByteData data = await rootBundle.load(item.asset);
-        payloads.add(data.buffer.asUint8List(
-          data.offsetInBytes,
-          data.lengthInBytes,
-        ));
+        payloads.add(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        );
       }
       int done = 0;
       for (int i = 0; i < items.length; i++) {
@@ -679,7 +710,7 @@ class ProotSandbox {
       }
       return true;
     } on Object {
-            return false;
+      return false;
     }
   }
 
@@ -711,9 +742,7 @@ class ProotSandbox {
         _doneBytes = baseDone;
         try {
           if (target.existsSync()) target.deleteSync();
-        } on Object {
-
-        }
+        } on Object {}
         _report('download', _received, _total, 0);
       }
     }
@@ -732,10 +761,7 @@ class ProotSandbox {
     final request = http.Request('GET', uri)..followRedirects = true;
     final http.StreamedResponse resp;
     try {
-
-      resp = await client
-          .send(request)
-          .timeout(const Duration(seconds: 60));
+      resp = await client.send(request).timeout(const Duration(seconds: 60));
     } on Object catch (e) {
       throw StateError('$label 连接失败（${uri.host}）：$e');
     }
@@ -749,9 +775,9 @@ class ProotSandbox {
     final IOSink sink = target.openWrite();
     final int base = _received;
     try {
-
-      await for (final List<int> chunk in
-          resp.stream.timeout(const Duration(seconds: 60))) {
+      await for (final List<int> chunk in resp.stream.timeout(
+        const Duration(seconds: 60),
+      )) {
         sink.add(chunk);
         _received += chunk.length;
         _tickDownloadProgress(fileTotal, remainingKnown);
@@ -767,23 +793,26 @@ class ProotSandbox {
     }
 
     if (expectedSha256.isNotEmpty) {
-
-      final String actual =
-          (await crypto.sha256.bind(target.openRead()).first).toString();
+      final String actual = (await crypto.sha256.bind(target.openRead()).first)
+          .toString();
       if (actual != expectedSha256.toLowerCase()) {
         try {
           target.deleteSync();
-        } on Object {
-
-        }
+        } on Object {}
         _doneBytes -= written;
         _received = base;
-        throw StateError('$label SHA256 校验失败：期望 $expectedSha256，'
-            '实际 $actual（下载内容可能被替换/损坏），已删除拒绝使用');
+        throw StateError(
+          '$label SHA256 校验失败：期望 $expectedSha256，'
+          '实际 $actual（下载内容可能被替换/损坏），已删除拒绝使用',
+        );
       }
     }
-    _report('download', _received,
-        fileTotal > 0 ? _doneBytes + remainingKnown : -1, _speed);
+    _report(
+      'download',
+      _received,
+      fileTotal > 0 ? _doneBytes + remainingKnown : -1,
+      _speed,
+    );
   }
 
   void _tickDownloadProgress(int fileTotal, int remainingKnown) {
@@ -796,8 +825,12 @@ class ProotSandbox {
       _winBytes = _received;
     }
     _emitAt = now;
-    _report('download', _received,
-        fileTotal > 0 ? _doneBytes + fileTotal + remainingKnown : -1, _speed);
+    _report(
+      'download',
+      _received,
+      fileTotal > 0 ? _doneBytes + fileTotal + remainingKnown : -1,
+      _speed,
+    );
   }
 
   void _report(String phase, int received, int total, double speed) {
@@ -810,14 +843,15 @@ class ProotSandbox {
   }
 
   Future<String?> _chmodAll() async {
-    final String chmod =
-        Platform.isAndroid ? '/system/bin/chmod' : 'chmod';
+    final String chmod = Platform.isAndroid ? '/system/bin/chmod' : 'chmod';
     try {
-      ProcessResult r = await Process.run(
-          chmod, <String>['755', prootBin.path, tallocLib.path]);
+      ProcessResult r = await Process.run(chmod, <String>[
+        '755',
+        prootBin.path,
+        tallocLib.path,
+      ]);
       if (r.exitCode != 0) return '${r.stderr}'.trim();
-      r = await Process.run(
-          chmod, <String>['-R', 'a+x', rootfsDir.path]);
+      r = await Process.run(chmod, <String>['-R', 'a+x', rootfsDir.path]);
       if (r.exitCode != 0) return '${r.stderr}'.trim();
       return null;
     } on ProcessException catch (e) {
@@ -909,17 +943,15 @@ esac
         await File('${bin.path}/pkg').writeAsString(pkgBody, flush: true);
         written.addAll(<String>['${bin.path}/apt', '${bin.path}/pkg']);
       } else {
-
-        await File('${bin.path}/pkg')
-            .writeAsString(_ubuntuPkgBody, flush: true);
+        await File(
+          '${bin.path}/pkg',
+        ).writeAsString(_ubuntuPkgBody, flush: true);
         written.add('${bin.path}/pkg');
       }
       final String chmod = Platform.isAndroid ? '/system/bin/chmod' : 'chmod';
       await Process.run(chmod, <String>['755', ...written]);
       _shimsReady = true;
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _ensureAlpineRepos() async {
@@ -929,8 +961,9 @@ esac
       String version = 'v3.20';
       final File release = File('${rootfsDir.path}/etc/alpine-release');
       if (release.existsSync()) {
-        final Match? m = RegExp(r'^(\d+)\.(\d+)')
-            .firstMatch(release.readAsStringSync().trim());
+        final Match? m = RegExp(
+          r'^(\d+)\.(\d+)',
+        ).firstMatch(release.readAsStringSync().trim());
         if (m != null) version = 'v${m.group(1)}.${m.group(2)}';
       }
       if (repos.existsSync()) {
@@ -939,8 +972,9 @@ esac
             .map((String l) => l.trim())
             .where((String l) => l.isNotEmpty && !l.startsWith('#'))
             .toList();
-        final bool usesOfficial =
-            lines.any((String l) => l.contains('dl-cdn.alpinelinux.org'));
+        final bool usesOfficial = lines.any(
+          (String l) => l.contains('dl-cdn.alpinelinux.org'),
+        );
         if (lines.isNotEmpty && !usesOfficial) return;
       }
       if (!repos.parent.existsSync()) {
@@ -950,9 +984,7 @@ esac
         '${alpineRepoLines(version).join('\n')}\n',
         flush: true,
       );
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _ensureAptSources() async {
@@ -993,13 +1025,14 @@ esac
           FileSystemEntityType.notFound) {
         legacy.deleteSync();
       }
-      legacy.writeAsStringSync('''deb http://ports.ubuntu.com/ubuntu-ports noble main universe restricted multiverse
+      legacy.writeAsStringSync(
+        '''deb http://ports.ubuntu.com/ubuntu-ports noble main universe restricted multiverse
 deb http://ports.ubuntu.com/ubuntu-ports noble-updates main universe restricted multiverse
 deb http://ports.ubuntu.com/ubuntu-ports noble-security main universe restricted multiverse
-''', flush: true);
-    } on Object {
-
-    }
+''',
+        flush: true,
+      );
+    } on Object {}
   }
 
   Future<void> _ensureAptConf() async {
@@ -1008,16 +1041,15 @@ deb http://ports.ubuntu.com/ubuntu-ports noble-security main universe restricted
     try {
       if (!dir.existsSync()) dir.createSync(recursive: true);
       final File f = File('${dir.path}/99tga-proot');
-      const String body = '''// TGA: proot 无法 setresuid/getgroups，apt 必须以 root 运行下载方法。
+      const String body =
+          '''// TGA: proot 无法 setresuid/getgroups，apt 必须以 root 运行下载方法。
 APT::Sandbox::User "root";
 ''';
       if (!f.existsSync() ||
           !f.readAsStringSync().contains('APT::Sandbox::User')) {
         f.writeAsStringSync(body, flush: true);
       }
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _ensureCompatShims() async {
@@ -1029,9 +1061,8 @@ APT::Sandbox::User "root";
         ? <String>['pkg', 'apt']
         : <String>['pkg'];
     if (needed.every((String n) => File('${bin.path}/$n').existsSync())) {
-
       try {
-                final String body = await File('${bin.path}/pkg').readAsString();
+        final String body = await File('${bin.path}/pkg').readAsString();
         final String expectedVersion = p == 'ubuntu' ? '2' : '3';
         if (!body.contains('TGA_SHIM_VERSION=$expectedVersion') ||
             (p == 'alpine' && !body.contains('--cache-dir "\$cache"'))) {
@@ -1078,9 +1109,21 @@ APT::Sandbox::User "root";
         if (host.isEmpty || id.isEmpty) continue;
         final String p = host.replaceAll('\\', '/').toLowerCase();
         const List<String> deny = <String>[
-          '/etc', '/proc', '/sys', '/dev', '/boot', '/root',
-          '.ssh', '.gnupg', '.aws', '.config/gcloud',
-          'id_rsa', 'id_ed25519', 'credentials', 'secrets', '.env',
+          '/etc',
+          '/proc',
+          '/sys',
+          '/dev',
+          '/boot',
+          '/root',
+          '.ssh',
+          '.gnupg',
+          '.aws',
+          '.config/gcloud',
+          'id_rsa',
+          'id_ed25519',
+          'credentials',
+          'secrets',
+          '.env',
         ];
         if (deny.any(p.contains)) continue;
         if (!Directory(host).existsSync()) continue;
@@ -1092,7 +1135,6 @@ APT::Sandbox::User "root";
       _workspaceBindSignature = signature;
       return args;
     } on Object {
-
       return const <String>[];
     }
   }
@@ -1129,7 +1171,15 @@ APT::Sandbox::User "root";
     final Directory appSandbox = store.sub('sandbox');
     if (!_workspaceDirsPrepared) {
       if (!appSandbox.existsSync()) appSandbox.createSync(recursive: true);
-      for (final String name in <String>['apk', 'pip', 'uv', 'npm', 'xdg', 'tmp', 'ccache']) {
+      for (final String name in <String>[
+        'apk',
+        'pip',
+        'uv',
+        'npm',
+        'xdg',
+        'tmp',
+        'ccache',
+      ]) {
         Directory('${appSandbox.path}/cache/$name').createSync(recursive: true);
       }
       _workspaceDirsPrepared = true;
@@ -1137,11 +1187,13 @@ APT::Sandbox::User "root";
     final List<String> bindArgs = await _workspaceBindArgs();
     final bool link2symlink = await _supportsLink2symlink();
 
-    final bool ccacheAvailable =
-        File('${rootfsDir.path}/usr/bin/ccache').existsSync();
+    final bool ccacheAvailable = File(
+      '${rootfsDir.path}/usr/bin/ccache',
+    ).existsSync();
 
-    final ({String pipIndex, String npmRegistry}) mirrors =
-        packageMirrors(Platform.environment);
+    final ({String pipIndex, String npmRegistry}) mirrors = packageMirrors(
+      Platform.environment,
+    );
     final String pipIndex = mirrors.pipIndex;
     final String npmRegistry = mirrors.npmRegistry;
     final Map<String, String> guestEnv = <String, String>{
@@ -1214,7 +1266,8 @@ APT::Sandbox::User "root";
       return <String, dynamic>{
         'ok': false,
         'stdout': '',
-        'error': 'Linux 用户态无法启动（${e.errorCode} ${e.message}）。'
+        'error':
+            'Linux 用户态无法启动（${e.errorCode} ${e.message}）。'
             'Android 10+ 若 ROM 强制禁止执行应用私有目录文件'
             '（SELinux app_data_file noexec），proot 无法运行；'
             '请改用「远端沙箱（SSH）」在真实 Linux 上跑 apt。',
@@ -1224,12 +1277,14 @@ APT::Sandbox::User "root";
       };
     }
 
-    final Future<String> outF =
-        proc.stdout.transform(const Utf8Decoder(allowMalformed: true)).join();
-    final Future<String> errF =
-        proc.stderr.transform(const Utf8Decoder(allowMalformed: true)).join();
-    final SandboxProcessResources resources =
-        SandboxProcessResources(proc.pid)..start();
+    final Future<String> outF = proc.stdout
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .join();
+    final Future<String> errF = proc.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .join();
+    final SandboxProcessResources resources = SandboxProcessResources(proc.pid)
+      ..start();
     int exitCode = 124;
     bool timedOut = false;
     int killRequests = 0;
@@ -1245,25 +1300,28 @@ APT::Sandbox::User "root";
       );
     }
     await resources.stop();
-    final String stdoutAll =
-        await outF.timeout(const Duration(seconds: 3), onTimeout: () => '');
-    final String stderrAll =
-        await errF.timeout(const Duration(seconds: 3), onTimeout: () => '');
+    final String stdoutAll = await outF.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => '',
+    );
+    final String stderrAll = await errF.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => '',
+    );
 
     final ({String out, String newCwd, int exitCode}) parsed =
         SandboxProvider.parseCwdTracking(
-      stdoutAll,
-      marker,
-      fallbackExitCode: exitCode,
-    );
+          stdoutAll,
+          marker,
+          fallbackExitCode: exitCode,
+        );
     final String out = parsed.out;
     String newCwd = cwd;
 
     if (!timedOut) exitCode = parsed.exitCode;
     if (timedOut) exitCode = 124;
     if (parsed.newCwd.isNotEmpty) newCwd = parsed.newCwd;
-    final String text =
-        out + (stderrAll.isEmpty ? '' : '\n$stderrAll');
+    final String text = out + (stderrAll.isEmpty ? '' : '\n$stderrAll');
     commandWatch.stop();
     return <String, dynamic>{
       'ok': exitCode == 0,
@@ -1298,10 +1356,10 @@ APT::Sandbox::User "root";
 
     final Map<String, dynamic>? r = await run(
       'if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then '
-      'echo "already: \$(node --version) / \$(npm --version)"; exit 0; fi; '
-      '${SandboxPackageCommands.nodePackages()}; '
-      'if command -v node >/dev/null 2>&1; then echo "js-ready: \$(node --version)"; '
-      'else echo "js-missing"; exit 1; fi',
+          'echo "already: \$(node --version) / \$(npm --version)"; exit 0; fi; '
+          '${SandboxPackageCommands.nodePackages()}; '
+          'if command -v node >/dev/null 2>&1; then echo "js-ready: \$(node --version)"; '
+          'else echo "js-missing"; exit 1; fi',
       '.',
       requireInstalled: false,
       timeout: const Duration(seconds: 300),
@@ -1312,11 +1370,11 @@ APT::Sandbox::User "root";
   Future<Map<String, dynamic>> _aptProvisionJs() async {
     final Map<String, dynamic>? r = await run(
       'if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then '
-      'echo "already: \$(node --version) / \$(npm --version)"; exit 0; fi; '
-      'export DEBIAN_FRONTEND=noninteractive; '
-      'apt-get update 2>&1 && apt-get install -y nodejs npm 2>&1; '
-      'if command -v node >/dev/null 2>&1; then echo "js-ready: \$(node --version)"; '
-      'else echo "js-missing"; exit 1; fi',
+          'echo "already: \$(node --version) / \$(npm --version)"; exit 0; fi; '
+          'export DEBIAN_FRONTEND=noninteractive; '
+          'apt-get update 2>&1 && apt-get install -y nodejs npm 2>&1; '
+          'if command -v node >/dev/null 2>&1; then echo "js-ready: \$(node --version)"; '
+          'else echo "js-missing"; exit 1; fi',
       '.',
       requireInstalled: false,
       timeout: const Duration(minutes: 10),
@@ -1324,7 +1382,7 @@ APT::Sandbox::User "root";
     return _jsResult(r);
   }
 
-      Future<Map<String, dynamic>> provisionVideo({String? profile}) async {
+  Future<Map<String, dynamic>> provisionVideo({String? profile}) async {
     final String p = normalizeProfile(profile ?? this.profile);
     const String marker = 'video-ready';
     final String check =
@@ -1346,10 +1404,10 @@ APT::Sandbox::User "root";
     }
     final Map<String, dynamic>? r = await run(
       'if $check; then echo "$marker: \$(ffmpeg -version 2>&1 | head -n 1)"; '
-      'exit 0; fi; '
-      '$installCmd; '
-      'if $check; then echo "$marker: \$(ffmpeg -version 2>&1 | head -n 1)"; '
-      'else echo "video-missing"; exit 1; fi',
+          'exit 0; fi; '
+          '$installCmd; '
+          'if $check; then echo "$marker: \$(ffmpeg -version 2>&1 | head -n 1)"; '
+          'else echo "video-missing"; exit 1; fi',
       '.',
       requireInstalled: false,
       timeout: const Duration(minutes: 12),
@@ -1359,55 +1417,54 @@ APT::Sandbox::User "root";
 
   Map<String, dynamic> _provisionVideoResult(Map<String, dynamic>? r) {
     if (r == null) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': 'proot 用户态无法启动，视频工具未安装',
-      };
+      return <String, dynamic>{'ok': false, 'error': 'proot 用户态无法启动，视频工具未安装'};
     }
     final String out = (r['stdout'] ?? '').toString();
-    final bool ok = r['ok'] == true &&
+    final bool ok =
+        r['ok'] == true &&
         out.contains('video-ready:') &&
         !out.contains('video-missing');
     return <String, dynamic>{
       'ok': ok,
       'detail': out.trim(),
-      if (!ok) 'error': out.trim().isEmpty ? (r['error'] ?? '未知错误') : out.trim(),
+      if (!ok)
+        'error': out.trim().isEmpty ? (r['error'] ?? '未知错误') : out.trim(),
     };
   }
 
-    Future<Map<String, dynamic>> ensureVideo() async {
+  Future<Map<String, dynamic>> ensureVideo() async {
     if (!installed) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': 'Linux 沙箱尚未就绪，无法准备视频工具',
-      };
+      return <String, dynamic>{'ok': false, 'error': 'Linux 沙箱尚未就绪，无法准备视频工具'};
     }
     final Map<String, dynamic>? probe = await run(
-      'command -v ffmpeg && command -v ffprobe && command -v python3', '.',
+      'command -v ffmpeg && command -v ffprobe && command -v python3',
+      '.',
     );
     if (probe != null &&
         probe['ok'] == true &&
         (probe['stdout'] ?? '').toString().trim().isNotEmpty) {
-      return <String, dynamic>{'ok': true, 'detail': 'ffmpeg/ffprobe/python3 已就绪'};
+      return <String, dynamic>{
+        'ok': true,
+        'detail': 'ffmpeg/ffprobe/python3 已就绪',
+      };
     }
     return provisionVideo();
   }
 
   Map<String, dynamic> _jsResult(Map<String, dynamic>? r) {
     if (r == null) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': 'proot 用户态无法启动，JS 运行时未安装',
-      };
+      return <String, dynamic>{'ok': false, 'error': 'proot 用户态无法启动，JS 运行时未安装'};
     }
     final String out = (r['stdout'] ?? '').toString();
-    final bool ok = r['ok'] == true &&
+    final bool ok =
+        r['ok'] == true &&
         out.contains('js-ready:') &&
         !out.contains('js-missing');
     return <String, dynamic>{
       'ok': ok,
       'detail': out.trim(),
-      if (!ok) 'error': out.trim().isEmpty ? (r['error'] ?? '未知错误') : out.trim(),
+      if (!ok)
+        'error': out.trim().isEmpty ? (r['error'] ?? '未知错误') : out.trim(),
     };
   }
 
@@ -1419,8 +1476,12 @@ APT::Sandbox::User "root";
       };
     }
 
-    final Map<String, dynamic>? probe = await run('command -v node && node --version', '.');
-    if (probe != null && probe['ok'] == true &&
+    final Map<String, dynamic>? probe = await run(
+      'command -v node && node --version',
+      '.',
+    );
+    if (probe != null &&
+        probe['ok'] == true &&
         (probe['stdout'] ?? '').toString().trim().isNotEmpty) {
       return <String, dynamic>{
         'ok': true,
@@ -1428,8 +1489,9 @@ APT::Sandbox::User "root";
         'note': 'JS 运行时已在沙箱中就绪',
       };
     }
-    final Map<String, dynamic> r =
-        profile == 'ubuntu' ? await _aptProvisionJs() : await provisionJs();
+    final Map<String, dynamic> r = profile == 'ubuntu'
+        ? await _aptProvisionJs()
+        : await provisionJs();
     if (r['ok'] == true) {
       return <String, dynamic>{
         'ok': true,
@@ -1439,7 +1501,8 @@ APT::Sandbox::User "root";
     }
     return <String, dynamic>{
       'ok': false,
-      'error': 'JS 运行时安装失败：${r['error'] ?? '未知错误'}。'
+      'error':
+          'JS 运行时安装失败：${r['error'] ?? '未知错误'}。'
           '本应用不会伪造二维码或假装已连接。',
     };
   }
@@ -1461,7 +1524,9 @@ APT::Sandbox::User "root";
     if (!Directory('${tools.path}/lib').existsSync()) return false;
     final File info = File('${tools.path}/BUILD_INFO');
     if (!info.existsSync()) return false;
-    final List<String> fields = info.readAsStringSync().trim().split(RegExp(r'\s+'));
+    final List<String> fields = info.readAsStringSync().trim().split(
+      RegExp(r'\s+'),
+    );
     return fields.length >= 2 &&
         fields[0] == LocalTrainer.llamaCppCommit &&
         fields[1] == LocalTrainer.toolchainRevision;
@@ -1510,7 +1575,8 @@ APT::Sandbox::User "root";
       };
     }
 
-    final int jobs = int.tryParse(
+    final int jobs =
+        int.tryParse(
           Platform.environment['TANGRAM_SANDBOX_BUILD_JOBS'] ?? '',
         ) ??
         2;
@@ -1522,14 +1588,13 @@ APT::Sandbox::User "root";
     final String output = result == null
         ? ''
         : '${result['stdout'] ?? ''}\n${result['error'] ?? ''}';
-    final bool ready = trainerInstalledFor(store) &&
+    final bool ready =
+        trainerInstalledFor(store) &&
         output.contains('TGA_TRAINER_READY') &&
         result?['exit_code'] == 0;
     return <String, dynamic>{
       'ok': ready,
-      'error': ready
-          ? ''
-          : '训练器编译/安装失败，请查看真实编译日志；未生成可用训练器',
+      'error': ready ? '' : '训练器编译/安装失败，请查看真实编译日志；未生成可用训练器',
       'detail': _tail(output),
       'elapsed_ms': result?['elapsed_ms'],
       ...trainerStatus(),
@@ -1578,17 +1643,20 @@ APT::Sandbox::User "root";
       off = dataStart + blocks * 512;
 
       if (type == 'L') {
-        pendingLongName =
-            utf8.decode(tar.sublist(dataStart, dataStart + size),
-                allowMalformed: true)
-                .replaceAll('\x00', '')
-                .trim();
+        pendingLongName = utf8
+            .decode(
+              tar.sublist(dataStart, dataStart + size),
+              allowMalformed: true,
+            )
+            .replaceAll('\x00', '')
+            .trim();
         continue;
       }
       if (type == 'x' || type == 'g') {
         final rec = utf8.decode(
-            tar.sublist(dataStart, dataStart + size),
-            allowMalformed: true);
+          tar.sublist(dataStart, dataStart + size),
+          allowMalformed: true,
+        );
         for (final part in rec.split('\n')) {
           final eq = part.indexOf('=');
           if (eq > 0 && part.substring(0, eq).trim() == 'path') {
@@ -1598,8 +1666,8 @@ APT::Sandbox::User "root";
         continue;
       }
 
-      String name = pendingLongName ??
-          (prefix.isEmpty ? name0 : '$prefix/$name0');
+      String name =
+          pendingLongName ?? (prefix.isEmpty ? name0 : '$prefix/$name0');
       pendingLongName = null;
       name = _clean(name);
       if (name.isEmpty) continue;
@@ -1609,7 +1677,9 @@ APT::Sandbox::User "root";
         if (!d.existsSync()) d.createSync(recursive: true);
         continue;
       }
-      final parent = Directory('$destPath/${name.contains('/') ? name.substring(0, name.lastIndexOf('/')) : ''}');
+      final parent = Directory(
+        '$destPath/${name.contains('/') ? name.substring(0, name.lastIndexOf('/')) : ''}',
+      );
       if (!parent.existsSync()) parent.createSync(recursive: true);
 
       switch (type) {
@@ -1636,7 +1706,6 @@ APT::Sandbox::User "root";
           l.createSync(link);
           break;
         default:
-
           break;
       }
     }

@@ -45,11 +45,12 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
   bool _autoInstallTried = false;
 
   static const TextStyle _ts = TextStyle(
-      fontFamily: 'monospace',
-      fontSize: 12,
-      height: 1.3,
-      letterSpacing: 0,
-      color: _termFg);
+    fontFamily: 'monospace',
+    fontSize: 12,
+    height: 1.3,
+    letterSpacing: 0,
+    color: _termFg,
+  );
 
   @override
   void initState() {
@@ -58,8 +59,10 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
 
     final DateTime now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
-    _lines.add('Last login: ${two(now.month)} ${two(now.day)} '
-        '${two(now.hour)}:${two(now.minute)} on in-app tty');
+    _lines.add(
+      'Last login: ${two(now.month)} ${two(now.day)} '
+      '${two(now.hour)}:${two(now.minute)} on in-app tty',
+    );
     SshSandbox.instance.loadConfig().then((SshConfig? c) {
       if (mounted) setState(() => _ssh = c);
     });
@@ -96,8 +99,8 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
   String get _cwdShown => _cwd == '.'
       ? '~'
       : _cwd.startsWith('/')
-          ? _cwd
-          : '~/$_cwd';
+      ? _cwd
+      : '~/$_cwd';
 
   bool get _remote {
     final String env = context.read<PersonaStore>().sandboxEnvironment;
@@ -196,13 +199,16 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('$host:$_cwdShown\$ ',
-                style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 12,
-                    height: 1.3,
-                    letterSpacing: 0,
-                    color: _termGreen)),
+            Text(
+              '$host:$_cwdShown\$ ',
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 12,
+                height: 1.3,
+                letterSpacing: 0,
+                color: _termGreen,
+              ),
+            ),
             Expanded(
               child: TgaTextField(
                 key: const ValueKey<String>('tga-inline-input'),
@@ -238,12 +244,16 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
     if (Platform.isAndroid && !_remote && !_debianReady) {
       final String step = (_debian['step'] ?? 'idle').toString();
       final bool installing =
-          step == 'downloading' || step == 'extracting' || _debian['installing'] == true;
+          step == 'downloading' ||
+          step == 'extracting' ||
+          _debian['installing'] == true;
       _setInput('');
       setState(() {
-        _lines.add(installing
-            ? 'Linux 环境初始化中，完成后请重新执行：$cmd'
-            : 'Linux 环境尚未就绪，已自动开始安装；完成后请重新执行：$cmd');
+        _lines.add(
+          installing
+              ? 'Linux 环境初始化中，完成后请重新执行：$cmd'
+              : 'Linux 环境尚未就绪，已自动开始安装；完成后请重新执行：$cmd',
+        );
       });
       _scrollToEnd();
       if (!installing) unawaited(_autoInstallLinux());
@@ -264,11 +274,7 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
       final BackendClient backend = context.read<BackendClient>();
       final BridgeEnvelope env = await backend.sendControl(
         'code_task',
-        <String, dynamic>{
-          'action': 'shell',
-          'command': cmd,
-          'cwd': _cwd,
-        },
+        <String, dynamic>{'action': 'shell', 'command': cmd, 'cwd': _cwd},
       );
       final dynamic payload = env.payload;
       if (!mounted) return;
@@ -278,8 +284,10 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
 
           if (payload['real'] == false && !_degradedNotified && !_remote) {
             _degradedNotified = true;
-            _lines.add('[提示] 当前为受限内置解释器（系统 shell 不可用）；'
-                'pwd/ls/cat 等为真实文件操作，apt/pip/curl 等系统命令不可用。');
+            _lines.add(
+              '[提示] 当前为受限内置解释器（系统 shell 不可用）；'
+              'pwd/ls/cat 等为真实文件操作，apt/pip/curl 等系统命令不可用。',
+            );
           }
           final String out = (payload['stdout'] ?? '').toString();
           if (out.contains('\x1bclear\x1b')) {
@@ -310,24 +318,27 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
   Future<void> _refreshDebianStatus() async {
     try {
       final BackendClient backend = context.read<BackendClient>();
-                        if (!backend.ready) {
+      if (!backend.ready) {
         await backend.reconnect();
       }
       if (!backend.ready && mounted) {
-        setState(() => _lines.add(
-            '沙箱后端未就绪：请稍候重试，或重启应用。'));
+        setState(() => _lines.add('沙箱后端未就绪：请稍候重试，或重启应用。'));
         _scrollToEnd();
         return;
       }
       final BridgeEnvelope env = await backend.sendControl(
-          'code_task', <String, dynamic>{'action': 'debian_status'});
+        'code_task',
+        <String, dynamic>{'action': 'debian_status'},
+      );
       if (!mounted) return;
       if (env.payload is Map) {
         setState(() => _debian = Map<String, dynamic>.from(env.payload as Map));
         final String step = (_debian['step'] ?? 'idle').toString();
         if (step == 'downloading' || step == 'extracting') {
           _debianTimer ??= Timer.periodic(
-              const Duration(milliseconds: 800), (_) => _refreshDebianStatus());
+            const Duration(milliseconds: 800),
+            (_) => _refreshDebianStatus(),
+          );
         } else {
           _debianTimer?.cancel();
           _debianTimer = null;
@@ -342,12 +353,11 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
         }
       }
     } on Object catch (e) {
-                  if (!mounted) return;
+      if (!mounted) return;
       setState(() => _lines.add('查询沙箱状态失败：$e'));
       _scrollToEnd();
       if (Platform.isAndroid && !_remote) {
-        _debianTimer ??= Timer(
-            const Duration(seconds: 3), () {
+        _debianTimer ??= Timer(const Duration(seconds: 3), () {
           _debianTimer = null;
           _refreshDebianStatus();
         });
@@ -357,13 +367,18 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
 
   Future<void> _autoInstallLinux() async {
     if (!mounted) return;
-    setState(() => _lines.add(
-        '首次启动：正在自动安装 Linux 用户态（$_distroLabel，约 $_installSizeLabel）…'));
+    setState(
+      () => _lines.add(
+        '首次启动：正在自动安装 Linux 用户态（$_distroLabel，约 $_installSizeLabel）…',
+      ),
+    );
     _scrollToEnd();
     try {
       final BackendClient backend = context.read<BackendClient>();
       final BridgeEnvelope env = await backend.sendControl(
-          'code_task', <String, dynamic>{'action': 'debian_install'});
+        'code_task',
+        <String, dynamic>{'action': 'debian_install'},
+      );
       final dynamic payload = env.payload;
       final Map<String, dynamic> r = payload is Map
           ? Map<String, dynamic>.from(payload)
@@ -394,14 +409,22 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
       out
         ..add('kernel : ${r['kernel'] ?? '—'}')
         ..add('uid    : ${r['uid'] ?? '—'}  distro: ${r['distro'] ?? '—'}')
-        ..add('disk   : ${r['disk_free_mb'] ?? '?'} MB 可用 / '
-            '${r['disk_total_mb'] ?? '?'} MB')
-        ..add('pkg    : ${r['package_manager'] ?? '—'}  '
-            'writable: ${r['writable'] == true ? 'yes' : 'no'}')
-        ..add('single environment: ${r['single_environment'] == true ? 'yes' : 'no'}');
+        ..add(
+          'disk   : ${r['disk_free_mb'] ?? '?'} MB 可用 / '
+          '${r['disk_total_mb'] ?? '?'} MB',
+        )
+        ..add(
+          'pkg    : ${r['package_manager'] ?? '—'}  '
+          'writable: ${r['writable'] == true ? 'yes' : 'no'}',
+        )
+        ..add(
+          'single environment: ${r['single_environment'] == true ? 'yes' : 'no'}',
+        );
       final dynamic tools = r['tools'];
       if (tools is Map) {
-        out.add('tools  : ${tools.entries.map((e) => '${e.key}=${e.value}').join(', ')}');
+        out.add(
+          'tools  : ${tools.entries.map((e) => '${e.key}=${e.value}').join(', ')}',
+        );
       }
     }
     setState(() => _lines.addAll(out));
@@ -414,11 +437,11 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
       context: context,
       backgroundColor: const Color(0x00000000),
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (BuildContext ctx) => _DebianSheetBody(
         client: context.read<BackendClient>(),
         onChanged: () {
-
           if (mounted) _refreshDebianStatus();
         },
       ),
@@ -437,9 +460,9 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
             context.read<SandboxRuntime>().setEnvironment('远端沙箱（SSH）');
           }
           if (!savedReal && context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(
-                content:
-                    Text('配置仅保存在内存：本机加密存储不可用（桌面缺少密钥环等）')));
+            ScaffoldMessenger.of(context).showSnackBar(
+              TgaGlassSnackBar(content: Text('配置仅保存在内存：本机加密存储不可用（桌面缺少密钥环等）')),
+            );
           }
         },
         onCleared: () {
@@ -530,10 +553,14 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
       ),
       body: Column(
         children: <Widget>[
-
           Expanded(
             child: Container(
-              margin: const EdgeInsets.fromLTRB(Tga.pagePad, 6, Tga.pagePad, Tga.pagePad),
+              margin: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                6,
+                Tga.pagePad,
+                Tga.pagePad,
+              ),
               decoration: BoxDecoration(
                 color: _termBg,
                 borderRadius: BorderRadius.circular(14),
@@ -543,10 +570,11 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                     color: const Color(0xFF0B0B0D),
                     child: Row(
                       children: <Widget>[
@@ -557,33 +585,38 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
                         _dot(const Color(0xFF5FD6A0)),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text('$host — 80x24',
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  letterSpacing: 0,
-                                  color: Color(0xFF8C99B0),
-                                  fontFamily: 'monospace')),
-                        ),
-                        Text(remote
-                            ? (SshSandbox.instance.isConnected
-                                ? 'ssh · connected'
-                                : 'ssh · 未连接')
-                            : (Platform.isAndroid
-                                ? (_debianReady
-                                    ? 'proot · $_profile'
-                                    : 'linux 未安装')
-                                : 'bash/sh'),
+                          child: Text(
+                            '$host — 80x24',
                             style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFF5A6880),
-                                fontFamily: 'monospace')),
+                              fontSize: 12,
+                              letterSpacing: 0,
+                              color: Color(0xFF8C99B0),
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ),
+                        Text(
+                          remote
+                              ? (SshSandbox.instance.isConnected
+                                    ? 'ssh · connected'
+                                    : 'ssh · 未连接')
+                              : (Platform.isAndroid
+                                    ? (_debianReady
+                                          ? 'proot · $_profile'
+                                          : 'linux 未安装')
+                                    : 'bash/sh'),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF5A6880),
+                            fontFamily: 'monospace',
+                          ),
+                        ),
                       ],
                     ),
                   ),
 
                   Expanded(
                     child: GestureDetector(
-
                       behavior: HitTestBehavior.opaque,
                       onTap: () => _inputFocus.requestFocus(),
                       child: ListView(
@@ -595,27 +628,33 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
                           ..._lines.map(
                             (String s) => Padding(
                               padding: const EdgeInsets.only(top: 2),
-                              child: Text(s,
-                                  style: TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 12,
-                                      height: 1.3,
-                                      letterSpacing: 0,
-                                      color: s.startsWith('$host:')
-                                          ? _termGreen
-                                          : _termDim)),
+                              child: Text(
+                                s,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 12,
+                                  height: 1.3,
+                                  letterSpacing: 0,
+                                  color: s.startsWith('$host:')
+                                      ? _termGreen
+                                      : _termDim,
+                                ),
+                              ),
                             ),
                           ),
                           if (_running)
                             const Padding(
                               padding: EdgeInsets.only(top: 2),
-                              child: Text('running…',
-                                  style: TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 12,
-                                      height: 1.3,
-                                      letterSpacing: 0,
-                                      color: _termDim)),
+                              child: Text(
+                                'running…',
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 12,
+                                  height: 1.3,
+                                  letterSpacing: 0,
+                                  color: _termDim,
+                                ),
+                              ),
                             ),
                           _inlineInput(host),
                         ],
@@ -632,10 +671,10 @@ class _TgaSandboxPageState extends State<TgaSandboxPage>
   }
 
   static Widget _dot(Color c) => Container(
-        width: 9,
-        height: 9,
-        decoration: BoxDecoration(color: c, shape: BoxShape.circle),
-      );
+    width: 9,
+    height: 9,
+    decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+  );
 }
 
 class _DebianSheetBody extends StatefulWidget {
@@ -719,7 +758,9 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
   Future<void> _pollStatus() async {
     try {
       final BridgeEnvelope env = await widget.client.sendControl(
-          'code_task', <String, dynamic>{'action': 'debian_status'});
+        'code_task',
+        <String, dynamic>{'action': 'debian_status'},
+      );
       if (!mounted) return;
       final dynamic p = env.payload;
       if (p is! Map) return;
@@ -741,22 +782,24 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
       });
       if (_status['installing'] == true) {
         _poll ??= Timer.periodic(
-            const Duration(milliseconds: 800), (_) => _pollStatus());
+          const Duration(milliseconds: 800),
+          (_) => _pollStatus(),
+        );
       } else {
         _poll?.cancel();
         _poll = null;
         widget.onChanged();
       }
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _install() async {
     setState(() => _starting = true);
     try {
       final BridgeEnvelope env = await widget.client.sendControl(
-          'code_task', <String, dynamic>{'action': 'debian_install'});
+        'code_task',
+        <String, dynamic>{'action': 'debian_install'},
+      );
       if (!mounted) return;
       final dynamic p = env.payload;
       if (p is Map && p['ok'] == true) {
@@ -812,8 +855,9 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
         '${_status['distro']}',
       '${_status['rootfs']}',
     ].join(' · ');
-    final double? frac =
-        _total > 0 ? (_received / _total).clamp(0.0, 1.0) : null;
+    final double? frac = _total > 0
+        ? (_received / _total).clamp(0.0, 1.0)
+        : null;
     final double? barValue;
     if (_installed) {
       barValue = 1;
@@ -830,24 +874,34 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('Linux 用户态（proot）',
-              style: const TextStyle(
-                  color: _termGreen, fontSize: 14, fontFamily: 'monospace')),
+          Text(
+            'Linux 用户态（proot）',
+            style: const TextStyle(
+              color: _termGreen,
+              fontSize: 14,
+              fontFamily: 'monospace',
+            ),
+          ),
           const SizedBox(height: 8),
           Text(
-              _ubuntu
-                  ? '下载 proot（UserLAnd arm64）+ Ubuntu 24.04 base（约 $_sizeLabel），'
+            _ubuntu
+                ? '下载 proot（UserLAnd arm64）+ Ubuntu 24.04 base（约 $_sizeLabel），'
                       '解包后 apt/dpkg 原生可用（pkg 为 apt-get 封装）、python/pip '
                       '在本机用户态真实执行；已装 Alpine 老环境保持原样。'
-                  : '下载 proot（UserLAnd arm64）+ Alpine 3.20 minirootfs（约 $_sizeLabel），'
+                : '下载 proot（UserLAnd arm64）+ Alpine 3.20 minirootfs（约 $_sizeLabel），'
                       '解包后 apk/python/pip 在本机用户态真实执行；pkg/apt 映射到 apk。',
-              style: const TextStyle(
-                  color: _termDim, fontSize: 12, height: 1.4)),
+            style: const TextStyle(color: _termDim, fontSize: 12, height: 1.4),
+          ),
           const SizedBox(height: 12),
           if (_installed)
-            Text('已安装：$installedLabel',
-                style: const TextStyle(
-                    color: _termGreen, fontSize: 12, fontFamily: 'monospace'))
+            Text(
+              '已安装：$installedLabel',
+              style: const TextStyle(
+                color: _termGreen,
+                fontSize: 12,
+                fontFamily: 'monospace',
+              ),
+            )
           else ...<Widget>[
             LinearProgressIndicator(
               value: barValue,
@@ -856,14 +910,20 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
               color: _termGreen,
             ),
             const SizedBox(height: 6),
-            Text(_progressLine(),
-                style: const TextStyle(color: _termDim, fontSize: 12)),
+            Text(
+              _progressLine(),
+              style: const TextStyle(color: _termDim, fontSize: 12),
+            ),
             if (error.isNotEmpty && !_busy)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text('失败：$error',
-                    style: const TextStyle(
-                        color: Color(0xFFE86A6A), fontSize: 12)),
+                child: Text(
+                  '失败：$error',
+                  style: const TextStyle(
+                    color: Color(0xFFE86A6A),
+                    fontSize: 12,
+                  ),
+                ),
               ),
           ],
           const SizedBox(height: 14),
@@ -874,13 +934,16 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
                   kind: TgaGlassButtonKind.outlined,
                   onPressed: _installed || _busy ? null : _install,
                   style: OutlinedButton.styleFrom(
-                      foregroundColor: _termGreen,
-                      side: const BorderSide(color: _termGreen)),
-                  child: Text(_installed
-                      ? '已安装'
-                      : _busy
-                          ? '安装中…'
-                          : '下载并安装'),
+                    foregroundColor: _termGreen,
+                    side: const BorderSide(color: _termGreen),
+                  ),
+                  child: Text(
+                    _installed
+                        ? '已安装'
+                        : _busy
+                        ? '安装中…'
+                        : '下载并安装',
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -889,8 +952,9 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
                   kind: TgaGlassButtonKind.outlined,
                   onPressed: () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(
-                      foregroundColor: _termDim,
-                      side: const BorderSide(color: Color(0x33F4F8FF))),
+                    foregroundColor: _termDim,
+                    side: const BorderSide(color: Color(0x33F4F8FF)),
+                  ),
                   child: const Text('关闭'),
                 ),
               ),
@@ -900,7 +964,8 @@ class _DebianSheetBodyState extends State<_DebianSheetBody>
           Text(
             '注：Android 10+ 若 ROM 强制禁止执行应用私有目录文件，首次执行会'
             '如实报错（EACCES/EPERM），不会偷偷回退到宿主 shell 冒充 Linux。',
-            style: const TextStyle(color: Color(0xFF5A6880), fontSize: 11)),
+            style: const TextStyle(color: Color(0xFF5A6880), fontSize: 11),
+          ),
         ],
       ),
     );
@@ -964,14 +1029,14 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
   }
 
   SshConfig _collect() => SshConfig(
-        host: _host.text.trim(),
-        port: int.tryParse(_port.text.trim()) ?? 22,
-        user: _user.text.trim(),
-        auth: _auth,
-        password: _auth == '密码' ? _password.text : '',
-        privateKey: _auth == '私钥' ? _key.text : '',
-        passphrase: _auth == '私钥' ? _passphrase.text : '',
-      );
+    host: _host.text.trim(),
+    port: int.tryParse(_port.text.trim()) ?? 22,
+    user: _user.text.trim(),
+    auth: _auth,
+    password: _auth == '密码' ? _password.text : '',
+    privateKey: _auth == '私钥' ? _key.text : '',
+    passphrase: _auth == '私钥' ? _passphrase.text : '',
+  );
 
   Future<void> _test() async {
     final SshConfig cfg = _collect();
@@ -1026,8 +1091,13 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
     Navigator.of(context).pop();
   }
 
-  Widget _field(String label, TextEditingController ctrl,
-      {bool obscure = false, TextInputType? keyboard, int maxLines = 1}) {
+  Widget _field(
+    String label,
+    TextEditingController ctrl, {
+    bool obscure = false,
+    TextInputType? keyboard,
+    int maxLines = 1,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: TgaTextField(
@@ -1036,15 +1106,20 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
         keyboardType: keyboard,
         maxLines: maxLines,
         style: const TextStyle(
-            fontFamily: 'monospace', fontSize: 13, color: _termFg),
+          fontFamily: 'monospace',
+          fontSize: 13,
+          color: _termFg,
+        ),
         decoration: InputDecoration(
           labelText: label,
           isDense: true,
           labelStyle: const TextStyle(fontSize: 12, color: _termDim),
-          enabledBorder:
-              const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF2A3446))),
-          focusedBorder:
-              const UnderlineInputBorder(borderSide: BorderSide(color: _termGreen)),
+          enabledBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: Color(0xFF2A3446)),
+          ),
+          focusedBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: _termGreen),
+          ),
         ),
       ),
     );
@@ -1055,9 +1130,14 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
     return TgaGlassAlertDialog(
       backgroundColor: _termBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text('远端沙箱（SSH）',
-          style: TextStyle(
-              color: _termGreen, fontSize: 15, fontFamily: 'monospace')),
+      title: const Text(
+        '远端沙箱（SSH）',
+        style: TextStyle(
+          color: _termGreen,
+          fontSize: 15,
+          fontFamily: 'monospace',
+        ),
+      ),
       content: SizedBox(
         width: 340,
         child: SingleChildScrollView(
@@ -1070,8 +1150,10 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
               _field('用户名', _user),
               Row(
                 children: <Widget>[
-                  const Text('认证方式',
-                      style: TextStyle(fontSize: 12, color: _termDim)),
+                  const Text(
+                    '认证方式',
+                    style: TextStyle(fontSize: 12, color: _termDim),
+                  ),
                   const SizedBox(width: 12),
                   TgaDropdownButton<String>(
                     value: _auth,
@@ -1082,8 +1164,7 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
                       DropdownMenuItem<String>(value: '密码', child: Text('密码')),
                       DropdownMenuItem<String>(value: '私钥', child: Text('私钥')),
                     ],
-                    onChanged: (String? v) =>
-                        setState(() => _auth = v ?? '密码'),
+                    onChanged: (String? v) => setState(() => _auth = v ?? '密码'),
                   ),
                 ],
               ),
@@ -1095,16 +1176,21 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
               ],
               if (_result.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 6),
-                Text(_result,
-                    style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.3,
-                        fontFamily: 'monospace',
-                        color: _resultOk ? _termGreen : const Color(0xFFE86A6A))),
+                Text(
+                  _result,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.3,
+                    fontFamily: 'monospace',
+                    color: _resultOk ? _termGreen : const Color(0xFFE86A6A),
+                  ),
+                ),
               ],
               const SizedBox(height: 6),
-              const Text('「连接测试」= 真实 SSH 握手 + 认证 + 远端 uname；凭据加密存于本机。',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF5A6880))),
+              const Text(
+                '「连接测试」= 真实 SSH 握手 + 认证 + 远端 uname；凭据加密存于本机。',
+                style: TextStyle(fontSize: 11, color: Color(0xFF5A6880)),
+              ),
               const SizedBox(height: 10),
               Row(
                 children: <Widget>[
@@ -1113,16 +1199,19 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
                       kind: TgaGlassButtonKind.outlined,
                       onPressed: _testing ? null : _test,
                       style: OutlinedButton.styleFrom(
-                          foregroundColor: _termGreen,
-                          side: const BorderSide(color: _termGreen)),
+                        foregroundColor: _termGreen,
+                        side: const BorderSide(color: _termGreen),
+                      ),
                       child: _testing
                           ? const SizedBox(
                               width: 16,
                               height: 16,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: _termGreen))
-                          : const Text('连接测试',
-                              style: TextStyle(fontSize: 13)),
+                                strokeWidth: 2,
+                                color: _termGreen,
+                              ),
+                            )
+                          : const Text('连接测试', style: TextStyle(fontSize: 13)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1131,10 +1220,13 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
                       kind: TgaGlassButtonKind.elevated,
                       onPressed: _save,
                       style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF274058),
-                          foregroundColor: _termFg),
-                      child: const Text('保存并启用',
-                          style: TextStyle(fontSize: 13)),
+                        backgroundColor: const Color(0xFF274058),
+                        foregroundColor: _termFg,
+                      ),
+                      child: const Text(
+                        '保存并启用',
+                        style: TextStyle(fontSize: 13),
+                      ),
                     ),
                   ),
                 ],
@@ -1152,16 +1244,22 @@ class _SshConfigDialogState extends State<_SshConfigDialog> {
                           _result = '已断开 SSH 会话。';
                         });
                       },
-                      child: const Text('断开连接',
-                          style: TextStyle(fontSize: 12, color: _termDim)),
+                      child: const Text(
+                        '断开连接',
+                        style: TextStyle(fontSize: 12, color: _termDim),
+                      ),
                     ),
                     const Spacer(),
                     TgaGlassButton(
                       kind: TgaGlassButtonKind.text,
                       onPressed: _clear,
-                      child: const Text('清除配置',
-                          style:
-                              TextStyle(fontSize: 12, color: Color(0xFFE86A6A))),
+                      child: const Text(
+                        '清除配置',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFFE86A6A),
+                        ),
+                      ),
                     ),
                   ],
                 ),

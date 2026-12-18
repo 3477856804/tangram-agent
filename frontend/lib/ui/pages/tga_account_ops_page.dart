@@ -33,8 +33,9 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
   String _error = '';
 
   AccountSender _senderFromBackend() {
-    final EmbeddedBackend? embedded =
-        context.read<BackendClient>().embeddedBackend;
+    final EmbeddedBackend? embedded = context
+        .read<BackendClient>()
+        .embeddedBackend;
     if (embedded == null) return _previewSend;
     return (String channel, Map<String, dynamic> payload) =>
         embedded.accountOpsSend(channel, payload);
@@ -47,23 +48,24 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
   }
 
   static Future<Map<String, dynamic>> _previewSend(
-      String channel, Map<String, dynamic> payload) async {
-    return <String, dynamic>{
-      'ok': false,
-      'error': '未接入发布通道（请在宿主注入真实 send 回调）',
-    };
+    String channel,
+    Map<String, dynamic> payload,
+  ) async {
+    return <String, dynamic>{'ok': false, 'error': '未接入发布通道（请在宿主注入真实 send 回调）'};
   }
 
   Future<void> _init() async {
     try {
-      final AccountOps ops = widget.ops ??
+      final AccountOps ops =
+          widget.ops ??
           AccountOps(
             await HarnessStore.instance(),
             send: widget.sender ?? _senderFromBackend(),
           );
       final List<Map<String, dynamic>> accounts = await ops.listAccounts();
       final List<Map<String, dynamic>> drafts = await ops.listDrafts();
-      final List<Map<String, dynamic>> interactions = await ops.listInteractions();
+      final List<Map<String, dynamic>> interactions = await ops
+          .listInteractions();
       final List<Map<String, dynamic>> orders = await ops.listOrders();
       final List<Map<String, dynamic>> audit = await ops.audit(limit: 30);
       if (!mounted) return;
@@ -90,7 +92,8 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     if (ops == null) return;
     final List<Map<String, dynamic>> accounts = await ops.listAccounts();
     final List<Map<String, dynamic>> drafts = await ops.listDrafts();
-    final List<Map<String, dynamic>> interactions = await ops.listInteractions();
+    final List<Map<String, dynamic>> interactions = await ops
+        .listInteractions();
     final List<Map<String, dynamic>> orders = await ops.listOrders();
     final List<Map<String, dynamic>> audit = await ops.audit(limit: 30);
     if (!mounted) return;
@@ -103,8 +106,10 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     });
   }
 
-  Future<void> _run(Future<Map<String, dynamic>> Function() action,
-      {bool refresh = true}) async {
+  Future<void> _run(
+    Future<Map<String, dynamic>> Function() action, {
+    bool refresh = true,
+  }) async {
     if (_busy) return;
     setState(() => _busy = true);
     Map<String, dynamic> r;
@@ -115,9 +120,7 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    _toast(r['ok'] == true
-        ? '操作完成'
-        : (r['error'] ?? '操作失败').toString());
+    _toast(r['ok'] == true ? '操作完成' : (r['error'] ?? '操作失败').toString());
     if (refresh) {
       try {
         await _refresh();
@@ -185,26 +188,25 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     name.dispose();
     ref.dispose();
     if (go != true || !mounted) return;
-    await _run(() => ops.addAccount(
-          channel: ch,
-          name: nm,
-          credentialRef: rf,
-        ));
+    await _run(() => ops.addAccount(channel: ch, name: nm, credentialRef: rf));
   }
 
   Future<void> _toggle(Map<String, dynamic> account) async {
     final AccountOps? ops = _ops;
     if (ops == null) return;
-    await _run(() => ops.toggleAccount(
-          (account['id'] ?? '').toString(),
-          account['enabled'] == false,
-        ));
+    await _run(
+      () => ops.toggleAccount(
+        (account['id'] ?? '').toString(),
+        account['enabled'] == false,
+      ),
+    );
   }
 
   Future<void> _removeAccount(Map<String, dynamic> account) async {
     final AccountOps? ops = _ops;
     if (ops == null) return;
-    final bool ok = await showTgaGlassDialog<bool>(
+    final bool ok =
+        await showTgaGlassDialog<bool>(
           context: context,
           builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
@@ -247,71 +249,75 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     final bool? go = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
-          backgroundColor: Tga.card,
-          title: Text('新建草稿', style: Tga.h2),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                TgaDropdownButtonFormField<String>(
-                  value: accountId,
-                  dropdownColor: Tga.card,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(labelText: '账号'),
-                  items: <DropdownMenuItem<String>>[
-                    for (final Map<String, dynamic> a in enabled)
-                      DropdownMenuItem<String>(
-                        value: (a['id'] ?? '').toString(),
-                        child: Text('${a['name']} · ${a['channel']}'),
+        builder: (BuildContext ctx, StateSetter setLocal) =>
+            TgaGlassAlertDialog(
+              backgroundColor: Tga.card,
+              title: Text('新建草稿', style: Tga.h2),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    TgaDropdownButtonFormField<String>(
+                      value: accountId,
+                      dropdownColor: Tga.card,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(labelText: '账号'),
+                      items: <DropdownMenuItem<String>>[
+                        for (final Map<String, dynamic> a in enabled)
+                          DropdownMenuItem<String>(
+                            value: (a['id'] ?? '').toString(),
+                            child: Text('${a['name']} · ${a['channel']}'),
+                          ),
+                      ],
+                      onChanged: (String? v) =>
+                          setLocal(() => accountId = v ?? accountId),
+                    ),
+                    TgaTextField(
+                      controller: content,
+                      minLines: 3,
+                      maxLines: 8,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(hintText: '正文内容'),
+                    ),
+                    TgaTextField(
+                      controller: media,
+                      minLines: 2,
+                      maxLines: 5,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(
+                        hintText: '素材路径，每行一个（可选）',
                       ),
+                    ),
+                    TgaTextField(
+                      controller: target,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(
+                        hintText: '发布目标（可选，默认渠道）',
+                      ),
+                    ),
+                    TgaTextField(
+                      controller: schedule,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(
+                        hintText: '排期时间 ISO8601（可选，如 2026-11-18T09:00:00）',
+                      ),
+                    ),
                   ],
-                  onChanged: (String? v) =>
-                      setLocal(() => accountId = v ?? accountId),
                 ),
-                TgaTextField(
-                  controller: content,
-                  minLines: 3,
-                  maxLines: 8,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(hintText: '正文内容'),
+              ),
+              actions: <Widget>[
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text('取消', style: TextStyle(color: Tga.textSub)),
                 ),
-                TgaTextField(
-                  controller: media,
-                  minLines: 2,
-                  maxLines: 5,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(
-                      hintText: '素材路径，每行一个（可选）'),
-                ),
-                TgaTextField(
-                  controller: target,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(
-                      hintText: '发布目标（可选，默认渠道）'),
-                ),
-                TgaTextField(
-                  controller: schedule,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(
-                      hintText: '排期时间 ISO8601（可选，如 2026-11-18T09:00:00）'),
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('保存草稿'),
                 ),
               ],
             ),
-          ),
-          actions: <Widget>[
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub)),
-            ),
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('保存草稿'),
-            ),
-          ],
-        ),
       ),
     );
     final List<String> mediaPaths = media.text
@@ -333,9 +339,11 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     target.dispose();
     schedule.dispose();
     if (!mounted || go != true) return;
-    _toast(r['ok'] == true
-        ? '草稿已创建（draft），需提交并人工审批'
-        : (r['error'] ?? '创建失败').toString());
+    _toast(
+      r['ok'] == true
+          ? '草稿已创建（draft），需提交并人工审批'
+          : (r['error'] ?? '创建失败').toString(),
+    );
     if (r['ok'] == true) await _refresh();
   }
 
@@ -383,12 +391,15 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     try {
       final Map<String, dynamic> r = await ops.publishDue();
       if (!mounted) return;
-      final int published =
-          (r['published'] is num) ? (r['published'] as num).toInt() : 0;
-      final int failed =
-          (r['failed'] is num) ? (r['failed'] as num).toInt() : 0;
-      final int skipped =
-          (r['skipped'] is num) ? (r['skipped'] as num).toInt() : 0;
+      final int published = (r['published'] is num)
+          ? (r['published'] as num).toInt()
+          : 0;
+      final int failed = (r['failed'] is num)
+          ? (r['failed'] as num).toInt()
+          : 0;
+      final int skipped = (r['skipped'] is num)
+          ? (r['skipped'] as num).toInt()
+          : 0;
       setState(() {
         _busy = false;
         _lastPublishDue = r['ok'] == true
@@ -407,10 +418,12 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     }
   }
 
-  Future<String?> _promptText(String title, String hint,
-      {String initial = ''}) async {
-    final TextEditingController ctrl =
-        TextEditingController(text: initial);
+  Future<String?> _promptText(
+    String title,
+    String hint, {
+    String initial = '',
+  }) async {
+    final TextEditingController ctrl = TextEditingController(text: initial);
     final String? value = await showTgaGlassDialog<String>(
       context: context,
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
@@ -451,86 +464,102 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     final TextEditingController summary = TextEditingController();
     String direction = 'out';
     String status = 'logged';
-    final TextEditingController statusCtrl = TextEditingController(text: status);
+    final TextEditingController statusCtrl = TextEditingController(
+      text: status,
+    );
     final bool? go = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
-          backgroundColor: Tga.card,
-          title: Text('新增互动记录', style: Tga.h2),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                TgaDropdownButtonFormField<String>(
-                  value: accountId.isEmpty ? '' : accountId,
-                  dropdownColor: Tga.card,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(labelText: '关联账号（可选）'),
-                  items: <DropdownMenuItem<String>>[
-                    const DropdownMenuItem<String>(
-                        value: '', child: Text('不关联账号')),
-                    for (final Map<String, dynamic> a in accounts)
-                      DropdownMenuItem<String>(
-                        value: (a['id'] ?? '').toString(),
-                        child: Text('${a['name']} · ${a['channel']}'),
+        builder: (BuildContext ctx, StateSetter setLocal) =>
+            TgaGlassAlertDialog(
+              backgroundColor: Tga.card,
+              title: Text('新增互动记录', style: Tga.h2),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    TgaDropdownButtonFormField<String>(
+                      value: accountId.isEmpty ? '' : accountId,
+                      dropdownColor: Tga.card,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(labelText: '关联账号（可选）'),
+                      items: <DropdownMenuItem<String>>[
+                        const DropdownMenuItem<String>(
+                          value: '',
+                          child: Text('不关联账号'),
+                        ),
+                        for (final Map<String, dynamic> a in accounts)
+                          DropdownMenuItem<String>(
+                            value: (a['id'] ?? '').toString(),
+                            child: Text('${a['name']} · ${a['channel']}'),
+                          ),
+                      ],
+                      onChanged: (String? v) =>
+                          setLocal(() => accountId = v ?? ''),
+                    ),
+                    TgaTextField(
+                      controller: channel,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(
+                        hintText: '渠道（关联账号时可留空）',
                       ),
+                    ),
+                    TgaTextField(
+                      controller: target,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(hintText: '目标/会话/帖子'),
+                    ),
+                    TgaDropdownButtonFormField<String>(
+                      value: direction,
+                      dropdownColor: Tga.card,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(labelText: '方向'),
+                      items: const <DropdownMenuItem<String>>[
+                        DropdownMenuItem<String>(
+                          value: 'out',
+                          child: Text('out 我方发出'),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'in',
+                          child: Text('in 对方互动'),
+                        ),
+                      ],
+                      onChanged: (String? v) =>
+                          setLocal(() => direction = v ?? 'out'),
+                    ),
+                    TgaTextField(
+                      controller: summary,
+                      minLines: 2,
+                      maxLines: 5,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(
+                        hintText: '互动摘要（只记业务元数据，不填密钥/隐私正文）',
+                      ),
+                    ),
+                    TgaTextField(
+                      controller: statusCtrl,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(
+                        hintText: '状态，默认 logged',
+                      ),
+                      onChanged: (String v) => status = v,
+                    ),
                   ],
-                  onChanged: (String? v) => setLocal(() => accountId = v ?? ''),
                 ),
-                TgaTextField(
-                  controller: channel,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(
-                      hintText: '渠道（关联账号时可留空）'),
+              ),
+              actions: <Widget>[
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text('取消', style: TextStyle(color: Tga.textSub)),
                 ),
-                TgaTextField(
-                  controller: target,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(hintText: '目标/会话/帖子'),
-                ),
-                TgaDropdownButtonFormField<String>(
-                  value: direction,
-                  dropdownColor: Tga.card,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(labelText: '方向'),
-                  items: const <DropdownMenuItem<String>>[
-                    DropdownMenuItem<String>(value: 'out', child: Text('out 我方发出')),
-                    DropdownMenuItem<String>(value: 'in', child: Text('in 对方互动')),
-                  ],
-                  onChanged: (String? v) =>
-                      setLocal(() => direction = v ?? 'out'),
-                ),
-                TgaTextField(
-                  controller: summary,
-                  minLines: 2,
-                  maxLines: 5,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(
-                      hintText: '互动摘要（只记业务元数据，不填密钥/隐私正文）'),
-                ),
-                TgaTextField(
-                  controller: statusCtrl,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(hintText: '状态，默认 logged'),
-                  onChanged: (String v) => status = v,
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('保存'),
                 ),
               ],
             ),
-          ),
-          actions: <Widget>[
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub)),
-            ),
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('保存'),
-            ),
-          ],
-        ),
       ),
     );
     final String ch = channel.text;
@@ -541,14 +570,16 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     summary.dispose();
     statusCtrl.dispose();
     if (go != true || !mounted) return;
-    await _run(() => ops.addInteraction(
-          channel: ch,
-          accountId: accountId,
-          target: tg,
-          direction: direction,
-          summary: sm,
-          status: status,
-        ));
+    await _run(
+      () => ops.addInteraction(
+        channel: ch,
+        accountId: accountId,
+        target: tg,
+        direction: direction,
+        summary: sm,
+        status: status,
+      ),
+    );
   }
 
   Future<void> _addOrder() async {
@@ -566,68 +597,72 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     final bool? go = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
-          backgroundColor: Tga.card,
-          title: Text('新增/更新订单', style: Tga.h2),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                TgaDropdownButtonFormField<String>(
-                  value: accountId,
-                  dropdownColor: Tga.card,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(labelText: '账号'),
-                  items: <DropdownMenuItem<String>>[
-                    for (final Map<String, dynamic> a in _accounts)
-                      DropdownMenuItem<String>(
-                        value: (a['id'] ?? '').toString(),
-                        child: Text('${a['name']} · ${a['channel']}'),
+        builder: (BuildContext ctx, StateSetter setLocal) =>
+            TgaGlassAlertDialog(
+              backgroundColor: Tga.card,
+              title: Text('新增/更新订单', style: Tga.h2),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    TgaDropdownButtonFormField<String>(
+                      value: accountId,
+                      dropdownColor: Tga.card,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(labelText: '账号'),
+                      items: <DropdownMenuItem<String>>[
+                        for (final Map<String, dynamic> a in _accounts)
+                          DropdownMenuItem<String>(
+                            value: (a['id'] ?? '').toString(),
+                            child: Text('${a['name']} · ${a['channel']}'),
+                          ),
+                      ],
+                      onChanged: (String? v) =>
+                          setLocal(() => accountId = v ?? accountId),
+                    ),
+                    TgaTextField(
+                      controller: platformOrderId,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(
+                        hintText: '平台订单号（同账号幂等更新）',
                       ),
+                    ),
+                    TgaTextField(
+                      controller: title,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(hintText: '订单标题'),
+                    ),
+                    TgaTextField(
+                      controller: amount,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(hintText: '金额，如 99.00'),
+                    ),
+                    TgaTextField(
+                      controller: status,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(
+                        hintText: '状态，如 pending/paid/shipped',
+                      ),
+                    ),
                   ],
-                  onChanged: (String? v) =>
-                      setLocal(() => accountId = v ?? accountId),
                 ),
-                TgaTextField(
-                  controller: platformOrderId,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(
-                      hintText: '平台订单号（同账号幂等更新）'),
+              ),
+              actions: <Widget>[
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text('取消', style: TextStyle(color: Tga.textSub)),
                 ),
-                TgaTextField(
-                  controller: title,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(hintText: '订单标题'),
-                ),
-                TgaTextField(
-                  controller: amount,
-                  keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true),
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(hintText: '金额，如 99.00'),
-                ),
-                TgaTextField(
-                  controller: status,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(
-                      hintText: '状态，如 pending/paid/shipped'),
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('保存'),
                 ),
               ],
             ),
-          ),
-          actions: <Widget>[
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub)),
-            ),
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('保存'),
-            ),
-          ],
-        ),
       ),
     );
     final String orderId = platformOrderId.text;
@@ -644,13 +679,15 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
       _toast('金额必须是数字');
       return;
     }
-    await _run(() => ops.upsertOrder(
-          accountId: accountId,
-          platformOrderId: orderId,
-          title: orderTitle,
-          amount: parsedAmount,
-          status: orderStatus,
-        ));
+    await _run(
+      () => ops.upsertOrder(
+        accountId: accountId,
+        platformOrderId: orderId,
+        title: orderTitle,
+        amount: parsedAmount,
+        status: orderStatus,
+      ),
+    );
   }
 
   Future<void> _updateInteractionStatus(Map<String, dynamic> record) async {
@@ -663,8 +700,9 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     );
     if (status == null || status.trim().isEmpty || !mounted) return;
     final String next = status.trim();
-    await _run(() =>
-        ops.updateInteractionStatus((record['id'] ?? '').toString(), next));
+    await _run(
+      () => ops.updateInteractionStatus((record['id'] ?? '').toString(), next),
+    );
   }
 
   Future<void> _updateOrderStatus(Map<String, dynamic> order) async {
@@ -677,8 +715,9 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
     );
     if (status == null || status.trim().isEmpty || !mounted) return;
     final String next = status.trim();
-    await _run(() =>
-        ops.updateOrderStatus((order['id'] ?? '').toString(), next));
+    await _run(
+      () => ops.updateOrderStatus((order['id'] ?? '').toString(), next),
+    );
   }
 
   Map<String, dynamic>? _accountOf(String id) {
@@ -696,59 +735,70 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
   }
 
   List<Map<String, dynamic>> get _scheduledDrafts {
-    final List<Map<String, dynamic>> list = _drafts
-        .where((Map<String, dynamic> d) =>
-            (d['scheduled_at'] ?? '').toString().trim().isNotEmpty)
-        .toList()
-      ..sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-          (a['scheduled_at'] ?? '')
-              .toString()
-              .compareTo((b['scheduled_at'] ?? '').toString()));
+    final List<Map<String, dynamic>> list =
+        _drafts
+            .where(
+              (Map<String, dynamic> d) =>
+                  (d['scheduled_at'] ?? '').toString().trim().isNotEmpty,
+            )
+            .toList()
+          ..sort(
+            (Map<String, dynamic> a, Map<String, dynamic> b) =>
+                (a['scheduled_at'] ?? '').toString().compareTo(
+                  (b['scheduled_at'] ?? '').toString(),
+                ),
+          );
     return list;
   }
 
   bool _isDraftDue(Map<String, dynamic> draft) {
     if ((draft['status'] ?? '') != 'approved') return false;
-    final DateTime? at =
-        DateTime.tryParse((draft['scheduled_at'] ?? '').toString());
+    final DateTime? at = DateTime.tryParse(
+      (draft['scheduled_at'] ?? '').toString(),
+    );
     if (at == null || at.isAfter(DateTime.now())) return false;
-    final Map<String, dynamic>? account =
-        _accountOf((draft['account_id'] ?? '').toString());
+    final Map<String, dynamic>? account = _accountOf(
+      (draft['account_id'] ?? '').toString(),
+    );
     return account != null && account['enabled'] != false;
   }
 
   Color _orderStatusColor(String status) => switch (status) {
-        'paid' || 'shipped' || 'completed' || 'done' => Tga.green,
-        'pending' => Tga.orange,
-        'refunded' || 'cancelled' || 'failed' => Tga.red,
-        _ => Tga.textSub,
-      };
+    'paid' || 'shipped' || 'completed' || 'done' => Tga.green,
+    'pending' => Tga.orange,
+    'refunded' || 'cancelled' || 'failed' => Tga.red,
+    _ => Tga.textSub,
+  };
 
   Color _statusColor(String status) => switch (status) {
-        'approved' => Tga.primary,
-        'pending' => Tga.orange,
-        'published' => Tga.green,
-        'rejected' => Tga.red,
-        'failed' => Tga.red,
-        _ => Tga.textSub,
-      };
+    'approved' => Tga.primary,
+    'pending' => Tga.orange,
+    'published' => Tga.green,
+    'rejected' => Tga.red,
+    'failed' => Tga.red,
+    _ => Tga.textSub,
+  };
 
   String _statusLabel(String status) => switch (status) {
-        'draft' => '草稿',
-        'pending' => '待审批',
-        'approved' => '已批准',
-        'rejected' => '已驳回',
-        'published' => '已发布',
-        'failed' => '发布失败',
-        _ => status,
-      };
+    'draft' => '草稿',
+    'pending' => '待审批',
+    'approved' => '已批准',
+    'rejected' => '已驳回',
+    'published' => '已发布',
+    'failed' => '发布失败',
+    _ => status,
+  };
 
   void _toast(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-          TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+        TgaGlassSnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   @override
@@ -778,23 +828,33 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Tga.primary),
+                  strokeWidth: 2,
+                  color: Tga.primary,
+                ),
               ),
             )
           : ListView(
-              padding:
-                  const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 if (_error.isNotEmpty)
                   TgaCard(
-                    child:
-                        Text(_error, style: Tga.sub.copyWith(color: Tga.red)),
+                    child: Text(
+                      _error,
+                      style: Tga.sub.copyWith(color: Tga.red),
+                    ),
                   ),
                 TgaGroupTitle('账号（${_accounts.length}）'),
                 if (_accounts.isEmpty)
                   TgaCard(
-                    child: TgaEmpty('还没有账号\n添加时只填写凭据引用，不保存明文密钥',
-                        icon: Icons.person_outline_rounded),
+                    child: TgaEmpty(
+                      '还没有账号\n添加时只填写凭据引用，不保存明文密钥',
+                      icon: Icons.person_outline_rounded,
+                    ),
                   )
                 else
                   for (final Map<String, dynamic> a in _accounts)
@@ -812,11 +872,13 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                                     : Tga.iconBlueBg,
                                 borderRadius: BorderRadius.circular(11),
                               ),
-                              child: Icon(Icons.alternate_email_rounded,
-                                  size: 18,
-                                  color: a['enabled'] == false
-                                      ? Tga.iconRed
-                                      : Tga.iconBlue),
+                              child: Icon(
+                                Icons.alternate_email_rounded,
+                                size: 18,
+                                color: a['enabled'] == false
+                                    ? Tga.iconRed
+                                    : Tga.iconBlue,
+                              ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -826,9 +888,11 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                                   Row(
                                     children: <Widget>[
                                       Flexible(
-                                        child: Text((a['name'] ?? '').toString(),
-                                            style: Tga.h2,
-                                            overflow: TextOverflow.ellipsis),
+                                        child: Text(
+                                          (a['name'] ?? '').toString(),
+                                          style: Tga.h2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
                                       const SizedBox(width: 6),
                                       TgaTag((a['channel'] ?? '').toString()),
@@ -854,10 +918,12 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                             ),
                             TgaIconButton(
                               tooltip: '移除',
-                              onPressed:
-                                  _busy ? null : () => _removeAccount(a),
-                              icon: Icon(Icons.delete_outline_rounded,
-                                  size: 18, color: Tga.red),
+                              onPressed: _busy ? null : () => _removeAccount(a),
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 18,
+                                color: Tga.red,
+                              ),
                             ),
                           ],
                         ),
@@ -866,8 +932,10 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                 TgaGroupTitle('草稿（${_drafts.length}）'),
                 if (_drafts.isEmpty)
                   TgaCard(
-                    child: TgaEmpty('还没有草稿\n新建后需提交并由人工审批',
-                        icon: Icons.article_outlined),
+                    child: TgaEmpty(
+                      '还没有草稿\n新建后需提交并由人工审批',
+                      icon: Icons.article_outlined,
+                    ),
                   )
                 else
                   for (final Map<String, dynamic> d in _drafts)
@@ -882,14 +950,16 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                                 Expanded(
                                   child: Text(
                                     _accountName(
-                                        (d['account_id'] ?? '').toString()),
+                                      (d['account_id'] ?? '').toString(),
+                                    ),
                                     style: Tga.h2,
                                   ),
                                 ),
                                 TgaTag(
                                   _statusLabel((d['status'] ?? '').toString()),
                                   color: _statusColor(
-                                      (d['status'] ?? '').toString()),
+                                    (d['status'] ?? '').toString(),
+                                  ),
                                 ),
                               ],
                             ),
@@ -926,8 +996,7 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
                                   '错误：${d['error']}',
-                                  style:
-                                      Tga.caption.copyWith(color: Tga.red),
+                                  style: Tga.caption.copyWith(color: Tga.red),
                                 ),
                               ),
                             const SizedBox(height: 8),
@@ -941,10 +1010,14 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                                     icon: Icons.send_outlined,
                                     onTap: _busy
                                         ? () {}
-                                        : () => _run(() => _ops!.submitDraft(
-                                            (d['id'] ?? '').toString())),
+                                        : () => _run(
+                                            () => _ops!.submitDraft(
+                                              (d['id'] ?? '').toString(),
+                                            ),
+                                          ),
                                   ),
-                                if ((d['status'] ?? '') == 'pending') ...<Widget>[
+                                if ((d['status'] ?? '') ==
+                                    'pending') ...<Widget>[
                                   TgaButton(
                                     label: '驳回',
                                     filled: false,
@@ -958,8 +1031,11 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                                     icon: Icons.verified_outlined,
                                     onTap: _busy
                                         ? () {}
-                                        : () => _run(() => _ops!.approveDraft(
-                                            (d['id'] ?? '').toString())),
+                                        : () => _run(
+                                            () => _ops!.approveDraft(
+                                              (d['id'] ?? '').toString(),
+                                            ),
+                                          ),
                                   ),
                                 ],
                                 if ((d['status'] ?? '') == 'approved')
@@ -969,8 +1045,11 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                                     icon: Icons.publish_rounded,
                                     onTap: _busy
                                         ? () {}
-                                        : () => _run(() => _ops!.publishDraft(
-                                            (d['id'] ?? '').toString())),
+                                        : () => _run(
+                                            () => _ops!.publishDraft(
+                                              (d['id'] ?? '').toString(),
+                                            ),
+                                          ),
                                   ),
                               ],
                             ),
@@ -996,8 +1075,10 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                   ),
                 if (_scheduledDrafts.isEmpty)
                   TgaCard(
-                    child: TgaEmpty('暂无定时草稿\n新建草稿时填写排期时间即可',
-                        icon: Icons.schedule_outlined),
+                    child: TgaEmpty(
+                      '暂无定时草稿\n新建草稿时填写排期时间即可',
+                      icon: Icons.schedule_outlined,
+                    ),
                   )
                 else
                   for (final Map<String, dynamic> d in _scheduledDrafts)
@@ -1012,14 +1093,16 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                                 Expanded(
                                   child: Text(
                                     _accountName(
-                                        (d['account_id'] ?? '').toString()),
+                                      (d['account_id'] ?? '').toString(),
+                                    ),
                                     style: Tga.h2,
                                   ),
                                 ),
                                 TgaTag(
                                   _statusLabel((d['status'] ?? '').toString()),
                                   color: _statusColor(
-                                      (d['status'] ?? '').toString()),
+                                    (d['status'] ?? '').toString(),
+                                  ),
                                 ),
                                 if (_isDraftDue(d)) ...<Widget>[
                                   const SizedBox(width: 6),
@@ -1050,8 +1133,11 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                                   icon: Icons.publish_rounded,
                                   onTap: _busy
                                       ? () {}
-                                      : () => _run(() => _ops!.publishDraft(
-                                          (d['id'] ?? '').toString())),
+                                      : () => _run(
+                                          () => _ops!.publishDraft(
+                                            (d['id'] ?? '').toString(),
+                                          ),
+                                        ),
                                 ),
                               ),
                           ],
@@ -1069,8 +1155,9 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                 if (_interactions.isEmpty)
                   TgaCard(
                     child: TgaEmpty(
-                        '暂无互动记录\n只记录渠道/目标/方向/摘要等业务元数据',
-                        icon: Icons.forum_outlined),
+                      '暂无互动记录\n只记录渠道/目标/方向/摘要等业务元数据',
+                      icon: Icons.forum_outlined,
+                    ),
                   )
                 else
                   for (final Map<String, dynamic> i in _interactions)
@@ -1078,7 +1165,9 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: TgaCard(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
@@ -1094,8 +1183,9 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                                 ),
                                 const SizedBox(width: 6),
                                 TgaTag(
-                                    (i['channel'] ?? '').toString(),
-                                    color: Tga.textSub),
+                                  (i['channel'] ?? '').toString(),
+                                  color: Tga.textSub,
+                                ),
                                 const Spacer(),
                                 TgaTag(
                                   (i['status'] ?? '').toString(),
@@ -1110,10 +1200,12 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                               style: Tga.caption,
                             ),
                             const SizedBox(height: 2),
-                            Text((i['summary'] ?? '').toString(),
-                                style: Tga.body,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis),
+                            Text(
+                              (i['summary'] ?? '').toString(),
+                              style: Tga.body,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                             const SizedBox(height: 4),
                             Row(
                               children: <Widget>[
@@ -1146,8 +1238,10 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                 ),
                 if (_orders.isEmpty)
                   TgaCard(
-                    child: TgaEmpty('暂无订单记录\n按平台订单号幂等写入，重复保存只更新',
-                        icon: Icons.receipt_long_outlined),
+                    child: TgaEmpty(
+                      '暂无订单记录\n按平台订单号幂等写入，重复保存只更新',
+                      icon: Icons.receipt_long_outlined,
+                    ),
                   )
                 else
                   for (final Map<String, dynamic> o in _orders)
@@ -1155,7 +1249,9 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: TgaCard(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
@@ -1172,7 +1268,8 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                                 TgaTag(
                                   (o['status'] ?? '').toString(),
                                   color: _orderStatusColor(
-                                      (o['status'] ?? '').toString()),
+                                    (o['status'] ?? '').toString(),
+                                  ),
                                 ),
                               ],
                             ),
@@ -1216,8 +1313,11 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              Icon(Icons.info_outline_rounded,
-                                  size: 14, color: Tga.primary),
+                              Icon(
+                                Icons.info_outline_rounded,
+                                size: 14,
+                                color: Tga.primary,
+                              ),
                               const SizedBox(width: 6),
                               Expanded(child: Text(rule, style: Tga.sub)),
                             ],
@@ -1234,20 +1334,26 @@ class _TgaAccountOpsPageState extends State<TgaAccountOpsPage> {
                 ),
                 TgaGroupTitle('审计日志（append-only，最近 ${_audit.length} 条）'),
                 if (_audit.isEmpty)
-                  TgaCard(child: TgaEmpty('暂无审计记录', icon: Icons.history_rounded))
+                  TgaCard(
+                    child: TgaEmpty('暂无审计记录', icon: Icons.history_rounded),
+                  )
                 else
-                  for (final Map<String, dynamic> e
-                      in _audit.reversed.take(20))
+                  for (final Map<String, dynamic> e in _audit.reversed.take(20))
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: TgaCard(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Icon(Icons.history_rounded,
-                                size: 15, color: Tga.textDim),
+                            Icon(
+                              Icons.history_rounded,
+                              size: 15,
+                              color: Tga.textDim,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Column(

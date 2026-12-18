@@ -1,14 +1,6 @@
 import 'package:flutter/material.dart';
 
-enum MuseTabGroup {
-  chat,
-  feed,
-  ideas,
-  goals,
-  connections,
-  connectors,
-  library,
-}
+enum MuseTabGroup { chat, feed, ideas, goals, connections, connectors, library }
 
 class MuseTab {
   const MuseTab({
@@ -25,9 +17,9 @@ class MuseTab {
 
   final String label;
 
-    final MuseTabGroup group;
+  final MuseTabGroup group;
 
-        final List<MuseTabGroup> groups;
+  final List<MuseTabGroup> groups;
 
   final IconData filledIcon;
 
@@ -51,7 +43,7 @@ const List<MuseTab> kMuseTabs = <MuseTab>[
     label: '卡片',
     group: MuseTabGroup.feed,
     groups: <MuseTabGroup>[MuseTabGroup.feed],
-        filledIcon: Icons.auto_stories_rounded,
+    filledIcon: Icons.auto_stories_rounded,
     outlineIcon: Icons.auto_stories_outlined,
     navKey: 'sidebar.overview',
   ),
@@ -60,7 +52,7 @@ const List<MuseTab> kMuseTabs = <MuseTab>[
     label: '点子',
     group: MuseTabGroup.ideas,
     groups: <MuseTabGroup>[MuseTabGroup.ideas],
-        filledIcon: Icons.lightbulb_rounded,
+    filledIcon: Icons.lightbulb_rounded,
     outlineIcon: Icons.lightbulb_outlined,
     navKey: 'sidebar.appMarket',
   ),
@@ -69,7 +61,7 @@ const List<MuseTab> kMuseTabs = <MuseTab>[
     label: '目标',
     group: MuseTabGroup.goals,
     groups: <MuseTabGroup>[MuseTabGroup.goals],
-        filledIcon: Icons.check_box_rounded,
+    filledIcon: Icons.check_box_rounded,
     outlineIcon: Icons.check_box_outlined,
     navKey: 'sidebar.schedule',
   ),
@@ -82,41 +74,37 @@ const List<MuseTab> kMuseTabs = <MuseTab>[
       MuseTabGroup.connectors,
       MuseTabGroup.library,
     ],
-        filledIcon: Icons.apps_rounded,
+    filledIcon: Icons.apps_rounded,
     outlineIcon: Icons.apps_outlined,
     navKey: 'muse.apps',
   ),
 ];
 
-const Map<MuseTabGroup, ({String labelKey, String zh})> kMuseGroupTitles =
-    <MuseTabGroup, ({String labelKey, String zh})>{
+const Map<MuseTabGroup, ({String labelKey, String zh})>
+kMuseGroupTitles = <MuseTabGroup, ({String labelKey, String zh})>{
   MuseTabGroup.feed: (labelKey: 'sidebar.group.feed', zh: '动态'),
   MuseTabGroup.ideas: (labelKey: 'sidebar.group.ideas', zh: '点子'),
   MuseTabGroup.goals: (labelKey: 'sidebar.group.goals', zh: '目标'),
   MuseTabGroup.connections: (labelKey: 'sidebar.group.connections', zh: '网络'),
-  MuseTabGroup.connectors: (
-    labelKey: 'sidebar.group.connectors',
-    zh: '连接器',
-  ),
+  MuseTabGroup.connectors: (labelKey: 'sidebar.group.connectors', zh: '连接器'),
   MuseTabGroup.library: (labelKey: 'sidebar.group.library', zh: '资源库'),
 };
 
 const Map<String, ({String labelKey, String zh})> kMuseSideSections =
     <String, ({String labelKey, String zh})>{
-  'mainChat': (labelKey: 'muse.mainChat', zh: '主聊天'),
-  'sideChats': (labelKey: 'muse.sideChats', zh: '旁聊'),
-  'spaces': (labelKey: 'muse.spaces', zh: '空间'),
-  'tabs': (labelKey: 'muse.tabs', zh: '选项卡'),
-  'archived': (labelKey: 'muse.archived', zh: '已归档'),
-  'newSideChat': (labelKey: 'muse.newSideChat', zh: '新旁聊'),
-  'createSpace': (labelKey: 'muse.createSpace', zh: '创建空间'),
-  'collapse': (labelKey: 'muse.collapse', zh: '收起版块'),
-  'expand': (labelKey: 'muse.expand', zh: '展开版块'),
-  'moveToLibrary': (labelKey: 'muse.moveToLibrary', zh: '移至资源库'),
-};
+      'mainChat': (labelKey: 'muse.mainChat', zh: '主聊天'),
+      'sideChats': (labelKey: 'muse.sideChats', zh: '旁聊'),
+      'spaces': (labelKey: 'muse.spaces', zh: '空间'),
+      'tabs': (labelKey: 'muse.tabs', zh: '选项卡'),
+      'archived': (labelKey: 'muse.archived', zh: '已归档'),
+      'newSideChat': (labelKey: 'muse.newSideChat', zh: '新旁聊'),
+      'createSpace': (labelKey: 'muse.createSpace', zh: '创建空间'),
+      'collapse': (labelKey: 'muse.collapse', zh: '收起版块'),
+      'expand': (labelKey: 'muse.expand', zh: '展开版块'),
+      'moveToLibrary': (labelKey: 'muse.moveToLibrary', zh: '移至资源库'),
+    };
 
 const Map<String, MuseTabGroup> kNavKeyToMuseGroup = <String, MuseTabGroup>{
-
   'sidebar.overview': MuseTabGroup.feed,
   'sidebar.memory': MuseTabGroup.feed,
   'sidebar.snapshot': MuseTabGroup.feed,

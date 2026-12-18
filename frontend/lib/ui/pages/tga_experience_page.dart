@@ -53,11 +53,15 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
       if (!mounted) return;
       setState(() {
         _library = lib;
-        _chat = widget.chat ??
-            (Map<String, dynamic> p) => backend.sendControl('chat', p).then(
-                (dynamic env) => env.payload is Map
-                    ? Map<String, dynamic>.from(env.payload as Map)
-                    : <String, dynamic>{'ok': false, 'error': '返回格式异常'});
+        _chat =
+            widget.chat ??
+            (Map<String, dynamic> p) => backend
+                .sendControl('chat', p)
+                .then(
+                  (dynamic env) => env.payload is Map
+                      ? Map<String, dynamic>.from(env.payload as Map)
+                      : <String, dynamic>{'ok': false, 'error': '返回格式异常'},
+                );
         _patterns = patterns;
         _loading = false;
       });
@@ -88,9 +92,11 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
         : await lib.importFromRuns();
     if (!mounted) return;
     setState(() => _busy = false);
-    _toast(r['ok'] == true
-        ? '导入 ${r['imported'] ?? 0} 条，跳过 ${r['skipped'] ?? 0} 条'
-        : (r['error'] ?? '导入失败').toString());
+    _toast(
+      r['ok'] == true
+          ? '导入 ${r['imported'] ?? 0} 条，跳过 ${r['skipped'] ?? 0} 条'
+          : (r['error'] ?? '导入失败').toString(),
+    );
     await _refresh();
   }
 
@@ -279,21 +285,28 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
             if ((r['note'] ?? '').toString().isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text((r['note'] ?? '').toString(),
-                    style: Tga.caption.copyWith(color: Tga.orange)),
+                child: Text(
+                  (r['note'] ?? '').toString(),
+                  style: Tga.caption.copyWith(color: Tga.orange),
+                ),
               ),
             const SizedBox(height: 12),
             SelectableText((r['plan'] ?? '').toString(), style: Tga.body),
             const TgaGroupTitle('迁移检查清单'),
             for (final dynamic item
-                in (r['checklist'] is List ? r['checklist'] as List : <dynamic>[]))
+                in (r['checklist'] is List
+                    ? r['checklist'] as List
+                    : <dynamic>[]))
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Icon(Icons.check_circle_outline_rounded,
-                        size: 15, color: Tga.primary),
+                    Icon(
+                      Icons.check_circle_outline_rounded,
+                      size: 15,
+                      color: Tga.primary,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(child: Text(item.toString(), style: Tga.sub)),
                   ],
@@ -313,57 +326,66 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
     final bool? go = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
-          backgroundColor: Tga.card,
-          title: Text('记录「${pattern['name']}」的结果', style: Tga.h2),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: success,
-                onChanged: (bool v) => setLocal(() => success = v),
-                title: Text(success ? '本次迁移成功' : '本次迁移失败', style: Tga.body),
+        builder: (BuildContext ctx, StateSetter setLocal) =>
+            TgaGlassAlertDialog(
+              backgroundColor: Tga.card,
+              title: Text('记录「${pattern['name']}」的结果', style: Tga.h2),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: success,
+                    onChanged: (bool v) => setLocal(() => success = v),
+                    title: Text(success ? '本次迁移成功' : '本次迁移失败', style: Tga.body),
+                  ),
+                  TgaTextField(
+                    controller: notes,
+                    minLines: 2,
+                    maxLines: 5,
+                    style: TextStyle(color: Tga.text),
+                    decoration: const InputDecoration(hintText: '备注（可选）'),
+                  ),
+                ],
               ),
-              TgaTextField(
-                controller: notes,
-                minLines: 2,
-                maxLines: 5,
-                style: TextStyle(color: Tga.text),
-                decoration: const InputDecoration(hintText: '备注（可选）'),
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub)),
+              actions: <Widget>[
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text('取消', style: TextStyle(color: Tga.textSub)),
+                ),
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('记录'),
+                ),
+              ],
             ),
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('记录'),
-            ),
-          ],
-        ),
       ),
     );
     final Map<String, dynamic> r = go == true
         ? await lib.recordOutcome(
-            (pattern['id'] ?? '').toString(), success, notes.text)
+            (pattern['id'] ?? '').toString(),
+            success,
+            notes.text,
+          )
         : <String, dynamic>{'ok': false};
     notes.dispose();
     if (!mounted || go != true) return;
-    _toast(r['ok'] == true
-        ? '已记录：使用 ${r['uses']} 次，成功 ${r['successes']} 次'
-        : (r['error'] ?? '记录失败').toString());
+    _toast(
+      r['ok'] == true
+          ? '已记录：使用 ${r['uses']} 次，成功 ${r['successes']} 次'
+          : (r['error'] ?? '记录失败').toString(),
+    );
     if (r['ok'] == true) await _refresh();
   }
 
   List<String> _split(String text, {bool comma = false}) {
     final List<String> raw = comma ? text.split(',') : text.split('\n');
-    return raw.map((String s) => s.trim()).where((String s) => s.isNotEmpty).toList();
+    return raw
+        .map((String s) => s.trim())
+        .where((String s) => s.isNotEmpty)
+        .toList();
   }
 
   void _toast(String text) {
@@ -371,20 +393,24 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-          TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+        TgaGlassSnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   String _sourceLabel(String source) => switch (source) {
-        'ticket' => '成功工单',
-        'workflow' => '工作流',
-        _ => '手工',
-      };
+    'ticket' => '成功工单',
+    'workflow' => '工作流',
+    _ => '手工',
+  };
 
   Color _sourceColor(String source) => switch (source) {
-        'ticket' => Tga.green,
-        'workflow' => Tga.purple,
-        _ => Tga.primary,
-      };
+    'ticket' => Tga.green,
+    'workflow' => Tga.purple,
+    _ => Tga.primary,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -413,17 +439,25 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Tga.primary),
+                  strokeWidth: 2,
+                  color: Tga.primary,
+                ),
               ),
             )
           : ListView(
-              padding:
-                  const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 if (_error.isNotEmpty)
                   TgaCard(
-                    child:
-                        Text(_error, style: Tga.sub.copyWith(color: Tga.red)),
+                    child: Text(
+                      _error,
+                      style: Tga.sub.copyWith(color: Tga.red),
+                    ),
                   ),
                 TgaCard(
                   padding: const EdgeInsets.all(10),
@@ -456,8 +490,10 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
                   TgaGroupTitle('检索结果（${_hits.length}）'),
                   if (_hits.isEmpty)
                     TgaCard(
-                      child: TgaEmpty('没有真实命中，试试更短的关键词',
-                          icon: Icons.search_off_rounded),
+                      child: TgaEmpty(
+                        '没有真实命中，试试更短的关键词',
+                        icon: Icons.search_off_rounded,
+                      ),
                     )
                   else
                     for (final Map<String, dynamic> hit in _hits)
@@ -470,15 +506,19 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
                               Row(
                                 children: <Widget>[
                                   Expanded(
-                                    child: Text((hit['name'] ?? '').toString(),
-                                        style: Tga.h2),
+                                    child: Text(
+                                      (hit['name'] ?? '').toString(),
+                                      style: Tga.h2,
+                                    ),
                                   ),
                                   TgaTag('${hit['score']}'),
                                 ],
                               ),
                               const SizedBox(height: 4),
-                              Text((hit['snippet'] ?? '').toString(),
-                                  style: Tga.sub),
+                              Text(
+                                (hit['snippet'] ?? '').toString(),
+                                style: Tga.sub,
+                              ),
                               const SizedBox(height: 6),
                               Text(
                                 '来源 ${_sourceLabel((hit['source'] ?? '').toString())}'
@@ -510,13 +550,16 @@ class _TgaExperiencePageState extends State<TgaExperiencePage> {
                             Row(
                               children: <Widget>[
                                 Expanded(
-                                  child: Text((p['name'] ?? '').toString(),
-                                      style: Tga.h2),
+                                  child: Text(
+                                    (p['name'] ?? '').toString(),
+                                    style: Tga.h2,
+                                  ),
                                 ),
                                 TgaTag(
                                   _sourceLabel((p['source'] ?? '').toString()),
                                   color: _sourceColor(
-                                      (p['source'] ?? '').toString()),
+                                    (p['source'] ?? '').toString(),
+                                  ),
                                 ),
                               ],
                             ),

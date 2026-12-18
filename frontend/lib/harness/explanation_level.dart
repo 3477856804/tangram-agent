@@ -1,4 +1,3 @@
-
 import 'store.dart';
 
 enum AudienceLevel {
@@ -40,17 +39,15 @@ abstract final class ExplanationLevelPref {
 
 abstract final class AudienceDetector {
   static const List<String> _developer = <String>[
-    '代码', '编译', 'api', 'dart', 'python',
+    '代码',
+    '编译',
+    'api',
+    'dart',
+    'python',
   ];
-  static const List<String> _trader = <String>[
-    '回测', '仓位', '止损', '策略',
-  ];
-  static const List<String> _creator = <String>[
-    '剪辑', '分镜', '文案', '账号',
-  ];
-  static const List<String> _novice = <String>[
-    '怎么用', '新手', '入门', '是什么',
-  ];
+  static const List<String> _trader = <String>['回测', '仓位', '止损', '策略'];
+  static const List<String> _creator = <String>['剪辑', '分镜', '文案', '账号'];
+  static const List<String> _novice = <String>['怎么用', '新手', '入门', '是什么'];
 
   static AudienceLevel detect(
     String text, {
@@ -58,8 +55,7 @@ abstract final class AudienceDetector {
   }) {
     if (preferred != AudienceLevel.auto) return preferred;
     final String lower = text.toLowerCase();
-    bool hit(List<String> words) =>
-        words.any((String w) => lower.contains(w));
+    bool hit(List<String> words) => words.any((String w) => lower.contains(w));
     if (hit(_developer)) return AudienceLevel.developer;
     if (hit(_trader)) return AudienceLevel.trader;
     if (hit(_creator)) return AudienceLevel.creator;

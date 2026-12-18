@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -9,7 +8,12 @@ import 'agp_protocol.dart';
 enum ImConnectionState { disconnected, connecting, connected, reconnecting }
 
 const List<int> kReconnectDelaysMs = <int>[
-  1000, 2000, 5000, 10000, 30000, 60000,
+  1000,
+  2000,
+  5000,
+  10000,
+  30000,
+  60000,
 ];
 
 const int kBatchGapMs = 1500;
@@ -37,25 +41,26 @@ class ImGatewayConfig {
   final String connector;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'url': url,
-        'guid': guid,
-        'user_id': userId,
-        'token': token,
-        'connector': connector,
-        'heartbeat_seconds': heartbeat.inSeconds,
-      };
+    'url': url,
+    'guid': guid,
+    'user_id': userId,
+    'token': token,
+    'connector': connector,
+    'heartbeat_seconds': heartbeat.inSeconds,
+  };
 
   static ImGatewayConfig fromJson(Map<String, dynamic> m) => ImGatewayConfig(
-        url: (m['url'] ?? '').toString(),
-        guid: (m['guid'] ?? '').toString(),
-        userId: (m['user_id'] ?? m['userId'] ?? '').toString(),
-        token: (m['token'] ?? '').toString(),
-        connector: (m['connector'] ?? 'wechat').toString(),
-        heartbeat: Duration(seconds: _asInt(m['heartbeat_seconds'], 240)),
-        maxReconnectAttempts: _asInt(m['max_reconnect_attempts'], 0),
-      );
+    url: (m['url'] ?? '').toString(),
+    guid: (m['guid'] ?? '').toString(),
+    userId: (m['user_id'] ?? m['userId'] ?? '').toString(),
+    token: (m['token'] ?? '').toString(),
+    connector: (m['connector'] ?? 'wechat').toString(),
+    heartbeat: Duration(seconds: _asInt(m['heartbeat_seconds'], 240)),
+    maxReconnectAttempts: _asInt(m['max_reconnect_attempts'], 0),
+  );
 
-  static int _asInt(dynamic v, int f) => v is num ? v.toInt() : int.tryParse('$v') ?? f;
+  static int _asInt(dynamic v, int f) =>
+      v is num ? v.toInt() : int.tryParse('$v') ?? f;
 }
 
 class InboundPrompt {
@@ -133,12 +138,14 @@ class ImGateway {
     _setState(ImConnectionState.connecting);
     _log('[agp] 连接 ${config.url}');
 
-    final endpoint = uri.replace(queryParameters: <String, String>{
-      ...uri.queryParameters,
-      if (config.guid.isNotEmpty) 'guid': config.guid,
-      if (config.userId.isNotEmpty) 'user_id': config.userId,
-      if (config.token.isNotEmpty) 'token': config.token,
-    });
+    final endpoint = uri.replace(
+      queryParameters: <String, String>{
+        ...uri.queryParameters,
+        if (config.guid.isNotEmpty) 'guid': config.guid,
+        if (config.userId.isNotEmpty) 'user_id': config.userId,
+        if (config.token.isNotEmpty) 'token': config.token,
+      },
+    );
 
     try {
       _channel = WebSocketChannel.connect(endpoint);
@@ -174,13 +181,17 @@ class ImGateway {
     _heartbeatTimer?.cancel();
     _heartbeatTimer = Timer.periodic(config.heartbeat, (_) {
       if (isConnected) {
-        _sendRaw(AgpEnvelope(
-          msgId: AgpEnvelope.newId(),
-          method: AgpMethod.ping,
-          payload: <String, dynamic>{'ts': DateTime.now().millisecondsSinceEpoch},
-          guid: config.guid,
-          userId: config.userId,
-        ).toJson());
+        _sendRaw(
+          AgpEnvelope(
+            msgId: AgpEnvelope.newId(),
+            method: AgpMethod.ping,
+            payload: <String, dynamic>{
+              'ts': DateTime.now().millisecondsSinceEpoch,
+            },
+            guid: config.guid,
+            userId: config.userId,
+          ).toJson(),
+        );
       }
     });
   }
@@ -215,7 +226,9 @@ class ImGateway {
   }
 
   void _onMessage(dynamic raw) {
-    final text = raw is String ? raw : (raw is List<int> ? utf8.decode(raw) : '$raw');
+    final text = raw is String
+        ? raw
+        : (raw is List<int> ? utf8.decode(raw) : '$raw');
     final env = AgpEnvelope.decodeText(text);
     if (env == null) {
       _log('[agp] 忽略无法解析的消息');
@@ -236,7 +249,6 @@ class ImGateway {
         break;
       case AgpMethod.sessionUpdate:
       case AgpMethod.sessionPromptResponse:
-
         break;
     }
   }
@@ -248,16 +260,20 @@ class ImGateway {
       return;
     }
     _inboundCount++;
-    _log('[agp] 收到指令 session=${p.sessionId} prompt=${p.promptId} '
-        'len=${p.text.length}');
+    _log(
+      '[agp] 收到指令 session=${p.sessionId} prompt=${p.promptId} '
+      'len=${p.text.length}',
+    );
     if (!_promptController.isClosed) {
-      _promptController.add(InboundPrompt(
-        msgId: env.msgId,
-        prompt: p,
-        guid: env.guid ?? config.guid,
-        userId: env.userId ?? config.userId,
-        receivedAt: DateTime.now(),
-      ));
+      _promptController.add(
+        InboundPrompt(
+          msgId: env.msgId,
+          prompt: p,
+          guid: env.guid ?? config.guid,
+          userId: env.userId ?? config.userId,
+          receivedAt: DateTime.now(),
+        ),
+      );
     }
     _bufferForReply(env, p);
   }
@@ -270,10 +286,13 @@ class ImGateway {
       existing.chars += p.text.length;
       existing.timer.cancel();
     } else {
-      _batches[key] = _Batch()..items.add(p.text)..chars = p.text.length;
+      _batches[key] = _Batch()
+        ..items.add(p.text)
+        ..chars = p.text.length;
     }
     final batch = _batches[key]!;
-    final bool flushNow = batch.items.length >= kBatchMaxMessages ||
+    final bool flushNow =
+        batch.items.length >= kBatchMaxMessages ||
         batch.chars >= kBatchMaxChars;
     if (flushNow) {
       _flush(key, env, p);
@@ -365,13 +384,15 @@ class ImGateway {
       updateType: UpdateType.messageChunk,
       content: ContentBlock(text: text),
     );
-    _sendRaw(AgpEnvelope(
-      msgId: AgpEnvelope.newId(),
-      method: AgpMethod.sessionUpdate,
-      payload: u.toJson(),
-      guid: guid ?? config.guid,
-      userId: userId ?? config.userId,
-    ).toJson());
+    _sendRaw(
+      AgpEnvelope(
+        msgId: AgpEnvelope.newId(),
+        method: AgpMethod.sessionUpdate,
+        payload: u.toJson(),
+        guid: guid ?? config.guid,
+        userId: userId ?? config.userId,
+      ).toJson(),
+    );
   }
 
   Future<void> sendToolCall({
@@ -387,13 +408,15 @@ class ImGateway {
       updateType: update ? UpdateType.toolCallUpdate : UpdateType.toolCall,
       toolCall: call,
     );
-    _sendRaw(AgpEnvelope(
-      msgId: AgpEnvelope.newId(),
-      method: AgpMethod.sessionUpdate,
-      payload: u.toJson(),
-      guid: config.guid,
-      userId: config.userId,
-    ).toJson());
+    _sendRaw(
+      AgpEnvelope(
+        msgId: AgpEnvelope.newId(),
+        method: AgpMethod.sessionUpdate,
+        payload: u.toJson(),
+        guid: config.guid,
+        userId: config.userId,
+      ).toJson(),
+    );
   }
 
   Future<void> sendPromptResponse({
@@ -413,13 +436,15 @@ class ImGateway {
       content: content,
       error: error,
     );
-    _sendRaw(AgpEnvelope(
-      msgId: AgpEnvelope.newId(),
-      method: AgpMethod.sessionPromptResponse,
-      payload: r.toJson(),
-      guid: guid ?? config.guid,
-      userId: userId ?? config.userId,
-    ).toJson());
+    _sendRaw(
+      AgpEnvelope(
+        msgId: AgpEnvelope.newId(),
+        method: AgpMethod.sessionPromptResponse,
+        payload: r.toJson(),
+        guid: guid ?? config.guid,
+        userId: userId ?? config.userId,
+      ).toJson(),
+    );
   }
 
   void _sendRaw(Map<String, dynamic> envelope) {
@@ -441,9 +466,7 @@ class ImGateway {
     _sub = null;
     try {
       await _channel?.sink.close();
-    } on Object {
-
-    }
+    } on Object {}
     _channel = null;
   }
 
@@ -465,17 +488,17 @@ class ImGateway {
   }
 
   Map<String, dynamic> status() => <String, dynamic>{
-        'connected': isConnected,
-        'state': _state.name,
-        'url': config.url,
-        'connector': config.connector,
-        'guid': config.guid,
-        'last_error': _lastError,
-        'inbound': _inboundCount,
-        'outbound': _outboundCount,
-        'reconnect_attempts': _reconnectAttempts,
-        'pending_batches': _batches.length,
-      };
+    'connected': isConnected,
+    'state': _state.name,
+    'url': config.url,
+    'connector': config.connector,
+    'guid': config.guid,
+    'last_error': _lastError,
+    'inbound': _inboundCount,
+    'outbound': _outboundCount,
+    'reconnect_attempts': _reconnectAttempts,
+    'pending_batches': _batches.length,
+  };
 
   Future<void> dispose() async {
     await disconnect();

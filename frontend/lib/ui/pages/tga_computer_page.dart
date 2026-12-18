@@ -43,10 +43,11 @@ class _TgaComputerPageState extends State<TgaComputerPage> {
       final Map<String, dynamic> r = await _call('list');
       if (!mounted) return;
       setState(() {
-        _computers = (r['computers'] is List ? r['computers'] as List : <dynamic>[])
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList();
+        _computers =
+            (r['computers'] is List ? r['computers'] as List : <dynamic>[])
+                .whereType<Map>()
+                .map((Map e) => Map<String, dynamic>.from(e))
+                .toList();
         _loading = false;
       });
     } on Object catch (e) {
@@ -62,42 +63,46 @@ class _TgaComputerPageState extends State<TgaComputerPage> {
     final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
-          backgroundColor: Tga.card,
-          title: Text('新建电脑', style: Tga.h2),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              TgaTextField(
-                controller: name,
-                autofocus: true,
-                style: TextStyle(color: Tga.text),
-                decoration: const InputDecoration(hintText: '电脑名称'),
+        builder: (BuildContext ctx, StateSetter setLocal) =>
+            TgaGlassAlertDialog(
+              backgroundColor: Tga.card,
+              title: Text('新建电脑', style: Tga.h2),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  TgaTextField(
+                    controller: name,
+                    autofocus: true,
+                    style: TextStyle(color: Tga.text),
+                    decoration: const InputDecoration(hintText: '电脑名称'),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeTrackColor: Tga.primary,
+                    value: private,
+                    title: Text('独立电脑', style: Tga.body),
+                    subtitle: Text(
+                      '默认共享 Team Computer；独立电脑不共享文件与登录态',
+                      style: Tga.caption,
+                    ),
+                    onChanged: (bool v) => setLocal(() => private = v),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeTrackColor: Tga.primary,
-                value: private,
-                title: Text('独立电脑', style: Tga.body),
-                subtitle: Text('默认共享 Team Computer；独立电脑不共享文件与登录态', style: Tga.caption),
-                onChanged: (bool v) => setLocal(() => private = v),
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub)),
+              actions: <Widget>[
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text('取消', style: TextStyle(color: Tga.textSub)),
+                ),
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('创建'),
+                ),
+              ],
             ),
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('创建'),
-            ),
-          ],
-        ),
       ),
     );
     final String n = name.text.trim();
@@ -119,10 +124,12 @@ class _TgaComputerPageState extends State<TgaComputerPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(TgaGlassSnackBar(
-        content: Text(text),
-        duration: const Duration(seconds: 3),
-      ));
+      ..showSnackBar(
+        TgaGlassSnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   @override
@@ -153,7 +160,12 @@ class _TgaComputerPageState extends State<TgaComputerPage> {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 TgaCard(
                   child: Text(
@@ -178,9 +190,8 @@ class _TgaComputerPageState extends State<TgaComputerPage> {
                         onTap: () async {
                           await Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                              builder: (BuildContext _) => _ComputerDetailPage(
-                                computer: c,
-                              ),
+                              builder: (BuildContext _) =>
+                                  _ComputerDetailPage(computer: c),
                             ),
                           );
                           await _load();
@@ -218,7 +229,10 @@ class _TgaComputerPageState extends State<TgaComputerPage> {
                                 ],
                               ),
                             ),
-                            Icon(Icons.chevron_right_rounded, color: Tga.textDim),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: Tga.textDim,
+                            ),
                           ],
                         ),
                       ),
@@ -301,7 +315,8 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
             .map((Map e) => Map<String, dynamic>.from(e))
             .toList();
     String selected = _selectedBot;
-    if (selected.isEmpty || !list.any((Map<String, dynamic> b) => '${b['id']}' == selected)) {
+    if (selected.isEmpty ||
+        !list.any((Map<String, dynamic> b) => '${b['id']}' == selected)) {
       selected = list.isEmpty ? '' : '${list.first['id']}';
     }
     setState(() {
@@ -381,42 +396,43 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
     final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
-          backgroundColor: Tga.card,
-          title: Text('添加智能体', style: Tga.h2),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              TgaTextField(
-                controller: name,
-                autofocus: true,
-                style: TextStyle(color: Tga.text),
-                decoration: const InputDecoration(hintText: '智能体名称'),
+        builder: (BuildContext ctx, StateSetter setLocal) =>
+            TgaGlassAlertDialog(
+              backgroundColor: Tga.card,
+              title: Text('添加智能体', style: Tga.h2),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  TgaTextField(
+                    controller: name,
+                    autofocus: true,
+                    style: TextStyle(color: Tga.text),
+                    decoration: const InputDecoration(hintText: '智能体名称'),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeTrackColor: Tga.primary,
+                    value: private,
+                    title: Text('使用独立电脑', style: Tga.body),
+                    subtitle: Text('开启后文件与登录态不与其他智能体共享', style: Tga.caption),
+                    onChanged: (bool v) => setLocal(() => private = v),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeTrackColor: Tga.primary,
-                value: private,
-                title: Text('使用独立电脑', style: Tga.body),
-                subtitle: Text('开启后文件与登录态不与其他智能体共享', style: Tga.caption),
-                onChanged: (bool v) => setLocal(() => private = v),
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub)),
+              actions: <Widget>[
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text('取消', style: TextStyle(color: Tga.textSub)),
+                ),
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('添加'),
+                ),
+              ],
             ),
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('添加'),
-            ),
-          ],
-        ),
       ),
     );
     final String n = name.text.trim();
@@ -504,7 +520,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
     }
   }
 
-      Future<void> _loadSyncPreview(String url) async {
+  Future<void> _loadSyncPreview(String url) async {
     _syncWeb ??= WebViewController()
       ..setJavaScriptMode(JavaScriptMode.disabled)
       ..setBackgroundColor(Tga.card);
@@ -527,8 +543,9 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
       return;
     }
     if (r['snapshot'] != null || action == 'fill') {
-      final Map<String, dynamic> state =
-          await _call('state', <String, dynamic>{'bot_id': _selectedBot});
+      final Map<String, dynamic> state = await _call('state', <String, dynamic>{
+        'bot_id': _selectedBot,
+      });
       if (mounted && state['ok'] == true) setState(() => _browser = state);
     }
     await _loadActivity();
@@ -543,8 +560,9 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
     final Map<String, TextEditingController> controllers =
         <String, TextEditingController>{};
     for (final Map<String, dynamic> f in fields) {
-      controllers['${f['ref']}'] =
-          TextEditingController(text: '${f['value'] ?? ''}');
+      controllers['${f['ref']}'] = TextEditingController(
+        text: '${f['value'] ?? ''}',
+      );
     }
     final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
@@ -633,9 +651,10 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
       ),
     );
     if (ok != true) return;
-    final Map<String, dynamic> r = await _call('clear_browser', <String, dynamic>{
-      'bot_id': _selectedBot,
-    });
+    final Map<String, dynamic> r = await _call(
+      'clear_browser',
+      <String, dynamic>{'bot_id': _selectedBot},
+    );
     if (!mounted) return;
     if (r['ok'] != true) {
       _toast('${r['error'] ?? '清除失败'}');
@@ -653,51 +672,59 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
     final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
-          backgroundColor: Tga.card,
-          title: Text('新建 / 覆盖文件', style: Tga.h2),
-          content: SizedBox(
-            width: 520,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                TgaTextField(
-                  controller: path,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(hintText: '相对路径，如 docs/plan.md'),
+        builder: (BuildContext ctx, StateSetter setLocal) =>
+            TgaGlassAlertDialog(
+              backgroundColor: Tga.card,
+              title: Text('新建 / 覆盖文件', style: Tga.h2),
+              content: SizedBox(
+                width: 520,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    TgaTextField(
+                      controller: path,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(
+                        hintText: '相对路径，如 docs/plan.md',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TgaTextField(
+                      controller: text,
+                      minLines: 5,
+                      maxLines: 10,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(
+                        hintText: '文件内容（UTF-8 文本）',
+                      ),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeTrackColor: Tga.primary,
+                      value: shared,
+                      title: Text('写入共享目录 shared/', style: Tga.body),
+                      subtitle: Text(
+                        '关闭则写入当前智能体目录 bots/<id>/',
+                        style: Tga.caption,
+                      ),
+                      onChanged: (bool v) => setLocal(() => shared = v),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                TgaTextField(
-                  controller: text,
-                  minLines: 5,
-                  maxLines: 10,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(hintText: '文件内容（UTF-8 文本）'),
+              ),
+              actions: <Widget>[
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text('取消', style: TextStyle(color: Tga.textSub)),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  activeTrackColor: Tga.primary,
-                  value: shared,
-                  title: Text('写入共享目录 shared/', style: Tga.body),
-                  subtitle: Text('关闭则写入当前智能体目录 bots/<id>/', style: Tga.caption),
-                  onChanged: (bool v) => setLocal(() => shared = v),
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('保存'),
                 ),
               ],
             ),
-          ),
-          actions: <Widget>[
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub)),
-            ),
-            TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('保存'),
-            ),
-          ],
-        ),
       ),
     );
     final String p = path.text.trim();
@@ -801,11 +828,10 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
       _toast('${r['error'] ?? '创建失败'}');
       return;
     }
-    final Map<dynamic, dynamic>? cp =
-        r['checkpoint'] is Map ? r['checkpoint'] as Map : null;
-    _toast(cp == null
-        ? '已创建检查点'
-        : '已创建 ${cp['rev']}（${cp['entries']} 个文件）');
+    final Map<dynamic, dynamic>? cp = r['checkpoint'] is Map
+        ? r['checkpoint'] as Map
+        : null;
+    _toast(cp == null ? '已创建检查点' : '已创建 ${cp['rev']}（${cp['entries']} 个文件）');
     await _loadCheckpoints();
     await _loadActivity();
   }
@@ -845,8 +871,10 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
   }
 
   Future<void> _deleteCheckpoint(Map<String, dynamic> cp) async {
-    final Map<String, dynamic> r =
-        await _call('delete_checkpoint', <String, dynamic>{'rev': '${cp['rev']}'});
+    final Map<String, dynamic> r = await _call(
+      'delete_checkpoint',
+      <String, dynamic>{'rev': '${cp['rev']}'},
+    );
     if (!mounted) return;
     if (r['ok'] != true) {
       _toast('${r['error'] ?? '删除失败'}');
@@ -859,10 +887,12 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(TgaGlassSnackBar(
-        content: Text(text),
-        duration: const Duration(seconds: 3),
-      ));
+      ..showSnackBar(
+        TgaGlassSnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   @override
@@ -896,12 +926,21 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 TgaCard(
                   child: Row(
                     children: <Widget>[
-                      Icon(Icons.desktop_windows_outlined, size: 18, color: Tga.primary),
+                      Icon(
+                        Icons.desktop_windows_outlined,
+                        size: 18,
+                        color: Tga.primary,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -919,7 +958,10 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                   trailing: TgaGlassButton(
                     kind: TgaGlassButtonKind.text,
                     onPressed: _addBot,
-                    child: Text('+ 添加', style: TextStyle(color: Tga.primary, fontSize: 12)),
+                    child: Text(
+                      '+ 添加',
+                      style: TextStyle(color: Tga.primary, fontSize: 12),
+                    ),
                   ),
                 ),
                 if (_bots.isEmpty)
@@ -958,7 +1000,11 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
     );
   }
 
-  Widget _chip(String label, {required bool selected, required VoidCallback onTap}) {
+  Widget _chip(
+    String label, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -1006,10 +1052,12 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
 
   Widget _buildBrowser(Map<String, dynamic>? snap) {
     final String display = '${_browser?['display'] ?? ''}';
-    final List<dynamic> links =
-        snap != null && snap['links'] is List ? snap['links'] as List : <dynamic>[];
-    final List<dynamic> forms =
-        snap != null && snap['forms'] is List ? snap['forms'] as List : <dynamic>[];
+    final List<dynamic> links = snap != null && snap['links'] is List
+        ? snap['links'] as List
+        : <dynamic>[];
+    final List<dynamic> forms = snap != null && snap['forms'] is List
+        ? snap['forms'] as List
+        : <dynamic>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1055,7 +1103,10 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                   TgaGlassButton(
                     kind: TgaGlassButtonKind.text,
                     onPressed: _selectedBot.isEmpty ? null : _clearBrowser,
-                    child: Text('清除登录态', style: TextStyle(color: Tga.red, fontSize: 12)),
+                    child: Text(
+                      '清除登录态',
+                      style: TextStyle(color: Tga.red, fontSize: 12),
+                    ),
                   ),
                 ],
               ),
@@ -1077,7 +1128,11 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                 children: <Widget>[
                   Row(
                     children: <Widget>[
-                      Icon(Icons.slideshow_outlined, size: 15, color: Tga.primary),
+                      Icon(
+                        Icons.slideshow_outlined,
+                        size: 15,
+                        color: Tga.primary,
+                      ),
                       const SizedBox(width: 6),
                       Text('同步画面', style: Tga.h2),
                       const Spacer(),
@@ -1100,10 +1155,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    '${snap?['title'] ?? ''}',
-                    style: Tga.h2,
-                  ),
+                  Text('${snap?['title'] ?? ''}', style: Tga.h2),
                   const SizedBox(height: 2),
                   Text(
                     '${_browser?['url'] ?? ''} · HTTP ${_browser?['status'] ?? ''}',
@@ -1171,8 +1223,13 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                               kind: TgaGlassButtonKind.text,
                               onPressed: () =>
                                   _submitForm(Map<String, dynamic>.from(raw)),
-                              child: Text('填写并提交',
-                                  style: TextStyle(color: Tga.primary, fontSize: 12)),
+                              child: Text(
+                                '填写并提交',
+                                style: TextStyle(
+                                  color: Tga.primary,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -1183,10 +1240,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
           ),
         if (display.isEmpty && _selectedBot.isNotEmpty)
           TgaCard(
-            child: TgaEmpty(
-              '还没有打开网页\n在上面输入地址后回车',
-              icon: Icons.public_rounded,
-            ),
+            child: TgaEmpty('还没有打开网页\n在上面输入地址后回车', icon: Icons.public_rounded),
           ),
       ],
     );
@@ -1219,29 +1273,44 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
             TgaGlassButton(
               kind: TgaGlassButtonKind.text,
               onPressed: _newFile,
-              child: Text('+ 新建文件',
-                  style: TextStyle(color: Tga.primary, fontSize: 12)),
+              child: Text(
+                '+ 新建文件',
+                style: TextStyle(color: Tga.primary, fontSize: 12),
+              ),
             ),
           ],
         ),
         const SizedBox(height: 6),
         if (_files.isEmpty)
-          TgaCard(child: TgaEmpty('工作区里还没有文件', icon: Icons.folder_open_outlined))
+          TgaCard(
+            child: TgaEmpty('工作区里还没有文件', icon: Icons.folder_open_outlined),
+          )
         else
           for (final Map<String, dynamic> f in _files)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: TgaCard(
                 onTap: () => _openFile(f),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: <Widget>[
-                    Icon(Icons.insert_drive_file_outlined, size: 17, color: Tga.textSub),
+                    Icon(
+                      Icons.insert_drive_file_outlined,
+                      size: 17,
+                      color: Tga.textSub,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(child: Text('${f['path']}', style: Tga.body)),
                     Text('${f['size']} B', style: Tga.caption),
                     TgaIconButton(
-                      icon: Icon(Icons.delete_outline_rounded, size: 17, color: Tga.red),
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 17,
+                        color: Tga.red,
+                      ),
                       onPressed: () => _deleteFile(f),
                     ),
                   ],
@@ -1249,8 +1318,7 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
               ),
             ),
         const SizedBox(height: 8),
-        Text('shared/ 为共享目录；bots/<id>/ 为各智能体目录。路径越界会被拒绝。',
-            style: Tga.caption),
+        Text('shared/ 为共享目录；bots/<id>/ 为各智能体目录。路径越界会被拒绝。', style: Tga.caption),
       ],
     );
   }
@@ -1272,7 +1340,10 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
               TgaGlassButton(
                 kind: TgaGlassButtonKind.text,
                 onPressed: _checkpoint,
-                child: Text('创建', style: TextStyle(color: Tga.primary, fontSize: 12)),
+                child: Text(
+                  '创建',
+                  style: TextStyle(color: Tga.primary, fontSize: 12),
+                ),
               ),
             ],
           ),
@@ -1285,7 +1356,10 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: TgaCard(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: <Widget>[
                     Icon(Icons.history_rounded, size: 17, color: Tga.textSub),
@@ -1308,11 +1382,17 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
                     TgaGlassButton(
                       kind: TgaGlassButtonKind.text,
                       onPressed: () => _restore(cp),
-                      child: Text('恢复',
-                          style: TextStyle(color: Tga.primary, fontSize: 12)),
+                      child: Text(
+                        '恢复',
+                        style: TextStyle(color: Tga.primary, fontSize: 12),
+                      ),
                     ),
                     TgaIconButton(
-                      icon: Icon(Icons.delete_outline_rounded, size: 17, color: Tga.red),
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 17,
+                        color: Tga.red,
+                      ),
                       onPressed: () => _deleteCheckpoint(cp),
                     ),
                   ],
@@ -1334,13 +1414,18 @@ class _ComputerDetailPageState extends State<_ComputerDetailPage> {
             TgaGlassButton(
               kind: TgaGlassButtonKind.text,
               onPressed: _loadActivity,
-              child: Text('刷新', style: TextStyle(color: Tga.primary, fontSize: 12)),
+              child: Text(
+                '刷新',
+                style: TextStyle(color: Tga.primary, fontSize: 12),
+              ),
             ),
           ],
         ),
         const SizedBox(height: 4),
         if (_activity.isEmpty)
-          TgaCard(child: TgaEmpty('还没有动作记录', icon: Icons.history_toggle_off_rounded))
+          TgaCard(
+            child: TgaEmpty('还没有动作记录', icon: Icons.history_toggle_off_rounded),
+          )
         else
           for (final Map<String, dynamic> a in _activity)
             Padding(

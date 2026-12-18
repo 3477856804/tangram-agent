@@ -1,8 +1,6 @@
-
 library;
 
 class McpHardening {
-
   static const Duration requestTimeout = Duration(seconds: 20);
 
   static const int maxTools = 250;
@@ -67,11 +65,15 @@ class McpHardening {
         );
       } else if (value is List) {
         out[key] = value
-            .map((dynamic e) => e is Map
-                ? scrubSecrets(
-                    e.map((Object? k, Object? v) => MapEntry(k.toString(), v)),
-                  )
-                : e)
+            .map(
+              (dynamic e) => e is Map
+                  ? scrubSecrets(
+                      e.map(
+                        (Object? k, Object? v) => MapEntry(k.toString(), v),
+                      ),
+                    )
+                  : e,
+            )
             .toList();
       } else {
         out[key] = value;
@@ -139,17 +141,16 @@ class StdioValidation {
 }
 
 class McpStdioPolicy {
-
   static const Map<String, List<String>> allowedCommands =
       <String, List<String>>{
-    'npx': <String>['-y', '--yes', '@'],
-    'node': <String>['/', './', '../'],
-    'uvx': <String>[''],
-    'uv': <String>['run', 'tool', 'x'],
-    'python3': <String>['-m'],
-    'python': <String>['-m'],
-    'deno': <String>['run'],
-  };
+        'npx': <String>['-y', '--yes', '@'],
+        'node': <String>['/', './', '../'],
+        'uvx': <String>[''],
+        'uv': <String>['run', 'tool', 'x'],
+        'python3': <String>['-m'],
+        'python': <String>['-m'],
+        'deno': <String>['run'],
+      };
 
   static const String _metaChars = ';|&`\$><\n\r';
 
@@ -207,8 +208,9 @@ class McpStdioPolicy {
       }
     }
     final String first = args.first;
-    final bool prefixOk =
-        prefixes.any((String p) => p.isEmpty || first.startsWith(p));
+    final bool prefixOk = prefixes.any(
+      (String p) => p.isEmpty || first.startsWith(p),
+    );
     if (!prefixOk) {
       return StdioValidation(
         ok: false,
@@ -276,10 +278,10 @@ class OAuthTokenBundle {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'access_token': accessToken,
-        'refresh_token': refreshToken,
-        'expires_at_ms': expiresAt?.millisecondsSinceEpoch,
-      };
+    'access_token': accessToken,
+    'refresh_token': refreshToken,
+    'expires_at_ms': expiresAt?.millisecondsSinceEpoch,
+  };
 
   factory OAuthTokenBundle.fromJson(Map<String, dynamic> json) {
     final Object? ms = json['expires_at_ms'];
@@ -306,11 +308,7 @@ class OAuthTokenBundle {
 }
 
 class TokenRefreshResult {
-  const TokenRefreshResult({
-    required this.ok,
-    this.bundle,
-    this.error = '',
-  });
+  const TokenRefreshResult({required this.ok, this.bundle, this.error = ''});
   final bool ok;
   final OAuthTokenBundle? bundle;
   final String error;

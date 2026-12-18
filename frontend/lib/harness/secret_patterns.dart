@@ -1,6 +1,4 @@
-
 abstract final class SecretPatterns {
-
   static final RegExp authScheme = RegExp(
     r'\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=\-]+',
     caseSensitive: false,

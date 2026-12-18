@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:io' show Platform;
@@ -30,13 +29,13 @@ class GenerationPlan {
   final bool prefixReused;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'max_tokens': maxTokens,
-        'prompt_tokens': promptTokens,
-        'prefill_chunks': prefillChunks,
-        'draft_tokens': draftTokens,
-        'threads': threads,
-        'prefix_reused': prefixReused,
-      };
+    'max_tokens': maxTokens,
+    'prompt_tokens': promptTokens,
+    'prefill_chunks': prefillChunks,
+    'draft_tokens': draftTokens,
+    'threads': threads,
+    'prefix_reused': prefixReused,
+  };
 }
 
 class PrefixTracker {
@@ -60,12 +59,10 @@ class PrefixTracker {
   }
 
   Map<String, dynamic> get stats => <String, dynamic>{
-        'hits': _hits,
-        'misses': _misses,
-        'hit_rate': (_hits + _misses) == 0
-            ? 0.0
-            : _hits / (_hits + _misses),
-      };
+    'hits': _hits,
+    'misses': _misses,
+    'hit_rate': (_hits + _misses) == 0 ? 0.0 : _hits / (_hits + _misses),
+  };
 }
 
 class SpeculativeTracker {
@@ -92,11 +89,11 @@ class SpeculativeTracker {
   }
 
   Map<String, dynamic> get stats => <String, dynamic>{
-        'rounds': _rounds,
-        'drafted': _drafted,
-        'accepted': _accepted,
-        'acceptance_ema': _ema,
-      };
+    'rounds': _rounds,
+    'drafted': _drafted,
+    'accepted': _accepted,
+    'acceptance_ema': _ema,
+  };
 }
 
 class DeepInferPlanner {
@@ -128,9 +125,7 @@ class DeepInferPlanner {
     try {
       final int n = Platform.numberOfProcessors;
       if (n > 0) return n;
-    } on Object {
-
-    }
+    } on Object {}
     return 4;
   }
 
@@ -141,7 +136,8 @@ class DeepInferPlanner {
     int symbols = 0;
     bool inWord = false;
     for (final int r in text.runes) {
-      final bool isCjk = (r >= 0x4E00 && r <= 0x9FFF) ||
+      final bool isCjk =
+          (r >= 0x4E00 && r <= 0x9FFF) ||
           (r >= 0x3040 && r <= 0x30FF) ||
           (r >= 0x3400 && r <= 0x4DBF);
       final bool isLatin = (r >= 0x41 && r <= 0x5A) || (r >= 0x61 && r <= 0x7A);
@@ -207,24 +203,25 @@ class DeepInferPlanner {
     _totalPromptTokens += promptTokens;
     _totalCompletionTokens += completionTokens;
     _totalLatencyMs += latency.inMilliseconds;
-    if (requestMetrics != null) _lastRequest = Map<String, dynamic>.unmodifiable(requestMetrics);
+    if (requestMetrics != null)
+      _lastRequest = Map<String, dynamic>.unmodifiable(requestMetrics);
     speculation.observe(drafted: drafted, accepted: accepted);
   }
 
   Map<String, dynamic> metrics() => <String, dynamic>{
-        'generations': _generations,
-        'prompt_tokens': _totalPromptTokens,
-        'completion_tokens': _totalCompletionTokens,
-        'avg_latency_ms': _generations == 0
-            ? 0
-            : (_totalLatencyMs / _generations).round(),
-        'tokens_per_second': _totalLatencyMs == 0
-            ? 0.0
-            : _totalCompletionTokens * 1000 / _totalLatencyMs,
-        if (_lastRequest != null) 'last_request': _lastRequest,
-        'prefix': prefixes.stats,
-        'speculation': speculation.stats,
-        'threads': threads,
-        'context_size': contextSize,
-      };
+    'generations': _generations,
+    'prompt_tokens': _totalPromptTokens,
+    'completion_tokens': _totalCompletionTokens,
+    'avg_latency_ms': _generations == 0
+        ? 0
+        : (_totalLatencyMs / _generations).round(),
+    'tokens_per_second': _totalLatencyMs == 0
+        ? 0.0
+        : _totalCompletionTokens * 1000 / _totalLatencyMs,
+    if (_lastRequest != null) 'last_request': _lastRequest,
+    'prefix': prefixes.stats,
+    'speculation': speculation.stats,
+    'threads': threads,
+    'context_size': contextSize,
+  };
 }

@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:async';
@@ -16,8 +15,8 @@ class BrowserSession {
     required this.profileDir,
     http.Client? client,
     this.timeout = const Duration(seconds: 25),
-  })  : _client = client ?? _directClient(),
-        _ownsClient = client == null;
+  }) : _client = client ?? _directClient(),
+       _ownsClient = client == null;
 
   static http.Client _directClient() {
     final HttpClient inner = HttpClient()
@@ -81,9 +80,7 @@ class BrowserSession {
             _cookies['$host'] = entry;
           });
         }
-      } on Object {
-
-      }
+      } on Object {}
     }
     final File hist = File('${profileDir.path}/history.json');
     if (await hist.exists()) {
@@ -100,9 +97,7 @@ class BrowserSession {
             }
           }
         }
-      } on Object {
-
-      }
+      } on Object {}
       if (_history.isNotEmpty) {
         _cursor = _history.length - 1;
         _currentUrl = '${_history.last['url']}';
@@ -124,15 +119,17 @@ class BrowserSession {
   Future<Map<String, dynamic>> reload() {
     final String? url = _currentUrl;
     if (url == null) {
-      return Future<Map<String, dynamic>>.value(
-        <String, dynamic>{'ok': false, 'error': '还没有打开的页面'},
-      );
+      return Future<Map<String, dynamic>>.value(<String, dynamic>{
+        'ok': false,
+        'error': '还没有打开的页面',
+      });
     }
     final Uri? uri = Uri.tryParse(url);
     if (uri == null) {
-      return Future<Map<String, dynamic>>.value(
-        <String, dynamic>{'ok': false, 'error': '当前地址无效'},
-      );
+      return Future<Map<String, dynamic>>.value(<String, dynamic>{
+        'ok': false,
+        'error': '当前地址无效',
+      });
     }
     return _navigateUri(uri, recordHistory: false);
   }
@@ -171,10 +168,7 @@ class BrowserSession {
 
     final HtmlSnapshot? snap = _snapshot;
     if (snap == null) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '还没有打开页面，请先 navigate',
-      };
+      return <String, dynamic>{'ok': false, 'error': '还没有打开页面，请先 navigate'};
     }
     _formValues.addAll(values);
 
@@ -193,10 +187,7 @@ class BrowserSession {
       case 'fill':
         final HtmlField? field = snap.field(ref);
         if (field == null || field.hidden) {
-          return <String, dynamic>{
-            'ok': false,
-            'error': '当前页面没有可填写字段 $ref',
-          };
+          return <String, dynamic>{'ok': false, 'error': '当前页面没有可填写字段 $ref'};
         }
         _formValues[ref] = value;
         return <String, dynamic>{
@@ -215,10 +206,7 @@ class BrowserSession {
           if (field != null) formRef = field.formRef;
         }
         if (snap.form(formRef) == null) {
-          return <String, dynamic>{
-            'ok': false,
-            'error': '当前页面没有表单 $ref',
-          };
+          return <String, dynamic>{'ok': false, 'error': '当前页面没有表单 $ref'};
         }
         return _submit(formRef, null);
       default:
@@ -263,11 +251,7 @@ class BrowserSession {
     final Map<String, String> submitted = Map<String, String>.of(fields);
     _formValues.clear();
     if (form.method == 'POST') {
-      return _navigateUri(
-        target,
-        method: 'POST',
-        body: submitted,
-      );
+      return _navigateUri(target, method: 'POST', body: submitted);
     }
     final Map<String, String> query = <String, String>{
       ...target.queryParameters,
@@ -293,11 +277,7 @@ class BrowserSession {
         'url': '$uri',
       };
     } on Object catch (e) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '打开失败：$e',
-        'url': '$uri',
-      };
+      return <String, dynamic>{'ok': false, 'error': '打开失败：$e', 'url': '$uri'};
     }
 
     _currentUrl = fetched.url;
@@ -325,7 +305,8 @@ class BrowserSession {
   HtmlSnapshot _parse(_Fetched fetched) {
     final String contentType = fetched.contentType.toLowerCase();
     final String lower = fetched.body.trimLeft().toLowerCase();
-    final bool html = contentType.contains('html') ||
+    final bool html =
+        contentType.contains('html') ||
         lower.startsWith('<!doctype') ||
         lower.startsWith('<html') ||
         lower.contains('<body');
@@ -396,8 +377,9 @@ class BrowserSession {
     if (method == 'POST') {
       request.bodyFields = body ?? const <String, String>{};
     }
-    final http.StreamedResponse streamed =
-        await _client.send(request).timeout(timeout);
+    final http.StreamedResponse streamed = await _client
+        .send(request)
+        .timeout(timeout);
     final http.Response res = await http.Response.fromStream(streamed);
 
     _absorbCookies(uri, streamed);
@@ -457,13 +439,8 @@ class BrowserSession {
       }
       final String host = (domain ?? uri.host).toLowerCase();
       if (value == 'deleted') value = '';
-      _cookies.putIfAbsent(
-        host,
-        () => <String, Map<String, String>>{},
-      )[name] = <String, String>{
-        'value': value,
-        'secure': secure ? 'true' : 'false',
-      };
+      _cookies.putIfAbsent(host, () => <String, Map<String, String>>{})[name] =
+          <String, String>{'value': value, 'secure': secure ? 'true' : 'false'};
     }
   }
 
@@ -487,14 +464,8 @@ class BrowserSession {
     if (!await profileDir.exists()) {
       await profileDir.create(recursive: true);
     }
-    await _writeJson(
-      File('${profileDir.path}/cookies.json'),
-      _cookies,
-    );
-    await _writeJson(
-      File('${profileDir.path}/history.json'),
-      _history,
-    );
+    await _writeJson(File('${profileDir.path}/cookies.json'), _cookies);
+    await _writeJson(File('${profileDir.path}/history.json'), _history);
   }
 
   static Future<void> _writeJson(File file, Object value) async {

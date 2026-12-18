@@ -21,8 +21,7 @@ class TgaDeerPet extends StatefulWidget {
   State<TgaDeerPet> createState() => _TgaDeerPetState();
 }
 
-class _TgaDeerPetState extends State<TgaDeerPet>
-    with TickerProviderStateMixin {
+class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
   bool _menuOpen = false;
   late final AnimationController _bounce;
 
@@ -160,7 +159,6 @@ class _TgaDeerPetState extends State<TgaDeerPet>
     try {
       store = context.watch<PetStore>();
     } on ProviderNotFoundException {
-
       return const SizedBox.shrink();
     }
     if (!store.enabled || _menuOpen) return const SizedBox.shrink();
@@ -200,7 +198,8 @@ class _TgaDeerPetState extends State<TgaDeerPet>
           child: Transform.rotate(
             angle: 0.07 * hop + 0.012 * breath * amp,
             child: Transform.scale(
-              scale: (store.sleeping ? 0.94 : 1) +
+              scale:
+                  (store.sleeping ? 0.94 : 1) +
                   0.06 * hop +
                   0.025 * breath * amp,
               child: child,
@@ -215,7 +214,6 @@ class _TgaDeerPetState extends State<TgaDeerPet>
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: <Widget>[
-
             Positioned.fill(
               child: Transform.scale(
                 scale: 1.12,
@@ -370,8 +368,9 @@ class _TgaDeerPetState extends State<TgaDeerPet>
         child: GestureDetector(
           onTap: () => setState(() => _bubbleVisible = false),
           child: ConstrainedBox(
-            constraints: BoxConstraints.tightFor(width: bubbleWidth)
-                .copyWith(maxHeight: available),
+            constraints: BoxConstraints.tightFor(
+              width: bubbleWidth,
+            ).copyWith(maxHeight: available),
             child: Container(
               decoration: TgaGlass.surface(
                 context: context,

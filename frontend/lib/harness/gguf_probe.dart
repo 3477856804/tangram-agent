@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -79,9 +78,7 @@ class GgufPathInfo {
       case GgufFileRole.continuation:
         return '主模型分片 $shardIndex/$shardCount · 需全部下载';
       case GgufFileRole.primary:
-        return isSharded
-            ? '主模型分片 1/$shardCount · 需下载全部分片'
-            : '完整主模型';
+        return isSharded ? '主模型分片 1/$shardCount · 需下载全部分片' : '完整主模型';
     }
   }
 }
@@ -103,13 +100,10 @@ GgufPathInfo classifyGgufPath(String path) {
   final int shardCount = shard == null ? 0 : int.parse(shard.group(3)!);
 
   final bool isAbsolutePath =
-      normalized.startsWith('/') ||
-      RegExp(r'^[a-zA-Z]:/').hasMatch(normalized);
+      normalized.startsWith('/') || RegExp(r'^[a-zA-Z]:/').hasMatch(normalized);
   final bool inDraftDirectory =
       !isAbsolutePath &&
-      normalized
-          .split('/')
-          .any((String part) => part.toLowerCase() == 'mtp');
+      normalized.split('/').any((String part) => part.toLowerCase() == 'mtp');
   final bool draftName = RegExp(
     r'(^|[-_.])(mtp|dflash)([-_.]|$)',
   ).hasMatch(base);
@@ -227,10 +221,7 @@ Future<String?> validateMainGguf(File file) async {
   if (magicError != null) return magicError;
 
   final GgufPathInfo pathInfo = classifyGgufPath(file.path);
-  final String originalName = file.path
-      .replaceAll('\\', '/')
-      .split('/')
-      .last;
+  final String originalName = file.path.replaceAll('\\', '/').split('/').last;
   final RegExpMatch? match = _shardPattern.firstMatch(originalName);
   if (match != null) {
     final int index = int.parse(match.group(2)!);
@@ -324,8 +315,7 @@ Future<String?> validateMainGguf(File file) async {
               n.startsWith('blk.${info.blockCount - 1}.'),
         );
     contentDraft =
-        (info.hasNextnTensor || info.nextnPredictLayers > 0) &&
-        onlySingleBlock;
+        (info.hasNextnTensor || info.nextnPredictLayers > 0) && onlySingleBlock;
   }
   if (pathInfo.role == GgufFileRole.draft || contentDraft) {
     return '这是 MTP/DFlash 辅助草稿权重'
@@ -401,12 +391,7 @@ class _GgufReader {
       if (_bufferOffset >= _buffer.length) _refill();
       final int available = _buffer.length - _bufferOffset;
       final int count = math.min(bytes - written, available);
-      result.setRange(
-        written,
-        written + count,
-        _buffer,
-        _bufferOffset,
-      );
+      result.setRange(written, written + count, _buffer, _bufferOffset);
       written += count;
       _bufferOffset += count;
     }
@@ -424,7 +409,6 @@ class _GgufReader {
         _bufferOffset += count;
         remaining -= count;
       } else if (remaining >= _bufferSize) {
-
         file.setPositionSync(_filePosition + remaining);
         _filePosition += remaining;
         _buffer = Uint8List(0);
@@ -482,7 +466,6 @@ class _GgufReader {
       final int elementType = u32();
       final int count = u64();
       if (elementType == 8) {
-
         for (int i = 0; i < count; i++) {
           string(maxLength: 0);
         }

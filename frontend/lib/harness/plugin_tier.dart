@@ -1,10 +1,8 @@
-
 library;
 
 import 'kernel_guard.dart';
 
 enum PluginTier {
-
   system('T0'),
 
   official('T1'),

@@ -13,7 +13,7 @@ class HarnessStore {
   static Future<HarnessStore> instance() async {
     final existing = _instance;
     if (existing != null) return existing;
-        final Future<HarnessStore>? pending = _initializing;
+    final Future<HarnessStore>? pending = _initializing;
     if (pending != null) return pending;
     final Future<HarnessStore> init = _createInstance();
     _initializing = init;

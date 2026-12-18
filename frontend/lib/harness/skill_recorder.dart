@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:convert';
@@ -46,7 +45,6 @@ class SecretScanResult {
 }
 
 abstract final class SkillSecretScanner {
-
   static final RegExp _authScheme = RegExp(
     r'\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=\-]{8,}',
     caseSensitive: false,
@@ -489,7 +487,6 @@ class SkillRecorder {
 }
 
 abstract final class SkillReplay {
-
   static String describeStep(int index, SkillStep step) {
     final String params = step.params.isEmpty
         ? ''
@@ -530,13 +527,15 @@ abstract final class SkillReplay {
   }
 }
 
-typedef SkillLibraryWriter = Future<Map<String, dynamic>> Function(
-  String guestPath,
-  String content,
-);
+typedef SkillLibraryWriter =
+    Future<Map<String, dynamic>> Function(String guestPath, String content);
 
 class SkillStore {
-  SkillStore(this.dir, {this.saveViaProvider, this.guestPath = libraryGuestPath});
+  SkillStore(
+    this.dir, {
+    this.saveViaProvider,
+    this.guestPath = libraryGuestPath,
+  });
 
   static const String libraryGuestPath = '/workspace/skills/skills.json';
 
@@ -587,7 +586,6 @@ class SkillStore {
           if (s.id.isEmpty) continue;
           _skills[s.id] = s;
         } on Object {
-
           continue;
         }
       }
@@ -599,9 +597,7 @@ class SkillStore {
           '${f.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}',
         );
         await f.rename(corrupt.path);
-      } on Object {
-
-      }
+      } on Object {}
     }
     _loaded = true;
     return all;
@@ -634,8 +630,10 @@ class SkillStore {
     if (saveViaProvider != null) {
       bool providerOk = false;
       try {
-        final Map<String, dynamic> r =
-            await saveViaProvider!(guestPath, encoded);
+        final Map<String, dynamic> r = await saveViaProvider!(
+          guestPath,
+          encoded,
+        );
         providerOk = r['ok'] == true && await _verifySaved(encoded);
       } on Object {
         providerOk = false;
@@ -661,9 +659,7 @@ class SkillStore {
       await tmp.writeAsString(encoded, flush: true);
       try {
         await Process.run('chmod', <String>['600', tmp.path]);
-      } on Object {
-
-      }
+      } on Object {}
       await tmp.rename(_file.path);
       return <String, dynamic>{'ok': true, 'count': _skills.length};
     } on Object catch (e) {

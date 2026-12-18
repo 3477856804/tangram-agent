@@ -1,4 +1,3 @@
-
 library;
 
 enum SandboxTakeoverLeaseStatus { requested, granted, released, expired }
@@ -28,12 +27,10 @@ class SandboxTakeoverLease {
 
   final String releasedReason;
 
-  DateTime get expiresAt =>
-      (grantedAt ?? requestedAt).add(duration);
+  DateTime get expiresAt => (grantedAt ?? requestedAt).add(duration);
 
   bool isExpiredAt(DateTime now) =>
-      status == SandboxTakeoverLeaseStatus.granted &&
-      !now.isBefore(expiresAt);
+      status == SandboxTakeoverLeaseStatus.granted && !now.isBefore(expiresAt);
 
   int remainingSecondsAt(DateTime now) {
     if (status != SandboxTakeoverLeaseStatus.granted) return 0;
@@ -45,34 +42,31 @@ class SandboxTakeoverLease {
     SandboxTakeoverLeaseStatus? status,
     DateTime? grantedAt,
     String? releasedReason,
-  }) =>
-      SandboxTakeoverLease(
-        id: id,
-        holder: holder,
-        reason: reason,
-        requestedAt: requestedAt,
-        duration: duration,
-        grantedAt: grantedAt ?? this.grantedAt,
-        status: status ?? this.status,
-        releasedReason: releasedReason ?? this.releasedReason,
-      );
+  }) => SandboxTakeoverLease(
+    id: id,
+    holder: holder,
+    reason: reason,
+    requestedAt: requestedAt,
+    duration: duration,
+    grantedAt: grantedAt ?? this.grantedAt,
+    status: status ?? this.status,
+    releasedReason: releasedReason ?? this.releasedReason,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'holder': holder,
-        'reason': reason,
-        'status': status.name,
-        'requested_at': requestedAt.toIso8601String(),
-        if (grantedAt != null)
-          'granted_at': grantedAt!.toIso8601String(),
-        'expires_at': expiresAt.toIso8601String(),
-        if (releasedReason.isNotEmpty) 'released_reason': releasedReason,
-      };
+    'id': id,
+    'holder': holder,
+    'reason': reason,
+    'status': status.name,
+    'requested_at': requestedAt.toIso8601String(),
+    if (grantedAt != null) 'granted_at': grantedAt!.toIso8601String(),
+    'expires_at': expiresAt.toIso8601String(),
+    if (releasedReason.isNotEmpty) 'released_reason': releasedReason,
+  };
 }
 
 class SandboxTakeover {
-  SandboxTakeover({this.onAudit, DateTime Function()? now})
-      : _nowFn = now;
+  SandboxTakeover({this.onAudit, DateTime Function()? now}) : _nowFn = now;
 
   static const Duration defaultLease = Duration(minutes: 10);
   static const Duration maxLease = Duration(minutes: 10);
@@ -116,8 +110,7 @@ class SandboxTakeover {
     Duration d = duration ?? defaultLease;
     if (d > maxLease) d = maxLease;
     if (d <= Duration.zero) d = defaultLease;
-    final String id =
-        'takeover-${_now().microsecondsSinceEpoch}-${_seq++}';
+    final String id = 'takeover-${_now().microsecondsSinceEpoch}-${_seq++}';
     final SandboxTakeoverLease lease = SandboxTakeoverLease(
       id: id,
       holder: holder,
@@ -248,8 +241,6 @@ class SandboxTakeover {
     };
     try {
       cb(action, detail);
-    } on Object {
-
-    }
+    } on Object {}
   }
 }

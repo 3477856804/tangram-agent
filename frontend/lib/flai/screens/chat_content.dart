@@ -160,7 +160,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
   }
 
   void _recomputePreviousUsers() {
-                    final int n = widget.messages.length;
+    final int n = widget.messages.length;
     final String tail = n == 0 ? '' : widget.messages.last.id;
     if (n == _previousUsersLen && tail == _previousUsersTail) return;
     _previousUsersLen = n;
@@ -196,7 +196,7 @@ class _FlaiChatContentState extends State<FlaiChatContent> {
 
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                                                                                padding: const EdgeInsets.fromLTRB(8, 104, 8, 8),
+                padding: const EdgeInsets.fromLTRB(8, 104, 8, 8),
                 itemCount:
                     widget.messages.length +
                     (widget.isStreaming && _isWaitingForFirstToken ? 1 : 0),

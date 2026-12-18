@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -41,7 +40,11 @@ class _RunConfig {
   final KvCacheType? kvCacheType;
 }
 
-String fitTextToTokenBudget(String text, int maxTokens, {bool keepTail = false}) {
+String fitTextToTokenBudget(
+  String text,
+  int maxTokens, {
+  bool keepTail = false,
+}) {
   if (maxTokens <= 0 || text.isEmpty) return '';
   if (DeepInferPlanner.estimateTokens(text) <= maxTokens) return text;
   final int contentBudget = math.max(0, maxTokens - 12);
@@ -49,7 +52,9 @@ String fitTextToTokenBudget(String text, int maxTokens, {bool keepTail = false})
   int high = text.length;
   while (low < high) {
     final int mid = (low + high + 1) ~/ 2;
-    final String slice = keepTail ? text.substring(text.length - mid) : text.substring(0, mid);
+    final String slice = keepTail
+        ? text.substring(text.length - mid)
+        : text.substring(0, mid);
     final String candidate = keepTail ? '…[较早内容已裁剪]$slice' : '$slice…[后续内容已裁剪]';
     if (DeepInferPlanner.estimateTokens(candidate) <= contentBudget) {
       low = mid;
@@ -58,7 +63,9 @@ String fitTextToTokenBudget(String text, int maxTokens, {bool keepTail = false})
     }
   }
   if (low == 0) return '';
-  final String cut = keepTail ? text.substring(text.length - low) : text.substring(0, low);
+  final String cut = keepTail
+      ? text.substring(text.length - low)
+      : text.substring(0, low);
   return keepTail ? '…[较早内容已裁剪]$cut' : '$cut…[后续内容已裁剪]';
 }
 
@@ -74,7 +81,9 @@ Future<String> fitTextToExactTokenBudget(
   int high = text.length;
   while (low < high) {
     final int mid = (low + high + 1) ~/ 2;
-    final String slice = keepTail ? text.substring(text.length - mid) : text.substring(0, mid);
+    final String slice = keepTail
+        ? text.substring(text.length - mid)
+        : text.substring(0, mid);
     final String candidate = keepTail ? '…[较早内容已裁剪]$slice' : '$slice…[后续内容已裁剪]';
     if (await countTokens(candidate) <= maxTokens) {
       low = mid;
@@ -83,7 +92,9 @@ Future<String> fitTextToExactTokenBudget(
     }
   }
   if (low == 0) return '';
-  final String cut = keepTail ? text.substring(text.length - low) : text.substring(0, low);
+  final String cut = keepTail
+      ? text.substring(text.length - low)
+      : text.substring(0, low);
   return keepTail ? '…[较早内容已裁剪]$cut' : '$cut…[后续内容已裁剪]';
 }
 
@@ -130,9 +141,7 @@ Future<PreparedLocalPrompt> prepareLocalPrompt({
   final int historyAt = system.indexOf(historyMarker);
   if (historyAt >= 0) {
     final String core = system.substring(0, historyAt);
-    final String history = system.substring(
-      historyAt + historyMarker.length,
-    );
+    final String history = system.substring(historyAt + historyMarker.length);
     final int markerTokens = await countTokens(historyMarker);
     final int historyContentBudget = math.max(0, systemBudget - markerTokens);
     final String safeCore = await fitTextToExactTokenBudget(
@@ -141,10 +150,7 @@ Future<PreparedLocalPrompt> prepareLocalPrompt({
       countTokens,
     );
     final int coreTokens = await countTokens(safeCore);
-    final int historyBudget = math.max(
-      0,
-      historyContentBudget - coreTokens,
-    );
+    final int historyBudget = math.max(0, historyContentBudget - coreTokens);
     final String safeHistory = await fitTextToExactTokenBudget(
       history,
       historyBudget,
@@ -183,8 +189,7 @@ List<LlamaChatMessage> buildLocalChatMessages({
         role: LlamaChatRole.user,
         content: <LlamaContentPart>[
           LlamaTextContent(user),
-          for (final String path in imagePaths)
-            LlamaImageContent(path: path),
+          for (final String path in imagePaths) LlamaImageContent(path: path),
         ],
       ),
   ];
@@ -297,7 +302,6 @@ class LocalInference {
       final KvCacheType kv = cfg.kvCacheType ?? KvCacheType.f16;
       FlashAttention flash = cfg.flashAttention ?? FlashAttention.auto;
       if (kv != KvCacheType.f16 && flash != FlashAttention.enabled) {
-
         flash = FlashAttention.enabled;
       }
       final source = LlamaModel(ModelSource.path(modelPath));
@@ -375,7 +379,10 @@ class LocalInference {
           _engine = engine;
           _loadedPath = modelPath;
 
-          planner = DeepInferPlanner(contextSize: p.contextSize, threads: p.threads);
+          planner = DeepInferPlanner(
+            contextSize: p.contextSize,
+            threads: p.threads,
+          );
           _lastLoadMs = loadWatch.elapsedMilliseconds;
           _lastLoadProfile = <String, dynamic>{
             'context_size': p.contextSize,
@@ -399,9 +406,7 @@ class LocalInference {
           if (engine != null) {
             try {
               await engine.dispose();
-            } on Object {
-
-            }
+            } on Object {}
           }
           if (identical(_engine, engine)) {
             _engine = null;
@@ -487,7 +492,6 @@ class LocalInference {
           .timeout(const Duration(seconds: 180));
       _projectorPath = candidates.first.path;
     } on Object {
-
       _projectorPath = null;
     }
   }
@@ -530,9 +534,7 @@ class LocalInference {
         final int kib = int.tryParse(match?.group(1) ?? '') ?? 0;
         if (kib > 0) return kib * 1024;
       }
-    } on Object {
-
-    }
+    } on Object {}
     return null;
   }
 
@@ -548,9 +550,11 @@ class LocalInference {
     if (lower.contains('unknown architecture') ||
         lower.contains('unknown model architecture') ||
         lower.contains('unsupported architecture') ||
-        lower.contains('model architecture') && lower.contains('not supported')) {
+        lower.contains('model architecture') &&
+            lower.contains('not supported')) {
       cause = '当前内置 llama.cpp 运行时不认识该模型架构';
-      advice = '请更新 App/推理运行时，或改用当前版本支持的 GGUF；'
+      advice =
+          '请更新 App/推理运行时，或改用当前版本支持的 GGUF；'
           '降低 batch/上下文不能解决架构不兼容';
     } else if (lower.contains('out of memory') ||
         lower.contains('bad_alloc') ||
@@ -558,14 +562,16 @@ class LocalInference {
         lower.contains('ggml_allocr') && lower.contains('failed') ||
         lower.contains('memory') && lower.contains('alloc')) {
       cause = '内存不足，模型权重或计算缓冲无法分配';
-      advice = '请换更小量化/更少参数的主模型；已尝试降低 batch 与上下文，'
+      advice =
+          '请换更小量化/更少参数的主模型；已尝试降低 batch 与上下文，'
           '但这些设置不能消除权重本身的内存占用';
     } else if (lower.contains('invalid magic') ||
         lower.contains('invalid model') ||
         lower.contains('failed to load model') ||
         lower.contains('tensor') && lower.contains('not found')) {
       cause = '权重结构无法加载，可能是文件截断、分片缺失或版本不兼容';
-      advice = '请重新下载完整主模型并核对文件大小/SHA-256；'
+      advice =
+          '请重新下载完整主模型并核对文件大小/SHA-256；'
           'MTP、mmproj 和中间分片不能单独运行';
     } else if (lower.contains('failed to open') ||
         lower.contains('no such file') ||
@@ -600,7 +606,10 @@ class LocalInference {
       return const LocalInferenceResult(ok: false, error: '端侧模型尚未加载');
     }
     if (_generating) {
-      return const LocalInferenceResult(ok: false, error: '已有一轮本地生成正在进行，请先停止并等待结束');
+      return const LocalInferenceResult(
+        ok: false,
+        error: '已有一轮本地生成正在进行，请先停止并等待结束',
+      );
     }
     if (imagePaths.isNotEmpty && !hasProjector) {
       return const LocalInferenceResult(
@@ -621,7 +630,6 @@ class LocalInference {
     LlamaGenerationUsage? usage;
     bool cancelRequested() => generationEpoch != _generationEpoch;
     try {
-
       PreparedLocalPrompt? prepared;
       GenerationPlan? plan;
       if (!cancelRequested()) {
@@ -674,18 +682,22 @@ class LocalInference {
       sw.stop();
       final bool wasCancelled = cancelRequested();
       final String reply = replyBuffer.toString().trim();
-      final BackendPerfContextData? perf = await engine.getPerformanceContext().timeout(
-        const Duration(seconds: 2),
-        onTimeout: () => null,
-      );
+      final BackendPerfContextData? perf = await engine
+          .getPerformanceContext()
+          .timeout(const Duration(seconds: 2), onTimeout: () => null);
       final int completionTokens =
-          usage?.completionTokens ?? perf?.evalTokens ?? DeepInferPlanner.estimateTokens(reply);
-      final int promptTokens = usage?.promptTokens ?? perf?.promptEvalTokens ?? plan.promptTokens;
+          usage?.completionTokens ??
+          perf?.evalTokens ??
+          DeepInferPlanner.estimateTokens(reply);
+      final int promptTokens =
+          usage?.promptTokens ?? perf?.promptEvalTokens ?? plan.promptTokens;
       final bool exactTokens = usage != null || perf != null;
       final Duration? engineDuration = usage?.duration;
       final Map<String, dynamic> requestMetrics = <String, dynamic>{
         'elapsed_ms': sw.elapsedMilliseconds,
-        'first_delta_ms': firstDeltaAt?.inMicroseconds == null ? null : firstDeltaAt!.inMicroseconds / 1000,
+        'first_delta_ms': firstDeltaAt?.inMicroseconds == null
+            ? null
+            : firstDeltaAt!.inMicroseconds / 1000,
         'delta_chunks': deltaCount,
         'prompt_tokens': promptTokens,
         'completion_tokens': completionTokens,
@@ -700,7 +712,9 @@ class LocalInference {
         'engine_ttft_ms': usage?.timeToFirstToken?.inMicroseconds == null
             ? null
             : usage!.timeToFirstToken!.inMicroseconds / 1000,
-        'engine_duration_ms': usage?.duration?.inMicroseconds == null ? null : usage!.duration!.inMicroseconds / 1000,
+        'engine_duration_ms': usage?.duration?.inMicroseconds == null
+            ? null
+            : usage!.duration!.inMicroseconds / 1000,
         'prompt_eval_ms': perf?.promptEvalMs,
         'prompt_eval_tokens': perf?.promptEvalTokens,
         'eval_ms': perf?.evalMs,
@@ -823,7 +837,6 @@ class LocalInference {
   }
 
   Future<void> _releaseEngine() async {
-
     if (_generating) cancelGeneration();
 
     final Completer<void>? pending = _generationDone;
@@ -840,9 +853,7 @@ class LocalInference {
     if (e != null) {
       try {
         await e.dispose();
-      } on Object {
-
-      }
+      } on Object {}
     }
   }
 }

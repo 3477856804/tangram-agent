@@ -37,26 +37,26 @@ class SshConfig {
   String get display => '$user@$host:$port';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'host': host,
-        'port': port,
-        'user': user,
-        'auth': auth,
-        'password': password,
-        'private_key': privateKey,
-        'passphrase': passphrase,
-      };
+    'host': host,
+    'port': port,
+    'user': user,
+    'auth': auth,
+    'password': password,
+    'private_key': privateKey,
+    'passphrase': passphrase,
+  };
 
   static SshConfig fromJson(Map<String, dynamic> m) => SshConfig(
-        host: (m['host'] ?? '').toString(),
-        port: m['port'] is num
-            ? (m['port'] as num).toInt()
-            : int.tryParse('${m['port']}') ?? 22,
-        user: (m['user'] ?? '').toString(),
-        auth: (m['auth'] ?? '密码').toString(),
-        password: (m['password'] ?? '').toString(),
-        privateKey: (m['private_key'] ?? '').toString(),
-        passphrase: (m['passphrase'] ?? '').toString(),
-      );
+    host: (m['host'] ?? '').toString(),
+    port: m['port'] is num
+        ? (m['port'] as num).toInt()
+        : int.tryParse('${m['port']}') ?? 22,
+    user: (m['user'] ?? '').toString(),
+    auth: (m['auth'] ?? '密码').toString(),
+    password: (m['password'] ?? '').toString(),
+    privateKey: (m['private_key'] ?? '').toString(),
+    passphrase: (m['passphrase'] ?? '').toString(),
+  );
 }
 
 class SshSandbox {
@@ -81,11 +81,10 @@ class SshSandbox {
       final raw = await _storage.read(key: _key);
       if (raw != null && raw.isNotEmpty) {
         _config = SshConfig.fromJson(
-            Map<String, dynamic>.from(jsonDecode(raw) as Map));
+          Map<String, dynamic>.from(jsonDecode(raw) as Map),
+        );
       }
-    } on Object {
-
-    }
+    } on Object {}
     return _config;
   }
 
@@ -105,9 +104,7 @@ class SshSandbox {
     disconnect();
     try {
       await _storage.delete(key: _key);
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   void disconnect() {
@@ -117,9 +114,7 @@ class SshSandbox {
     if (c != null) {
       try {
         c.close();
-      } on Object {
-
-      }
+      } on Object {}
     }
   }
 
@@ -129,9 +124,12 @@ class SshSandbox {
       cfg.port,
       timeout: const Duration(seconds: 10),
     );
-    final List<SSHKeyPair>? identities = cfg.auth == '私钥' && cfg.privateKey.isNotEmpty
-        ? SSHKeyPair.fromPem(cfg.privateKey,
-            cfg.passphrase.isEmpty ? null : cfg.passphrase)
+    final List<SSHKeyPair>? identities =
+        cfg.auth == '私钥' && cfg.privateKey.isNotEmpty
+        ? SSHKeyPair.fromPem(
+            cfg.privateKey,
+            cfg.passphrase.isEmpty ? null : cfg.passphrase,
+          )
         : null;
     final SSHClient client = SSHClient(
       socket,
@@ -139,9 +137,11 @@ class SshSandbox {
       identities: identities,
       onPasswordRequest: cfg.auth == '密码' ? () => cfg.password : null,
     );
-    unawaited(client.done.whenComplete(() {
-      if (identical(_client, client)) _alive = false;
-    }));
+    unawaited(
+      client.done.whenComplete(() {
+        if (identical(_client, client)) _alive = false;
+      }),
+    );
     return client;
   }
 
@@ -161,8 +161,10 @@ class SshSandbox {
           .runWithResult('uname -a && id -un')
           .timeout(const Duration(seconds: 20));
       if (r.exitCode != null && r.exitCode != 0) {
-        throw StateError('远端 uname 退出码 ${r.exitCode}：'
-            '${utf8.decode(r.stderr, allowMalformed: true).trim()}');
+        throw StateError(
+          '远端 uname 退出码 ${r.exitCode}：'
+          '${utf8.decode(r.stderr, allowMalformed: true).trim()}',
+        );
       }
       return utf8.decode(r.stdout, allowMalformed: true).trim();
     } finally {
@@ -176,7 +178,8 @@ class SshSandbox {
       return <String, dynamic>{
         'ok': false,
         'stdout': '',
-        'error': '远端沙箱未配置：点终端右上「⚙」填写 SSH 主机/用户/凭据，'
+        'error':
+            '远端沙箱未配置：点终端右上「⚙」填写 SSH 主机/用户/凭据，'
             '连接测试通过后再执行命令。',
         'cwd': cwd,
         'cube': 'shell',
@@ -195,24 +198,20 @@ class SshSandbox {
       final SSHRunResult r = await client
           .runWithResult(script)
           .timeout(const Duration(seconds: 60));
-      final String stdoutAll =
-          utf8.decode(r.stdout, allowMalformed: true);
-      final String stderrAll =
-          utf8.decode(r.stderr, allowMalformed: true);
+      final String stdoutAll = utf8.decode(r.stdout, allowMalformed: true);
+      final String stderrAll = utf8.decode(r.stderr, allowMalformed: true);
 
       final ({String out, String newCwd, int exitCode}) parsed =
           SandboxProvider.parseCwdTracking(
-        stdoutAll,
-        marker,
-        fallbackExitCode: r.exitCode ?? 1,
-      );
+            stdoutAll,
+            marker,
+            fallbackExitCode: r.exitCode ?? 1,
+          );
       final String out = parsed.out;
 
-      final String newCwd =
-          parsed.newCwd.isNotEmpty ? parsed.newCwd : cwd;
+      final String newCwd = parsed.newCwd.isNotEmpty ? parsed.newCwd : cwd;
       final int exitCode = parsed.exitCode;
-      final String text =
-          out + (stderrAll.isEmpty ? '' : '\n$stderrAll');
+      final String text = out + (stderrAll.isEmpty ? '' : '\n$stderrAll');
       return <String, dynamic>{
         'ok': exitCode == 0,
         'stdout': text,
@@ -229,7 +228,8 @@ class SshSandbox {
       return <String, dynamic>{
         'ok': false,
         'stdout': '',
-        'error': 'SSH 执行失败（${cfg.display}）：$e —— '
+        'error':
+            'SSH 执行失败（${cfg.display}）：$e —— '
             '命令未在远端执行；请检查网络/凭据，或切回「内置沙箱」。',
         'cwd': cwd,
         'cube': 'shell',

@@ -7,10 +7,7 @@ import '../widgets/auth_text_field.dart';
 import '../../../../design/tga_glass_controls.dart';
 
 class FlaiVerificationCode extends StatefulWidget {
-  const FlaiVerificationCode({
-    super.key,
-    required this.controller,
-  });
+  const FlaiVerificationCode({super.key, required this.controller});
 
   final AuthController controller;
 
@@ -53,9 +50,8 @@ class _FlaiVerificationCodeState extends State<FlaiVerificationCode> {
                     child: Padding(
                       padding: EdgeInsets.only(top: theme.spacing.md),
                       child: TgaIconButton(
-                        onPressed: () => widget.controller.goTo(
-                          AuthScreen.loginLanding,
-                        ),
+                        onPressed: () =>
+                            widget.controller.goTo(AuthScreen.loginLanding),
                         icon: Icon(
                           Icons.close,
                           color: theme.colors.mutedForeground,
@@ -103,8 +99,9 @@ class _FlaiVerificationCodeState extends State<FlaiVerificationCode> {
                           padding: EdgeInsets.all(theme.spacing.md),
                           decoration: BoxDecoration(
                             color: theme.colors.muted,
-                            borderRadius:
-                                BorderRadius.circular(theme.radius.md),
+                            borderRadius: BorderRadius.circular(
+                              theme.radius.md,
+                            ),
                           ),
                           child: SelectableText(
                             delivery,
@@ -142,7 +139,9 @@ class _FlaiVerificationCodeState extends State<FlaiVerificationCode> {
                         foregroundColor: theme.colors.background,
                         disabledBackgroundColor: theme.colors.muted,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(theme.radius.full),
+                          borderRadius: BorderRadius.circular(
+                            theme.radius.full,
+                          ),
                         ),
                       ),
                       child: widget.controller.isLoading
@@ -202,13 +201,14 @@ class _FlaiVerificationCodeState extends State<FlaiVerificationCode> {
                     height: 48,
                     child: TgaGlassButton(
                       kind: TgaGlassButtonKind.text,
-                      onPressed: () => widget.controller.goTo(
-                        AuthScreen.passwordEntry,
-                      ),
+                      onPressed: () =>
+                          widget.controller.goTo(AuthScreen.passwordEntry),
                       style: TextButton.styleFrom(
                         foregroundColor: theme.colors.foreground,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(theme.radius.full),
+                          borderRadius: BorderRadius.circular(
+                            theme.radius.full,
+                          ),
                           side: BorderSide(color: theme.colors.border),
                         ),
                       ),

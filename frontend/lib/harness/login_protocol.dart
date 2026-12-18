@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -14,16 +13,17 @@ enum QrLoginStatus {
 
 extension QrLoginStatusWire on QrLoginStatus {
   String get wire => switch (this) {
-        QrLoginStatus.idle => 'idle',
-        QrLoginStatus.waiting => 'waiting',
-        QrLoginStatus.scanned => 'scanned',
-        QrLoginStatus.confirmed => 'confirmed',
-        QrLoginStatus.expired => 'expired',
-        QrLoginStatus.needVerify => 'need_verify',
-        QrLoginStatus.error => 'error',
-      };
+    QrLoginStatus.idle => 'idle',
+    QrLoginStatus.waiting => 'waiting',
+    QrLoginStatus.scanned => 'scanned',
+    QrLoginStatus.confirmed => 'confirmed',
+    QrLoginStatus.expired => 'expired',
+    QrLoginStatus.needVerify => 'need_verify',
+    QrLoginStatus.error => 'error',
+  };
 
-  bool get isTerminal => this == QrLoginStatus.confirmed ||
+  bool get isTerminal =>
+      this == QrLoginStatus.confirmed ||
       this == QrLoginStatus.expired ||
       this == QrLoginStatus.error;
 
@@ -31,16 +31,32 @@ extension QrLoginStatusWire on QrLoginStatus {
     final s = (v ?? '').toString().trim().toLowerCase();
     return switch (s) {
       'idle' || 'none' || 'init' => QrLoginStatus.idle,
-      'waiting' || 'pending' || 'wait' || 'not_logged_in' || 'qr_ready' ||
+      'waiting' ||
+      'pending' ||
+      'wait' ||
+      'not_logged_in' ||
+      'qr_ready' ||
       '408' => QrLoginStatus.waiting,
-      'scanned' || 'scaned' || 'scanned_wait_confirm' || '404' =>
-        QrLoginStatus.scanned,
-      'confirmed' || 'logged_in' || 'login_success' || 'success' || 'ok' ||
-      'online' || '405' => QrLoginStatus.confirmed,
-      'expired' || 'timeout' || 'qr_expired' || '403' || '402' =>
-        QrLoginStatus.expired,
-      'need_verify' || 'verify' || 'needverify' || 'need_authentication' =>
-        QrLoginStatus.needVerify,
+      'scanned' ||
+      'scaned' ||
+      'scanned_wait_confirm' ||
+      '404' => QrLoginStatus.scanned,
+      'confirmed' ||
+      'logged_in' ||
+      'login_success' ||
+      'success' ||
+      'ok' ||
+      'online' ||
+      '405' => QrLoginStatus.confirmed,
+      'expired' ||
+      'timeout' ||
+      'qr_expired' ||
+      '403' ||
+      '402' => QrLoginStatus.expired,
+      'need_verify' ||
+      'verify' ||
+      'needverify' ||
+      'need_authentication' => QrLoginStatus.needVerify,
       'error' || 'failed' || 'failure' || _ => QrLoginStatus.error,
     };
   }
@@ -112,23 +128,52 @@ class QrLoginTicket {
     Map<String, dynamic> j, {
     String connector = 'wechat',
   }) {
-
     final Map<String, dynamic> body = _unwrap(j);
 
-    final String session = _firstString(body, <String>[
-          'session_id', 'sessionId', 'session', 'wId', 'wid', 'uuid',
-          'login_id', 'loginId', 'state', 'qr_id', 'qrId',
+    final String session =
+        _firstString(body, <String>[
+          'session_id',
+          'sessionId',
+          'session',
+          'wId',
+          'wid',
+          'uuid',
+          'login_id',
+          'loginId',
+          'state',
+          'qr_id',
+          'qrId',
         ]) ??
         '';
 
     String? content = _firstString(body, <String>[
-      'qr_content', 'qrContent', 'qr_data', 'qrData', 'qrcode_content',
-      'qr_text', 'qrText', 'auth_url', 'authUrl', 'qrconnect_url',
-      'login_url', 'loginUrl', 'qr_code', 'qrCode', 'qrcode', 'content', 'url',
+      'qr_content',
+      'qrContent',
+      'qr_data',
+      'qrData',
+      'qrcode_content',
+      'qr_text',
+      'qrText',
+      'auth_url',
+      'authUrl',
+      'qrconnect_url',
+      'login_url',
+      'loginUrl',
+      'qr_code',
+      'qrCode',
+      'qrcode',
+      'content',
+      'url',
     ]);
     String? url = _firstString(body, <String>[
-      'qr_code_url', 'qrCodeUrl', 'qrcode_url', 'qrcodeUrl', 'qr_url', 'qrUrl',
-      'image_url', 'imageUrl',
+      'qr_code_url',
+      'qrCodeUrl',
+      'qrcode_url',
+      'qrcodeUrl',
+      'qr_url',
+      'qrUrl',
+      'image_url',
+      'imageUrl',
     ]);
 
     if ((content == null || content.isEmpty) && url != null) content = url;
@@ -145,14 +190,20 @@ class QrLoginTicket {
     );
 
     if ((content == null || content.isEmpty) && image == null) {
-
       return null;
     }
 
-    final int ttl = _firstInt(body, <String>[
-      'expires_in', 'expiresIn', 'expire', 'expire_in', 'ttl', 'timeout',
-      'valid_seconds',
-    ]) ?? 300;
+    final int ttl =
+        _firstInt(body, <String>[
+          'expires_in',
+          'expiresIn',
+          'expire',
+          'expire_in',
+          'ttl',
+          'timeout',
+          'valid_seconds',
+        ]) ??
+        300;
 
     return QrLoginTicket(
       sessionId: session,
@@ -162,20 +213,22 @@ class QrLoginTicket {
       qrUrl: url,
       expiresIn: ttl <= 0 ? 300 : ttl,
       verifyUrl: _firstString(body, <String>[
-        'verify_url', 'verifyUrl', 'verification_url',
+        'verify_url',
+        'verifyUrl',
+        'verification_url',
       ]),
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'session_id': sessionId,
-        'connector': connector,
-        'qr_content': qrContent,
-        'expires_in': expiresIn,
-        if (qrUrl != null) 'qr_url': qrUrl,
-        if (verifyUrl != null) 'verify_url': verifyUrl,
-        if (qrImageBytes != null) 'qr_image_bytes': qrImageBytes!.length,
-      };
+    'session_id': sessionId,
+    'connector': connector,
+    'qr_content': qrContent,
+    'expires_in': expiresIn,
+    if (qrUrl != null) 'qr_url': qrUrl,
+    if (verifyUrl != null) 'verify_url': verifyUrl,
+    if (qrImageBytes != null) 'qr_image_bytes': qrImageBytes!.length,
+  };
 }
 
 class QrLoginResult {
@@ -208,8 +261,12 @@ class QrLoginResult {
 
   static QrLoginResult fromJson(Map<String, dynamic> j) {
     final Map<String, dynamic> body = _unwrap(j);
-    final Object? rawStatus = body['status'] ?? body['state'] ??
-        body['login_status'] ?? body['loginStatus'] ?? body['wx_errcode'];
+    final Object? rawStatus =
+        body['status'] ??
+        body['state'] ??
+        body['login_status'] ??
+        body['loginStatus'] ??
+        body['wx_errcode'];
     QrLoginStatus st = QrLoginStatusWire.parse(rawStatus);
     final String? err = _firstString(body, <String>['error', 'message', 'msg']);
     final String? reason = _firstString(body, <String>['hint', 'reason']);
@@ -217,8 +274,10 @@ class QrLoginResult {
     final bool loggedIn =
         body['logged_in'] == true || body['already_logged_in'] == true;
     final bool online = body['online'] == true;
-    final String loginState =
-        (body['login_state'] ?? '').toString().trim().toLowerCase();
+    final String loginState = (body['login_state'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
     if (loggedIn || online) {
       st = QrLoginStatus.confirmed;
     } else if (loginState == 'scanned' || loginState == 'scaned') {
@@ -229,13 +288,24 @@ class QrLoginResult {
       st = QrLoginStatus.waiting;
     }
 
-    final String? code = _firstString(body, <String>['code', 'wx_code', 'wxCode']);
+    final String? code = _firstString(body, <String>[
+      'code',
+      'wx_code',
+      'wxCode',
+    ]);
     final String? ws = _firstString(body, <String>[
-      'ws_url', 'wsUrl', 'wss_url', 'websocket_url', 'wechatWsUrl',
-      'gateway_url', 'gatewayUrl', 'agent_ws',
+      'ws_url',
+      'wsUrl',
+      'wss_url',
+      'websocket_url',
+      'wechatWsUrl',
+      'gateway_url',
+      'gatewayUrl',
+      'agent_ws',
     ]);
     final String? problem = err ?? reason;
-    if (st != QrLoginStatus.confirmed && (ws != null || code != null) &&
+    if (st != QrLoginStatus.confirmed &&
+        (ws != null || code != null) &&
         problem == null) {
       st = QrLoginStatus.confirmed;
     }
@@ -248,17 +318,31 @@ class QrLoginResult {
       status: st,
       wsUrl: ws,
       guid: _firstString(body, <String>[
-        'guid', 'device_guid', 'deviceGuid', 'device_id',
+        'guid',
+        'device_guid',
+        'deviceGuid',
+        'device_id',
       ]),
       token: _firstString(body, <String>[
-        'token', 'channel_token', 'openclaw_channel_token', 'jwt_token',
-        'jwtToken', 'access_token',
+        'token',
+        'channel_token',
+        'openclaw_channel_token',
+        'jwt_token',
+        'jwtToken',
+        'access_token',
       ]),
       nickname: _firstString(body, <String>[
-        'nickname', 'nickName', 'nick_name', 'user_name', 'wcId', 'bot_id',
+        'nickname',
+        'nickName',
+        'nick_name',
+        'user_name',
+        'wcId',
+        'bot_id',
       ]),
       verifyUrl: _firstString(body, <String>[
-        'verify_url', 'verifyUrl', 'verification_url',
+        'verify_url',
+        'verifyUrl',
+        'verification_url',
       ]),
       code: code,
       error: st == QrLoginStatus.error ? (problem ?? '登录状态异常') : null,
@@ -266,15 +350,15 @@ class QrLoginResult {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'status': status.wire,
-        if (wsUrl != null) 'ws_url': wsUrl,
-        if (guid != null) 'guid': guid,
-        if (token != null) 'token': token,
-        if (nickname != null) 'nickname': nickname,
-        if (verifyUrl != null) 'verify_url': verifyUrl,
-        if (code != null) 'code': code,
-        if (error != null) 'error': error,
-      };
+    'status': status.wire,
+    if (wsUrl != null) 'ws_url': wsUrl,
+    if (guid != null) 'guid': guid,
+    if (token != null) 'token': token,
+    if (nickname != null) 'nickname': nickname,
+    if (verifyUrl != null) 'verify_url': verifyUrl,
+    if (code != null) 'code': code,
+    if (error != null) 'error': error,
+  };
 }
 
 Map<String, dynamic> _unwrap(Map<String, dynamic> j) {

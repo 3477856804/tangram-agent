@@ -25,10 +25,10 @@ abstract final class CompletionEvidence {
   static bool claimsCompleted(String reply) {
     final String text = reply.replaceAll(RegExp(r'\s+'), '');
     if (text.isEmpty) return false;
-        if (RegExp(
+    if (RegExp(
       r'(可以|能够|我会|我可以|需要我吗|要我吗|接下来|稍后|正在|准备|计划|建议|如果|是否|吗[？?]|么[？?])',
     ).hasMatch(text)) {
-            final bool startsConfirmation = RegExp(
+      final bool startsConfirmation = RegExp(
         r'^(是的|对|嗯|没错|已经|已|完成了|搞定了|办好了)',
       ).hasMatch(text);
       if (!startsConfirmation) return false;
@@ -42,11 +42,13 @@ abstract final class CompletionEvidence {
 
   static bool claimsFreshFact(String reply) {
     final String text = reply.replaceAll(RegExp(r'\s+'), '');
-    if (text.contains(RegExp(
-      r'(没查到|没有查到|尚未查到|未获取|无法获取|没有实时|不能确定|不确定|'
-      r'可能|也许|或许|大概|需要.*(?:城市|地点|位置)|'
-      r'请(?:提供|告诉|说).*(?:城市|地点|位置)|查到后再)',
-    ))) {
+    if (text.contains(
+      RegExp(
+        r'(没查到|没有查到|尚未查到|未获取|无法获取|没有实时|不能确定|不确定|'
+        r'可能|也许|或许|大概|需要.*(?:城市|地点|位置)|'
+        r'请(?:提供|告诉|说).*(?:城市|地点|位置)|查到后再)',
+      ),
+    )) {
       return false;
     }
     return RegExp(

@@ -1,4 +1,3 @@
-
 library;
 
 const String kFreehandSystemPrompt = '''

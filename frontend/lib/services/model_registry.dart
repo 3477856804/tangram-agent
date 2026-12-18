@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -46,8 +45,7 @@ class ModelEntry {
 
   final bool free;
 
-  String get tag =>
-      free ? '云端·免费' : (kind == ModelKind.cloud ? '云端' : '本地');
+  String get tag => free ? '云端·免费' : (kind == ModelKind.cloud ? '云端' : '本地');
 
   String get displayName => '$name（$tag）';
 
@@ -65,24 +63,24 @@ class ModelEntry {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'kind': kind.name,
-        if (apiBase != null) 'api_base': apiBase,
-        if (apiKey != null) 'api_key': apiKey,
-        if (modelId != null) 'model_id': modelId,
-        if (path != null) 'path': path,
-        if (size != null) 'size': size,
-      };
+    'id': id,
+    'name': name,
+    'kind': kind.name,
+    if (apiBase != null) 'api_base': apiBase,
+    if (apiKey != null) 'api_key': apiKey,
+    if (modelId != null) 'model_id': modelId,
+    if (path != null) 'path': path,
+    if (size != null) 'size': size,
+  };
 
   static ModelEntry fromCloudJson(Map<dynamic, dynamic> m) => ModelEntry(
-        id: (m['id'] ?? '').toString(),
-        name: (m['name'] ?? '云端模型').toString(),
-        kind: ModelKind.cloud,
-        apiBase: m['api_base']?.toString(),
-        apiKey: m['api_key']?.toString(),
-        modelId: m['model_id']?.toString(),
-      );
+    id: (m['id'] ?? '').toString(),
+    name: (m['name'] ?? '云端模型').toString(),
+    kind: ModelKind.cloud,
+    apiBase: m['api_base']?.toString(),
+    apiKey: m['api_key']?.toString(),
+    modelId: m['model_id']?.toString(),
+  );
 }
 
 final ModelEntry kBuiltinEngine = const ModelEntry(
@@ -169,13 +167,12 @@ class ModelRegistry extends ChangeNotifier {
 
   bool get loaded => _loaded;
 
-  List<ModelEntry> get entries =>
-      List<ModelEntry>.unmodifiable(<ModelEntry>[
-        ..._cloud,
-        ..._local.where((ModelEntry e) => e.canRunAlone),
-        ...kBuiltinFreeModels,
-        kBuiltinEngine,
-      ]);
+  List<ModelEntry> get entries => List<ModelEntry>.unmodifiable(<ModelEntry>[
+    ..._cloud,
+    ..._local.where((ModelEntry e) => e.canRunAlone),
+    ...kBuiltinFreeModels,
+    kBuiltinEngine,
+  ]);
 
   List<ModelEntry> get freeEntries =>
       List<ModelEntry>.unmodifiable(kBuiltinFreeModels);
@@ -186,11 +183,9 @@ class ModelRegistry extends ChangeNotifier {
   String get selectedId => _selectedId;
 
   ModelEntry? byId(String id) {
-
     if (_selectedPath.isNotEmpty) {
       for (final e in _local) {
-        if (e.path == _selectedPath &&
-            (e.id == id || e.legacyId == id)) {
+        if (e.path == _selectedPath && (e.id == id || e.legacyId == id)) {
           return e;
         }
       }
@@ -219,7 +214,7 @@ class ModelRegistry extends ChangeNotifier {
     return null;
   }
 
-    ModelEntry? get rollbackModel =>
+  ModelEntry? get rollbackModel =>
       _previousLocalValid ? _previousEntry() : null;
 
   Future<void> refresh() async {
@@ -249,25 +244,32 @@ class ModelRegistry extends ChangeNotifier {
         .where((name) => name.isNotEmpty)
         .toSet();
     for (final dir in <String>['downloads', 'models']) {
-      for (final f in store.scanFiles(dir,
-          extensions: <String>{'.gguf', '.bin'})) {
+      for (final f in store.scanFiles(
+        dir,
+        extensions: <String>{'.gguf', '.bin'},
+      )) {
         final path = (f['path'] ?? '').toString();
         if (path.isEmpty || seenPaths.contains(path)) continue;
         seenPaths.add(path);
         final fileName = (f['name'] ?? '').toString();
-        final friendly = fileName.replaceAll(RegExp(r'\.(gguf|bin)$',
-            caseSensitive: false), '');
-        final bool duplicateName = !usedNames.add(fileName) ||
+        final friendly = fileName.replaceAll(
+          RegExp(r'\.(gguf|bin)$', caseSensitive: false),
+          '',
+        );
+        final bool duplicateName =
+            !usedNames.add(fileName) ||
             (dir == 'models' && downloadNames.contains(fileName));
-        local.add(ModelEntry(
-          id: duplicateName ? 'local:models/$fileName' : 'local:$fileName',
-          legacyId: 'local:$fileName',
-          name: friendly.isEmpty ? fileName : friendly,
-          kind: ModelKind.local,
-          path: path,
-          size: f['size'] is int ? f['size'] as int : null,
-          fileRole: classifyGgufPath(path).role,
-        ));
+        local.add(
+          ModelEntry(
+            id: duplicateName ? 'local:models/$fileName' : 'local:$fileName',
+            legacyId: 'local:$fileName',
+            name: friendly.isEmpty ? fileName : friendly,
+            kind: ModelKind.local,
+            path: path,
+            size: f['size'] is int ? f['size'] as int : null,
+            fileRole: classifyGgufPath(path).role,
+          ),
+        );
       }
     }
     local.sort((a, b) => a.name.compareTo(b.name));
@@ -277,7 +279,8 @@ class ModelRegistry extends ChangeNotifier {
 
     final candidate = byId(sel);
 
-    _selectedId = candidate != null &&
+    _selectedId =
+        candidate != null &&
             (candidate.kind != ModelKind.local || candidate.canRunAlone) &&
             !(candidate.kind == ModelKind.cloud &&
                 !candidate.free &&
@@ -311,15 +314,15 @@ class ModelRegistry extends ChangeNotifier {
       'name': current.name,
       'switched_at': DateTime.now().toUtc().toIso8601String(),
     };
-    _previousLocalValid = (current.size ?? 0) >= 32 * 1024 &&
+    _previousLocalValid =
+        (current.size ?? 0) >= 32 * 1024 &&
         await checkGgufMagicFile(File(path)) == null;
   }
 
   Future<void> _persist() async {
     final ModelEntry? entry = byId(_selectedId);
-    final String localPath = entry != null &&
-            entry.kind == ModelKind.local &&
-            !entry.builtin
+    final String localPath =
+        entry != null && entry.kind == ModelKind.local && !entry.builtin
         ? (entry.path ?? '')
         : '';
     final String now = DateTime.now().toIso8601String();

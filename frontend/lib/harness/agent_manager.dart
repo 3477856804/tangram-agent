@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:math';
 
@@ -22,8 +21,8 @@ class SubAgentRecord {
     this.isSuper = false,
     String? createdAt,
     String? updatedAt,
-  })  : createdAt = createdAt ?? DateTime.now().toIso8601String(),
-        updatedAt = updatedAt ?? DateTime.now().toIso8601String();
+  }) : createdAt = createdAt ?? DateTime.now().toIso8601String(),
+       updatedAt = updatedAt ?? DateTime.now().toIso8601String();
 
   final String id;
   String name;
@@ -41,21 +40,21 @@ class SubAgentRecord {
   String updatedAt;
 
   Map<String, dynamic> toSummary() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'model': model,
-        'group': group,
-        'instruction_version': instructionVersion,
-        'status': status.name,
-        'is_super': isSuper,
-        'created_at': createdAt,
-        'updated_at': updatedAt,
-      };
+    'id': id,
+    'name': name,
+    'model': model,
+    'group': group,
+    'instruction_version': instructionVersion,
+    'status': status.name,
+    'is_super': isSuper,
+    'created_at': createdAt,
+    'updated_at': updatedAt,
+  };
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        ...toSummary(),
-        'instruction': instruction,
-      };
+    ...toSummary(),
+    'instruction': instruction,
+  };
 
   static SubAgentRecord fromJson(Map<String, dynamic> m) {
     final SubAgentRecord r = SubAgentRecord(
@@ -87,7 +86,6 @@ class SecretScanResult {
 }
 
 abstract final class SecretScanner {
-
   static final RegExp _authScheme = SecretPatterns.authScheme;
 
   static final RegExp _secretKeyValue = SecretPatterns.secretKeyValue;
@@ -114,12 +112,13 @@ abstract final class SecretScanner {
   }
 }
 
-typedef AgentAuditSink = Future<void> Function({
-  required String action,
-  required String decision,
-  required String actor,
-  required String detail,
-});
+typedef AgentAuditSink =
+    Future<void> Function({
+      required String action,
+      required String decision,
+      required String actor,
+      required String detail,
+    });
 
 abstract class RoutineScheduler {
   Future<Map<String, dynamic>> createRoutine({
@@ -155,11 +154,14 @@ class AgentRegistry {
     'scheduleRoutine',
   ];
 
-  List<String> toolsFor(String agentId) =>
-      hasManagementRights(agentId) ? List<String>.of(managementTools) : <String>[];
+  List<String> toolsFor(String agentId) => hasManagementRights(agentId)
+      ? List<String>.of(managementTools)
+      : <String>[];
 
-  Map<String, dynamic> register(SubAgentRecord agent,
-      {required String actorId}) {
+  Map<String, dynamic> register(
+    SubAgentRecord agent, {
+    required String actorId,
+  }) {
     if (actorId != superAgentId && actorId != 'system') {
       return <String, dynamic>{
         'ok': false,
@@ -179,10 +181,7 @@ class AgentRegistry {
       };
     }
     if (_agents.containsKey(agent.id)) {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '子 agent ${agent.id} 已注册',
-      };
+      return <String, dynamic>{'ok': false, 'error': '子 agent ${agent.id} 已注册'};
     }
     _agents[agent.id] = agent;
     return <String, dynamic>{'ok': true, 'agent': agent.toSummary()};
@@ -247,7 +246,6 @@ class AgentManager {
     this.superAgentModel = '',
     this.clock,
   }) {
-
     registry.register(
       SubAgentRecord(
         id: superAgentId,
@@ -288,9 +286,9 @@ class AgentManager {
   }
 
   Map<String, dynamic> _noRights(String tool) => <String, dynamic>{
-        'ok': false,
-        'error': '无管理权：$tool 只对 super agent 开放，子 agent 没有任何管理工具',
-      };
+    'ok': false,
+    'error': '无管理权：$tool 只对 super agent 开放，子 agent 没有任何管理工具',
+  };
 
   Future<void> _audit(
     String action,
@@ -306,7 +304,6 @@ class AgentManager {
         detail: detail,
       );
     } on Object catch (e) {
-
       // ignore: avoid_print
       print('[agent_manager] 审计写入失败（已忽略，不阻断管理动作）：$e');
     }
@@ -314,8 +311,10 @@ class AgentManager {
 
   Future<bool> _recordSecretHit(String callerId) async {
     final DateTime now = _now();
-    final List<DateTime> hits =
-        _secretHits.putIfAbsent(callerId, () => <DateTime>[]);
+    final List<DateTime> hits = _secretHits.putIfAbsent(
+      callerId,
+      () => <DateTime>[],
+    );
     hits.add(now);
     hits.removeWhere((DateTime t) => now.difference(t) > secretHitWindow);
     if (hits.length < secretHitThreshold) return false;
@@ -327,8 +326,8 @@ class AgentManager {
       'denied',
       callerId,
       'caller=$callerId hits=$secretHitThreshold '
-      'window_s=${secretHitWindow.inSeconds} '
-      'pause_until=${_secretPausedUntil[callerId]!.toIso8601String()}',
+          'window_s=${secretHitWindow.inSeconds} '
+          'pause_until=${_secretPausedUntil[callerId]!.toIso8601String()}',
     );
     return true;
   }
@@ -350,14 +349,14 @@ class AgentManager {
     return s > 0 ? s : 0;
   }
 
-  Map<String, dynamic> _secretPaused(String callerId) =>
-      <String, dynamic>{
-        'ok': false,
-        'error': '调用方因连续密钥命中已被暂停管理写操作，'
-            '请 ${_pauseRemainingSeconds(callerId)} 秒后重试',
-        'secret_paused': true,
-        'retry_after_s': _pauseRemainingSeconds(callerId),
-      };
+  Map<String, dynamic> _secretPaused(String callerId) => <String, dynamic>{
+    'ok': false,
+    'error':
+        '调用方因连续密钥命中已被暂停管理写操作，'
+        '请 ${_pauseRemainingSeconds(callerId)} 秒后重试',
+    'secret_paused': true,
+    'retry_after_s': _pauseRemainingSeconds(callerId),
+  };
 
   Future<Map<String, dynamic>> registerAgent({
     required String callerId,
@@ -374,8 +373,12 @@ class AgentManager {
     }
     final SecretScanResult secret = SecretScanner.scan(instruction);
     if (secret.found) {
-      await _audit('agent.register', 'denied', callerId,
-          'name_len=${name.length} secret_pattern=${secret.pattern}');
+      await _audit(
+        'agent.register',
+        'denied',
+        callerId,
+        'name_len=${name.length} secret_pattern=${secret.pattern}',
+      );
       await _recordSecretHit(callerId);
       return <String, dynamic>{
         'ok': false,
@@ -389,11 +392,14 @@ class AgentManager {
       group: group.trim().isEmpty ? 'default' : group.trim(),
       instruction: instruction,
     );
-    final Map<String, dynamic> r =
-        registry.register(agent, actorId: callerId);
+    final Map<String, dynamic> r = registry.register(agent, actorId: callerId);
     if (r['ok'] == true) {
-      await _audit('agent.register', 'allowed', callerId,
-          'target=${agent.id} group=${agent.group} model=${agent.model}');
+      await _audit(
+        'agent.register',
+        'allowed',
+        callerId,
+        'target=${agent.id} group=${agent.group} model=${agent.model}',
+      );
     }
     return r;
   }
@@ -408,11 +414,12 @@ class AgentManager {
     if (_isSecretPaused(callerId)) {
       return _secretPaused(callerId);
     }
-    final Map<String, dynamic> r =
-        registry.unregister(targetId, actorId: callerId);
+    final Map<String, dynamic> r = registry.unregister(
+      targetId,
+      actorId: callerId,
+    );
     if (r['ok'] == true) {
-      await _audit('agent.unregister', 'allowed', callerId,
-          'target=$targetId');
+      await _audit('agent.unregister', 'allowed', callerId, 'target=$targetId');
     }
     return r;
   }
@@ -421,10 +428,7 @@ class AgentManager {
     if (!registry.hasManagementRights(callerId)) {
       return _noRights('listAgents');
     }
-    return <String, dynamic>{
-      'ok': true,
-      'agents': registry.list(group: group),
-    };
+    return <String, dynamic>{'ok': true, 'agents': registry.list(group: group)};
   }
 
   Map<String, dynamic> groupAgents(String callerId) {
@@ -458,9 +462,13 @@ class AgentManager {
     }
     final SecretScanResult secret = SecretScanner.scan(newInstruction);
     if (secret.found) {
-      await _audit('agent.update_instruction', 'denied', callerId,
-          'target=$targetId version=$expectedVersion '
-          'len=${newInstruction.length} secret_pattern=${secret.pattern}');
+      await _audit(
+        'agent.update_instruction',
+        'denied',
+        callerId,
+        'target=$targetId version=$expectedVersion '
+            'len=${newInstruction.length} secret_pattern=${secret.pattern}',
+      );
       await _recordSecretHit(callerId);
       return <String, dynamic>{
         'ok': false,
@@ -470,7 +478,8 @@ class AgentManager {
     if (expectedVersion != target.instructionVersion) {
       return <String, dynamic>{
         'ok': false,
-        'error': '指令版本冲突：期望 v$expectedVersion，当前 '
+        'error':
+            '指令版本冲突：期望 v$expectedVersion，当前 '
             'v${target.instructionVersion}，请刷新后重试',
         'expected_version': expectedVersion,
         'current_version': target.instructionVersion,
@@ -488,18 +497,24 @@ class AgentManager {
         key: targetId,
         subject: subject,
 
-        detail: 'target=$targetId version=$expectedVersion '
+        detail:
+            'target=$targetId version=$expectedVersion '
             'new_len=${newInstruction.length}',
         actor: callerId,
       );
-      await _audit('agent.update_instruction', 'needs_approval', callerId,
-          'target=$targetId version=$expectedVersion '
-          'approval_id=${pending['id'] ?? ''}');
+      await _audit(
+        'agent.update_instruction',
+        'needs_approval',
+        callerId,
+        'target=$targetId version=$expectedVersion '
+            'approval_id=${pending['id'] ?? ''}',
+      );
       return <String, dynamic>{
         'ok': false,
         'needs_approval': true,
         'approval_id': pending['id'],
-        'error': '改他人指令需审批：已生成审批卡 ${pending['id'] ?? ''}，'
+        'error':
+            '改他人指令需审批：已生成审批卡 ${pending['id'] ?? ''}，'
             '批准后请用同一版本号重试',
         'target': targetId,
         'expected_version': expectedVersion,
@@ -508,10 +523,14 @@ class AgentManager {
     target.instruction = newInstruction;
     target.instructionVersion += 1;
     target.updatedAt = DateTime.now().toIso8601String();
-    await _audit('agent.update_instruction', 'allowed', callerId,
-        'target=$targetId version=$expectedVersion '
-        'new_version=${target.instructionVersion} '
-        'len=${newInstruction.length}');
+    await _audit(
+      'agent.update_instruction',
+      'allowed',
+      callerId,
+      'target=$targetId version=$expectedVersion '
+          'new_version=${target.instructionVersion} '
+          'len=${newInstruction.length}',
+    );
     return <String, dynamic>{
       'ok': true,
       'target': targetId,
@@ -540,8 +559,12 @@ class AgentManager {
     }
     final SecretScanResult secret = SecretScanner.scan(next);
     if (secret.found) {
-      await _audit('agent.update_model', 'denied', callerId,
-          'target=$targetId secret_pattern=${secret.pattern}');
+      await _audit(
+        'agent.update_model',
+        'denied',
+        callerId,
+        'target=$targetId secret_pattern=${secret.pattern}',
+      );
       await _recordSecretHit(callerId);
       return <String, dynamic>{
         'ok': false,
@@ -551,8 +574,12 @@ class AgentManager {
     final String previous = target.model;
     target.model = next;
     target.updatedAt = DateTime.now().toIso8601String();
-    await _audit('agent.update_model', 'allowed', callerId,
-        'target=$targetId from=$previous to=$next');
+    await _audit(
+      'agent.update_model',
+      'allowed',
+      callerId,
+      'target=$targetId from=$previous to=$next',
+    );
     return <String, dynamic>{
       'ok': true,
       'target': targetId,
@@ -585,8 +612,12 @@ class AgentManager {
     }
     final SecretScanResult secret = SecretScanner.scan(prompt);
     if (secret.found) {
-      await _audit('agent.schedule_routine', 'denied', callerId,
-          'target=$targetId secret_pattern=${secret.pattern}');
+      await _audit(
+        'agent.schedule_routine',
+        'denied',
+        callerId,
+        'target=$targetId secret_pattern=${secret.pattern}',
+      );
       await _recordSecretHit(callerId);
       return <String, dynamic>{
         'ok': false,
@@ -604,17 +635,26 @@ class AgentManager {
       timezone: timezone,
     );
     if (created['ok'] != true) {
-      await _audit('agent.schedule_routine', 'denied', callerId,
-          'target=$targetId reason=${created['error'] ?? 'create failed'}');
+      await _audit(
+        'agent.schedule_routine',
+        'denied',
+        callerId,
+        'target=$targetId reason=${created['error'] ?? 'create failed'}',
+      );
       return <String, dynamic>{
         'ok': false,
         'error': '创建例程失败：${created['error'] ?? '未知错误'}',
       };
     }
-    final Map<String, dynamic> routine =
-        created['routine'] is Map ? Map<String, dynamic>.from(created['routine'] as Map) : <String, dynamic>{};
-    await _audit('agent.schedule_routine', 'allowed', callerId,
-        'target=$targetId routine=${routine['id'] ?? ''} model=${target.model}');
+    final Map<String, dynamic> routine = created['routine'] is Map
+        ? Map<String, dynamic>.from(created['routine'] as Map)
+        : <String, dynamic>{};
+    await _audit(
+      'agent.schedule_routine',
+      'allowed',
+      callerId,
+      'target=$targetId routine=${routine['id'] ?? ''} model=${target.model}',
+    );
     return <String, dynamic>{
       'ok': true,
       'target': targetId,

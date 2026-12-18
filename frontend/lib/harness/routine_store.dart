@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -356,9 +355,7 @@ class RoutineStore {
         });
         return out;
       }
-    } on Object {
-
-    }
+    } on Object {}
     return <String, Map<String, String>>{};
   }
 
@@ -402,9 +399,7 @@ class RoutineStore {
         }
         return out;
       }
-    } on Object {
-
-    }
+    } on Object {}
     throw const FormatException('routines.json 无法解析');
   }
 
@@ -430,9 +425,7 @@ class RoutineStore {
         }
         return out;
       }
-    } on Object {
-
-    }
+    } on Object {}
     return <RoutineRunRecord>[];
   }
 
@@ -519,10 +512,10 @@ class RoutineStore {
   Future<Map<String, dynamic>> get(String id) async {
     try {
       final List<RoutineRecord> all = await _readIndex();
-      final List<RoutineRecord> foundList =
-          all.where((RoutineRecord r) => r.id == id).toList();
-      final RoutineRecord? found =
-          foundList.isEmpty ? null : foundList.first;
+      final List<RoutineRecord> foundList = all
+          .where((RoutineRecord r) => r.id == id)
+          .toList();
+      final RoutineRecord? found = foundList.isEmpty ? null : foundList.first;
       if (found == null) return _err('Routine 不存在：$id');
       return <String, dynamic>{'ok': true, 'routine': found.toJson()};
     } on Object catch (e) {
@@ -537,9 +530,7 @@ class RoutineStore {
       final List<RoutineRecord> due = all
           .where(
             (RoutineRecord r) =>
-                r.active &&
-                r.nextRunAt != null &&
-                !r.nextRunAt!.isAfter(at),
+                r.active && r.nextRunAt != null && !r.nextRunAt!.isAfter(at),
           )
           .toList();
       return <String, dynamic>{
@@ -659,8 +650,7 @@ class RoutineStore {
   }) async {
     return _guard(() async {
       final List<RoutineRecord> all = await _readIndex();
-      final int index =
-          all.indexWhere((RoutineRecord r) => r.id == id);
+      final int index = all.indexWhere((RoutineRecord r) => r.id == id);
       if (index < 0) return _err('Routine 不存在：$id');
       final RoutineRecord current = all[index];
       final String n = name == null ? current.name : name.trim();
@@ -673,8 +663,9 @@ class RoutineStore {
       if (trigger != null && !routineTriggerTypes.contains(trigger)) {
         return _err('不支持的触发类型：$trigger');
       }
-      final List<String> nextCrons =
-          crons == null ? current.crons : normalizeCrons(crons);
+      final List<String> nextCrons = crons == null
+          ? current.crons
+          : normalizeCrons(crons);
       final String zoneName = timezone ?? current.timezone;
       final bool nextActive = active ?? current.active;
       final String nextTrigger = trigger ?? current.trigger;
@@ -771,10 +762,12 @@ class RoutineStore {
   Future<Map<String, dynamic>> duplicate(String id, {String? name}) async {
     return _guard(() async {
       final List<RoutineRecord> all = await _readIndex();
-      final List<RoutineRecord> sourceList =
-          all.where((RoutineRecord r) => r.id == id).toList();
-      final RoutineRecord? source =
-          sourceList.isEmpty ? null : sourceList.first;
+      final List<RoutineRecord> sourceList = all
+          .where((RoutineRecord r) => r.id == id)
+          .toList();
+      final RoutineRecord? source = sourceList.isEmpty
+          ? null
+          : sourceList.first;
       if (source == null) return _err('Routine 不存在：$id');
       if (source.oneShot) return _err('一次性 Routine 不支持复制');
       final String copyName = (name ?? '${source.name} 副本').trim();
@@ -938,8 +931,10 @@ class RoutineStore {
       final String runId = '${(started['run'] as Map)['id'] ?? ''}';
       final String summary = (payloadSummary ?? '').trim();
       if (did != null && runId.isNotEmpty) {
-        final Map<String, String> seen =
-            deliveries.putIfAbsent(id, () => <String, String>{});
+        final Map<String, String> seen = deliveries.putIfAbsent(
+          id,
+          () => <String, String>{},
+        );
         seen[did] = runId;
         while (seen.length > maxWebhookDeliveriesPerRoutine) {
           seen.remove(seen.keys.first);
@@ -975,15 +970,13 @@ class RoutineStore {
       if (!routine.active) {
         return _err('Routine 已暂停，变化检测被拒绝');
       }
-      final String hash =
-          sha256.convert(utf8.encode(currentSnapshot)).toString();
+      final String hash = sha256
+          .convert(utf8.encode(currentSnapshot))
+          .toString();
       final String? previous = routine.lastChangeHash;
       final DateTime at = (now ?? DateTime.now()).toUtc();
       if (previous == null) {
-        all[index] = routine.copyWith(
-          lastChangeHash: hash,
-          updatedAt: at,
-        );
+        all[index] = routine.copyWith(lastChangeHash: hash, updatedAt: at);
         await _writeIndex(all);
         return <String, dynamic>{
           'ok': true,
@@ -1000,10 +993,7 @@ class RoutineStore {
           'hash': hash,
         };
       }
-      all[index] = routine.copyWith(
-        lastChangeHash: hash,
-        updatedAt: at,
-      );
+      all[index] = routine.copyWith(lastChangeHash: hash, updatedAt: at);
       final Map<String, dynamic> started = await _beginRunLocked(
         all,
         index,
@@ -1032,8 +1022,7 @@ class RoutineStore {
   }) async {
     return _guard(() async {
       final List<RoutineRunRecord> runs = await _readRuns();
-      final int index =
-          runs.indexWhere((RoutineRunRecord r) => r.id == runId);
+      final int index = runs.indexWhere((RoutineRunRecord r) => r.id == runId);
       if (index < 0) return _err('运行记录不存在：$runId');
       final RoutineRunRecord current = runs[index];
       final DateTime finished = (now ?? DateTime.now()).toUtc();
@@ -1063,20 +1052,17 @@ class RoutineStore {
 
   Future<Map<String, dynamic>> getRun(String runId) async {
     final List<RoutineRunRecord> runs = await _readRuns();
-    final List<RoutineRunRecord> found =
-        runs.where((RoutineRunRecord r) => r.id == runId).toList();
+    final List<RoutineRunRecord> found = runs
+        .where((RoutineRunRecord r) => r.id == runId)
+        .toList();
     if (found.isEmpty) return _err('运行记录不存在：$runId');
     return <String, dynamic>{'ok': true, 'run': found.first.toJson()};
   }
 
-  Future<Map<String, dynamic>> resumeRun(
-    String runId, {
-    DateTime? now,
-  }) async {
+  Future<Map<String, dynamic>> resumeRun(String runId, {DateTime? now}) async {
     return _guard(() async {
       final List<RoutineRunRecord> runs = await _readRuns();
-      final int index =
-          runs.indexWhere((RoutineRunRecord r) => r.id == runId);
+      final int index = runs.indexWhere((RoutineRunRecord r) => r.id == runId);
       if (index < 0) return _err('运行记录不存在：$runId');
       final RoutineRunRecord current = runs[index];
       if (current.status != 'failure') {
@@ -1106,14 +1092,10 @@ class RoutineStore {
     }).catchError((Object e) => _err('恢复运行失败：$e'));
   }
 
-  Future<Map<String, dynamic>> skipRun(
-    String runId, {
-    DateTime? now,
-  }) async {
+  Future<Map<String, dynamic>> skipRun(String runId, {DateTime? now}) async {
     return _guard(() async {
       final List<RoutineRunRecord> runs = await _readRuns();
-      final int index =
-          runs.indexWhere((RoutineRunRecord r) => r.id == runId);
+      final int index = runs.indexWhere((RoutineRunRecord r) => r.id == runId);
       if (index < 0) return _err('运行记录不存在：$runId');
       final RoutineRunRecord current = runs[index];
       if (current.status != 'failure') {
@@ -1145,17 +1127,23 @@ class RoutineStore {
   }) async {
     try {
       final DateTime at = (now ?? DateTime.now()).toUtc();
-      final List<RoutineRunRecord> due = (await _readRuns())
-          .where((RoutineRunRecord r) =>
-              r.status == 'failure' &&
-              r.attempts <= maxRetries &&
-              r.nextAttemptAt != null &&
-              !r.nextAttemptAt!.isAfter(at))
-          .toList()
-        ..sort((RoutineRunRecord a, RoutineRunRecord b) =>
-            a.nextAttemptAt!.compareTo(b.nextAttemptAt!));
-      final List<RoutineRunRecord> capped =
-          due.length <= limit ? due : due.sublist(0, limit);
+      final List<RoutineRunRecord> due =
+          (await _readRuns())
+              .where(
+                (RoutineRunRecord r) =>
+                    r.status == 'failure' &&
+                    r.attempts <= maxRetries &&
+                    r.nextAttemptAt != null &&
+                    !r.nextAttemptAt!.isAfter(at),
+              )
+              .toList()
+            ..sort(
+              (RoutineRunRecord a, RoutineRunRecord b) =>
+                  a.nextAttemptAt!.compareTo(b.nextAttemptAt!),
+            );
+      final List<RoutineRunRecord> capped = due.length <= limit
+          ? due
+          : due.sublist(0, limit);
       return <String, dynamic>{
         'ok': true,
         'retries': capped.map((RoutineRunRecord r) => r.toJson()).toList(),
@@ -1165,9 +1153,7 @@ class RoutineStore {
     }
   }
 
-  Future<Map<String, dynamic>> reconcileStaleRuns({
-    DateTime? now,
-  }) async {
+  Future<Map<String, dynamic>> reconcileStaleRuns({DateTime? now}) async {
     return _guard(() async {
       final DateTime at = (now ?? DateTime.now()).toUtc();
       final List<RoutineRunRecord> runs = await _readRuns();
@@ -1204,15 +1190,17 @@ class RoutineStore {
   }) async {
     try {
       final int size = limit.clamp(1, 100);
-      final List<RoutineRunRecord> runs = (await _readRuns())
-          .where((RoutineRunRecord r) => r.routineId == id)
-          .toList()
-        ..sort((RoutineRunRecord a, RoutineRunRecord b) {
-          final int byTime = b.createdAt.compareTo(a.createdAt);
-          return byTime != 0 ? byTime : b.id.compareTo(a.id);
-        });
-      final DateTime? cursorAt =
-          DateTime.tryParse('${before?['created_at'] ?? ''}');
+      final List<RoutineRunRecord> runs =
+          (await _readRuns())
+              .where((RoutineRunRecord r) => r.routineId == id)
+              .toList()
+            ..sort((RoutineRunRecord a, RoutineRunRecord b) {
+              final int byTime = b.createdAt.compareTo(a.createdAt);
+              return byTime != 0 ? byTime : b.id.compareTo(a.id);
+            });
+      final DateTime? cursorAt = DateTime.tryParse(
+        '${before?['created_at'] ?? ''}',
+      );
       final String cursorId = '${before?['id'] ?? ''}';
       List<RoutineRunRecord> page = runs;
       if (cursorAt != null) {
@@ -1223,8 +1211,9 @@ class RoutineStore {
         }).toList();
       }
       final bool more = page.length > size;
-      final List<RoutineRunRecord> visible =
-          more ? page.sublist(0, size) : page;
+      final List<RoutineRunRecord> visible = more
+          ? page.sublist(0, size)
+          : page;
       return <String, dynamic>{
         'ok': true,
         'runs': visible.map((RoutineRunRecord r) => r.toJson()).toList(),
@@ -1256,14 +1245,15 @@ class RoutineStore {
       ...raw,
       'runs': runs.whereType<Map>().map((Map run) {
         final DateTime? started = DateTime.tryParse('${run['started_at']}');
-        final DateTime? completed =
-            DateTime.tryParse('${run['completed_at']}');
+        final DateTime? completed = DateTime.tryParse('${run['completed_at']}');
         final DateTime? lateSince = DateTime.tryParse('${run['late_since']}');
         final int? duration = started == null || completed == null
             ? null
             : completed.difference(started).inMilliseconds;
-        final ({String unit, int count})? late =
-            routineRunLateness(lateSince, started);
+        final ({String unit, int count})? late = routineRunLateness(
+          lateSince,
+          started,
+        );
         return <String, dynamic>{
           ...run,
           'duration_ms': duration,
@@ -1274,6 +1264,8 @@ class RoutineStore {
     };
   }
 
-  static Map<String, dynamic> _err(String message) =>
-      <String, dynamic>{'ok': false, 'error': message};
+  static Map<String, dynamic> _err(String message) => <String, dynamic>{
+    'ok': false,
+    'error': message,
+  };
 }

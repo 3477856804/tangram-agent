@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:convert';
@@ -73,8 +72,9 @@ class LocalSearchService {
     for (final Map<String, dynamic> r in results) {
       groups['${r['type']}'] = (groups['${r['type']}'] ?? 0) + 1;
     }
-    final List<Map<String, dynamic>> top =
-        results.length <= limit ? results : results.sublist(0, limit);
+    final List<Map<String, dynamic>> top = results.length <= limit
+        ? results
+        : results.sublist(0, limit);
     return <String, dynamic>{
       'ok': true,
       'query': query,
@@ -88,7 +88,10 @@ class LocalSearchService {
 
   Future<List<Map<String, dynamic>>> _searchTurns(List<String> terms) async {
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
-    final List<Map<String, dynamic>> turns = await _readRecords('turns.json', 'turns');
+    final List<Map<String, dynamic>> turns = await _readRecords(
+      'turns.json',
+      'turns',
+    );
     for (final Map<String, dynamic> t in turns) {
       final String text = '${t['text'] ?? ''}';
       final int score = _score(text, terms);
@@ -110,8 +113,10 @@ class LocalSearchService {
 
   Future<List<Map<String, dynamic>>> _searchPages(List<String> terms) async {
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
-    final List<Map<String, dynamic>> pages =
-        await _readRecords('pages.json', 'pages');
+    final List<Map<String, dynamic>> pages = await _readRecords(
+      'pages.json',
+      'pages',
+    );
     for (final Map<String, dynamic> p in pages) {
       final String id = '${p['id'] ?? ''}';
       final String title = '${p['title'] ?? ''}';
@@ -145,7 +150,9 @@ class LocalSearchService {
     return out;
   }
 
-  Future<List<Map<String, dynamic>>> _searchKnowledge(List<String> terms) async {
+  Future<List<Map<String, dynamic>>> _searchKnowledge(
+    List<String> terms,
+  ) async {
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
     final File f = File('${_root.path}/knowledge_base.json');
     if (!await f.exists()) return out;
@@ -159,7 +166,9 @@ class LocalSearchService {
     }
     final Map<String, String> titles = <String, String>{};
     for (final dynamic raw
-        in (data['documents'] is List ? data['documents'] as List : <dynamic>[])) {
+        in (data['documents'] is List
+            ? data['documents'] as List
+            : <dynamic>[])) {
       if (raw is Map && '${raw['id'] ?? ''}'.isNotEmpty) {
         titles['${raw['id']}'] = '${raw['title'] ?? '文档'}';
       }
@@ -194,8 +203,10 @@ class LocalSearchService {
 
   Future<List<Map<String, dynamic>>> _searchCalls(List<String> terms) async {
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
-    final List<Map<String, dynamic>> calls =
-        await _readRecords('calls.json', 'calls');
+    final List<Map<String, dynamic>> calls = await _readRecords(
+      'calls.json',
+      'calls',
+    );
     for (final Map<String, dynamic> c in calls) {
       final StringBuffer text = StringBuffer('${c['bot_name'] ?? ''}\n');
       if (c['transcript'] is List) {
@@ -220,11 +231,14 @@ class LocalSearchService {
 
   Future<List<Map<String, dynamic>>> _searchRoutines(List<String> terms) async {
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
-    final List<Map<String, dynamic>> routines =
-        await _readRecords('routines/routines.json', 'routines');
+    final List<Map<String, dynamic>> routines = await _readRecords(
+      'routines/routines.json',
+      'routines',
+    );
     for (final Map<String, dynamic> r in routines) {
       final int score =
-          _score('${r['name'] ?? ''}', terms) * 2 + _score('${r['prompt'] ?? ''}', terms);
+          _score('${r['name'] ?? ''}', terms) * 2 +
+          _score('${r['prompt'] ?? ''}', terms);
       if (score == 0) continue;
       out.add(<String, dynamic>{
         'type': 'routine',
@@ -242,10 +256,14 @@ class LocalSearchService {
     return out;
   }
 
-  Future<List<Map<String, dynamic>>> _searchWorkflows(List<String> terms) async {
+  Future<List<Map<String, dynamic>>> _searchWorkflows(
+    List<String> terms,
+  ) async {
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
-    final List<Map<String, dynamic>> flows =
-        await _readRecords('workflows.json', 'workflows');
+    final List<Map<String, dynamic>> flows = await _readRecords(
+      'workflows.json',
+      'workflows',
+    );
     for (final Map<String, dynamic> f in flows) {
       final StringBuffer text = StringBuffer('${f['name'] ?? ''}\n');
       text.writeln(f['description'] ?? '');
@@ -269,13 +287,18 @@ class LocalSearchService {
     return out;
   }
 
-  Future<List<Map<String, dynamic>>> _searchIntegrations(List<String> terms) async {
+  Future<List<Map<String, dynamic>>> _searchIntegrations(
+    List<String> terms,
+  ) async {
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
-    final List<Map<String, dynamic>> items =
-        await _readRecords('integrations.json', 'integrations');
+    final List<Map<String, dynamic>> items = await _readRecords(
+      'integrations.json',
+      'integrations',
+    );
     for (final Map<String, dynamic> i in items) {
       final int score =
-          _score('${i['name'] ?? ''}', terms) * 2 + _score('${i['url'] ?? ''}', terms);
+          _score('${i['name'] ?? ''}', terms) * 2 +
+          _score('${i['url'] ?? ''}', terms);
       if (score == 0) continue;
       out.add(<String, dynamic>{
         'type': 'integration',
@@ -290,9 +313,7 @@ class LocalSearchService {
     return out;
   }
 
-  Future<List<Map<String, dynamic>>> _searchFiles(
-    List<String> terms,
-  ) async {
+  Future<List<Map<String, dynamic>>> _searchFiles(List<String> terms) async {
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
     const List<String> roots = <String>['work', 'computer/homes'];
     const Set<String> exts = <String>{
@@ -312,15 +333,18 @@ class LocalSearchService {
       'credential',
       'password',
     ];
-    final String prefix =
-        _root.path.endsWith('/') ? _root.path : '${_root.path}/';
+    final String prefix = _root.path.endsWith('/')
+        ? _root.path
+        : '${_root.path}/';
     int scannedFiles = 0;
     for (final String root in roots) {
       if (scannedFiles >= maxScanFiles) break;
       final Directory dir = Directory('$prefix$root');
       if (!await dir.exists()) continue;
-      await for (final FileSystemEntity e
-          in dir.list(recursive: true, followLinks: false)) {
+      await for (final FileSystemEntity e in dir.list(
+        recursive: true,
+        followLinks: false,
+      )) {
         if (scannedFiles >= maxScanFiles) break;
         if (e is! File) continue;
         final String rel = e.path.startsWith(prefix)
@@ -332,8 +356,9 @@ class LocalSearchService {
             lowerRel.contains('browser-profile')) {
           continue;
         }
-        final String fileName =
-            e.uri.pathSegments.isEmpty ? '' : e.uri.pathSegments.last;
+        final String fileName = e.uri.pathSegments.isEmpty
+            ? ''
+            : e.uri.pathSegments.last;
         final String lowerName = fileName.toLowerCase();
         if (blockedNameParts.any(lowerName.contains)) continue;
         final int dot = lowerName.lastIndexOf('.');
@@ -350,7 +375,6 @@ class LocalSearchService {
         try {
           content = await e.readAsString();
         } on Object {
-
           continue;
         }
         scannedFiles++;
@@ -433,15 +457,23 @@ class LocalSearchService {
     final int end = first + hit.length + 60 > text.length
         ? text.length
         : first + hit.length + 60;
-    final String slice =
-        text.substring(start, end).replaceAll(RegExp(r'\s+'), ' ').trim();
+    final String slice = text
+        .substring(start, end)
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
     return '${start > 0 ? '…' : ''}$slice${end < text.length ? '…' : ''}';
   }
 
   static String _stripHtml(String html) {
     String out = html
-        .replaceAll(RegExp(r'<script\b[^>]*>[\s\S]*?</script>', caseSensitive: false), ' ')
-        .replaceAll(RegExp(r'<style\b[^>]*>[\s\S]*?</style>', caseSensitive: false), ' ')
+        .replaceAll(
+          RegExp(r'<script\b[^>]*>[\s\S]*?</script>', caseSensitive: false),
+          ' ',
+        )
+        .replaceAll(
+          RegExp(r'<style\b[^>]*>[\s\S]*?</style>', caseSensitive: false),
+          ' ',
+        )
         .replaceAll(RegExp(r'<[^>]+>'), ' ')
         .replaceAll('&nbsp;', ' ')
         .replaceAll('&amp;', '&')

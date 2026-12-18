@@ -31,10 +31,9 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
   Future<void> _load() async {
     try {
       final BackendClient backend = context.read<BackendClient>();
-      final envelope = await backend.sendControl(
-        'rpc',
-        <String, dynamic>{'action': 'perf'},
-      );
+      final envelope = await backend.sendControl('rpc', <String, dynamic>{
+        'action': 'perf',
+      });
       final dynamic raw = envelope.payload;
       final Map<String, dynamic> r = raw is Map
           ? raw.map((dynamic k, dynamic v) => MapEntry(k.toString(), v))
@@ -43,7 +42,6 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
       setState(() {
         _loading = false;
         if (r['ok'] != true) {
-
           _error = (r['error'] ?? '性能诊断失败').toString();
           _timeline = const <String, dynamic>{};
           _storage = const <String, dynamic>{};
@@ -83,10 +81,9 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
     setState(() => _copying = true);
     try {
       final BackendClient backend = context.read<BackendClient>();
-      final envelope = await backend.sendControl(
-        'rpc',
-        <String, dynamic>{'action': 'diagnostics'},
-      );
+      final envelope = await backend.sendControl('rpc', <String, dynamic>{
+        'action': 'diagnostics',
+      });
       final dynamic raw = envelope.payload;
       final Map<String, dynamic> r = raw is Map
           ? raw.map((dynamic k, dynamic v) => MapEntry(k.toString(), v))
@@ -128,10 +125,12 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
 
   List<Map<String, dynamic>> _mapList(dynamic raw) => raw is List
       ? raw
-          .whereType<Map>()
-          .map((Map m) =>
-              m.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)))
-          .toList()
+            .whereType<Map>()
+            .map(
+              (Map m) =>
+                  m.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
+            )
+            .toList()
       : <Map<String, dynamic>>[];
 
   String _ms(dynamic v) {
@@ -172,7 +171,9 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
     merged.forEach((String k, dynamic v) {
       if (v is Map || v is List) return;
       final String label = labels[k] ?? k;
-      rows.add(MapEntry<String, String>(label, v is bool ? (v ? '是' : '否') : '$v'));
+      rows.add(
+        MapEntry<String, String>(label, v is bool ? (v ? '是' : '否') : '$v'),
+      );
     });
     return rows;
   }
@@ -182,10 +183,12 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
     final List<Map<String, dynamic>> stages = _mapList(_timeline['stages']);
     final List<Map<String, dynamic>> dirs = _mapList(_storage['dirs']);
     final List<MapEntry<String, String>> knowledgeRows = _knowledgeRows();
-    final List<dynamic> overNames =
-        _timeline['over_budget'] is List ? _timeline['over_budget'] as List : <dynamic>[];
+    final List<dynamic> overNames = _timeline['over_budget'] is List
+        ? _timeline['over_budget'] as List
+        : <dynamic>[];
     final bool truncated = _storage['truncated'] == true;
-    final bool empty = stages.isEmpty &&
+    final bool empty =
+        stages.isEmpty &&
         dirs.isEmpty &&
         knowledgeRows.isEmpty &&
         _audit == null;
@@ -200,7 +203,9 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Tga.primary),
+                    strokeWidth: 2,
+                    color: Tga.primary,
+                  ),
                 )
               : Icon(Icons.content_copy_rounded, color: Tga.primary),
         ),
@@ -216,16 +221,25 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Tga.primary),
+                  strokeWidth: 2,
+                  color: Tga.primary,
+                ),
               ),
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 if (_error.isNotEmpty)
                   TgaCard(
-                    child: Text(_error,
-                        style: Tga.body.copyWith(color: Tga.red)),
+                    child: Text(
+                      _error,
+                      style: Tga.body.copyWith(color: Tga.red),
+                    ),
                   ),
                 if (!empty) ...<Widget>[
                   TgaGroupTitle('启动阶段'),
@@ -265,14 +279,18 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
                             padding: const EdgeInsets.only(top: 8),
                             child: Row(
                               children: <Widget>[
-                                Icon(Icons.warning_amber_rounded,
-                                    size: 15, color: Tga.orange),
+                                Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 15,
+                                  color: Tga.orange,
+                                ),
                                 const SizedBox(width: 5),
                                 Expanded(
                                   child: Text(
                                     '统计已截断：仅统计了部分目录，字节合计并不完整',
-                                    style:
-                                        Tga.caption.copyWith(color: Tga.orange),
+                                    style: Tga.caption.copyWith(
+                                      color: Tga.orange,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -289,17 +307,21 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
                         if (knowledgeRows.isEmpty)
                           Text('后端未返回知识库计数', style: Tga.sub)
                         else ...<Widget>[
-                          Text('知识库',
-                              style: Tga.sub
-                                  .copyWith(fontWeight: FontWeight.w600)),
+                          Text(
+                            '知识库',
+                            style: Tga.sub.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                           for (final MapEntry<String, String> row
                               in knowledgeRows)
                             _row(row.key, row.value),
                         ],
                         const SizedBox(height: 10),
-                        Text('审计文件',
-                            style:
-                                Tga.sub.copyWith(fontWeight: FontWeight.w600)),
+                        Text(
+                          '审计文件',
+                          style: Tga.sub.copyWith(fontWeight: FontWeight.w600),
+                        ),
                         if (_audit == null)
                           Text('后端未返回审计信息', style: Tga.sub)
                         else ...<Widget>[
@@ -326,10 +348,7 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
     if (flag is bool) return flag;
     final dynamic budget = s['budget_ms'];
     final dynamic duration = s['duration_ms'];
-    return budget is num &&
-        budget > 0 &&
-        duration is num &&
-        duration > budget;
+    return budget is num && budget > 0 && duration is num && duration > budget;
   }
 
   Widget _stageRow(Map<String, dynamic> s) {
@@ -343,8 +362,7 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
           Row(
             children: <Widget>[
               Expanded(
-                child: Text((s['name'] ?? '未命名阶段').toString(),
-                    style: Tga.body),
+                child: Text((s['name'] ?? '未命名阶段').toString(), style: Tga.body),
               ),
               if (background) ...<Widget>[
                 TgaTag('后台', color: Tga.cyan),
@@ -364,38 +382,39 @@ class _TgaPerformancePageState extends State<TgaPerformancePage> {
   }
 
   Widget _dirRow(Map<String, dynamic> d) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text((d['name'] ?? '未命名目录').toString(),
-                      style: Tga.body),
-                  Text(
-                    d['file_count'] is num
-                        ? '${(d['file_count'] as num).toInt()} 个文件'
-                        : '文件数未知',
-                    style: Tga.caption,
-                  ),
-                ],
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: <Widget>[
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text((d['name'] ?? '未命名目录').toString(), style: Tga.body),
+              Text(
+                d['file_count'] is num
+                    ? '${(d['file_count'] as num).toInt()} 个文件'
+                    : '文件数未知',
+                style: Tga.caption,
               ),
-            ),
-            Text(_bytes(d['bytes']),
-                style: Tga.body.copyWith(fontWeight: FontWeight.w600)),
-          ],
+            ],
+          ),
         ),
-      );
+        Text(
+          _bytes(d['bytes']),
+          style: Tga.body.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ],
+    ),
+  );
 
   Widget _row(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            SizedBox(width: 96, child: Text(label, style: Tga.sub)),
-            Expanded(child: Text(value, style: Tga.body)),
-          ],
-        ),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(width: 96, child: Text(label, style: Tga.sub)),
+        Expanded(child: Text(value, style: Tga.body)),
+      ],
+    ),
+  );
 }

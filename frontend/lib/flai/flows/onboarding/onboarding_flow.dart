@@ -1,4 +1,3 @@
-
 export 'onboarding_config.dart';
 export 'onboarding_controller.dart';
 export 'screens/splash_screen.dart';

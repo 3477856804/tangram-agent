@@ -20,7 +20,6 @@ class TgaRunPage extends StatefulWidget {
 }
 
 class _TgaRunPageState extends State<TgaRunPage> {
-
   static const double _kUsableRatio = 0.8;
 
   static const double _kGpuBytesPerSec = 1.0e9;
@@ -55,7 +54,9 @@ class _TgaRunPageState extends State<TgaRunPage> {
     try {
       final BackendClient backend = context.read<BackendClient>();
       final envelope = await backend.sendControl(
-          'model_store', <String, dynamic>{'action': 'hardware'});
+        'model_store',
+        <String, dynamic>{'action': 'hardware'},
+      );
       final dynamic payload = envelope.payload;
       final dynamic raw = payload is Map ? payload['memory_gb'] : null;
       if (!mounted) return;
@@ -94,9 +95,7 @@ class _TgaRunPageState extends State<TgaRunPage> {
         if (thinkingRaw is bool) _thinking = thinkingRaw;
         if (_kv != 'f16') _flash = true;
       });
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _saveConfig() async {
@@ -163,9 +162,9 @@ class _TgaRunPageState extends State<TgaRunPage> {
   }
 
   void _openStore() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const TgaStorePage()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const TgaStorePage()));
   }
 
   void _toast(String text) {
@@ -210,7 +209,11 @@ class _TgaRunPageState extends State<TgaRunPage> {
           : Container(
               color: Tga.bg,
               padding: const EdgeInsets.fromLTRB(
-                  Tga.pagePad, 10, Tga.pagePad, 12),
+                Tga.pagePad,
+                10,
+                Tga.pagePad,
+                12,
+              ),
               child: SafeArea(
                 top: false,
                 child: SizedBox(
@@ -263,8 +266,10 @@ class _TgaRunPageState extends State<TgaRunPage> {
                             hint: Text('选择本地模型', style: Tga.sub),
                             borderRadius: BorderRadius.circular(14),
                             dropdownColor: Tga.card,
-                            icon: Icon(Icons.expand_more_rounded,
-                                color: Tga.textSub),
+                            icon: Icon(
+                              Icons.expand_more_rounded,
+                              color: Tga.textSub,
+                            ),
                             items: <DropdownMenuItem<String>>[
                               for (final ModelEntry e in local)
                                 DropdownMenuItem<String>(
@@ -283,16 +288,19 @@ class _TgaRunPageState extends State<TgaRunPage> {
                                       if (e.path != null)
                                         FutureBuilder<int>(
                                           future: _sizeOf(e.path!),
-                                          builder: (BuildContext ctx,
-                                              AsyncSnapshot<int> snap) {
-                                            final int? bytes = snap.data;
-                                            return Text(
-                                              bytes == null
-                                                  ? '—'
-                                                  : _fmtBytes(bytes),
-                                              style: Tga.caption,
-                                            );
-                                          },
+                                          builder:
+                                              (
+                                                BuildContext ctx,
+                                                AsyncSnapshot<int> snap,
+                                              ) {
+                                                final int? bytes = snap.data;
+                                                return Text(
+                                                  bytes == null
+                                                      ? '—'
+                                                      : _fmtBytes(bytes),
+                                                  style: Tga.caption,
+                                                );
+                                              },
                                         ),
                                     ],
                                   ),
@@ -389,13 +397,19 @@ class _TgaRunPageState extends State<TgaRunPage> {
           children: <Widget>[
             _row('本机内存', memText),
             _row('模型大小', sizeText),
-            _row('可用预算', budgetGb == null
-                ? '未知'
-                : '${budgetGb.toStringAsFixed(1)} GB（80%）'),
-            _row('驻留判断', fitText,
-                color: fits == true
-                    ? Tga.green
-                    : (fits == false ? Tga.orange : null)),
+            _row(
+              '可用预算',
+              budgetGb == null
+                  ? '未知'
+                  : '${budgetGb.toStringAsFixed(1)} GB（80%）',
+            ),
+            _row(
+              '驻留判断',
+              fitText,
+              color: fits == true
+                  ? Tga.green
+                  : (fits == false ? Tga.orange : null),
+            ),
             _row('预计加载', timeText),
             _row('分层方案', planText),
             const SizedBox(height: 8),
@@ -479,9 +493,8 @@ class _TgaRunPageState extends State<TgaRunPage> {
         TgaSegmented<String>(
           items: const <String>['q8_0', 'f16', 'q4_0'],
           value: _kv,
-          labelOf: (String v) => v == 'q8_0'
-              ? 'Q8'
-              : (v == 'q4_0' ? 'Q4' : 'F16'),
+          labelOf: (String v) =>
+              v == 'q8_0' ? 'Q8' : (v == 'q4_0' ? 'Q4' : 'F16'),
           onChanged: _setKV,
         ),
         const SizedBox(height: 8),
@@ -500,18 +513,18 @@ class _TgaRunPageState extends State<TgaRunPage> {
   }
 
   Widget _row(String label, String value, {Color? color}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          children: <Widget>[
-            SizedBox(width: 76, child: Text(label, style: Tga.sub)),
-            Expanded(
-              child: Text(
-                value,
-                style: Tga.body.copyWith(color: color),
-                textAlign: TextAlign.right,
-              ),
-            ),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: <Widget>[
+        SizedBox(width: 76, child: Text(label, style: Tga.sub)),
+        Expanded(
+          child: Text(
+            value,
+            style: Tga.body.copyWith(color: color),
+            textAlign: TextAlign.right,
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }

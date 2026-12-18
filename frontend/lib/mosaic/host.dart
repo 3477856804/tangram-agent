@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'panel.dart';
@@ -27,20 +26,22 @@ class _MosaicHostState extends State<MosaicHost> {
 
   @override
   Widget build(BuildContext context) {
-    final List<MosaicPanel> panels =
-        widget.registry.visible(widget.available, safeMode: widget.safeMode);
+    final List<MosaicPanel> panels = widget.registry.visible(
+      widget.available,
+      safeMode: widget.safeMode,
+    );
     if (panels.isEmpty) {
-      return const Center(
-          child: Text('没有可用面板：检查能力令牌或安全模式'));
+      return const Center(child: Text('没有可用面板：检查能力令牌或安全模式'));
     }
-    final MosaicPanel current = widget.registry
-            .find(_selectedId ?? widget.initialId ?? '') ??
+    final MosaicPanel current =
+        widget.registry.find(_selectedId ?? widget.initialId ?? '') ??
         panels.first;
     return Row(
       children: <Widget>[
         NavigationRail(
-          selectedIndex:
-              panels.indexWhere((MosaicPanel p) => p.id == current.id),
+          selectedIndex: panels.indexWhere(
+            (MosaicPanel p) => p.id == current.id,
+          ),
 
           onDestinationSelected: (int index) {
             setState(() {
@@ -49,8 +50,12 @@ class _MosaicHostState extends State<MosaicHost> {
           },
           labelType: NavigationRailLabelType.all,
           destinations: panels
-              .map((MosaicPanel p) => NavigationRailDestination(
-                  icon: Icon(_icon(p.icon)), label: Text(p.title)))
+              .map(
+                (MosaicPanel p) => NavigationRailDestination(
+                  icon: Icon(_icon(p.icon)),
+                  label: Text(p.title),
+                ),
+              )
               .toList(),
         ),
         const VerticalDivider(width: 1),

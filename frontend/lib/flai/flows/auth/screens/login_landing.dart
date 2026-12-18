@@ -7,10 +7,7 @@ import '../widgets/typing_tagline.dart';
 import '../../../../design/tga_glass_controls.dart';
 
 class FlaiLoginLanding extends StatelessWidget {
-  const FlaiLoginLanding({
-    super.key,
-    required this.controller,
-  });
+  const FlaiLoginLanding({super.key, required this.controller});
 
   final AuthController controller;
 
@@ -30,10 +27,7 @@ class FlaiLoginLanding extends StatelessWidget {
                 right: theme.spacing.md,
                 child: TgaIconButton(
                   onPressed: controller.onGuestContinue,
-                  icon: Icon(
-                    Icons.close,
-                    color: theme.colors.mutedForeground,
-                  ),
+                  icon: Icon(Icons.close, color: theme.colors.mutedForeground),
                 ),
               ),
 
@@ -49,9 +43,7 @@ class FlaiLoginLanding extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: theme.spacing.lg,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: theme.spacing.lg),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -88,10 +80,7 @@ class FlaiLoginLanding extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                child: Text(
-                                  '注册',
-                                  style: theme.typography.base,
-                                ),
+                                child: Text('注册', style: theme.typography.base),
                               ),
                             ),
                           ),

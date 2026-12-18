@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -26,8 +25,9 @@ class ApprovalGate {
 
   static const int approvalTtlMs = 600 * 1000;
 
-  static final RegExp _forcedDenyCommand =
-      RegExp(PermissionPolicy.destructiveShellArgsPattern);
+  static final RegExp _forcedDenyCommand = RegExp(
+    PermissionPolicy.destructiveShellArgsPattern,
+  );
 
   static const String _policyFile = 'approval_policy.json';
   static const String _pendingFile = 'approval_pending.json';
@@ -56,13 +56,9 @@ class ApprovalGate {
       if (!target.existsSync()) return <String, dynamic>{};
       final dynamic decoded = jsonDecode(target.readAsStringSync());
       if (decoded is Map) {
-        return decoded.map(
-          (dynamic k, dynamic v) => MapEntry(k.toString(), v),
-        );
+        return decoded.map((dynamic k, dynamic v) => MapEntry(k.toString(), v));
       }
-    } on Object {
-
-    }
+    } on Object {}
     return <String, dynamic>{};
   }
 
@@ -74,7 +70,6 @@ class ApprovalGate {
       await tmp.rename(target.path);
       return true;
     } on Object catch (e) {
-
       // ignore: avoid_print
       print('[approval] 写入失败（已忽略）：$e');
       return false;
@@ -114,24 +109,24 @@ class ApprovalGate {
     if (list is! List) return <Map<String, dynamic>>[];
     return list
         .whereType<Map>()
-        .map((Map m) => m.map(
-              (dynamic k, dynamic v) => MapEntry(k.toString(), v),
-            ))
+        .map(
+          (Map m) => m.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
+        )
         .where((Map<String, dynamic> p) => '${p['id'] ?? ''}'.isNotEmpty)
         .toList();
   }
 
   static double _expiresAtOf(Map<String, dynamic> p) {
     if (p['expires_at'] is num) return (p['expires_at'] as num).toDouble();
-    final double created =
-        p['created_at'] is num ? (p['created_at'] as num).toDouble() : 0.0;
+    final double created = p['created_at'] is num
+        ? (p['created_at'] as num).toDouble()
+        : 0.0;
     return created + approvalTtlMs / 1000.0;
   }
 
   static int _pruneExpired(List<Map<String, dynamic>> pending, double now) {
     final int before = pending.length;
-    pending.removeWhere(
-        (Map<String, dynamic> p) => _expiresAtOf(p) <= now);
+    pending.removeWhere((Map<String, dynamic> p) => _expiresAtOf(p) <= now);
     return before - pending.length;
   }
 
@@ -150,8 +145,7 @@ class ApprovalGate {
   }
 
   Future<String> decide(String category, {String key = ''}) async {
-    final Map<String, Map<String, Map<String, dynamic>>> levels =
-        _readLevels();
+    final Map<String, Map<String, Map<String, dynamic>>> levels = _readLevels();
     final Map<String, Map<String, dynamic>>? byKey = levels[category];
     Map<String, dynamic>? item = byKey?[key] ?? byKey?[''];
     if (item == null) return defaultLevel;
@@ -216,8 +210,7 @@ class ApprovalGate {
     return _guard(() async {
       final Map<String, Map<String, Map<String, dynamic>>> all = _readLevels();
       final List<Map<String, dynamic>> pending = _readPending();
-      final double createdAt =
-          DateTime.now().millisecondsSinceEpoch / 1000.0;
+      final double createdAt = DateTime.now().millisecondsSinceEpoch / 1000.0;
       final Map<String, dynamic> entry = <String, dynamic>{
         'id': _newId(),
         'category': category,
@@ -260,10 +253,13 @@ class ApprovalGate {
     return _guard(() async {
       final Map<String, Map<String, Map<String, dynamic>>> all = _readLevels();
       final List<Map<String, dynamic>> pending = _readPending();
-      final int index = pending.indexWhere((Map<String, dynamic> p) => p['id'] == id);
+      final int index = pending.indexWhere(
+        (Map<String, dynamic> p) => p['id'] == id,
+      );
       if (index < 0) return null;
-      final Map<String, dynamic> resolved =
-          Map<String, dynamic>.from(pending[index]);
+      final Map<String, dynamic> resolved = Map<String, dynamic>.from(
+        pending[index],
+      );
       final double now = DateTime.now().millisecondsSinceEpoch / 1000.0;
       if (_expiresAtOf(resolved) <= now) {
         pending.removeAt(index);
@@ -306,10 +302,12 @@ class ApprovalGate {
             : 0.0;
         return expires <= now;
       });
-      final int index = _tokens.indexWhere((Map<String, dynamic> t) =>
-          t['category'] == category &&
-          t['key'] == key &&
-          t['subject'] == subject);
+      final int index = _tokens.indexWhere(
+        (Map<String, dynamic> t) =>
+            t['category'] == category &&
+            t['key'] == key &&
+            t['subject'] == subject,
+      );
       if (index < 0) return false;
       _tokens.removeAt(index);
       return true;

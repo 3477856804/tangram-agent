@@ -26,7 +26,7 @@ class FlaiVoiceController extends ChangeNotifier {
   bool _isTranscribing = false;
   String? _lastTranscript;
   bool _discardNextTranscript = false;
-    bool _submittedThisRound = false;
+  bool _submittedThisRound = false;
 
   int _transcriptSeq = 0;
 
@@ -73,13 +73,13 @@ class FlaiVoiceController extends ChangeNotifier {
     } catch (e) {
       onError?.call('Could not stop voice recording');
     } finally {
-                        _commitLiveTranscript();
+      _commitLiveTranscript();
       _isTranscribing = false;
       notifyListeners();
     }
   }
 
-    void _submitTranscript(String text) {
+  void _submitTranscript(String text) {
     if (_discardNextTranscript) return;
     if (_submittedThisRound) return;
     final String trimmed = text.trim();
@@ -91,7 +91,7 @@ class FlaiVoiceController extends ChangeNotifier {
     onTranscribed?.call(trimmed);
   }
 
-    void _commitLiveTranscript() {
+  void _commitLiveTranscript() {
     final String? live = _liveTranscript?.trim();
     if (live != null && live.isNotEmpty) _submitTranscript(live);
   }
@@ -130,7 +130,7 @@ class FlaiVoiceController extends ChangeNotifier {
           notifyListeners();
           break;
         }
-                _submitTranscript(text);
+        _submitTranscript(text);
         _isTranscribing = false;
         notifyListeners();
       case VoiceAmplitude(:final level):
@@ -142,7 +142,7 @@ class FlaiVoiceController extends ChangeNotifier {
         notifyListeners();
         onError?.call(message);
       case VoiceConversationDone():
-                _commitLiveTranscript();
+        _commitLiveTranscript();
         _isRecording = false;
         _isTranscribing = false;
         amplitude.value = 0.0;

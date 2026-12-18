@@ -23,7 +23,7 @@ class TgaSidebarToggleOverlay extends StatelessWidget {
     final String label = drawerOpen ? '收起侧栏' : '打开侧栏';
 
     return Positioned(
-            left: DshDs.gap16,
+      left: DshDs.gap16,
       top: padding.top + DshDs.gap8,
       child: Semantics(
         button: true,

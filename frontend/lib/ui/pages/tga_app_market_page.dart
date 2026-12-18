@@ -27,10 +27,11 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
   }
 
   Future<Map<String, dynamic>> _call(
-      String action, [Map<String, dynamic> payload = const <String, dynamic>{}]) async {
+    String action, [
+    Map<String, dynamic> payload = const <String, dynamic>{},
+  ]) async {
     final BackendClient backend = context.read<BackendClient>();
-    final envelope =
-        await backend.sendControl('app_market', <String, dynamic>{
+    final envelope = await backend.sendControl('app_market', <String, dynamic>{
       'action': action,
       ...payload,
     });
@@ -45,16 +46,18 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
       final Map<String, dynamic> r = await _call('list');
       if (!mounted) return;
       setState(() {
-        _installed = (r['installed'] is List ? r['installed'] as List : <dynamic>[])
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList()
-            .reversed
-            .toList();
-        _templates = (r['templates'] is List ? r['templates'] as List : <dynamic>[])
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList();
+        _installed =
+            (r['installed'] is List ? r['installed'] as List : <dynamic>[])
+                .whereType<Map>()
+                .map((Map e) => Map<String, dynamic>.from(e))
+                .toList()
+                .reversed
+                .toList();
+        _templates =
+            (r['templates'] is List ? r['templates'] as List : <dynamic>[])
+                .whereType<Map>()
+                .map((Map e) => Map<String, dynamic>.from(e))
+                .toList();
         _loading = false;
       });
     } on Object catch (e) {
@@ -88,27 +91,34 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true), child: const Text('安装')),
+            kind: TgaGlassButtonKind.filled,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('安装'),
+          ),
         ],
       ),
     );
     if (ok != true) return;
     setState(() => _busy = true);
-    final Map<String, dynamic> r =
-        await _call('install', <String, dynamic>{'package': pkg});
+    final Map<String, dynamic> r = await _call('install', <String, dynamic>{
+      'package': pkg,
+    });
     if (!mounted) return;
     setState(() => _busy = false);
     if (r['ok'] != true) {
-      final List<dynamic> errors =
-          r['errors'] is List ? r['errors'] as List : <dynamic>[];
-      _toast(errors.isEmpty
-          ? (r['error'] ?? '安装失败').toString()
-          : '安装部分失败：${errors.first}');
+      final List<dynamic> errors = r['errors'] is List
+          ? r['errors'] as List
+          : <dynamic>[];
+      _toast(
+        errors.isEmpty
+            ? (r['error'] ?? '安装失败').toString()
+            : '安装部分失败：${errors.first}',
+      );
       await _load();
       return;
     }
@@ -134,12 +144,15 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('暂不启用', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('暂不启用', style: TextStyle(color: Tga.textSub)),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true), child: const Text('启用')),
+            kind: TgaGlassButtonKind.filled,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('启用'),
+          ),
         ],
       ),
     );
@@ -164,25 +177,34 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
           controller: ctrl,
           minLines: 6,
           maxLines: 14,
-          style: TextStyle(color: Tga.text, fontFamily: 'monospace', fontSize: 12),
+          style: TextStyle(
+            color: Tga.text,
+            fontFamily: 'monospace',
+            fontSize: 12,
+          ),
           decoration: const InputDecoration(
-              hintText: '{ "format": "tga-app/1", "name": "...", ... }'),
+            hintText: '{ "format": "tga-app/1", "name": "...", ... }',
+          ),
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () async {
-                final ClipboardData? data = await Clipboard.getData('text/plain');
-                if (data?.text != null) ctrl.text = data!.text!;
-              },
-              child: Text('从剪贴板', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () async {
+              final ClipboardData? data = await Clipboard.getData('text/plain');
+              if (data?.text != null) ctrl.text = data!.text!;
+            },
+            child: Text('从剪贴板', style: TextStyle(color: Tga.textSub)),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true), child: const Text('导入')),
+            kind: TgaGlassButtonKind.filled,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('导入'),
+          ),
         ],
       ),
     );
@@ -191,8 +213,9 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
       return;
     }
     setState(() => _busy = true);
-    final Map<String, dynamic> r =
-        await _call('import', <String, dynamic>{'json': ctrl.text});
+    final Map<String, dynamic> r = await _call('import', <String, dynamic>{
+      'json': ctrl.text,
+    });
     ctrl.dispose();
     if (!mounted) return;
     setState(() => _busy = false);
@@ -206,8 +229,9 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
   }
 
   Future<void> _export(Map<String, dynamic> app) async {
-    final Map<String, dynamic> r =
-        await _call('export', <String, dynamic>{'id': app['id']});
+    final Map<String, dynamic> r = await _call('export', <String, dynamic>{
+      'id': app['id'],
+    });
     if (!mounted) return;
     if (r['ok'] != true) {
       _toast((r['error'] ?? '导出失败').toString());
@@ -223,17 +247,18 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
       builder: (BuildContext ctx) => TgaGlassAlertDialog(
         backgroundColor: Tga.card,
         title: Text('移除应用记录？', style: Tga.h2),
-        content: Text('仅移除安装记录；已创建的工作流与知识库会保留，需在对应页面手动删除。',
-            style: Tga.body),
+        content: Text('仅移除安装记录；已创建的工作流与知识库会保留，需在对应页面手动删除。', style: Tga.body),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text('移除', style: TextStyle(color: Tga.red))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('移除', style: TextStyle(color: Tga.red)),
+          ),
         ],
       ),
     );
@@ -246,7 +271,12 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+      ..showSnackBar(
+        TgaGlassSnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   @override
@@ -268,11 +298,21 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
       child: _loading
           ? Center(
               child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Tga.primary)))
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Tga.primary,
+                ),
+              ),
+            )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 TgaCard(
                   child: Column(
@@ -280,7 +320,11 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          Icon(Icons.storefront_outlined, size: 18, color: Tga.primary),
+                          Icon(
+                            Icons.storefront_outlined,
+                            size: 18,
+                            color: Tga.primary,
+                          ),
                           const SizedBox(width: 8),
                           Text('行业工作站模板', style: Tga.h2),
                         ],
@@ -303,8 +347,8 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
                 TgaGroupTitle('已安装（${_installed.length}）'),
                 if (_installed.isEmpty)
                   TgaCard(
-                      child: TgaEmpty('还没有安装应用',
-                          icon: Icons.widgets_outlined))
+                    child: TgaEmpty('还没有安装应用', icon: Icons.widgets_outlined),
+                  )
                 else
                   for (final Map<String, dynamic> app in _installed)
                     Padding(
@@ -319,8 +363,11 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
                                 color: Tga.iconGreenBg,
                                 borderRadius: BorderRadius.circular(11),
                               ),
-                              child: Icon(Icons.widgets_rounded,
-                                  size: 18, color: Tga.iconGreen),
+                              child: Icon(
+                                Icons.widgets_rounded,
+                                size: 18,
+                                color: Tga.iconGreen,
+                              ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -339,14 +386,20 @@ class _TgaAppMarketPageState extends State<TgaAppMarketPage> {
                             ),
                             TgaIconButton(
                               tooltip: '导出 JSON',
-                              icon: Icon(Icons.ios_share_rounded,
-                                  size: 18, color: Tga.textSub),
+                              icon: Icon(
+                                Icons.ios_share_rounded,
+                                size: 18,
+                                color: Tga.textSub,
+                              ),
                               onPressed: () => _export(app),
                             ),
                             TgaIconButton(
                               tooltip: '移除记录',
-                              icon: Icon(Icons.delete_outline_rounded,
-                                  size: 18, color: Tga.red),
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 18,
+                                color: Tga.red,
+                              ),
                               onPressed: () => _delete(app),
                             ),
                           ],
@@ -367,10 +420,12 @@ class _PackageTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<dynamic> tags =
-        pkg['tags'] is List ? pkg['tags'] as List : <dynamic>[];
-    final Map? permissions =
-        pkg['permissions'] is Map ? pkg['permissions'] as Map : null;
+    final List<dynamic> tags = pkg['tags'] is List
+        ? pkg['tags'] as List
+        : <dynamic>[];
+    final Map? permissions = pkg['permissions'] is Map
+        ? pkg['permissions'] as Map
+        : null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: TgaCard(
@@ -386,8 +441,11 @@ class _PackageTile extends StatelessWidget {
                     color: Tga.iconPurpleBg,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Icons.extension_rounded,
-                      size: 19, color: Tga.iconPurple),
+                  child: Icon(
+                    Icons.extension_rounded,
+                    size: 19,
+                    color: Tga.iconPurple,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -417,7 +475,9 @@ class _PackageTile extends StatelessWidget {
                   for (final dynamic tag in tags)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Tga.bgSoft,
                         borderRadius: BorderRadius.circular(999),

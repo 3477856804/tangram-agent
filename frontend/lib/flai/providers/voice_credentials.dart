@@ -1,4 +1,3 @@
-
 library;
 
 import '../../harness/integration_registry.dart';

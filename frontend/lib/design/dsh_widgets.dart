@@ -465,8 +465,9 @@ class DshSendButton extends StatelessWidget {
           decoration: BoxDecoration(
             gradient: DshBrand.gradient,
             shape: BoxShape.circle,
-            boxShadow:
-                on ? dshLayeredShadow(c, blur: 12, lift: 2, alpha: 0.10) : null,
+            boxShadow: on
+                ? dshLayeredShadow(c, blur: 12, lift: 2, alpha: 0.10)
+                : null,
           ),
           alignment: Alignment.center,
           child: CustomPaint(

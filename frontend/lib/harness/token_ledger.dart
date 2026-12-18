@@ -127,8 +127,7 @@ class TokenLedger {
           }
         }
       }
-    } on FileSystemException {
-          }
+    } on FileSystemException {}
 
     int input = 0;
     int output = 0;

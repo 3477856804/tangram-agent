@@ -4,15 +4,11 @@ import 'tga_design.dart';
 import 'tga_glass.dart';
 
 class TgaTrainingFeedback extends StatelessWidget {
-  const TgaTrainingFeedback.success({
-    super.key,
-    required this.result,
-  }) : error = null;
+  const TgaTrainingFeedback.success({super.key, required this.result})
+    : error = null;
 
-  const TgaTrainingFeedback.failure({
-    super.key,
-    required this.error,
-  }) : result = null;
+  const TgaTrainingFeedback.failure({super.key, required this.error})
+    : result = null;
 
   final Map<String, dynamic>? result;
   final String? error;
@@ -73,7 +69,9 @@ class TgaTrainingFeedback extends StatelessWidget {
           const SizedBox(height: 6),
           SelectableText(
             details,
-            key: ValueKey<String>(failed ? 'training-error' : 'training-result'),
+            key: ValueKey<String>(
+              failed ? 'training-error' : 'training-result',
+            ),
             style: Tga.caption.copyWith(height: 1.5),
           ),
         ],

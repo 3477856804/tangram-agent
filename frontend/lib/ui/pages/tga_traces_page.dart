@@ -17,7 +17,9 @@ double _ts(Map<String, dynamic> r) {
 
 String _fmtTime(double tsSeconds) {
   if (tsSeconds <= 0) return '时间未知';
-  final DateTime t = DateTime.fromMillisecondsSinceEpoch((tsSeconds * 1000).round());
+  final DateTime t = DateTime.fromMillisecondsSinceEpoch(
+    (tsSeconds * 1000).round(),
+  );
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
 }
@@ -59,16 +61,18 @@ class _TgaTracesPageState extends State<TgaTracesPage> {
   }
 
   Map<String, dynamic> _params(int offset) => <String, dynamic>{
-        'action': 'traces',
-        'limit': _pageSize,
-        'offset': offset,
-        if (_query.isNotEmpty) 'query': _query,
-      };
+    'action': 'traces',
+    'limit': _pageSize,
+    'offset': offset,
+    if (_query.isNotEmpty) 'query': _query,
+  };
 
   List<Map<String, dynamic>> _normalize(List<dynamic> raw) => raw
       .whereType<Map>()
-      .map((Map<dynamic, dynamic> m) =>
-          m.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)))
+      .map(
+        (Map<dynamic, dynamic> m) =>
+            m.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
+      )
       .toList();
 
   String _keyOf(Map<String, dynamic> r, int index) {
@@ -90,8 +94,9 @@ class _TgaTracesPageState extends State<TgaTracesPage> {
       );
       final dynamic payload = env.payload;
       if (payload is Map && payload['ok'] == true && payload['data'] is List) {
-        final List<Map<String, dynamic>> rows =
-            _normalize(payload['data'] as List);
+        final List<Map<String, dynamic>> rows = _normalize(
+          payload['data'] as List,
+        );
         if (!mounted) return;
         setState(() {
           _rows = rows;
@@ -138,14 +143,16 @@ class _TgaTracesPageState extends State<TgaTracesPage> {
       );
       final dynamic payload = env.payload;
       if (payload is Map && payload['ok'] == true && payload['data'] is List) {
-        final List<Map<String, dynamic>> incoming =
-            _normalize(payload['data'] as List);
+        final List<Map<String, dynamic>> incoming = _normalize(
+          payload['data'] as List,
+        );
         if (!mounted) return;
         final Set<String> seen = <String>{
           for (int i = 0; i < _rows.length; i++) _keyOf(_rows[i], i),
         };
-        final List<Map<String, dynamic>> merged =
-            List<Map<String, dynamic>>.of(_rows);
+        final List<Map<String, dynamic>> merged = List<Map<String, dynamic>>.of(
+          _rows,
+        );
         for (int i = 0; i < incoming.length; i++) {
           final Map<String, dynamic> r = incoming[i];
           if (seen.add(_keyOf(r, offset + i))) merged.add(r);
@@ -213,8 +220,10 @@ class _TgaTracesPageState extends State<TgaTracesPage> {
     }
     if (_rows.isEmpty) {
       return const Center(
-        child: TgaEmpty('还没有工作轨迹，去聊一条消息就会记录',
-            icon: Icons.receipt_long_outlined),
+        child: TgaEmpty(
+          '还没有工作轨迹，去聊一条消息就会记录',
+          icon: Icons.receipt_long_outlined,
+        ),
       );
     }
     return RefreshIndicator(
@@ -251,7 +260,9 @@ class _TgaTracesPageState extends State<TgaTracesPage> {
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Tga.primary),
+                  strokeWidth: 2,
+                  color: Tga.primary,
+                ),
               )
             else
               TgaButton(label: '加载更多', onTap: _loadMore),
@@ -311,23 +322,30 @@ class _TraceCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              TgaTag(isChat ? '对话' : '工作',
-                  color: isChat ? Tga.primary : Tga.cyan),
+              TgaTag(
+                isChat ? '对话' : '工作',
+                color: isChat ? Tga.primary : Tga.cyan,
+              ),
               const SizedBox(width: 8),
               Text(_fmtTime(_ts(record)), style: Tga.caption),
               const Spacer(),
             ],
           ),
           const SizedBox(height: 8),
-          Text(task.isEmpty ? '(空内容)' : task,
-              style: Tga.body, maxLines: 3, overflow: TextOverflow.ellipsis),
+          Text(
+            task.isEmpty ? '(空内容)' : task,
+            style: Tga.body,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
           if (isChat && reply.isNotEmpty) ...<Widget>[
             const SizedBox(height: 6),
-            Text('回复：$reply',
-                style: TextStyle(
-                    fontSize: 12.5, color: Tga.textSub, height: 1.5),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis),
+            Text(
+              '回复：$reply',
+              style: TextStyle(fontSize: 12.5, color: Tga.textSub, height: 1.5),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
           ],
           if (engine.isNotEmpty || source.isNotEmpty) ...<Widget>[
             const SizedBox(height: 6),

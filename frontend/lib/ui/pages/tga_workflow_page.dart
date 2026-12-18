@@ -27,10 +27,11 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
   }
 
   Future<Map<String, dynamic>> _call(
-      String action, [Map<String, dynamic> payload = const <String, dynamic>{}]) async {
+    String action, [
+    Map<String, dynamic> payload = const <String, dynamic>{},
+  ]) async {
     final BackendClient backend = context.read<BackendClient>();
-    final envelope =
-        await backend.sendControl('workflow', <String, dynamic>{
+    final envelope = await backend.sendControl('workflow', <String, dynamic>{
       'action': action,
       ...payload,
     });
@@ -45,14 +46,16 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
       final Map<String, dynamic> r = await _call('list');
       if (!mounted) return;
       setState(() {
-        _workflows = (r['workflows'] is List ? r['workflows'] as List : <dynamic>[])
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList();
-        _templates = (r['templates'] is List ? r['templates'] as List : <dynamic>[])
-            .whereType<Map>()
-            .map((Map e) => Map<String, dynamic>.from(e))
-            .toList();
+        _workflows =
+            (r['workflows'] is List ? r['workflows'] as List : <dynamic>[])
+                .whereType<Map>()
+                .map((Map e) => Map<String, dynamic>.from(e))
+                .toList();
+        _templates =
+            (r['templates'] is List ? r['templates'] as List : <dynamic>[])
+                .whereType<Map>()
+                .map((Map e) => Map<String, dynamic>.from(e))
+                .toList();
         _loading = false;
       });
     } on Object catch (e) {
@@ -72,7 +75,8 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
   }
 
   Future<void> _delete(Map<String, dynamic> wf) async {
-    final bool ok = await showTgaGlassDialog<bool>(
+    final bool ok =
+        await showTgaGlassDialog<bool>(
           context: context,
           builder: (BuildContext ctx) => TgaGlassAlertDialog(
             backgroundColor: Tga.card,
@@ -80,13 +84,15 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
             content: Text('仅删除定义，历史运行记录保留。', style: Tga.body),
             actions: <Widget>[
               TgaGlassButton(
-                  kind: TgaGlassButtonKind.text,
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text('取消', style: TextStyle(color: Tga.textSub))),
+                kind: TgaGlassButtonKind.text,
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text('取消', style: TextStyle(color: Tga.textSub)),
+              ),
               TgaGlassButton(
-                  kind: TgaGlassButtonKind.text,
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  child: Text('删除', style: TextStyle(color: Tga.red))),
+                kind: TgaGlassButtonKind.text,
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text('删除', style: TextStyle(color: Tga.red)),
+              ),
             ],
           ),
         ) ??
@@ -109,18 +115,22 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
           maxLines: 8,
           style: TextStyle(color: Tga.text),
           decoration: const InputDecoration(
-            hintText: '输入参数（可选，步骤里用 {{input}} 引用）。'
+            hintText:
+                '输入参数（可选，步骤里用 {{input}} 引用）。'
                 '多行会按行批量运行。',
           ),
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true), child: const Text('运行')),
+            kind: TgaGlassButtonKind.filled,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('运行'),
+          ),
         ],
       ),
     );
@@ -138,7 +148,10 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
           .map((String s) => s.trim())
           .where((String s) => s.isNotEmpty)
           .toList();
-      r = await _call('batch', <String, dynamic>{'id': wf['id'], 'inputs': inputs});
+      r = await _call('batch', <String, dynamic>{
+        'id': wf['id'],
+        'inputs': inputs,
+      });
     } else {
       r = await _call('run', <String, dynamic>{'id': wf['id'], 'input': text});
     }
@@ -175,8 +188,10 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
             if (r['error'] != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(r['error'].toString(),
-                    style: Tga.sub.copyWith(color: Tga.red)),
+                child: Text(
+                  r['error'].toString(),
+                  style: Tga.sub.copyWith(color: Tga.red),
+                ),
               ),
             if (runs.isEmpty)
               Text('没有返回运行记录', style: Tga.sub)
@@ -187,9 +202,10 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
                   '${run['workflow_name'] ?? ''} · ${run['status'] ?? ''}',
                   style: Tga.h2,
                 ),
-                for (final dynamic raw in (run['outputs'] is List
-                    ? run['outputs'] as List
-                    : <dynamic>[]))
+                for (final dynamic raw
+                    in (run['outputs'] is List
+                        ? run['outputs'] as List
+                        : <dynamic>[]))
                   if (raw is Map)
                     Container(
                       margin: const EdgeInsets.only(top: 8),
@@ -211,8 +227,12 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
                                 color: raw['ok'] == true ? Tga.green : Tga.red,
                               ),
                               const SizedBox(width: 6),
-                              Text('${raw['step'] ?? ''} · ${raw['type'] ?? ''}',
-                                  style: Tga.sub.copyWith(fontWeight: FontWeight.w600)),
+                              Text(
+                                '${raw['step'] ?? ''} · ${raw['type'] ?? ''}',
+                                style: Tga.sub.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                               const Spacer(),
                               Text('${raw['ms'] ?? 0}ms', style: Tga.caption),
                             ],
@@ -235,8 +255,9 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
   Future<void> _showRuns() async {
     final Map<String, dynamic> r = await _call('runs');
     if (!mounted) return;
-    final List<dynamic> runs =
-        r['runs'] is List ? r['runs'] as List : <dynamic>[];
+    final List<dynamic> runs = r['runs'] is List
+        ? r['runs'] as List
+        : <dynamic>[];
     await showTgaGlassSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -263,7 +284,10 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
                           : Icons.error_outline_rounded,
                       color: raw['status'] == 'done' ? Tga.green : Tga.red,
                     ),
-                    title: Text('${raw['workflow_name'] ?? ''}', style: Tga.body),
+                    title: Text(
+                      '${raw['workflow_name'] ?? ''}',
+                      style: Tga.body,
+                    ),
                     subtitle: Text(
                       '${(raw['started_at'] ?? '').toString().replaceFirst('T', ' ').split('.').first}'
                       ' · ${(raw['outputs'] is List) ? (raw['outputs'] as List).length : 0} 步'
@@ -288,17 +312,26 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
           controller: ctrl,
           minLines: 6,
           maxLines: 14,
-          style: TextStyle(color: Tga.text, fontFamily: 'monospace', fontSize: 12),
-          decoration: const InputDecoration(hintText: '{ "name": "...", "steps": [...] }'),
+          style: TextStyle(
+            color: Tga.text,
+            fontFamily: 'monospace',
+            fontSize: 12,
+          ),
+          decoration: const InputDecoration(
+            hintText: '{ "name": "...", "steps": [...] }',
+          ),
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true), child: const Text('导入')),
+            kind: TgaGlassButtonKind.filled,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('导入'),
+          ),
         ],
       ),
     );
@@ -306,8 +339,9 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
       ctrl.dispose();
       return;
     }
-    final Map<String, dynamic> r =
-        await _call('import', <String, dynamic>{'json': ctrl.text});
+    final Map<String, dynamic> r = await _call('import', <String, dynamic>{
+      'json': ctrl.text,
+    });
     ctrl.dispose();
     if (!mounted) return;
     _toast(r['ok'] == true ? '已导入' : (r['error'] ?? '导入失败').toString());
@@ -318,7 +352,12 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+      ..showSnackBar(
+        TgaGlassSnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   @override
@@ -345,11 +384,21 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
       child: _loading
           ? Center(
               child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Tga.primary)))
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Tga.primary,
+                ),
+              ),
+            )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 TgaGroupTitle('我的工作流（${_workflows.length}）'),
                 if (_workflows.isEmpty)
@@ -376,15 +425,22 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
                                     color: Tga.iconPurpleBg,
                                     borderRadius: BorderRadius.circular(11),
                                   ),
-                                  child: Icon(Icons.account_tree_rounded,
-                                      size: 18, color: Tga.iconPurple),
+                                  child: Icon(
+                                    Icons.account_tree_rounded,
+                                    size: 18,
+                                    color: Tga.iconPurple,
+                                  ),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: <Widget>[
-                                      Text(wf['name'].toString(), style: Tga.h2),
+                                      Text(
+                                        wf['name'].toString(),
+                                        style: Tga.h2,
+                                      ),
                                       const SizedBox(height: 2),
                                       Text(
                                         '${(wf['steps'] is List) ? (wf['steps'] as List).length : 0} 步'
@@ -403,14 +459,23 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
                                     if (v == 'edit') _openEditor(wf);
                                     if (v == 'delete') _delete(wf);
                                   },
-                                  itemBuilder: (BuildContext ctx) => <PopupMenuEntry<String>>[
-                                    PopupMenuItem<String>(
-                                        value: 'edit',
-                                        child: Text('编辑', style: TextStyle(color: Tga.text))),
-                                    PopupMenuItem<String>(
-                                        value: 'delete',
-                                        child: Text('删除', style: TextStyle(color: Tga.red))),
-                                  ],
+                                  itemBuilder: (BuildContext ctx) =>
+                                      <PopupMenuEntry<String>>[
+                                        PopupMenuItem<String>(
+                                          value: 'edit',
+                                          child: Text(
+                                            '编辑',
+                                            style: TextStyle(color: Tga.text),
+                                          ),
+                                        ),
+                                        PopupMenuItem<String>(
+                                          value: 'delete',
+                                          child: Text(
+                                            '删除',
+                                            style: TextStyle(color: Tga.red),
+                                          ),
+                                        ),
+                                      ],
                                 ),
                               ],
                             ),
@@ -421,7 +486,7 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
                                   (wf['last_run_at'] ?? '').toString().isEmpty
                                       ? '尚未运行'
                                       : '最近：${wf['last_run_at'].toString().replaceFirst('T', ' ').split('.').first}'
-                                          ' · ${wf['last_status'] ?? ''}',
+                                            ' · ${wf['last_status'] ?? ''}',
                                   style: Tga.caption,
                                 ),
                                 const Spacer(),
@@ -443,15 +508,21 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
                     child: TgaCard(
                       child: Row(
                         children: <Widget>[
-                          Icon(Icons.auto_awesome_outlined,
-                              size: 19, color: Tga.primary),
+                          Icon(
+                            Icons.auto_awesome_outlined,
+                            size: 19,
+                            color: Tga.primary,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text(t['name'].toString(), style: Tga.h2),
-                                Text(t['description'].toString(), style: Tga.caption),
+                                Text(
+                                  t['description'].toString(),
+                                  style: Tga.caption,
+                                ),
                               ],
                             ),
                           ),
@@ -462,7 +533,10 @@ class _TgaWorkflowPageState extends State<TgaWorkflowPage> {
                               'name': t['name'],
                               'description': t['description'],
                               'steps': t['steps'],
-                              'triggers': <String, dynamic>{'manual': true, 'schedule': ''},
+                              'triggers': <String, dynamic>{
+                                'manual': true,
+                                'schedule': '',
+                              },
                             }),
                           ),
                         ],
@@ -497,10 +571,12 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
     final Map<String, dynamic>? w = widget.workflow;
     _name = TextEditingController(text: (w?['name'] ?? '').toString());
     _desc = TextEditingController(text: (w?['description'] ?? '').toString());
-    final Map<String, dynamic> triggers =
-        (w?['triggers'] is Map) ? Map<String, dynamic>.from(w!['triggers'] as Map) : <String, dynamic>{};
-    _schedule =
-        TextEditingController(text: (triggers['schedule'] ?? '').toString());
+    final Map<String, dynamic> triggers = (w?['triggers'] is Map)
+        ? Map<String, dynamic>.from(w!['triggers'] as Map)
+        : <String, dynamic>{};
+    _schedule = TextEditingController(
+      text: (triggers['schedule'] ?? '').toString(),
+    );
     final dynamic steps = w?['steps'];
     if (steps is List && steps.isNotEmpty) {
       for (final dynamic s in steps) {
@@ -534,10 +610,11 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
   }
 
   Future<Map<String, dynamic>> _call(
-      String action, [Map<String, dynamic> payload = const <String, dynamic>{}]) async {
+    String action, [
+    Map<String, dynamic> payload = const <String, dynamic>{},
+  ]) async {
     final BackendClient backend = context.read<BackendClient>();
-    final envelope =
-        await backend.sendControl('workflow', <String, dynamic>{
+    final envelope = await backend.sendControl('workflow', <String, dynamic>{
       'action': action,
       ...payload,
     });
@@ -567,8 +644,9 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
     if (r['ok'] == true) {
       Navigator.of(context).pop(true);
     } else {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(TgaGlassSnackBar(content: Text((r['error'] ?? '保存失败').toString())));
+      ScaffoldMessenger.of(context).showSnackBar(
+        TgaGlassSnackBar(content: Text((r['error'] ?? '保存失败').toString())),
+      );
     }
   }
 
@@ -595,82 +673,101 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
 
   Future<void> _editStep(int index) async {
     final Map<String, dynamic> step = _steps[index];
-    final TextEditingController name =
-        TextEditingController(text: step['name'].toString());
-    final TextEditingController input =
-        TextEditingController(text: step['input'].toString());
-    final TextEditingController saveAs =
-        TextEditingController(text: step['save_as'].toString());
+    final TextEditingController name = TextEditingController(
+      text: step['name'].toString(),
+    );
+    final TextEditingController input = TextEditingController(
+      text: step['input'].toString(),
+    );
+    final TextEditingController saveAs = TextEditingController(
+      text: step['save_as'].toString(),
+    );
     String type = step['type'].toString();
     bool cont = step['continue_on_error'] == true;
     final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
-          backgroundColor: Tga.card,
-          title: Text('编辑步骤 ${index + 1}', style: Tga.h2),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                TgaTextField(
-                  controller: name,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(hintText: '步骤名称'),
-                ),
-                const SizedBox(height: 8),
-                TgaDropdownButtonFormField<String>(
-                  value: type,
-                  dropdownColor: Tga.card,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(labelText: '类型'),
-                  items: const <DropdownMenuItem<String>>[
-                    DropdownMenuItem<String>(value: 'prompt', child: Text('对话推理')),
-                    DropdownMenuItem<String>(value: 'shell', child: Text('沙箱命令')),
-                    DropdownMenuItem<String>(value: 'knowledge', child: Text('知识库检索')),
+        builder: (BuildContext ctx, StateSetter setLocal) =>
+            TgaGlassAlertDialog(
+              backgroundColor: Tga.card,
+              title: Text('编辑步骤 ${index + 1}', style: Tga.h2),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    TgaTextField(
+                      controller: name,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(hintText: '步骤名称'),
+                    ),
+                    const SizedBox(height: 8),
+                    TgaDropdownButtonFormField<String>(
+                      value: type,
+                      dropdownColor: Tga.card,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(labelText: '类型'),
+                      items: const <DropdownMenuItem<String>>[
+                        DropdownMenuItem<String>(
+                          value: 'prompt',
+                          child: Text('对话推理'),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'shell',
+                          child: Text('沙箱命令'),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'knowledge',
+                          child: Text('知识库检索'),
+                        ),
+                      ],
+                      onChanged: (String? v) =>
+                          setLocal(() => type = v ?? 'prompt'),
+                    ),
+                    const SizedBox(height: 8),
+                    TgaTextField(
+                      controller: input,
+                      minLines: 3,
+                      maxLines: 8,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(
+                        hintText: '内容。可用 {{input}}、{{上一步save_as}} 引用变量',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TgaTextField(
+                      controller: saveAs,
+                      style: TextStyle(color: Tga.text),
+                      decoration: const InputDecoration(hintText: '保存为变量名（可选）'),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: cont,
+                      onChanged: (bool v) => setLocal(() => cont = v),
+                      title: Text('失败也继续后续步骤', style: Tga.body),
+                    ),
                   ],
-                  onChanged: (String? v) => setLocal(() => type = v ?? 'prompt'),
                 ),
-                const SizedBox(height: 8),
-                TgaTextField(
-                  controller: input,
-                  minLines: 3,
-                  maxLines: 8,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(
-                    hintText: '内容。可用 {{input}}、{{上一步save_as}} 引用变量',
-                  ),
+              ),
+              actions: <Widget>[
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text('取消', style: TextStyle(color: Tga.textSub)),
                 ),
-                const SizedBox(height: 8),
-                TgaTextField(
-                  controller: saveAs,
-                  style: TextStyle(color: Tga.text),
-                  decoration: const InputDecoration(hintText: '保存为变量名（可选）'),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: cont,
-                  onChanged: (bool v) => setLocal(() => cont = v),
-                  title: Text('失败也继续后续步骤', style: Tga.body),
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('保存'),
                 ),
               ],
             ),
-          ),
-          actions: <Widget>[
-            TgaGlassButton(
-                kind: TgaGlassButtonKind.text,
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text('取消', style: TextStyle(color: Tga.textSub))),
-            TgaGlassButton(
-                kind: TgaGlassButtonKind.filled,
-                onPressed: () => Navigator.of(ctx).pop(true), child: const Text('保存')),
-          ],
-        ),
       ),
     );
     if (ok == true) {
       setState(() {
-        step['name'] = name.text.trim().isEmpty ? '步骤 ${index + 1}' : name.text.trim();
+        step['name'] = name.text.trim().isEmpty
+            ? '步骤 ${index + 1}'
+            : name.text.trim();
         step['type'] = type;
         step['input'] = input.text;
         step['save_as'] = saveAs.text.trim();
@@ -694,7 +791,11 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
               ? SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Tga.primary))
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Tga.primary,
+                  ),
+                )
               : Icon(Icons.check_rounded, color: Tga.primary),
         ),
       ],
@@ -706,7 +807,10 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
               children: <Widget>[
                 TgaTextField(
                   controller: _name,
-                  style: TextStyle(color: Tga.text, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: Tga.text,
+                    fontWeight: FontWeight.w600,
+                  ),
                   decoration: const InputDecoration(hintText: '工作流名称'),
                 ),
                 TgaTextField(
@@ -725,11 +829,17 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
               ],
             ),
           ),
-          TgaGroupTitle('步骤（${_steps.length}）', trailing: TgaGlassButton(
-            kind: TgaGlassButtonKind.text,
-            onPressed: _addStep,
-            child: Text('+ 添加步骤', style: TextStyle(color: Tga.primary, fontSize: 12)),
-          )),
+          TgaGroupTitle(
+            '步骤（${_steps.length}）',
+            trailing: TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
+              onPressed: _addStep,
+              child: Text(
+                '+ 添加步骤',
+                style: TextStyle(color: Tga.primary, fontSize: 12),
+              ),
+            ),
+          ),
           for (int i = 0; i < _steps.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -745,9 +855,13 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
                         borderRadius: BorderRadius.circular(9),
                       ),
                       alignment: Alignment.center,
-                      child: Text('${i + 1}',
-                          style: TextStyle(
-                              color: Tga.iconBlue, fontWeight: FontWeight.w700)),
+                      child: Text(
+                        '${i + 1}',
+                        style: TextStyle(
+                          color: Tga.iconBlue,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -769,15 +883,29 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
                       ),
                     ),
                     TgaIconButton(
-                      icon: Icon(Icons.arrow_upward_rounded, size: 17, color: Tga.textSub),
+                      icon: Icon(
+                        Icons.arrow_upward_rounded,
+                        size: 17,
+                        color: Tga.textSub,
+                      ),
                       onPressed: i == 0 ? null : () => _move(i, -1),
                     ),
                     TgaIconButton(
-                      icon: Icon(Icons.arrow_downward_rounded, size: 17, color: Tga.textSub),
-                      onPressed: i == _steps.length - 1 ? null : () => _move(i, 1),
+                      icon: Icon(
+                        Icons.arrow_downward_rounded,
+                        size: 17,
+                        color: Tga.textSub,
+                      ),
+                      onPressed: i == _steps.length - 1
+                          ? null
+                          : () => _move(i, 1),
                     ),
                     TgaIconButton(
-                      icon: Icon(Icons.delete_outline_rounded, size: 17, color: Tga.red),
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 17,
+                        color: Tga.red,
+                      ),
                       onPressed: _steps.length <= 1
                           ? null
                           : () => setState(() => _steps.removeAt(i)),
@@ -807,20 +935,24 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
                       filled: false,
                       icon: Icons.copy_rounded,
                       onTap: () {
-                        Clipboard.setData(ClipboardData(
+                        Clipboard.setData(
+                          ClipboardData(
                             text: const JsonEncoder.withIndent('  ').convert(
-                          <String, dynamic>{
-                            'name': _name.text.trim(),
-                            'description': _desc.text.trim(),
-                            'steps': _steps,
-                            'triggers': <String, dynamic>{
-                              'manual': true,
-                              'schedule': _schedule.text.trim(),
-                            },
-                          },
-                        )));
+                              <String, dynamic>{
+                                'name': _name.text.trim(),
+                                'description': _desc.text.trim(),
+                                'steps': _steps,
+                                'triggers': <String, dynamic>{
+                                  'manual': true,
+                                  'schedule': _schedule.text.trim(),
+                                },
+                              },
+                            ),
+                          ),
+                        );
                         ScaffoldMessenger.of(context).showSnackBar(
-                            TgaGlassSnackBar(content: Text('已复制工作流 JSON')));
+                          TgaGlassSnackBar(content: Text('已复制工作流 JSON')),
+                        );
                       },
                     ),
                   ],
@@ -834,8 +966,8 @@ class _WorkflowEditorPageState extends State<_WorkflowEditorPage> {
   }
 
   String _typeLabel(String type) => switch (type) {
-        'shell' => '沙箱命令',
-        'knowledge' => '知识库',
-        _ => '对话推理',
-      };
+    'shell' => '沙箱命令',
+    'knowledge' => '知识库',
+    _ => '对话推理',
+  };
 }

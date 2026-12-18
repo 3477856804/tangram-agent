@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:async';
@@ -33,9 +32,8 @@ class MemorySecretVault implements SecretVault {
   }
 }
 
-typedef OAuthTokenRefresher = Future<OAuthTokenBundle?> Function(
-  String refreshToken,
-);
+typedef OAuthTokenRefresher =
+    Future<OAuthTokenBundle?> Function(String refreshToken);
 
 class IntegrationRegistry {
   IntegrationRegistry(
@@ -43,10 +41,10 @@ class IntegrationRegistry {
     required SecretVault vault,
     http.Client? client,
     this.refreshOAuthToken,
-  })  : _dir = Directory(root.path),
-        _vault = vault,
-        _client = client ?? http.Client(),
-        _ownsClient = client == null;
+  }) : _dir = Directory(root.path),
+       _vault = vault,
+       _client = client ?? http.Client(),
+       _ownsClient = client == null;
 
   final Directory _dir;
   final SecretVault _vault;
@@ -76,10 +74,7 @@ class IntegrationRegistry {
   void _recordServerFailure(String id) {
     final int failures = (_backoff[id]?.failures ?? 0) + 1;
     final Duration delay = McpHardening.nextBackoffDelay(failures);
-    _backoff[id] = (
-      failures: failures,
-      nextRetryAt: DateTime.now().add(delay),
-    );
+    _backoff[id] = (failures: failures, nextRetryAt: DateTime.now().add(delay));
   }
 
   void _recordServerSuccess(String id) {
@@ -110,9 +105,7 @@ class IntegrationRegistry {
             .map((Map e) => Map<String, dynamic>.from(e))
             .toList();
       }
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _save() async {
@@ -173,8 +166,10 @@ class IntegrationRegistry {
     for (final Map<String, dynamic> r in _records!) {
       out.add(await _sanitize(r));
     }
-    out.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        '${a['created_at']}'.compareTo('${b['created_at']}'));
+    out.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          '${a['created_at']}'.compareTo('${b['created_at']}'),
+    );
     return <String, dynamic>{
       'ok': true,
       'integrations': out,
@@ -208,7 +203,6 @@ class IntegrationRegistry {
     copy['from_env_or_file'] = false;
     final Map<String, dynamic> scrubbed = McpHardening.scrubSecrets(copy);
     if (McpHardening.containsSecretValue(scrubbed)) {
-
       scrubbed.removeWhere(
         (String k, dynamic v) => McpHardening.isSecretKey(k),
       );
@@ -233,7 +227,8 @@ class IntegrationRegistry {
       };
     }
     final Uri? parsed = Uri.tryParse(url);
-    if (parsed == null || (parsed.scheme != 'http' && parsed.scheme != 'https')) {
+    if (parsed == null ||
+        (parsed.scheme != 'http' && parsed.scheme != 'https')) {
       return <String, dynamic>{'ok': false, 'error': '地址必须是 http/https'};
     }
     final Map<String, dynamic> auth = <String, dynamic>{
@@ -241,13 +236,19 @@ class IntegrationRegistry {
       'header_name': (p['header_name'] ?? 'X-API-Key').toString(),
       'query_name': (p['query_name'] ?? 'api_key').toString(),
     };
-    if (!const <String>['none', 'bearer', 'header', 'query', 'oauth']
-        .contains(auth['type'])) {
+    if (!const <String>[
+      'none',
+      'bearer',
+      'header',
+      'query',
+      'oauth',
+    ].contains(auth['type'])) {
       return <String, dynamic>{'ok': false, 'error': '不支持的认证方式'};
     }
 
-    final String transport =
-        (p['transport'] ?? 'http').toString().toLowerCase();
+    final String transport = (p['transport'] ?? 'http')
+        .toString()
+        .toLowerCase();
     String stdioCommand = '';
     List<String> stdioArgs = <String>[];
     if (kind == 'mcp' && transport == 'stdio') {
@@ -280,28 +281,26 @@ class IntegrationRegistry {
       if (exp is num) {
         oauthExpiresAtMs = exp.toInt();
       } else if (exp is String) {
-        oauthExpiresAtMs =
-            DateTime.tryParse(exp)?.millisecondsSinceEpoch;
+        oauthExpiresAtMs = DateTime.tryParse(exp)?.millisecondsSinceEpoch;
       }
     }
 
-    final String id = update
-        ? (p['id'] ?? '').toString()
-        : _newId();
+    final String id = update ? (p['id'] ?? '').toString() : _newId();
     final Map<String, dynamic>? existing = update ? _byId(id) : null;
     if (update && existing == null) {
       return <String, dynamic>{'ok': false, 'error': '集成不存在'};
     }
     final String token = (p['token'] ?? '').toString();
     if (auth['type'] == 'oauth' && token.isNotEmpty) {
-
       final OAuthTokenBundle bundle = OAuthTokenBundle(
         accessToken: token,
         refreshToken: (p['refresh_token'] ?? '').toString(),
         expiresAt: oauthExpiresAtMs == null
             ? null
-            : DateTime.fromMillisecondsSinceEpoch(oauthExpiresAtMs,
-                isUtc: true),
+            : DateTime.fromMillisecondsSinceEpoch(
+                oauthExpiresAtMs,
+                isUtc: true,
+              ),
       );
       await _vault.write(_secretKey(id), jsonEncode(bundle.toJson()));
     } else if (token.isNotEmpty) {
@@ -312,9 +311,7 @@ class IntegrationRegistry {
       await _vault.delete(_secretKey(id));
     }
 
-    if (update &&
-        existing != null &&
-        '${existing['url'] ?? ''}' != url) {
+    if (update && existing != null && '${existing['url'] ?? ''}' != url) {
       _backoff.remove(id);
     }
 
@@ -326,9 +323,10 @@ class IntegrationRegistry {
       'auth': auth,
       'enabled': p['enabled'] is bool
           ? p['enabled'] as bool
-          : (existing?['enabled'] is bool ? existing!['enabled'] as bool : true),
-      'created_at':
-          existing?['created_at'] ?? DateTime.now().toIso8601String(),
+          : (existing?['enabled'] is bool
+                ? existing!['enabled'] as bool
+                : true),
+      'created_at': existing?['created_at'] ?? DateTime.now().toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
       'last_test_at': existing?['last_test_at'] ?? '',
       'last_test_ok': existing?['last_test_ok'] ?? false,
@@ -350,12 +348,13 @@ class IntegrationRegistry {
     };
 
     if (kind == 'mcp' && transport == 'stdio') {
-
       record['enabled'] = false;
     }
 
     if (update) {
-      _records![_records!.indexWhere((Map<String, dynamic> r) => r['id'] == id)] =
+      _records![_records!.indexWhere(
+            (Map<String, dynamic> r) => r['id'] == id,
+          )] =
           record;
     } else {
       _records!.add(record);
@@ -373,8 +372,12 @@ class IntegrationRegistry {
     record['last_test_ok'] = refreshed['ok'] == true;
     record['last_error'] = refreshed['error'] ?? '';
     await _save();
-    await _log(id, update ? 'update' : 'add', refreshed['ok'] == true,
-        '${refreshed['error'] ?? ''} ${refreshed['note'] ?? ''}'.trim());
+    await _log(
+      id,
+      update ? 'update' : 'add',
+      refreshed['ok'] == true,
+      '${refreshed['error'] ?? ''} ${refreshed['note'] ?? ''}'.trim(),
+    );
     return <String, dynamic>{
       'ok': true,
       'integration': await _sanitize(record),
@@ -431,8 +434,12 @@ class IntegrationRegistry {
     record['last_test_ok'] = r['ok'] == true;
     record['last_error'] = r['error'] ?? '';
     await _save();
-    await _log('${record['id']}', 'test', r['ok'] == true,
-        '${r['error'] ?? ''} ${r['note'] ?? ''}'.trim());
+    await _log(
+      '${record['id']}',
+      'test',
+      r['ok'] == true,
+      '${r['error'] ?? ''} ${r['note'] ?? ''}'.trim(),
+    );
     return <String, dynamic>{
       'ok': r['ok'] == true,
       'tools': r['tools'],
@@ -497,8 +504,12 @@ class IntegrationRegistry {
       default:
         result = <String, dynamic>{'ok': false, 'error': '未知集成类型'};
     }
-    await _log('${record['id']}', 'call:$tool', result['ok'] == true,
-        '${result['error'] ?? ''}'.trim());
+    await _log(
+      '${record['id']}',
+      'call:$tool',
+      result['ok'] == true,
+      '${result['error'] ?? ''}'.trim(),
+    );
     return result;
   }
 
@@ -508,10 +519,7 @@ class IntegrationRegistry {
     Map<String, dynamic> args,
   ) async {
     if ('${record['transport'] ?? ''}' == 'stdio') {
-      return <String, dynamic>{
-        'ok': false,
-        'error': 'stdio MCP 默认关闭，未启动',
-      };
+      return <String, dynamic>{'ok': false, 'error': 'stdio MCP 默认关闭，未启动'};
     }
     try {
       final McpClient? client = await _clientFor(record);
@@ -519,11 +527,7 @@ class IntegrationRegistry {
         return <String, dynamic>{'ok': false, 'error': 'MCP 客户端未建立'};
       }
       final McpCallResult r = await client.callTool(tool, args);
-      return <String, dynamic>{
-        'ok': r.ok,
-        'text': r.text,
-        'error': r.error,
-      };
+      return <String, dynamic>{'ok': r.ok, 'text': r.text, 'error': r.error};
     } on Object catch (e) {
       return <String, dynamic>{'ok': false, 'error': '$e'};
     }
@@ -554,8 +558,7 @@ class IntegrationRegistry {
     final Map<String, dynamic> query = <String, dynamic>{};
     final Map<String, String> headers = await _authHeaders(record);
     final Map<String, dynamic> leftovers = Map<String, dynamic>.from(args);
-    final List<dynamic> params =
-        (op['params'] as List?) ?? const <dynamic>[];
+    final List<dynamic> params = (op['params'] as List?) ?? const <dynamic>[];
     for (final dynamic raw in params) {
       if (raw is! Map) continue;
       final String name = '${raw['name']}';
@@ -583,10 +586,12 @@ class IntegrationRegistry {
     }
     Uri uri = _joinBase(baseUri, path);
     if (query.isNotEmpty) {
-      uri = uri.replace(queryParameters: <String, String>{
-        ...uri.queryParameters,
-        ...query.map((String k, dynamic v) => MapEntry(k, '$v')),
-      });
+      uri = uri.replace(
+        queryParameters: <String, String>{
+          ...uri.queryParameters,
+          ...query.map((String k, dynamic v) => MapEntry(k, '$v')),
+        },
+      );
     }
     final String method = '${op['method'] ?? 'GET'}'.toUpperCase();
     Object? body;
@@ -602,10 +607,13 @@ class IntegrationRegistry {
       final http.Request request = http.Request(method, uri);
       request.headers.addAll(headers);
       if (body != null) request.body = jsonEncode(body);
-      final http.StreamedResponse streamed =
-          await _client.send(request).timeout(timeout);
+      final http.StreamedResponse streamed = await _client
+          .send(request)
+          .timeout(timeout);
       final http.Response res = await http.Response.fromStream(streamed);
-      final String text = _clip(utf8.decode(res.bodyBytes, allowMalformed: true));
+      final String text = _clip(
+        utf8.decode(res.bodyBytes, allowMalformed: true),
+      );
       return <String, dynamic>{
         'ok': res.statusCode >= 200 && res.statusCode < 300,
         'status': res.statusCode,
@@ -623,15 +631,18 @@ class IntegrationRegistry {
     Map<String, dynamic> args,
   ) async {
     String query = (args['query'] ?? record['query'] ?? '').toString();
-    dynamic variables = args['variables'] ?? record['variables'] ?? <String, dynamic>{};
+    dynamic variables =
+        args['variables'] ?? record['variables'] ?? <String, dynamic>{};
     if (query.trim().isEmpty && tool.isNotEmpty) {
       final String literal = args.entries
           .where((MapEntry<String, dynamic> e) => e.key != 'variables')
-          .map((MapEntry<String, dynamic> e) =>
-              '${e.key}: ${jsonEncode(e.value)}')
+          .map(
+            (MapEntry<String, dynamic> e) => '${e.key}: ${jsonEncode(e.value)}',
+          )
           .join(', ');
       final bool mutation = '${record['mutation_tool']}' == tool;
-      query = '${mutation ? 'mutation' : 'query'} { $tool'
+      query =
+          '${mutation ? 'mutation' : 'query'} { $tool'
           '${literal.isEmpty ? '' : '($literal)'} }';
     }
     if (query.trim().isEmpty) {
@@ -646,8 +657,10 @@ class IntegrationRegistry {
     }
     try {
       final Map<String, String> headers = await _authHeaders(record);
-      final http.Request request =
-          http.Request('POST', Uri.parse('${record['url']}'));
+      final http.Request request = http.Request(
+        'POST',
+        Uri.parse('${record['url']}'),
+      );
       request.headers.addAll(<String, String>{
         ...headers,
         'content-type': 'application/json',
@@ -656,10 +669,13 @@ class IntegrationRegistry {
         'query': query,
         'variables': variables is Map ? variables : <String, dynamic>{},
       });
-      final http.StreamedResponse streamed =
-          await _client.send(request).timeout(timeout);
+      final http.StreamedResponse streamed = await _client
+          .send(request)
+          .timeout(timeout);
       final http.Response res = await http.Response.fromStream(streamed);
-      final String text = _clip(utf8.decode(res.bodyBytes, allowMalformed: true));
+      final String text = _clip(
+        utf8.decode(res.bodyBytes, allowMalformed: true),
+      );
       return <String, dynamic>{
         'ok': res.statusCode >= 200 && res.statusCode < 300,
         'status': res.statusCode,
@@ -673,13 +689,15 @@ class IntegrationRegistry {
 
   Future<Map<String, dynamic>> _refresh(Map<String, dynamic> record) async {
     final String id = '${record['id']}';
-    final bool isRemoteMcp = '${record['kind']}' == 'mcp' &&
+    final bool isRemoteMcp =
+        '${record['kind']}' == 'mcp' &&
         '${record['transport'] ?? ''}' != 'stdio';
 
     if (isRemoteMcp && _inBackoff(id)) {
       return <String, dynamic>{
         'ok': false,
-        'error': '该 MCP 服务处于失败退避中，'
+        'error':
+            '该 MCP 服务处于失败退避中，'
             '${_backoffRemaining(id).inSeconds} 秒后重试',
         'tools': const <dynamic>[],
         'operations': const <dynamic>[],
@@ -721,7 +739,6 @@ class IntegrationRegistry {
   }
 
   Future<Map<String, dynamic>> _refreshMcp(Map<String, dynamic> record) async {
-
     if ('${record['transport'] ?? ''}' == 'stdio') {
       return <String, dynamic>{
         'ok': false,
@@ -733,19 +750,24 @@ class IntegrationRegistry {
       };
     }
     final Map<String, String> headers = await _authHeaders(record);
-    final McpClient client =
-        McpClient('${record['url']}', headers: headers, client: _client);
+    final McpClient client = McpClient(
+      '${record['url']}',
+      headers: headers,
+      client: _client,
+    );
     try {
       final String title = await client.initialize().timeout(timeout);
       final McpToolPage page = await client.listToolsPaged().timeout(timeout);
       _closeClient('${record['id']}');
       _mcp['${record['id']}'] = client;
       final List<Map<String, dynamic>> tools = page.tools
-          .map((McpToolInfo t) => <String, dynamic>{
-                'name': t.name,
-                'description': t.description,
-                'input_schema': t.inputSchema,
-              })
+          .map(
+            (McpToolInfo t) => <String, dynamic>{
+              'name': t.name,
+              'description': t.description,
+              'input_schema': t.inputSchema,
+            },
+          )
           .toList();
       return <String, dynamic>{
         'ok': true,
@@ -767,20 +789,26 @@ class IntegrationRegistry {
   Future<Map<String, dynamic>> _refreshOpenApi(
     Map<String, dynamic> record,
   ) async {
-    final String specUrl =
-        '${record['spec_url'] ?? ''}'.isNotEmpty ? '${record['spec_url']}' : '${record['url']}';
+    final String specUrl = '${record['spec_url'] ?? ''}'.isNotEmpty
+        ? '${record['spec_url']}'
+        : '${record['url']}';
     final Uri uri = Uri.parse(specUrl);
-    final Map<String, dynamic> spec =
-        await _getJson(record, uri, await _authHeaders(record));
+    final Map<String, dynamic> spec = await _getJson(
+      record,
+      uri,
+      await _authHeaders(record),
+    );
     final String base = _openApiBase(spec, uri);
     final List<Map<String, dynamic>> operations = _parseOperations(spec);
     return <String, dynamic>{
       'ok': true,
       'tools': operations
-          .map((Map<String, dynamic> op) => <String, dynamic>{
-                'name': op['name'],
-                'description': op['description'],
-              })
+          .map(
+            (Map<String, dynamic> op) => <String, dynamic>{
+              'name': op['name'],
+              'description': op['description'],
+            },
+          )
           .toList(),
       'operations': operations,
       'base_url': base,
@@ -810,7 +838,8 @@ query IntrospectionQuery {
       final dynamic errors = resp['errors'];
       return <String, dynamic>{
         'ok': false,
-        'error': 'GraphQL introspection 失败：'
+        'error':
+            'GraphQL introspection 失败：'
             '${errors is List && errors.isNotEmpty ? errors.first : '服务端未返回 __schema'}',
         'tools': const <dynamic>[],
         'operations': const <dynamic>[],
@@ -940,9 +969,7 @@ query IntrospectionQuery {
     record['needs_rebind'] = true;
     try {
       await _save();
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<Uri> _authUri(Map<String, dynamic> record, Uri uri) async {
@@ -954,10 +981,12 @@ query IntrospectionQuery {
     if (token == null || token.isEmpty) {
       throw StateError('该集成缺少凭据，请重新填写');
     }
-    return uri.replace(queryParameters: <String, String>{
-      ...uri.queryParameters,
-      '${auth['query_name'] ?? 'api_key'}': token,
-    });
+    return uri.replace(
+      queryParameters: <String, String>{
+        ...uri.queryParameters,
+        '${auth['query_name'] ?? 'api_key'}': token,
+      },
+    );
   }
 
   Future<Map<String, dynamic>> _getJson(
@@ -968,8 +997,9 @@ query IntrospectionQuery {
     final Uri finalUri = await _authUri(record, uri);
     final http.Request request = http.Request('GET', finalUri);
     request.headers.addAll(headers);
-    final http.StreamedResponse streamed =
-        await _client.send(request).timeout(timeout);
+    final http.StreamedResponse streamed = await _client
+        .send(request)
+        .timeout(timeout);
     final http.Response res = await http.Response.fromStream(streamed);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw StateError('HTTP ${res.statusCode}');
@@ -977,8 +1007,9 @@ query IntrospectionQuery {
     if (res.bodyBytes.length > maxSpecBytes) {
       throw StateError('spec 超过 ${maxSpecBytes ~/ (1024 * 1024)}MB');
     }
-    final dynamic decoded =
-        jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true));
+    final dynamic decoded = jsonDecode(
+      utf8.decode(res.bodyBytes, allowMalformed: true),
+    );
     if (decoded is! Map) throw StateError('spec 不是 JSON 对象');
     return Map<String, dynamic>.from(decoded);
   }
@@ -994,11 +1025,13 @@ query IntrospectionQuery {
       'content-type': 'application/json',
     });
     request.body = jsonEncode(body);
-    final http.StreamedResponse streamed =
-        await _client.send(request).timeout(timeout);
+    final http.StreamedResponse streamed = await _client
+        .send(request)
+        .timeout(timeout);
     final http.Response res = await http.Response.fromStream(streamed);
-    final dynamic decoded =
-        jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true));
+    final dynamic decoded = jsonDecode(
+      utf8.decode(res.bodyBytes, allowMalformed: true),
+    );
     if (decoded is Map) return Map<String, dynamic>.from(decoded);
     return <String, dynamic>{'error': 'HTTP ${res.statusCode}'};
   }
@@ -1042,8 +1075,13 @@ query IntrospectionQuery {
     paths.forEach((dynamic rawPath, dynamic item) {
       if (item is! Map) return;
       final String path = '$rawPath';
-      for (final String method
-          in <String>['get', 'post', 'put', 'patch', 'delete']) {
+      for (final String method in <String>[
+        'get',
+        'post',
+        'put',
+        'patch',
+        'delete',
+      ]) {
         final dynamic opRaw = item[method];
         if (opRaw is! Map) continue;
         final Map<dynamic, dynamic> op = opRaw;
@@ -1061,8 +1099,12 @@ query IntrospectionQuery {
         used.add(unique);
         final List<Map<String, dynamic>> params = <Map<String, dynamic>>[];
         final List<dynamic> rawParams = <dynamic>[
-          ...(item['parameters'] is List ? item['parameters'] as List : <dynamic>[]),
-          ...(op['parameters'] is List ? op['parameters'] as List : <dynamic>[]),
+          ...(item['parameters'] is List
+              ? item['parameters'] as List
+              : <dynamic>[]),
+          ...(op['parameters'] is List
+              ? op['parameters'] as List
+              : <dynamic>[]),
         ];
         for (final dynamic pr in rawParams) {
           if (pr is! Map) continue;
@@ -1091,7 +1133,8 @@ query IntrospectionQuery {
           'name': unique,
           'method': method.toUpperCase(),
           'path': path,
-          'description': '${op['summary'] ?? op['description'] ?? '$method $path'}',
+          'description':
+              '${op['summary'] ?? op['description'] ?? '$method $path'}',
           'params': params,
         });
       }
@@ -1101,15 +1144,11 @@ query IntrospectionQuery {
 
   Future<void> _log(String id, String action, bool ok, String detail) async {
     try {
-      final String safe = detail.length > 300 ? '${detail.substring(0, 300)}…' : detail;
+      final String safe = detail.length > 300
+          ? '${detail.substring(0, 300)}…'
+          : detail;
       await _logFile.writeAsString(
-        '${jsonEncode(<String, dynamic>{
-              'id': id,
-              'action': action,
-              'ok': ok,
-              'detail': safe,
-              'ts': DateTime.now().toIso8601String(),
-            })}\n',
+        '${jsonEncode(<String, dynamic>{'id': id, 'action': action, 'ok': ok, 'detail': safe, 'ts': DateTime.now().toIso8601String()})}\n',
         mode: FileMode.append,
         flush: true,
       );
@@ -1120,9 +1159,7 @@ query IntrospectionQuery {
           flush: true,
         );
       }
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<Map<String, dynamic>> _logs(Map<String, dynamic> p) async {
@@ -1143,38 +1180,37 @@ query IntrospectionQuery {
         if (id.isNotEmpty && '${d['id']}' != id) continue;
         out.add(Map<String, dynamic>.from(d));
         if (out.length >= limit) break;
-      } on Object {
-
-      }
+      } on Object {}
     }
     return <String, dynamic>{'ok': true, 'logs': out};
   }
 
   Map<String, dynamic> _presets() => <String, dynamic>{
-        'ok': true,
-        'presets': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'kind': 'mcp',
-            'name': '自定义 MCP 服务',
-            'url_hint': 'https://example.com/mcp',
-            'auth_types': <String>['none', 'bearer', 'header', 'query', 'oauth'],
-          },
-          <String, dynamic>{
-            'kind': 'openapi',
-            'name': '自定义 OpenAPI',
-            'url_hint': 'https://example.com/openapi.json',
-            'auth_types': <String>['none', 'bearer', 'header', 'query'],
-          },
-          <String, dynamic>{
-            'kind': 'graphql',
-            'name': '自定义 GraphQL',
-            'url_hint': 'https://example.com/graphql',
-            'auth_types': <String>['none', 'bearer', 'header'],
-          },
-        ],
-        'note': '本机不内置第三方 OAuth 应用目录；请填写可用的 HTTP 地址。'
-            'stdio MCP 默认关闭，仅管理员可按白名单配置。',
-      };
+    'ok': true,
+    'presets': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'kind': 'mcp',
+        'name': '自定义 MCP 服务',
+        'url_hint': 'https://example.com/mcp',
+        'auth_types': <String>['none', 'bearer', 'header', 'query', 'oauth'],
+      },
+      <String, dynamic>{
+        'kind': 'openapi',
+        'name': '自定义 OpenAPI',
+        'url_hint': 'https://example.com/openapi.json',
+        'auth_types': <String>['none', 'bearer', 'header', 'query'],
+      },
+      <String, dynamic>{
+        'kind': 'graphql',
+        'name': '自定义 GraphQL',
+        'url_hint': 'https://example.com/graphql',
+        'auth_types': <String>['none', 'bearer', 'header'],
+      },
+    ],
+    'note':
+        '本机不内置第三方 OAuth 应用目录；请填写可用的 HTTP 地址。'
+        'stdio MCP 默认关闭，仅管理员可按白名单配置。',
+  };
 
   static String _clip(String text) =>
       text.length <= 4000 ? text : '${text.substring(0, 4000)}…';

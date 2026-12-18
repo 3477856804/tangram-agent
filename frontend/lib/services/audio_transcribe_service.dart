@@ -25,8 +25,8 @@ class TranscriptionException implements Exception {
 
 class AudioTranscribeService {
   AudioTranscribeService({http.Client? client, SharedPreferences? prefs})
-      : _client = client ?? http.Client(),
-        _prefs = prefs;
+    : _client = client ?? http.Client(),
+      _prefs = prefs;
 
   final http.Client _client;
   final SharedPreferences? _prefs;
@@ -43,9 +43,7 @@ class AudioTranscribeService {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
       final String saved = (prefs.getString(gatewayPrefKey) ?? '').trim();
       if (saved.isNotEmpty) return _normalize(saved);
-    } catch (_) {
-
-    }
+    } catch (_) {}
 
     if (kDefaultGatewayUrl.trim().isNotEmpty) {
       return _normalize(kDefaultGatewayUrl);
@@ -95,15 +93,19 @@ class AudioTranscribeService {
 
     http.Response response;
     try {
-      response = await _client.post(
-        Uri.parse('$gateway/api/asr'),
-        headers: <String, String>{'Content-Type': 'application/json; charset=utf-8'},
-        body: jsonEncode(<String, String>{
-          'audio_b64': b64,
-          'filename': _fileName(filePath),
-          'language': language,
-        }),
-      ).timeout(const Duration(seconds: 120));
+      response = await _client
+          .post(
+            Uri.parse('$gateway/api/asr'),
+            headers: <String, String>{
+              'Content-Type': 'application/json; charset=utf-8',
+            },
+            body: jsonEncode(<String, String>{
+              'audio_b64': b64,
+              'filename': _fileName(filePath),
+              'language': language,
+            }),
+          )
+          .timeout(const Duration(seconds: 120));
     } on SocketException catch (e) {
       throw TranscriptionException('无法连接网关 $gateway：$e');
     } on http.ClientException catch (e) {

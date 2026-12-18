@@ -1,4 +1,3 @@
-
 library;
 
 class StartupStage {
@@ -19,16 +18,17 @@ class StartupStage {
   bool get overBudget => budgetMs > 0 && durationMs > budgetMs;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'name': name,
-        'started_at_ms': startedAtMs,
-        'duration_ms': durationMs,
-        'budget_ms': budgetMs,
-        'background': background,
-      };
+    'name': name,
+    'started_at_ms': startedAtMs,
+    'duration_ms': durationMs,
+    'budget_ms': budgetMs,
+    'background': background,
+  };
 }
 
 class StartupTimeline {
-  StartupTimeline({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  StartupTimeline({DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   static final StartupTimeline global = StartupTimeline();
 
@@ -40,19 +40,22 @@ class StartupTimeline {
     final int nowMs = _clock().millisecondsSinceEpoch;
     final int startedAtMs = _lastMarkMs ?? nowMs;
     final int durationMs = _lastMarkMs == null ? 0 : nowMs - _lastMarkMs!;
-    _stages.add(StartupStage(
-      name: name,
-      startedAtMs: startedAtMs,
-      durationMs: durationMs,
-      budgetMs: budgetMs,
-      background: background,
-    ));
+    _stages.add(
+      StartupStage(
+        name: name,
+        startedAtMs: startedAtMs,
+        durationMs: durationMs,
+        budgetMs: budgetMs,
+        background: background,
+      ),
+    );
     _lastMarkMs = nowMs;
   }
 
   Map<String, dynamic> report() {
-    final List<Map<String, dynamic>> stages =
-        _stages.map((StartupStage s) => s.toJson()).toList();
+    final List<Map<String, dynamic>> stages = _stages
+        .map((StartupStage s) => s.toJson())
+        .toList();
     int totalMs = 0;
     for (final StartupStage s in _stages) {
       totalMs += s.durationMs;

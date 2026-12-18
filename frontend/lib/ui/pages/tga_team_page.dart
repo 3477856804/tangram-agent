@@ -23,10 +23,11 @@ class _TgaTeamPageState extends State<TgaTeamPage> {
   }
 
   Future<Map<String, dynamic>> _call(
-      String action, [Map<String, dynamic> payload = const <String, dynamic>{}]) async {
+    String action, [
+    Map<String, dynamic> payload = const <String, dynamic>{},
+  ]) async {
     final BackendClient backend = context.read<BackendClient>();
-    final envelope =
-        await backend.sendControl('team_space', <String, dynamic>{
+    final envelope = await backend.sendControl('team_space', <String, dynamic>{
       'action': action,
       ...payload,
     });
@@ -82,12 +83,15 @@ class _TgaTeamPageState extends State<TgaTeamPage> {
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true), child: const Text('创建')),
+            kind: TgaGlassButtonKind.filled,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('创建'),
+          ),
         ],
       ),
     );
@@ -113,7 +117,12 @@ class _TgaTeamPageState extends State<TgaTeamPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(TgaGlassSnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+      ..showSnackBar(
+        TgaGlassSnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   @override
@@ -135,11 +144,21 @@ class _TgaTeamPageState extends State<TgaTeamPage> {
       child: _loading
           ? Center(
               child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Tga.primary)))
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Tga.primary,
+                ),
+              ),
+            )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 TgaCard(
                   child: Text(
@@ -151,8 +170,10 @@ class _TgaTeamPageState extends State<TgaTeamPage> {
                 TgaGroupTitle('团队空间（${_spaces.length}）'),
                 if (_spaces.isEmpty)
                   TgaCard(
-                    child: TgaEmpty('还没有团队空间\n点右上角 + 新建',
-                        icon: Icons.groups_outlined),
+                    child: TgaEmpty(
+                      '还没有团队空间\n点右上角 + 新建',
+                      icon: Icons.groups_outlined,
+                    ),
                   )
                 else
                   for (final Map<String, dynamic> s in _spaces)
@@ -176,8 +197,11 @@ class _TgaTeamPageState extends State<TgaTeamPage> {
                                 color: Tga.iconCyanBg,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Icon(Icons.groups_rounded,
-                                  size: 19, color: Tga.iconCyan),
+                              child: Icon(
+                                Icons.groups_rounded,
+                                size: 19,
+                                color: Tga.iconCyan,
+                              ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -196,7 +220,10 @@ class _TgaTeamPageState extends State<TgaTeamPage> {
                                 ],
                               ),
                             ),
-                            Icon(Icons.chevron_right_rounded, color: Tga.textDim),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: Tga.textDim,
+                            ),
                           ],
                         ),
                       ),
@@ -234,10 +261,11 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
   String get _id => _space['id'].toString();
 
   Future<Map<String, dynamic>> _call(
-      String action, [Map<String, dynamic> payload = const <String, dynamic>{}]) async {
+    String action, [
+    Map<String, dynamic> payload = const <String, dynamic>{},
+  ]) async {
     final BackendClient backend = context.read<BackendClient>();
-    final envelope =
-        await backend.sendControl('team_space', <String, dynamic>{
+    final envelope = await backend.sendControl('team_space', <String, dynamic>{
       'action': action,
       'id': _id,
       'actor': _actor,
@@ -250,7 +278,9 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
   }
 
   Future<void> _load() async {
-    final Map<String, dynamic> m = await _call('members', <String, dynamic>{'op': 'list'});
+    final Map<String, dynamic> m = await _call('members', <String, dynamic>{
+      'op': 'list',
+    });
     final Map<String, dynamic> f = await _call('files');
     final Map<String, dynamic> a = await _call('audit');
     if (!mounted) return;
@@ -280,50 +310,69 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
     final bool? ok = await showTgaGlassDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
-        builder: (BuildContext ctx, StateSetter setLocal) => TgaGlassAlertDialog(
-          backgroundColor: Tga.card,
-          title: Text('添加成员', style: Tga.h2),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              TgaTextField(
-                controller: name,
-                autofocus: true,
-                style: TextStyle(color: Tga.text),
-                decoration: const InputDecoration(hintText: '成员名称'),
-              ),
-              TgaDropdownButtonFormField<String>(
-                value: role,
-                dropdownColor: Tga.card,
-                style: TextStyle(color: Tga.text),
-                decoration: const InputDecoration(labelText: '角色'),
-                items: const <DropdownMenuItem<String>>[
-                  DropdownMenuItem<String>(value: 'viewer', child: Text('viewer · 只读')),
-                  DropdownMenuItem<String>(value: 'runner', child: Text('runner · 只读')),
-                  DropdownMenuItem<String>(value: 'editor', child: Text('editor · 读写')),
-                  DropdownMenuItem<String>(value: 'owner', child: Text('owner · 管理')),
+        builder: (BuildContext ctx, StateSetter setLocal) =>
+            TgaGlassAlertDialog(
+              backgroundColor: Tga.card,
+              title: Text('添加成员', style: Tga.h2),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  TgaTextField(
+                    controller: name,
+                    autofocus: true,
+                    style: TextStyle(color: Tga.text),
+                    decoration: const InputDecoration(hintText: '成员名称'),
+                  ),
+                  TgaDropdownButtonFormField<String>(
+                    value: role,
+                    dropdownColor: Tga.card,
+                    style: TextStyle(color: Tga.text),
+                    decoration: const InputDecoration(labelText: '角色'),
+                    items: const <DropdownMenuItem<String>>[
+                      DropdownMenuItem<String>(
+                        value: 'viewer',
+                        child: Text('viewer · 只读'),
+                      ),
+                      DropdownMenuItem<String>(
+                        value: 'runner',
+                        child: Text('runner · 只读'),
+                      ),
+                      DropdownMenuItem<String>(
+                        value: 'editor',
+                        child: Text('editor · 读写'),
+                      ),
+                      DropdownMenuItem<String>(
+                        value: 'owner',
+                        child: Text('owner · 管理'),
+                      ),
+                    ],
+                    onChanged: (String? v) =>
+                        setLocal(() => role = v ?? 'viewer'),
+                  ),
                 ],
-                onChanged: (String? v) => setLocal(() => role = v ?? 'viewer'),
               ),
-            ],
-          ),
-          actions: <Widget>[
-            TgaGlassButton(
-                kind: TgaGlassButtonKind.text,
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text('取消', style: TextStyle(color: Tga.textSub))),
-            TgaGlassButton(
-                kind: TgaGlassButtonKind.filled,
-                onPressed: () => Navigator.of(ctx).pop(true), child: const Text('添加')),
-          ],
-        ),
+              actions: <Widget>[
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.text,
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text('取消', style: TextStyle(color: Tga.textSub)),
+                ),
+                TgaGlassButton(
+                  kind: TgaGlassButtonKind.filled,
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('添加'),
+                ),
+              ],
+            ),
       ),
     );
     final String n = name.text.trim();
     name.dispose();
     if (ok != true) return;
     final Map<String, dynamic> r = await _call('members', <String, dynamic>{
-      'op': 'add', 'name': n, 'role': role,
+      'op': 'add',
+      'name': n,
+      'role': role,
     });
     if (!mounted) return;
     if (r['ok'] != true) {
@@ -336,7 +385,8 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
 
   Future<void> _removeMember(String name) async {
     final Map<String, dynamic> r = await _call('members', <String, dynamic>{
-      'op': 'remove', 'name': name,
+      'op': 'remove',
+      'name': name,
     });
     if (!mounted) return;
     if (r['ok'] != true) {
@@ -350,7 +400,8 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
 
   Future<void> _setRole(String name, String role) async {
     final Map<String, dynamic> r = await _call('set_role', <String, dynamic>{
-      'name': name, 'role': role,
+      'name': name,
+      'role': role,
     });
     if (!mounted) return;
     if (r['ok'] != true) {
@@ -374,7 +425,9 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
             TgaTextField(
               controller: path,
               style: TextStyle(color: Tga.text),
-              decoration: const InputDecoration(hintText: '相对路径，如 docs/plan.md'),
+              decoration: const InputDecoration(
+                hintText: '相对路径，如 docs/plan.md',
+              ),
             ),
             const SizedBox(height: 8),
             TgaTextField(
@@ -388,12 +441,15 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('取消', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: Tga.textSub)),
+          ),
           TgaGlassButton(
-              kind: TgaGlassButtonKind.filled,
-              onPressed: () => Navigator.of(ctx).pop(true), child: const Text('保存')),
+            kind: TgaGlassButtonKind.filled,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('保存'),
+          ),
         ],
       ),
     );
@@ -403,7 +459,8 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
     text.dispose();
     if (ok != true) return;
     final Map<String, dynamic> r = await _call('write', <String, dynamic>{
-      'path': p, 'text': t,
+      'path': p,
+      'text': t,
     });
     if (!mounted) return;
     if (r['ok'] != true) {
@@ -414,8 +471,9 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
   }
 
   Future<void> _openFile(Map<String, dynamic> f) async {
-    final Map<String, dynamic> r =
-        await _call('read', <String, dynamic>{'path': f['path']});
+    final Map<String, dynamic> r = await _call('read', <String, dynamic>{
+      'path': f['path'],
+    });
     if (!mounted) return;
     if (r['ok'] != true) {
       _toast((r['error'] ?? '读取失败').toString());
@@ -434,17 +492,19 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
         ),
         actions: <Widget>[
           TgaGlassButton(
-              kind: TgaGlassButtonKind.text,
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('关闭', style: TextStyle(color: Tga.textSub))),
+            kind: TgaGlassButtonKind.text,
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text('关闭', style: TextStyle(color: Tga.textSub)),
+          ),
         ],
       ),
     );
   }
 
   Future<void> _deleteFile(Map<String, dynamic> f) async {
-    final Map<String, dynamic> r =
-        await _call('delete_file', <String, dynamic>{'path': f['path']});
+    final Map<String, dynamic> r = await _call('delete_file', <String, dynamic>{
+      'path': f['path'],
+    });
     if (!mounted) return;
     if (r['ok'] != true) {
       _toast((r['error'] ?? '删除失败').toString());
@@ -491,11 +551,16 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
                       dropdownColor: Tga.card,
                       style: Tga.body,
                       items: _members
-                          .map((Map<String, dynamic> m) => DropdownMenuItem<String>(
-                                value: m['name'].toString(),
-                                child: Text(
-                                    '${m['name']} · ${m['role']}', style: Tga.body),
-                              ))
+                          .map(
+                            (Map<String, dynamic> m) =>
+                                DropdownMenuItem<String>(
+                                  value: m['name'].toString(),
+                                  child: Text(
+                                    '${m['name']} · ${m['role']}',
+                                    style: Tga.body,
+                                  ),
+                                ),
+                          )
                           .toList(),
                       onChanged: (String? v) async {
                         if (v == null) return;
@@ -506,7 +571,10 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: Tga.bgSoft,
                     borderRadius: BorderRadius.circular(999),
@@ -516,39 +584,69 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
               ],
             ),
           ),
-          TgaGroupTitle('成员', trailing: TgaGlassButton(
-            kind: TgaGlassButtonKind.text,
-            onPressed: _addMember,
-            child: Text('+ 添加', style: TextStyle(color: Tga.primary, fontSize: 12)),
-          )),
+          TgaGroupTitle(
+            '成员',
+            trailing: TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
+              onPressed: _addMember,
+              child: Text(
+                '+ 添加',
+                style: TextStyle(color: Tga.primary, fontSize: 12),
+              ),
+            ),
+          ),
           for (final Map<String, dynamic> m in _members)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: TgaCard(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: <Widget>[
-                    Icon(Icons.person_outline_rounded, size: 17, color: Tga.textSub),
+                    Icon(
+                      Icons.person_outline_rounded,
+                      size: 17,
+                      color: Tga.textSub,
+                    ),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(m['name'].toString(), style: Tga.body)),
+                    Expanded(
+                      child: Text(m['name'].toString(), style: Tga.body),
+                    ),
                     TgaDropdownButton<String>(
                       value: (m['role'] ?? 'viewer').toString(),
                       underline: const SizedBox.shrink(),
                       dropdownColor: Tga.card,
                       style: Tga.sub,
                       items: const <DropdownMenuItem<String>>[
-                        DropdownMenuItem<String>(value: 'owner', child: Text('owner')),
-                        DropdownMenuItem<String>(value: 'editor', child: Text('editor')),
-                        DropdownMenuItem<String>(value: 'runner', child: Text('runner')),
-                        DropdownMenuItem<String>(value: 'viewer', child: Text('viewer')),
+                        DropdownMenuItem<String>(
+                          value: 'owner',
+                          child: Text('owner'),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'editor',
+                          child: Text('editor'),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'runner',
+                          child: Text('runner'),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'viewer',
+                          child: Text('viewer'),
+                        ),
                       ],
                       onChanged: (String? v) {
                         if (v != null) _setRole(m['name'].toString(), v);
                       },
                     ),
                     TgaIconButton(
-                      icon: Icon(Icons.person_remove_outlined,
-                          size: 17, color: Tga.red),
+                      icon: Icon(
+                        Icons.person_remove_outlined,
+                        size: 17,
+                        color: Tga.red,
+                      ),
                       onPressed: m['name'] == _actor
                           ? null
                           : () => _removeMember(m['name'].toString()),
@@ -557,33 +655,49 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
                 ),
               ),
             ),
-          TgaGroupTitle('共享文件', trailing: TgaGlassButton(
-            kind: TgaGlassButtonKind.text,
-            onPressed: _newFile,
-            child: Text('+ 新建', style: TextStyle(color: Tga.primary, fontSize: 12)),
-          )),
+          TgaGroupTitle(
+            '共享文件',
+            trailing: TgaGlassButton(
+              kind: TgaGlassButtonKind.text,
+              onPressed: _newFile,
+              child: Text(
+                '+ 新建',
+                style: TextStyle(color: Tga.primary, fontSize: 12),
+              ),
+            ),
+          ),
           if (_files.isEmpty)
-            TgaCard(child: TgaEmpty('空间里还没有文件', icon: Icons.folder_open_outlined))
+            TgaCard(
+              child: TgaEmpty('空间里还没有文件', icon: Icons.folder_open_outlined),
+            )
           else
             for (final Map<String, dynamic> f in _files)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: TgaCard(
                   onTap: () => _openFile(f),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   child: Row(
                     children: <Widget>[
-                      Icon(Icons.insert_drive_file_outlined,
-                          size: 17, color: Tga.textSub),
+                      Icon(
+                        Icons.insert_drive_file_outlined,
+                        size: 17,
+                        color: Tga.textSub,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(f['path'].toString(), style: Tga.body),
                       ),
                       Text('${f['size']} B', style: Tga.caption),
                       TgaIconButton(
-                        icon: Icon(Icons.delete_outline_rounded,
-                            size: 17, color: Tga.red),
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          size: 17,
+                          color: Tga.red,
+                        ),
                         onPressed: () => _deleteFile(f),
                       ),
                     ],
@@ -617,7 +731,11 @@ class _TeamSpaceDetailPageState extends State<_TeamSpaceDetailPage> {
                       ),
                     ),
                     Text(
-                      (a['ts'] ?? '').toString().replaceFirst('T', ' ').split('.').first,
+                      (a['ts'] ?? '')
+                          .toString()
+                          .replaceFirst('T', ' ')
+                          .split('.')
+                          .first,
                       style: Tga.caption,
                     ),
                   ],

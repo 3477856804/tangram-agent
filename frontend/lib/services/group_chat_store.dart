@@ -39,6 +39,7 @@ class GroupChatSession {
       if (v is! List) return <String>[];
       return v.map((dynamic e) => e.toString()).toList();
     }
+
     return GroupChatSession(
       id: (m['id'] ?? '').toString(),
       title: (m['title'] ?? '群聊').toString(),
@@ -68,11 +69,11 @@ class GroupChatStore extends ChangeNotifier {
 
   Future<void> _load() async {
     final List<Map<String, dynamic>> records = await _harness.readRecords(_key);
-    _sessions = records
-        .map(GroupChatSession.fromJson)
-        .toList()
-      ..sort((GroupChatSession a, GroupChatSession b) =>
-          b.updatedAt.compareTo(a.updatedAt));
+    _sessions = records.map(GroupChatSession.fromJson).toList()
+      ..sort(
+        (GroupChatSession a, GroupChatSession b) =>
+            b.updatedAt.compareTo(a.updatedAt),
+      );
   }
 
   Future<void> reload() async {
@@ -105,7 +106,9 @@ class GroupChatStore extends ChangeNotifier {
     List<String>? modelNames,
     String? preview,
   }) async {
-    final int idx = _sessions.indexWhere((GroupChatSession s) => s.id == session.id);
+    final int idx = _sessions.indexWhere(
+      (GroupChatSession s) => s.id == session.id,
+    );
     if (idx < 0) return;
     final GroupChatSession old = _sessions[idx];
     _sessions[idx] = GroupChatSession(
@@ -116,8 +119,10 @@ class GroupChatStore extends ChangeNotifier {
       updatedAt: DateTime.now(),
       preview: preview ?? old.preview,
     );
-    _sessions.sort((GroupChatSession a, GroupChatSession b) =>
-        b.updatedAt.compareTo(a.updatedAt));
+    _sessions.sort(
+      (GroupChatSession a, GroupChatSession b) =>
+          b.updatedAt.compareTo(a.updatedAt),
+    );
     await _persist();
     notifyListeners();
   }

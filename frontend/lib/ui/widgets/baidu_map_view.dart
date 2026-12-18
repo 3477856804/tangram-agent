@@ -18,8 +18,7 @@ class BaiduMapView extends StatefulWidget {
 
   static const String ak = 'P9I4SjSfRtFenM1hLTyZwoW3YLnmtSda';
 
-  static bool get supported =>
-      Platform.isAndroid || Platform.isIOS;
+  static bool get supported => Platform.isAndroid || Platform.isIOS;
 
   final double startLat;
   final double startLng;
@@ -47,13 +46,15 @@ class _BaiduMapViewState extends State<BaiduMapView> {
           _handleTap(message.message);
         },
       )
-      ..setNavigationDelegate(NavigationDelegate(
-        onPageFinished: (String url) {
-          _ready = true;
-          _sync();
-          Future<void>.delayed(const Duration(milliseconds: 800), _sync);
-        },
-      ))
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (String url) {
+            _ready = true;
+            _sync();
+            Future<void>.delayed(const Duration(milliseconds: 800), _sync);
+          },
+        ),
+      )
       ..loadHtmlString(_html(), baseUrl: 'https://api.map.baidu.com');
   }
 
@@ -71,9 +72,7 @@ class _BaiduMapViewState extends State<BaiduMapView> {
         final double lng = (data['lng'] as num?)?.toDouble() ?? 0;
         if (lat != 0 && lng != 0) widget.onTap(lat, lng);
       }
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   void _sync() {
@@ -199,7 +198,8 @@ if (window.BMap) { initMap(); }
               const SizedBox(height: 8),
               _button(Icons.my_location_rounded, () {
                 _controller.runJavaScript(
-                    'recenter(${widget.startLat},${widget.startLng});');
+                  'recenter(${widget.startLat},${widget.startLng});',
+                );
               }),
             ],
           ),
@@ -209,16 +209,16 @@ if (window.BMap) { initMap(); }
   }
 
   Widget _button(IconData icon, VoidCallback onTap) => Material(
-        color: Colors.white.withValues(alpha: 0.95),
-        shape: const CircleBorder(),
-        elevation: 2,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(7),
-            child: Icon(icon, size: 20, color: const Color(0xFF4C6FFF)),
-          ),
-        ),
-      );
+    color: Colors.white.withValues(alpha: 0.95),
+    shape: const CircleBorder(),
+    elevation: 2,
+    child: InkWell(
+      customBorder: const CircleBorder(),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(7),
+        child: Icon(icon, size: 20, color: const Color(0xFF4C6FFF)),
+      ),
+    ),
+  );
 }

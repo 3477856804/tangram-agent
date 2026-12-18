@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -58,7 +57,9 @@ class SnapshotService {
   }
 
   Future<Map<String, dynamic>> handle(
-      String action, Map<String, dynamic> p) async {
+    String action,
+    Map<String, dynamic> p,
+  ) async {
     switch (action) {
       case 'list':
         return <String, dynamic>{
@@ -96,16 +97,18 @@ class SnapshotService {
       try {
         final dynamic decoded = jsonDecode(await manifest.readAsString());
         if (decoded is Map) {
-          out.add(decoded.map(
-              (dynamic k, dynamic v) => MapEntry(k.toString(), v)));
+          out.add(
+            decoded.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
+          );
         }
-      } on Object {
-
-      }
+      } on Object {}
     }
-    out.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        (b['created_at'] ?? '').toString().compareTo(
-            (a['created_at'] ?? '').toString()));
+    out.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          (b['created_at'] ?? '').toString().compareTo(
+            (a['created_at'] ?? '').toString(),
+          ),
+    );
     return out;
   }
 
@@ -157,11 +160,15 @@ class SnapshotService {
     if (includeWorkspace) {
       final Directory sandboxDir = Directory('${store.root.path}/sandbox');
       if (await sandboxDir.exists()) {
-        await for (final FileSystemEntity e
-            in sandboxDir.list(recursive: true, followLinks: false)) {
+        await for (final FileSystemEntity e in sandboxDir.list(
+          recursive: true,
+          followLinks: false,
+        )) {
           if (e is File) {
             await addFile(
-                e, 'sandbox/${e.path.substring(sandboxDir.path.length + 1)}');
+              e,
+              'sandbox/${e.path.substring(sandboxDir.path.length + 1)}',
+            );
           }
           if (tooLarge || files.length >= _maxFiles) break;
         }
@@ -179,8 +186,9 @@ class SnapshotService {
       'truncated': tooLarge || files.length >= _maxFiles,
       'cloud': false,
     };
-    await File('${dir.path}/manifest.json')
-        .writeAsString(const JsonEncoder.withIndent('  ').convert(manifest));
+    await File(
+      '${dir.path}/manifest.json',
+    ).writeAsString(const JsonEncoder.withIndent('  ').convert(manifest));
     if (files.isEmpty) {
       await dir.delete(recursive: true);
       return <String, dynamic>{
@@ -203,8 +211,9 @@ class SnapshotService {
     if (!await manifestFile.exists()) {
       return <String, dynamic>{'ok': false, 'error': '快照不存在：$id'};
     }
-    final Map<String, dynamic> manifest =
-        Map<String, dynamic>.from(jsonDecode(await manifestFile.readAsString()) as Map);
+    final Map<String, dynamic> manifest = Map<String, dynamic>.from(
+      jsonDecode(await manifestFile.readAsString()) as Map,
+    );
     final List<dynamic> files = manifest['files'] is List
         ? manifest['files'] as List
         : <dynamic>[];

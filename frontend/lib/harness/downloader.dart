@@ -1,11 +1,11 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
-import 'package:tangram/harness/download_race_core.dart' as race
+import 'package:tangram/harness/download_race_core.dart'
+    as race
     show assignSpeedIndices, deriveMirrors;
 import 'package:tangram/harness/store.dart';
 
@@ -26,10 +26,10 @@ class DownloadChannel {
   double speed;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'url': url,
-        'label': label,
-        'speed_bps': speed,
-      };
+    'url': url,
+    'label': label,
+    'speed_bps': speed,
+  };
 }
 
 class DownloadJob {
@@ -50,7 +50,7 @@ class DownloadJob {
   final int totalBytes;
   final bool resumable;
 
-    final List<DownloadChannel> channels;
+  final List<DownloadChannel> channels;
 
   String status = 'running';
   String? error;
@@ -59,26 +59,25 @@ class DownloadJob {
   DateTime startedAt = DateTime.now();
   DateTime? finishedAt;
 
-  bool get verified =>
-      expectedSha256 != null && expectedSha256 == actualSha256;
+  bool get verified => expectedSha256 != null && expectedSha256 == actualSha256;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'job_id': id,
-        'url': url,
-        'target': target,
-        'chunks': chunks,
-        'total_bytes': totalBytes,
-        'resumable': resumable,
-        'status': status,
-        if (channels.length > 1)
-          'channels': channels.map((DownloadChannel c) => c.toJson()).toList(),
-        if (error != null) 'error': error,
-        if (actualSha256 != null) 'sha256': actualSha256,
-        if (expectedSha256 != null) 'expected_sha256': expectedSha256,
-        if (verified) 'verified': true,
-        'started_at': startedAt.toIso8601String(),
-        if (finishedAt != null) 'finished_at': finishedAt!.toIso8601String(),
-      };
+    'job_id': id,
+    'url': url,
+    'target': target,
+    'chunks': chunks,
+    'total_bytes': totalBytes,
+    'resumable': resumable,
+    'status': status,
+    if (channels.length > 1)
+      'channels': channels.map((DownloadChannel c) => c.toJson()).toList(),
+    if (error != null) 'error': error,
+    if (actualSha256 != null) 'sha256': actualSha256,
+    if (expectedSha256 != null) 'expected_sha256': expectedSha256,
+    if (verified) 'verified': true,
+    'started_at': startedAt.toIso8601String(),
+    if (finishedAt != null) 'finished_at': finishedAt!.toIso8601String(),
+  };
 }
 
 class DownloadManager {
@@ -118,7 +117,7 @@ class DownloadManager {
     };
   }
 
-            Future<DownloadJob> start(
+  Future<DownloadJob> start(
     String url, {
     String? filename,
     int chunks = 4,
@@ -153,12 +152,8 @@ class DownloadManager {
       expected = normalized;
     }
 
-                final List<String> autoMirrors = race.deriveMirrors(url);
-    final List<String> rawUrls = <String>[
-      url,
-      ...autoMirrors,
-      ...?urls,
-    ];
+    final List<String> autoMirrors = race.deriveMirrors(url);
+    final List<String> rawUrls = <String>[url, ...autoMirrors, ...?urls];
     final List<String> uniqueUrls = <String>[];
     for (final String u in rawUrls) {
       if (u.trim().isNotEmpty && !uniqueUrls.contains(u)) uniqueUrls.add(u);
@@ -179,7 +174,6 @@ class DownloadManager {
       resumable = resp.headers.value('accept-ranges')?.toLowerCase() == 'bytes';
       client.close(force: true);
     } on Object catch (e) {
-
       resumable = false;
       total = 0;
       _lastProbeError = '$e';
@@ -187,23 +181,23 @@ class DownloadManager {
 
     if (expectedBytes > total) {
       total = expectedBytes;
-
     }
 
-            if (candidates.length > 1) {
+    if (candidates.length > 1) {
       await _raceChannels(candidates, total);
-      final fastest = candidates.where((DownloadChannel c) => c.speed > 0).toList()
-        ..sort((DownloadChannel a, DownloadChannel b) =>
-            b.speed.compareTo(a.speed));
+      final fastest =
+          candidates.where((DownloadChannel c) => c.speed > 0).toList()..sort(
+            (DownloadChannel a, DownloadChannel b) =>
+                b.speed.compareTo(a.speed),
+          );
       if (total <= 0 && fastest.isNotEmpty) {
         final probed = await _probeTotal(fastest.first.url);
         if (probed > 0) total = probed;
         if (total > 0 && expectedBytes <= 0) resumable = true;
       }
-            final List<DownloadChannel> alive = <DownloadChannel>[
+      final List<DownloadChannel> alive = <DownloadChannel>[
         ...fastest,
-        if (!fastest.any((DownloadChannel c) => c.url == url))
-          candidates.first,
+        if (!fastest.any((DownloadChannel c) => c.url == url)) candidates.first,
       ];
       candidates
         ..clear()
@@ -242,12 +236,12 @@ class DownloadManager {
   String? _lastProbeError;
   String? get lastProbeError => _lastProbeError;
 
-      static const int _probeBytes = 128 * 1024;
+  static const int _probeBytes = 128 * 1024;
 
   Future<void> _raceChannels(List<DownloadChannel> channels, int total) async {
-    await Future.wait<void>(channels.map(
-      (DownloadChannel c) => _probeChannel(c),
-    ));
+    await Future.wait<void>(
+      channels.map((DownloadChannel c) => _probeChannel(c)),
+    );
   }
 
   Future<void> _probeChannel(DownloadChannel c) async {
@@ -255,19 +249,23 @@ class DownloadManager {
       ..connectionTimeout = const Duration(seconds: 6);
     final Stopwatch sw = Stopwatch()..start();
     try {
-      final HttpClientRequest req =
-          await client.getUrl(Uri.parse(c.url)).timeout(const Duration(seconds: 8));
+      final HttpClientRequest req = await client
+          .getUrl(Uri.parse(c.url))
+          .timeout(const Duration(seconds: 8));
       req.headers.set('range', 'bytes=0-${_probeBytes - 1}');
       req.followRedirects = true;
-      final HttpClientResponse resp =
-          await req.close().timeout(const Duration(seconds: 10));
+      final HttpClientResponse resp = await req.close().timeout(
+        const Duration(seconds: 10),
+      );
       if (resp.statusCode != HttpStatus.partialContent &&
           resp.statusCode != HttpStatus.ok) {
         await resp.drain<void>();
         return;
       }
       int got = 0;
-      await for (final List<int> chunk in resp.timeout(const Duration(seconds: 10))) {
+      await for (final List<int> chunk in resp.timeout(
+        const Duration(seconds: 10),
+      )) {
         got += chunk.length;
         if (got >= _probeBytes) break;
       }
@@ -276,21 +274,23 @@ class DownloadManager {
         c.speed = got * 1000000 / sw.elapsedMicroseconds;
       }
     } on Object {
-          } finally {
+    } finally {
       client.close(force: true);
     }
   }
 
-    Future<int> _probeTotal(String url) async {
+  Future<int> _probeTotal(String url) async {
     final HttpClient client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 8);
     try {
-      final HttpClientRequest req =
-          await client.getUrl(Uri.parse(url)).timeout(const Duration(seconds: 10));
+      final HttpClientRequest req = await client
+          .getUrl(Uri.parse(url))
+          .timeout(const Duration(seconds: 10));
       req.headers.set('range', 'bytes=0-0');
       req.followRedirects = true;
-      final HttpClientResponse resp =
-          await req.close().timeout(const Duration(seconds: 12));
+      final HttpClientResponse resp = await req.close().timeout(
+        const Duration(seconds: 12),
+      );
       await resp.drain<void>();
       final String range = resp.headers.value('content-range') ?? '';
       final Match? m = RegExp(r'/(\d+)\s*$').firstMatch(range);
@@ -304,7 +304,7 @@ class DownloadManager {
     }
   }
 
-        static List<DownloadChannel> assignChannels(
+  static List<DownloadChannel> assignChannels(
     List<DownloadChannel> pool,
     int n,
   ) {
@@ -321,7 +321,6 @@ class DownloadManager {
   }
 
   Future<void> _run(DownloadJob job) async {
-
     Timer? notifyTimer;
     if (Platform.isAndroid) {
       unawaited(_reportNotification(job));
@@ -330,7 +329,6 @@ class DownloadManager {
       });
     }
     try {
-
       final Directory targetDirectory = File(job.target).parent;
       if (!await targetDirectory.exists()) {
         await targetDirectory.create(recursive: true);
@@ -339,7 +337,8 @@ class DownloadManager {
 
       if (sidecar.existsSync()) {
         try {
-          final m = jsonDecode(await sidecar.readAsString()) as Map<String, dynamic>;
+          final m =
+              jsonDecode(await sidecar.readAsString()) as Map<String, dynamic>;
           if (m['url'] != job.url || m['total_bytes'] != job.totalBytes) {
             await _cleanParts(job);
           }
@@ -347,24 +346,32 @@ class DownloadManager {
           await _cleanParts(job);
         }
       }
-      await sidecar.writeAsString(jsonEncode(<String, dynamic>{
-        'url': job.url,
-        'total_bytes': job.totalBytes,
-        'chunks': job.chunks,
-        'target': job.target,
-        'channels': job.channels.map((DownloadChannel c) => c.url).toList(),
-        'started_at': DateTime.now().toIso8601String(),
-      }), flush: true);
+      await sidecar.writeAsString(
+        jsonEncode(<String, dynamic>{
+          'url': job.url,
+          'total_bytes': job.totalBytes,
+          'chunks': job.chunks,
+          'target': job.target,
+          'channels': job.channels.map((DownloadChannel c) => c.url).toList(),
+          'started_at': DateTime.now().toIso8601String(),
+        }),
+        flush: true,
+      );
 
       if (job.chunks <= 1) {
         await _downloadWhole(job);
       } else {
         final futures = <Future<void>>[];
         final size = job.totalBytes ~/ job.chunks;
-                final List<DownloadChannel> assign = assignChannels(job.channels, job.chunks);
+        final List<DownloadChannel> assign = assignChannels(
+          job.channels,
+          job.chunks,
+        );
         for (var i = 0; i < job.chunks; i++) {
           final start = i * size;
-          final end = (i == job.chunks - 1) ? job.totalBytes - 1 : (start + size - 1);
+          final end = (i == job.chunks - 1)
+              ? job.totalBytes - 1
+              : (start + size - 1);
           futures.add(_downloadChunk(job, i, start, end, assign[i]));
         }
         await Future.wait(futures);
@@ -389,7 +396,8 @@ class DownloadManager {
           job.expectedSha256 != job.actualSha256) {
         await targetFile.delete();
         job.status = 'failed';
-        job.error = 'SHA-256 校验失败：期望 ${job.expectedSha256}，'
+        job.error =
+            'SHA-256 校验失败：期望 ${job.expectedSha256}，'
             '实际 ${job.actualSha256}';
         job.finishedAt = DateTime.now();
         return;
@@ -404,17 +412,16 @@ class DownloadManager {
       if (await target.exists()) {
         try {
           await target.delete();
-        } on Object {
-
-        }
+        } on Object {}
       }
 
       if (!wasCancelled && job.status != 'cancelled') {
         job.status = 'failed';
       }
     } finally {
-      final List<HttpClient> remaining =
-          List<HttpClient>.of(_activeClients[job.id] ?? <HttpClient>{});
+      final List<HttpClient> remaining = List<HttpClient>.of(
+        _activeClients[job.id] ?? <HttpClient>{},
+      );
       for (final HttpClient client in remaining) {
         client.close(force: true);
       }
@@ -425,7 +432,8 @@ class DownloadManager {
       }
 
       final bool othersRunning = _jobs.values.any(
-          (DownloadJob j) => j.id != job.id && j.status == 'running');
+        (DownloadJob j) => j.id != job.id && j.status == 'running',
+      );
       if (!othersRunning) {
         await _reportNotification(job, done: true);
       }
@@ -435,17 +443,15 @@ class DownloadManager {
     }
   }
 
-  static const MethodChannel _keepAlive =
-      MethodChannel('tga/model_download');
+  static const MethodChannel _keepAlive = MethodChannel('tga/model_download');
 
   Future<void> _setKeepAlive(bool on) async {
     if (!Platform.isAndroid) return;
     try {
       await _keepAlive.invokeMethod<void>(
-          on ? 'startKeepAlive' : 'stopKeepAlive');
-    } on Object {
-
-    }
+        on ? 'startKeepAlive' : 'stopKeepAlive',
+      );
+    } on Object {}
   }
 
   Future<void> _reportNotification(DownloadJob job, {bool done = false}) async {
@@ -454,7 +460,10 @@ class DownloadManager {
       final prog = progress(job);
 
       final base = job.target.split(RegExp(r'[\\/]')).last;
-      final name = base.replaceFirst(RegExp(r'\.(gguf|bin)$', caseSensitive: false), '');
+      final name = base.replaceFirst(
+        RegExp(r'\.(gguf|bin)$', caseSensitive: false),
+        '',
+      );
       await _keepAlive.invokeMethod<void>('updateProgress', <String, dynamic>{
         'job_id': job.id,
         'model_name': name,
@@ -463,9 +472,7 @@ class DownloadManager {
         'total': prog['total'],
         'done': done || job.status == 'done' || job.status == 'failed',
       });
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   void _registerClient(DownloadJob job, HttpClient client) {
@@ -483,11 +490,10 @@ class DownloadManager {
   }
 
   Future<void> _downloadWhole(DownloadJob job) async {
-        final List<DownloadChannel> ranked = job.channels
-        .where((DownloadChannel c) => c.speed > 0)
-        .toList()
-      ..sort((DownloadChannel a, DownloadChannel b) =>
-          b.speed.compareTo(a.speed));
+    final List<DownloadChannel> ranked =
+        job.channels.where((DownloadChannel c) => c.speed > 0).toList()..sort(
+          (DownloadChannel a, DownloadChannel b) => b.speed.compareTo(a.speed),
+        );
     if (!ranked.any((DownloadChannel c) => c.url == job.channels.first.url)) {
       ranked.add(job.channels.first);
     }
@@ -503,7 +509,10 @@ class DownloadManager {
         req.followRedirects = true;
         final resp = await req.close().timeout(const Duration(seconds: 30));
         if (resp.statusCode != 200 && resp.statusCode != 206) {
-          throw HttpException('HTTP ${resp.statusCode}', uri: Uri.parse(channel.url));
+          throw HttpException(
+            'HTTP ${resp.statusCode}',
+            uri: Uri.parse(channel.url),
+          );
         }
         sink = File('${job.target}.part0').openWrite(mode: FileMode.write);
 
@@ -517,9 +526,7 @@ class DownloadManager {
         lastError = e;
         try {
           await sink?.close();
-        } on Object {
-
-        }
+        } on Object {}
         if (job.status == 'cancelled') {
           _throwIfCancelled(job);
         }
@@ -552,7 +559,7 @@ class DownloadManager {
       }
     }
 
-            final List<DownloadChannel> rotation = <DownloadChannel>[
+    final List<DownloadChannel> rotation = <DownloadChannel>[
       primary,
       ...job.channels.where(
         (DownloadChannel c) => c.url != primary.url && c.speed > 0,
@@ -575,11 +582,13 @@ class DownloadManager {
         req.followRedirects = true;
         final resp = await req.close().timeout(const Duration(seconds: 30));
         if (resp.statusCode != 206 && resp.statusCode != 200) {
-          throw HttpException('分片 $index HTTP ${resp.statusCode}',
-              uri: Uri.parse(channel.url));
+          throw HttpException(
+            '分片 $index HTTP ${resp.statusCode}',
+            uri: Uri.parse(channel.url),
+          );
         }
 
-                        if (resp.statusCode == 200 && offset > start) {
+        if (resp.statusCode == 200 && offset > start) {
           offset = start;
           if (part.existsSync()) await part.delete();
         }
@@ -600,13 +609,11 @@ class DownloadManager {
         lastError = e;
         try {
           await sink?.close();
-        } on Object {
-
-        }
+        } on Object {}
         if (job.status == 'cancelled') {
           _throwIfCancelled(job);
         }
-                        if (attempt >= rotation.length - 1) {
+        if (attempt >= rotation.length - 1) {
           final int backoff = 1 << (attempt - rotation.length + 1);
           await Future<void>.delayed(Duration(seconds: backoff));
         }
@@ -614,7 +621,7 @@ class DownloadManager {
         client.close(force: true);
         _unregisterClient(job, client);
       }
-            final existing = part.existsSync() ? part.lengthSync() : 0;
+      final existing = part.existsSync() ? part.lengthSync() : 0;
       if (existing == expectedBytes) return;
       if (existing > expectedBytes) await part.delete();
       offset = start + (existing > expectedBytes ? 0 : existing);
@@ -659,5 +666,5 @@ class DownloadManager {
     return cleaned.isEmpty ? 'model.gguf' : cleaned;
   }
 
-    static List<String> deriveMirrors(String url) => race.deriveMirrors(url);
+  static List<String> deriveMirrors(String url) => race.deriveMirrors(url);
 }

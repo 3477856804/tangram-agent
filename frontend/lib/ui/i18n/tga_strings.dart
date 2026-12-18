@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -77,7 +76,6 @@ class TgaStrings {
 
   static const Map<String, Map<String, String>>
   table = <String, Map<String, String>>{
-
     'common.cancel': {'cn': '取消', 'tw': '取消', 'en': 'Cancel'},
     'common.ok': {'cn': '确定', 'tw': '確定', 'en': 'OK'},
     'common.save': {'cn': '保存', 'tw': '儲存', 'en': 'Save'},
@@ -153,8 +151,16 @@ class TgaStrings {
     'sidebar.pages': {'cn': '页面', 'tw': '頁面', 'en': 'Pages'},
     'sidebar.snapshot': {'cn': '快照', 'tw': '快照', 'en': 'Snapshots'},
     'sidebar.groupChat': {'cn': '群聊', 'tw': '群聊', 'en': 'Group Chat'},
-    'sidebar.newGroupChat': {'cn': '新建群聊', 'tw': '新建群聊', 'en': 'New Group Chat'},
-    'sidebar.groupChatEmpty': {'cn': '多模型讨论 · 尚无记录', 'tw': '多模型討論 · 尚無記錄', 'en': 'Multi-model discussion · No records yet'},
+    'sidebar.newGroupChat': {
+      'cn': '新建群聊',
+      'tw': '新建群聊',
+      'en': 'New Group Chat',
+    },
+    'sidebar.groupChatEmpty': {
+      'cn': '多模型讨论 · 尚无记录',
+      'tw': '多模型討論 · 尚無記錄',
+      'en': 'Multi-model discussion · No records yet',
+    },
     'sidebar.appMarket': {'cn': '应用', 'tw': '應用', 'en': 'App Market'},
     'sidebar.team': {'cn': '团队', 'tw': '團隊', 'en': 'Team'},
     'sidebar.computer': {'cn': '电脑', 'tw': '電腦', 'en': 'Computer'},

@@ -59,9 +59,7 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
             ..addAll(list.map((e) => e.toString()).where((e) => e.isNotEmpty));
         });
       }
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _remember(String q) async {
@@ -75,9 +73,7 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
     try {
       final store = await HarnessStore.instance();
       await store.writeJson(_recentsFile, <String, dynamic>{'items': _recents});
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _search([String? text]) async {
@@ -96,12 +92,10 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
     await _remember(q);
     if (!mounted) return;
     try {
-      final env = await context
-          .read<BackendClient>()
-          .sendControl('model_store', <String, dynamic>{
-        'action': 'hf_search',
-        'query': q,
-      });
+      final env = await context.read<BackendClient>().sendControl(
+        'model_store',
+        <String, dynamic>{'action': 'hf_search', 'query': q},
+      );
       final p = env.payload;
       if (!mounted) return;
       if (p is Map && p['ok'] == true && p['models'] is List) {
@@ -111,7 +105,8 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
             .toList();
         setState(() {
           _models = models;
-          _note = '结果来自 ${(p['source'] ?? 'huggingface.co')} · '
+          _note =
+              '结果来自 ${(p['source'] ?? 'huggingface.co')} · '
               '共 ${models.length} 个仓库';
         });
 
@@ -119,8 +114,10 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
           await _openRepo(models.first);
         }
       } else {
-        setState(() => _error =
-            '搜索失败：${p is Map ? p['error'] ?? '后端返回非预期结构' : '后端返回非预期结构'}');
+        setState(
+          () => _error =
+              '搜索失败：${p is Map ? p['error'] ?? '后端返回非预期结构' : '后端返回非预期结构'}',
+        );
       }
     } on Object catch (e) {
       if (mounted) setState(() => _error = '搜索失败：$e');
@@ -139,12 +136,10 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
       _files = <Map<String, dynamic>>[];
     });
     try {
-      final env = await context
-          .read<BackendClient>()
-          .sendControl('model_store', <String, dynamic>{
-        'action': 'hf_files',
-        'repo': repo,
-      });
+      final env = await context.read<BackendClient>().sendControl(
+        'model_store',
+        <String, dynamic>{'action': 'hf_files', 'repo': repo},
+      );
       final p = env.payload;
       if (!mounted) return;
       if (p is Map && p['ok'] == true && p['files'] is List) {
@@ -156,8 +151,10 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
           _note = (p['note'] ?? '').toString();
         });
       } else {
-        setState(() => _error =
-            '读取文件失败：${p is Map ? p['error'] ?? '后端返回非预期结构' : '后端返回非预期结构'}');
+        setState(
+          () => _error =
+              '读取文件失败：${p is Map ? p['error'] ?? '后端返回非预期结构' : '后端返回非预期结构'}',
+        );
       }
     } on Object catch (e) {
       if (mounted) setState(() => _error = '读取文件失败：$e');
@@ -170,14 +167,15 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
     final file = (f['path'] ?? f['name'] ?? '').toString();
     if (_repo.isEmpty || file.isEmpty) return;
     try {
-      final env = await context
-          .read<BackendClient>()
-          .sendControl('model_store', <String, dynamic>{
-        'action': 'hf_download',
-        'repo': _repo,
-        'file': file,
-        'size': f['size'] ?? 0,
-      });
+      final env = await context.read<BackendClient>().sendControl(
+        'model_store',
+        <String, dynamic>{
+          'action': 'hf_download',
+          'repo': _repo,
+          'file': file,
+          'size': f['size'] ?? 0,
+        },
+      );
       final p = env.payload;
       if (p is Map && p['job_id'] != null) {
         setState(() {
@@ -190,8 +188,10 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
         });
         _startPolling();
       } else {
-        setState(() => _error =
-            '下载启动失败：${p is Map ? p['error'] ?? '后端未返回任务' : '后端未返回任务'}');
+        setState(
+          () => _error =
+              '下载启动失败：${p is Map ? p['error'] ?? '后端未返回任务' : '后端未返回任务'}',
+        );
       }
     } on Object catch (e) {
       setState(() => _error = '下载启动失败：$e');
@@ -210,12 +210,13 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
       }
       for (final e in running) {
         try {
-          final env = await context
-              .read<BackendClient>()
-              .sendControl('model_store', <String, dynamic>{
-            'action': 'download_status',
-            'job_id': e.value.id,
-          });
+          final env = await context.read<BackendClient>().sendControl(
+            'model_store',
+            <String, dynamic>{
+              'action': 'download_status',
+              'job_id': e.value.id,
+            },
+          );
           final p = env.payload;
           final job = p is Map ? p['job'] : null;
           if (job is Map && mounted) {
@@ -223,16 +224,17 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
             setState(() {
               e.value
                 ..status = status
-                ..received =
-                    job['received'] is num ? (job['received'] as num).toInt() : 0
-                ..total = job['total'] is num ? (job['total'] as num).toInt() : 0
+                ..received = job['received'] is num
+                    ? (job['received'] as num).toInt()
+                    : 0
+                ..total = job['total'] is num
+                    ? (job['total'] as num).toInt()
+                    : 0
                 ..error = (job['error'] ?? '').toString();
             });
             if (status == 'done') widget.onDownloaded();
           }
-        } on Object {
-
-        }
+        } on Object {}
       }
     });
   }
@@ -250,9 +252,9 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
       }
       if (match == null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(
-            content: Text('权重还没合并完成，请等下载结束后再点运行'),
-          ));
+          ScaffoldMessenger.of(context).showSnackBar(
+            TgaGlassSnackBar(content: Text('权重还没合并完成，请等下载结束后再点运行')),
+          );
         }
         return;
       }
@@ -261,9 +263,9 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
       Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          TgaGlassSnackBar(content: Text('启动失败：$e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(TgaGlassSnackBar(content: Text('启动失败：$e')));
       }
     }
   }
@@ -290,7 +292,8 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2))
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Text('搜索'),
             ),
           ],
@@ -303,11 +306,16 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
             spacing: 8,
             runSpacing: 6,
             children: _recents
-                .map((String q) => ActionChip(
-                      label: Text(q, maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
-                      onPressed: () => _search(q),
-                    ))
+                .map(
+                  (String q) => ActionChip(
+                    label: Text(
+                      q,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onPressed: () => _search(q),
+                  ),
+                )
                 .toList(),
           ),
         ],
@@ -333,8 +341,10 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
                     '${(m['pipeline_tag'] ?? '').toString().isEmpty ? '仓库' : m['pipeline_tag']}',
                     style: Tga.caption,
                   ),
-                  trailing: Icon(Icons.chevron_right_rounded,
-                      color: Tga.textDim),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: Tga.textDim,
+                  ),
                   onTap: () => _openRepo(m),
                 ),
               ),
@@ -352,8 +362,11 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
                 icon: const Icon(Icons.arrow_back_rounded, size: 18),
               ),
               Expanded(
-                child: Text(_repo,
-                    style: Tga.body, overflow: TextOverflow.ellipsis),
+                child: Text(
+                  _repo,
+                  style: Tga.body,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
@@ -371,21 +384,26 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
               ),
             )
           else
-            for (final Map<String, dynamic> f in (_files.toList()
-              ..sort((Map<String, dynamic> a, Map<String, dynamic> b) {
-                final GgufPathInfo ra = classifyGgufPath(
-                  (a['path'] ?? '').toString(),
-                );
-                final GgufPathInfo rb = classifyGgufPath(
-                  (b['path'] ?? '').toString(),
-                );
-                if (ra.canRunAlone != rb.canRunAlone) {
-                  return ra.canRunAlone ? -1 : 1;
-                }
-                final int sa = a['size'] is num ? (a['size'] as num).toInt() : 0;
-                final int sb = b['size'] is num ? (b['size'] as num).toInt() : 0;
-                return sa.compareTo(sb);
-              })))
+            for (final Map<String, dynamic> f
+                in (_files.toList()
+                  ..sort((Map<String, dynamic> a, Map<String, dynamic> b) {
+                    final GgufPathInfo ra = classifyGgufPath(
+                      (a['path'] ?? '').toString(),
+                    );
+                    final GgufPathInfo rb = classifyGgufPath(
+                      (b['path'] ?? '').toString(),
+                    );
+                    if (ra.canRunAlone != rb.canRunAlone) {
+                      return ra.canRunAlone ? -1 : 1;
+                    }
+                    final int sa = a['size'] is num
+                        ? (a['size'] as num).toInt()
+                        : 0;
+                    final int sb = b['size'] is num
+                        ? (b['size'] as num).toInt()
+                        : 0;
+                    return sa.compareTo(sb);
+                  })))
               _fileRow(f),
         ],
       ],
@@ -409,7 +427,6 @@ class _TgaHfPanelState extends State<TgaHfPanel> {
       onRun: job == null ? null : () => _run(job),
     );
   }
-
 }
 
 class HfModelFileCard extends StatelessWidget {
@@ -452,9 +469,7 @@ class HfModelFileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double value = total > 0
-        ? (received / total).clamp(0.0, 1.0)
-        : 0;
+    final double value = total > 0 ? (received / total).clamp(0.0, 1.0) : 0;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       child: TgaLiquidGlass(

@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:io';
@@ -49,9 +48,7 @@ class _TgaImageStudioPageState extends State<TgaImageStudioPage> {
         _vaePath = p.getString(_kVae) ?? '';
         _llmPath = p.getString(_kLlm) ?? '';
       });
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _pick(String kind) async {
@@ -76,9 +73,7 @@ class _TgaImageStudioPageState extends State<TgaImageStudioPage> {
             : _kLlm,
         path,
       );
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _generate() async {

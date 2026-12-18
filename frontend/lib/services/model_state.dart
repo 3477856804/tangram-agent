@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -111,8 +110,9 @@ class ModelState extends ChangeNotifier {
 
   static String _quantizationFromPath(String path) {
     final name = path.split('/').last;
-    final m = RegExp(r'(Q\d+_K_[SM]|Q\d+_0|F16|F32|BF16)')
-        .firstMatch(name.toUpperCase());
+    final m = RegExp(
+      r'(Q\d+_K_[SM]|Q\d+_0|F16|F32|BF16)',
+    ).firstMatch(name.toUpperCase());
     return m?.group(1) ?? 'Q4_K_M';
   }
 
@@ -126,8 +126,7 @@ class ModelState extends ChangeNotifier {
       if (payload is Map) {
         loadFromJson(payload.map((k, v) => MapEntry(k.toString(), v)));
       }
-    } on Object {
-    }
+    } on Object {}
   }
 
   @override

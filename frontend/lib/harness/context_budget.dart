@@ -53,7 +53,7 @@ abstract final class ContextBudget {
     bool learn = true,
     int keep = keepMessages,
   }) {
-            final int before = _tokens(source);
+    final int before = _tokens(source);
     final List<Map<String, dynamic>> normalized = <Map<String, dynamic>>[];
     for (final Map<String, dynamic> message in source) {
       final String role = message['role'] == 'user' ? 'user' : 'assistant';
@@ -195,7 +195,7 @@ abstract final class ContextBudget {
     return terms;
   }
 
-    static String toolOutput(
+  static String toolOutput(
     String input, {
     int maxChars = 6000,
     int headChars = 3600,

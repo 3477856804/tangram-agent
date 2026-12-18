@@ -9,27 +9,23 @@ class AttachItem {
 
   final VoidCallback? onTap;
 
-  const AttachItem({
-    required this.icon,
-    required this.label,
-    this.onTap,
-  });
+  const AttachItem({required this.icon, required this.label, this.onTap});
 
   const AttachItem.camera({this.onTap})
-      : icon = Icons.camera_alt_rounded,
-        label = '拍照';
+    : icon = Icons.camera_alt_rounded,
+      label = '拍照';
 
   const AttachItem.photos({this.onTap})
-      : icon = Icons.photo_library_rounded,
-        label = '相册';
+    : icon = Icons.photo_library_rounded,
+      label = '相册';
 
   const AttachItem.files({this.onTap})
-      : icon = Icons.upload_file_rounded,
-        label = '文件';
+    : icon = Icons.upload_file_rounded,
+      label = '文件';
 
   const AttachItem.audio({this.onTap})
-      : icon = Icons.audiotrack_rounded,
-        label = '录音文件';
+    : icon = Icons.audiotrack_rounded,
+      label = '录音文件';
 }
 
 class ChipItem {
@@ -39,11 +35,7 @@ class ChipItem {
 
   final bool isDefault;
 
-  const ChipItem({
-    required this.label,
-    this.icon,
-    this.isDefault = false,
-  });
+  const ChipItem({required this.label, this.icon, this.isDefault = false});
 }
 
 sealed class AttachmentSection {
@@ -83,7 +75,7 @@ class ModelOption {
 
   final String? group;
 
-    final bool isRollback;
+  final bool isRollback;
 
   const ModelOption({
     required this.id,
@@ -98,17 +90,17 @@ class ModelOption {
 class ComposerConfig {
   final List<AttachmentSection> attachmentSections;
 
-  const ComposerConfig({
-    this.attachmentSections = defaultAttachmentSections,
-  });
+  const ComposerConfig({this.attachmentSections = defaultAttachmentSections});
 
   static const defaultAttachmentSections = <AttachmentSection>[
-    AttachSection(items: [
-      AttachItem.camera(),
-      AttachItem.photos(),
-      AttachItem.audio(),
-      AttachItem.files(),
-    ]),
+    AttachSection(
+      items: [
+        AttachItem.camera(),
+        AttachItem.photos(),
+        AttachItem.audio(),
+        AttachItem.files(),
+      ],
+    ),
   ];
 }
 

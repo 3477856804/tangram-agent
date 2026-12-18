@@ -31,7 +31,15 @@ class FlaiAttachmentPicker {
   static const String audioLabel = '录音文件';
 
   static const List<String> audioExtensions = <String>[
-    'm4a', 'mp3', 'wav', 'aac', 'ogg', 'flac', 'webm', 'amr', 'opus',
+    'm4a',
+    'mp3',
+    'wav',
+    'aac',
+    'ogg',
+    'flac',
+    'webm',
+    'amr',
+    'opus',
   ];
 
   static final _imagePicker = ImagePicker();
@@ -51,9 +59,7 @@ class FlaiAttachmentPicker {
   }
 
   static Future<PickedAttachment?> openPhotos() async {
-    final image = await _imagePicker.pickImage(
-      source: ImageSource.gallery,
-    );
+    final image = await _imagePicker.pickImage(source: ImageSource.gallery);
     if (image == null) return null;
     return PickedAttachment(
       path: image.path,

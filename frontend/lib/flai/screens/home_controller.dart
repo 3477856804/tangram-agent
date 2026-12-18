@@ -304,7 +304,6 @@ class HomeController extends ChangeNotifier {
             _pendingCitations.addAll(citations);
             _updateStreamingMessage(assistantId);
           case SearchStatus(:final phase):
-
             _streamingStatus.removeWhere((SearchStatus s) => s.phase == phase);
             _streamingStatus.add(event);
             notifyListeners();

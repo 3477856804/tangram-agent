@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -22,12 +21,12 @@ class WebSearchResult {
   final DateTime fetchedAt;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'title': title,
-        'url': url,
-        'snippet': snippet,
-        'source': source,
-        'fetchedAt': fetchedAt.toIso8601String(),
-      };
+    'title': title,
+    'url': url,
+    'snippet': snippet,
+    'source': source,
+    'fetchedAt': fetchedAt.toIso8601String(),
+  };
 }
 
 class WebSearchService {
@@ -49,11 +48,7 @@ class WebSearchService {
   Future<Map<String, dynamic>> search(String query, {int limit = 8}) async {
     final String q = query.trim();
     if (q.isEmpty) {
-      return <String, dynamic>{
-        'ok': false,
-        'query': q,
-        'error': '搜索关键词为空',
-      };
+      return <String, dynamic>{'ok': false, 'query': q, 'error': '搜索关键词为空'};
     }
     final int cap = limit <= 0 ? 8 : (limit > 20 ? 20 : limit);
     final DateTime fetchedAt = DateTime.now().toUtc();
@@ -61,8 +56,9 @@ class WebSearchService {
 
     List<WebSearchResult> ddg = const <WebSearchResult>[];
     try {
-      final Uri uri = Uri.parse(duckDuckGoBaseUrl)
-          .replace(path: '/html/', queryParameters: <String, String>{'q': q});
+      final Uri uri = Uri.parse(
+        duckDuckGoBaseUrl,
+      ).replace(path: '/html/', queryParameters: <String, String>{'q': q});
       final String html = await _get(uri);
       ddg = _dedupe(_parseDuckDuckGo(html, fetchedAt));
       if (ddg.isEmpty) notes.add('DuckDuckGo 返回 0 条可解析结果');
@@ -70,15 +66,17 @@ class WebSearchService {
       notes.add('DuckDuckGo 请求失败（${_briefError(e)}）');
     }
     if (ddg.isNotEmpty) {
-      final List<WebSearchResult> results =
-          ddg.take(cap).toList(growable: false);
+      final List<WebSearchResult> results = ddg
+          .take(cap)
+          .toList(growable: false);
       return <String, dynamic>{
         'ok': true,
         'query': q,
         'results': results.map((WebSearchResult r) => r.toJson()).toList(),
         'provider': 'duckduckgo',
         'degraded': false,
-        'note': '结果来自 DuckDuckGo HTML 搜索的真实网页解析'
+        'note':
+            '结果来自 DuckDuckGo HTML 搜索的真实网页解析'
             '${results.length < cap ? '，仅解析到 ${results.length} 条' : ''}。',
       };
     }
@@ -103,15 +101,17 @@ class WebSearchService {
       notes.add('中文维基百科请求失败（${_briefError(e)}）');
     }
     if (wiki.isNotEmpty) {
-      final List<WebSearchResult> results =
-          wiki.take(cap).toList(growable: false);
+      final List<WebSearchResult> results = wiki
+          .take(cap)
+          .toList(growable: false);
       return <String, dynamic>{
         'ok': true,
         'query': q,
         'results': results.map((WebSearchResult r) => r.toJson()).toList(),
         'provider': 'wikipedia',
         'degraded': true,
-        'note': '已降级到中文维基百科：${notes.join('；')}'
+        'note':
+            '已降级到中文维基百科：${notes.join('；')}'
             '${results.length < cap ? '；仅取到 ${results.length} 条' : ''}。',
       };
     }
@@ -134,13 +134,16 @@ class WebSearchService {
   Future<String> _defaultHttpGet(Uri uri) async {
     final HttpClient client = HttpClient()..connectionTimeout = timeout;
     try {
-      final HttpClientRequest req =
-          await client.getUrl(uri).timeout(timeout);
+      final HttpClientRequest req = await client.getUrl(uri).timeout(timeout);
       req.headers.set(HttpHeaders.userAgentHeader, _userAgent);
-      req.headers.set(HttpHeaders.acceptHeader,
-          'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8');
-      req.headers.set(HttpHeaders.acceptLanguageHeader,
-          'zh-CN,zh;q=0.9,en;q=0.8');
+      req.headers.set(
+        HttpHeaders.acceptHeader,
+        'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
+      );
+      req.headers.set(
+        HttpHeaders.acceptLanguageHeader,
+        'zh-CN,zh;q=0.9,en;q=0.8',
+      );
       final HttpClientResponse resp = await req.close().timeout(timeout);
       final String body = await resp
           .transform(const Utf8Decoder(allowMalformed: true))
@@ -162,10 +165,9 @@ class WebSearchService {
       final String cls = (_attrValue(el.attrs, 'class') ?? '').toLowerCase();
       if (cls.contains('result__a')) {
         final String href = _attrValue(el.attrs, 'href') ?? '';
-        entries.add(_DdgEntry(
-          title: _stripHtml(el.inner),
-          url: _resolveResultUrl(href),
-        ));
+        entries.add(
+          _DdgEntry(title: _stripHtml(el.inner), url: _resolveResultUrl(href)),
+        );
       } else if (cls.contains('result__snippet') && entries.isNotEmpty) {
         if (entries.last.snippet.isEmpty) {
           entries.last.snippet = _stripHtml(el.inner);
@@ -175,13 +177,15 @@ class WebSearchService {
     final List<WebSearchResult> out = <WebSearchResult>[];
     for (final _DdgEntry e in entries) {
       if (e.title.isEmpty || e.url.isEmpty) continue;
-      out.add(WebSearchResult(
-        title: e.title,
-        url: e.url,
-        snippet: e.snippet,
-        source: 'duckduckgo',
-        fetchedAt: fetchedAt,
-      ));
+      out.add(
+        WebSearchResult(
+          title: e.title,
+          url: e.url,
+          snippet: e.snippet,
+          source: 'duckduckgo',
+          fetchedAt: fetchedAt,
+        ),
+      );
     }
     return out;
   }
@@ -221,13 +225,15 @@ class WebSearchService {
       final String title = (item['title'] ?? '').toString().trim();
       if (title.isEmpty) continue;
       final String slug = title.replaceAll(' ', '_');
-      out.add(WebSearchResult(
-        title: title,
-        url: '$wikipediaBaseUrl/wiki/${Uri.encodeComponent(slug)}',
-        snippet: _stripHtml((item['snippet'] ?? '').toString()),
-        source: 'wikipedia',
-        fetchedAt: fetchedAt,
-      ));
+      out.add(
+        WebSearchResult(
+          title: title,
+          url: '$wikipediaBaseUrl/wiki/${Uri.encodeComponent(slug)}',
+          snippet: _stripHtml((item['snippet'] ?? '').toString()),
+          source: 'wikipedia',
+          fetchedAt: fetchedAt,
+        ),
+      );
     }
     return out;
   }
@@ -240,17 +246,15 @@ class WebSearchService {
     );
     final List<_Element> out = <_Element>[];
     for (final RegExpMatch m in re.allMatches(html)) {
-      out.add(_Element(
-        attrs: m.group(1) ?? '',
-        inner: m.group(2) ?? '',
-      ));
+      out.add(_Element(attrs: m.group(1) ?? '', inner: m.group(2) ?? ''));
     }
     return out;
   }
 
   String? _attrValue(String attrs, String name) {
     final RegExp re = RegExp(
-      r'\b' + RegExp.escape(name) +
+      r'\b' +
+          RegExp.escape(name) +
           r'''\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))''',
       caseSensitive: false,
     );
@@ -261,11 +265,11 @@ class WebSearchService {
 
   String _stripHtml(String source) {
     if (source.isEmpty) return '';
-    final String withoutTags =
-        source.replaceAll(RegExp(r'<[^>]*>', dotAll: true), '');
-    return _decodeEntities(withoutTags)
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    final String withoutTags = source.replaceAll(
+      RegExp(r'<[^>]*>', dotAll: true),
+      '',
+    );
+    return _decodeEntities(withoutTags).replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   String _decodeEntities(String source) {

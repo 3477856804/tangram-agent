@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -65,13 +64,8 @@ Future<T> cancellable<T>(CancelToken? token, Future<T> Function() work) {
 enum ApprovalTier { read, write, exec }
 
 class ToolResult {
-  const ToolResult.ok(this.content, {this.data})
-      : ok = true,
-        error = '';
-  const ToolResult.error(this.error)
-      : ok = false,
-        content = '',
-        data = null;
+  const ToolResult.ok(this.content, {this.data}) : ok = true, error = '';
+  const ToolResult.error(this.error) : ok = false, content = '', data = null;
 
   final bool ok;
   final String content;
@@ -79,17 +73,18 @@ class ToolResult {
   final Object? data;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'ok': ok,
-        'content': content,
-        if (error.isNotEmpty) 'error': error,
-        if (data != null) 'data': data,
-      };
+    'ok': ok,
+    'content': content,
+    if (error.isNotEmpty) 'error': error,
+    if (data != null) 'data': data,
+  };
 }
 
-typedef ToolExecute = Future<ToolResult> Function(
-  Map<String, dynamic> arguments,
-  CancelToken? cancelToken,
-);
+typedef ToolExecute =
+    Future<ToolResult> Function(
+      Map<String, dynamic> arguments,
+      CancelToken? cancelToken,
+    );
 
 class AgentTool {
   const AgentTool({
@@ -109,11 +104,11 @@ class AgentTool {
   final String? label;
 
   Map<String, dynamic> describe() => <String, dynamic>{
-        'name': name,
-        'description': description,
-        'parameters': parameters,
-        'tier': tier.name,
-      };
+    'name': name,
+    'description': description,
+    'parameters': parameters,
+    'tier': tier.name,
+  };
 }
 
 class ToolNotFoundException implements Exception {
@@ -168,7 +163,8 @@ Map<String, dynamic> validateToolArguments({
       }
       if (mismatch) {
         throw ToolValidationException(
-            '$toolName 参数 "$k" 类型应为 $type，实际为 ${value.runtimeType}');
+          '$toolName 参数 "$k" 类型应为 $type，实际为 ${value.runtimeType}',
+        );
       }
       final en = spec['enum'];
       if (en is List && !en.contains(value)) {
@@ -217,7 +213,7 @@ class ToolRegistry {
   Future<PermissionPolicy?> Function()? policyProvider;
 
   Future<bool> Function(String tool, Map<String, dynamic> args)?
-      onApprovalRequired;
+  onApprovalRequired;
 
   ToolPolicyAuditCallback? onPolicyDecision;
 
@@ -265,8 +261,11 @@ class ToolRegistry {
         toolName: name,
       );
       tool.throwIfCancelled(cancelToken);
-      final Map<String, dynamic>? denied =
-          await _policyCheck(name, tool, validated);
+      final Map<String, dynamic>? denied = await _policyCheck(
+        name,
+        tool,
+        validated,
+      );
       if (denied != null) return ToolResult.error(denied['error'] as String);
 
       try {
@@ -281,7 +280,10 @@ class ToolRegistry {
   }
 
   Future<Map<String, dynamic>?> _policyCheck(
-      String name, AgentTool tool, Map<String, dynamic> validated) async {
+    String name,
+    AgentTool tool,
+    Map<String, dynamic> validated,
+  ) async {
     if (tool.tier == ApprovalTier.read) return null;
     if (_selfGuardedTools.contains(name) || name.startsWith('workspace.')) {
       return null;
@@ -305,8 +307,11 @@ class ToolRegistry {
         break;
       }
     }
-    final PolicyDecision decision =
-        policy.evaluate(tool: name, path: path, args: argsText);
+    final PolicyDecision decision = policy.evaluate(
+      tool: name,
+      path: path,
+      args: argsText,
+    );
     if (decision == PolicyDecision.deny) {
       _emitPolicyDecision(
         'deny',
@@ -314,16 +319,12 @@ class ToolRegistry {
         name,
         argsText,
       );
-      return <String, dynamic>{
-        'ok': false,
-        'error': '工具 $name 被安全策略拒绝执行',
-      };
+      return <String, dynamic>{'ok': false, 'error': '工具 $name 被安全策略拒绝执行'};
     }
     if (decision == PolicyDecision.ask) {
       final Future<bool> Function(String, Map<String, dynamic>)? hook =
           onApprovalRequired;
       if (hook == null) {
-
         _emitPolicyDecision(
           'ask_denied',
           policy.matchedRuleId(tool: name, path: path, args: argsText),
@@ -377,18 +378,17 @@ class ToolRegistry {
     final ToolPolicyAuditCallback? cb = onPolicyDecision;
     if (cb == null) return;
     final String text = '$e';
-    final String clipped =
-        text.length > 120 ? text.substring(0, 120) : text;
+    final String clipped = text.length > 120 ? text.substring(0, 120) : text;
     try {
-      cb(ToolPolicyAuditEvent(
-        tool: tool,
-        decision: 'error',
-        rule: '',
-        detail: 'tool=$tool error=${e.runtimeType}: $clipped',
-      ));
-    } on Object {
-
-    }
+      cb(
+        ToolPolicyAuditEvent(
+          tool: tool,
+          decision: 'error',
+          rule: '',
+          detail: 'tool=$tool error=${e.runtimeType}: $clipped',
+        ),
+      );
+    } on Object {}
   }
 
   void _emitPolicyDecision(
@@ -400,20 +400,21 @@ class ToolRegistry {
   }) {
     final ToolPolicyAuditCallback? cb = onPolicyDecision;
     if (cb == null) return;
-    final String args =
-        argsText.length > 160 ? argsText.substring(0, 160) : argsText;
+    final String args = argsText.length > 160
+        ? argsText.substring(0, 160)
+        : argsText;
     final String detail =
         'tool=$tool rule=$ruleId args=$args${note.isEmpty ? '' : ' $note'}';
     try {
-      cb(ToolPolicyAuditEvent(
-        tool: tool,
-        decision: decision,
-        rule: ruleId,
-        detail: detail,
-      ));
-    } on Object {
-
-    }
+      cb(
+        ToolPolicyAuditEvent(
+          tool: tool,
+          decision: decision,
+          rule: ruleId,
+          detail: detail,
+        ),
+      );
+    } on Object {}
   }
 
   List<Map<String, dynamic>> describe() =>
@@ -424,24 +425,36 @@ extension _ToolCancel on AgentTool {
   void throwIfCancelled(CancelToken? token) => token?.throwIfCancelled();
 }
 
-enum TrajectoryCellKind { system, user, context, message, tool, result, compacted }
+enum TrajectoryCellKind {
+  system,
+  user,
+  context,
+  message,
+  tool,
+  result,
+  compacted,
+}
 
 class TrajectoryCell {
-  const TrajectoryCell(this.kind, this.text, {this.meta = const <String, dynamic>{}});
+  const TrajectoryCell(
+    this.kind,
+    this.text, {
+    this.meta = const <String, dynamic>{},
+  });
   final TrajectoryCellKind kind;
   final String text;
   final Map<String, dynamic> meta;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'kind': kind.name,
-        'text': text,
-        if (meta.isNotEmpty) 'meta': meta,
-      };
+    'kind': kind.name,
+    'text': text,
+    if (meta.isNotEmpty) 'meta': meta,
+  };
 }
 
 class TrajectorySnapshot {
   TrajectorySnapshot(this.goal, [List<TrajectoryCell>? cells])
-      : _cells = List<TrajectoryCell>.unmodifiable(cells ?? <TrajectoryCell>[]);
+    : _cells = List<TrajectoryCell>.unmodifiable(cells ?? <TrajectoryCell>[]);
 
   final String goal;
   final List<TrajectoryCell> _cells;
@@ -449,17 +462,19 @@ class TrajectorySnapshot {
   List<TrajectoryCell> get cells => _cells;
   int get length => _cells.length;
 
-  TrajectorySnapshot append(TrajectoryCellKind kind, String text,
-          {Map<String, dynamic> meta = const <String, dynamic>{}}) =>
-      TrajectorySnapshot(
-        goal,
-        <TrajectoryCell>[..._cells, TrajectoryCell(kind, text, meta: meta)],
-      );
+  TrajectorySnapshot append(
+    TrajectoryCellKind kind,
+    String text, {
+    Map<String, dynamic> meta = const <String, dynamic>{},
+  }) => TrajectorySnapshot(goal, <TrajectoryCell>[
+    ..._cells,
+    TrajectoryCell(kind, text, meta: meta),
+  ]);
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'goal': goal,
-        'cells': _cells.map((TrajectoryCell c) => c.toJson()).toList(),
-      };
+    'goal': goal,
+    'cells': _cells.map((TrajectoryCell c) => c.toJson()).toList(),
+  };
 
   String exportMarkdown() {
     final buf = StringBuffer('# Trajectory: $goal\n\n');
@@ -550,7 +565,15 @@ class SafeExpression {
       _varsAllowed.contains(s);
 
   static const Set<String> _varsAllowed = <String>{
-    'x', 'y', 'z', 'a', 'b', 'c', 'n', 'value', 'answer',
+    'x',
+    'y',
+    'z',
+    'a',
+    'b',
+    'c',
+    'n',
+    'value',
+    'answer',
   };
 
   static const Map<String, int> _functions = <String, int>{
@@ -639,10 +662,10 @@ class SafeExpression {
         v = t == _T.lt
             ? l < rr
             : t == _T.lte
-                ? l <= rr
-                : t == _T.gt
-                    ? l > rr
-                    : l >= rr;
+            ? l <= rr
+            : t == _T.gt
+            ? l > rr
+            : l >= rr;
       } else {
         return v;
       }
@@ -654,9 +677,7 @@ class SafeExpression {
     while (true) {
       if (_match(_T.plus)) {
         final r = _multiplicative();
-        v = (v is String || r is String)
-            ? '$v$r'
-            : _asNum(v) + _asNum(r);
+        v = (v is String || r is String) ? '$v$r' : _asNum(v) + _asNum(r);
       } else if (_match(_T.minus)) {
         v = _asNum(v) - _asNum(_multiplicative());
       } else {
@@ -837,7 +858,13 @@ class SafeExpression {
           if (s[i] == '\\' && i + 1 < s.length) {
             i++;
             final e = s[i];
-            buf.write(e == 'n' ? '\n' : e == 't' ? '\t' : e);
+            buf.write(
+              e == 'n'
+                  ? '\n'
+                  : e == 't'
+                  ? '\t'
+                  : e,
+            );
           } else {
             buf.write(s[i]);
           }
@@ -893,7 +920,8 @@ class SafeExpression {
     return out;
   }
 
-  static bool _isDigit(String c) => c.codeUnitAt(0) >= 48 && c.codeUnitAt(0) <= 57;
+  static bool _isDigit(String c) =>
+      c.codeUnitAt(0) >= 48 && c.codeUnitAt(0) <= 57;
   static bool _isIdentStart(String c) {
     final u = c.codeUnitAt(0);
     return (u >= 65 && u <= 90) || (u >= 97 && u <= 122) || c == '_';

@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -10,8 +9,8 @@ class QrLoginClient {
   QrLoginClient({
     http.Client? client,
     this.timeout = const Duration(seconds: 15),
-  })  : _client = client ?? http.Client(),
-        _ownsClient = client == null;
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null;
 
   final http.Client _client;
   final bool _ownsClient;
@@ -47,7 +46,8 @@ class QrLoginClient {
     final String s = u.scheme.toLowerCase();
     if (s != 'ws' && s != 'wss' && s != 'http' && s != 'https') {
       throw const QrLoginException(
-          '网关地址必须使用 ws:// / wss:// / http:// / https://');
+        '网关地址必须使用 ws:// / wss:// / http:// / https://',
+      );
     }
     final bool tls = s == 'wss' || s == 'https';
     return Uri(
@@ -57,16 +57,15 @@ class QrLoginClient {
     );
   }
 
-  Uri _endpoint(
-    String gatewayUrl,
-    String path,
-    Map<String, String> query,
-  ) {
+  Uri _endpoint(String gatewayUrl, String path, Map<String, String> query) {
     final Uri origin = originOf(gatewayUrl);
 
     return origin.replace(
       path: path,
-      queryParameters: <String, String>{...query, '_': '${DateTime.now().millisecondsSinceEpoch}'},
+      queryParameters: <String, String>{
+        ...query,
+        '_': '${DateTime.now().millisecondsSinceEpoch}',
+      },
     );
   }
 
@@ -74,9 +73,7 @@ class QrLoginClient {
     try {
       final Object? d = jsonDecode(utf8.decode(res.bodyBytes));
       if (d is Map) return Map<String, dynamic>.from(d);
-    } on Object {
-
-    }
+    } on Object {}
     throw const QrLoginException('网关返回的不是有效 JSON，无法解析登录响应');
   }
 
@@ -120,7 +117,6 @@ class QrLoginClient {
         throw const QrLoginException('网关返回了空的二维码图片');
       }
       return QrLoginTicket(
-
         sessionId: '',
         connector: connector,
         qrContent: '',
@@ -137,13 +133,14 @@ class QrLoginClient {
     }
     if (j['ok'] == false) {
       throw QrLoginException(
-        (j['hint'] ?? j['error'] ?? j['reason'] ?? '网关拒绝生成二维码')
-            .toString(),
+        (j['hint'] ?? j['error'] ?? j['reason'] ?? '网关拒绝生成二维码').toString(),
       );
     }
 
-    final QrLoginTicket? ticket =
-        QrLoginTicket.fromJson(j, connector: connector);
+    final QrLoginTicket? ticket = QrLoginTicket.fromJson(
+      j,
+      connector: connector,
+    );
     if (ticket == null || !ticket.hasRenderableQr) {
       throw const QrLoginException(
         '网关未下发二维码内容。二维码必须由网关真实生成，本应用不伪造、'
@@ -198,9 +195,7 @@ class QrLoginClient {
         <String, String>{'session_id': sessionId},
       );
       await _client.post(uri).timeout(timeout);
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   void dispose() {

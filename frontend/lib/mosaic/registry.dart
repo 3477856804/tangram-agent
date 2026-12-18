@@ -1,4 +1,3 @@
-
 import 'panel.dart';
 
 class MosaicRegistry {
@@ -20,13 +19,16 @@ class MosaicRegistry {
     order.sort((String a, String b) {
       final MosaicPanel pa = _byId[a]!;
       final MosaicPanel pb = _byId[b]!;
-      return pa.order == pb.order ? a.compareTo(b) : pa.order.compareTo(pb.order);
+      return pa.order == pb.order
+          ? a.compareTo(b)
+          : pa.order.compareTo(pb.order);
     });
   }
 
   void replaceWhere(bool Function(MosaicPanel) keep) {
-    final List<String> removed =
-        _byId.keys.where((String id) => !keep(_byId[id]!)).toList();
+    final List<String> removed = _byId.keys
+        .where((String id) => !keep(_byId[id]!))
+        .toList();
     for (final String id in removed) {
       _byId.remove(id);
       order.remove(id);
@@ -35,8 +37,10 @@ class MosaicRegistry {
 
   MosaicPanel? find(String id) => _byId[id];
 
-  List<MosaicPanel> visible(Set<MosaicCapability> available,
-      {bool safeMode = false}) {
+  List<MosaicPanel> visible(
+    Set<MosaicCapability> available, {
+    bool safeMode = false,
+  }) {
     final List<MosaicPanel> out = <MosaicPanel>[];
     for (final String id in order) {
       final MosaicPanel p = _byId[id]!;

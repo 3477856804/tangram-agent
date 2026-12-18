@@ -47,8 +47,11 @@ class _TgaMessagesPageState extends State<TgaMessagesPage> {
   }
 
   Future<void> _open(TgaMessage msg) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (BuildContext _) => _MessageDetailPage(message: msg)));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext _) => _MessageDetailPage(message: msg),
+      ),
+    );
     if (!mounted) return;
     await Announcements.markRead(msg.id);
     if (!mounted) return;
@@ -76,11 +79,12 @@ class _TgaMessagesPageState extends State<TgaMessagesPage> {
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 40),
                 child: Center(
-                    child: SizedBox(
-                        width: 26,
-                        height: 26,
-                        child:
-                            CircularProgressIndicator(strokeWidth: 2.4))),
+                  child: SizedBox(
+                    width: 26,
+                    height: 26,
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  ),
+                ),
               )
             else if (_error.isNotEmpty)
               TgaCard(
@@ -88,25 +92,30 @@ class _TgaMessagesPageState extends State<TgaMessagesPage> {
                   children: <Widget>[
                     TgaEmpty(_error, icon: Icons.cloud_off_rounded),
                     TgaButton(
-                        label: '重试',
-                        filled: false,
-                        onTap: _load,
-                        icon: Icons.refresh_rounded),
+                      label: '重试',
+                      filled: false,
+                      onTap: _load,
+                      icon: Icons.refresh_rounded,
+                    ),
                   ],
                 ),
               )
             else if (_messages.isEmpty)
-              TgaCard(child: TgaEmpty('暂无消息', icon: Icons.mark_chat_unread_outlined))
+              TgaCard(
+                child: TgaEmpty('暂无消息', icon: Icons.mark_chat_unread_outlined),
+              )
             else ...<Widget>[
               Text(
-                  '${_messages.length} 条公告 · ${_messages.where((TgaMessage m) => !_read.contains(m.id)).length} 条未读',
-                  style: Tga.caption),
+                '${_messages.length} 条公告 · ${_messages.where((TgaMessage m) => !_read.contains(m.id)).length} 条未读',
+                style: Tga.caption,
+              ),
               const SizedBox(height: 10),
               for (final TgaMessage m in _messages) ...<Widget>[
                 _MessageTile(
-                    message: m,
-                    unread: !_read.contains(m.id),
-                    onTap: () => _open(m)),
+                  message: m,
+                  unread: !_read.contains(m.id),
+                  onTap: () => _open(m),
+                ),
                 const SizedBox(height: 10),
               ],
             ],
@@ -118,8 +127,11 @@ class _TgaMessagesPageState extends State<TgaMessagesPage> {
 }
 
 class _MessageTile extends StatelessWidget {
-  const _MessageTile(
-      {required this.message, required this.unread, required this.onTap});
+  const _MessageTile({
+    required this.message,
+    required this.unread,
+    required this.onTap,
+  });
   final TgaMessage message;
   final bool unread;
   final VoidCallback onTap;
@@ -188,9 +200,11 @@ class _MessageDetailPage extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(message.time, style: Tga.caption),
                 const SizedBox(height: 12),
-                Text(message.body,
-                    style: Tga.body.copyWith(height: 1.7),
-                    textAlign: TextAlign.left),
+                Text(
+                  message.body,
+                  style: Tga.body.copyWith(height: 1.7),
+                  textAlign: TextAlign.left,
+                ),
               ],
             ),
           ),

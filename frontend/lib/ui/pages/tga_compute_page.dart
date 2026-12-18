@@ -36,7 +36,9 @@ class _TgaComputePageState extends State<TgaComputePage> {
   }
 
   Future<Map<String, dynamic>> _call(
-      String action, [Map<String, dynamic> payload = const <String, dynamic>{}]) async {
+    String action, [
+    Map<String, dynamic> payload = const <String, dynamic>{},
+  ]) async {
     final BackendClient backend = context.read<BackendClient>();
     final envelope = await backend.sendControl('compute', <String, dynamic>{
       'action': action,
@@ -58,7 +60,9 @@ class _TgaComputePageState extends State<TgaComputePage> {
           _error = (r['error'] ?? '探测失败').toString();
           return;
         }
-        _probe = r['probe'] is Map ? Map<String, dynamic>.from(r['probe'] as Map) : null;
+        _probe = r['probe'] is Map
+            ? Map<String, dynamic>.from(r['probe'] as Map)
+            : null;
         _recommendation = r['recommendation'] is Map
             ? Map<String, dynamic>.from(r['recommendation'] as Map)
             : null;
@@ -116,8 +120,9 @@ class _TgaComputePageState extends State<TgaComputePage> {
   Widget build(BuildContext context) {
     final Map<String, dynamic> p = _probe ?? <String, dynamic>{};
     final Map<String, dynamic> rec = _recommendation ?? <String, dynamic>{};
-    final List<dynamic> reasons =
-        rec['reasons'] is List ? rec['reasons'] as List : <dynamic>[];
+    final List<dynamic> reasons = rec['reasons'] is List
+        ? rec['reasons'] as List
+        : <dynamic>[];
     return TgaPage(
       title: '算力调度',
       actions: <Widget>[
@@ -130,15 +135,28 @@ class _TgaComputePageState extends State<TgaComputePage> {
       child: _loading
           ? Center(
               child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Tga.primary)))
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Tga.primary,
+                ),
+              ),
+            )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(Tga.pagePad, 4, Tga.pagePad, 40),
+              padding: const EdgeInsets.fromLTRB(
+                Tga.pagePad,
+                4,
+                Tga.pagePad,
+                40,
+              ),
               children: <Widget>[
                 if (_error.isNotEmpty)
                   TgaCard(
-                    child: Text(_error, style: Tga.body.copyWith(color: Tga.red)),
+                    child: Text(
+                      _error,
+                      style: Tga.body.copyWith(color: Tga.red),
+                    ),
                   ),
                 TgaGroupTitle('本机硬件'),
                 TgaCard(
@@ -146,15 +164,20 @@ class _TgaComputePageState extends State<TgaComputePage> {
                     children: <Widget>[
                       _row('平台', (p['platform'] ?? '未知').toString()),
                       _row('CPU 核心', _num(p['cores'])),
-                      _row('内存', '${_num(p['total_mem_mb'], ' MB')}'
-                          '（可用 ${_num(p['free_mem_mb'], ' MB')}）'),
+                      _row(
+                        '内存',
+                        '${_num(p['total_mem_mb'], ' MB')}'
+                            '（可用 ${_num(p['free_mem_mb'], ' MB')}）',
+                      ),
                       _row('GPU', (p['gpu_name'] ?? '未检测到').toString()),
                       _row('显存', _num(p['vram_mb'], ' MB')),
                       _row('温度状态', (p['thermal'] ?? 'unknown').toString()),
-                      _row('电量',
-                          (p['battery'] is num && (p['battery'] as num) >= 0)
-                              ? '${p['battery']}%'
-                              : '未知'),
+                      _row(
+                        '电量',
+                        (p['battery'] is num && (p['battery'] as num) >= 0)
+                            ? '${p['battery']}%'
+                            : '未知',
+                      ),
                     ],
                   ),
                 ),
@@ -170,13 +193,18 @@ class _TgaComputePageState extends State<TgaComputePage> {
                       _row('降级', rec['degraded'] == true ? '是' : '否'),
                       if (reasons.isNotEmpty) ...<Widget>[
                         const SizedBox(height: 6),
-                        Text('原因', style: Tga.sub.copyWith(fontWeight: FontWeight.w600)),
+                        Text(
+                          '原因',
+                          style: Tga.sub.copyWith(fontWeight: FontWeight.w600),
+                        ),
                         for (final dynamic r in reasons)
                           Text('· ${r.toString()}', style: Tga.caption),
                       ],
                       const SizedBox(height: 6),
-                      Text('仅做调度建议，不执行模型；显存/温度/电量不可读时如实标未知。',
-                          style: Tga.caption),
+                      Text(
+                        '仅做调度建议，不执行模型；显存/温度/电量不可读时如实标未知。',
+                        style: Tga.caption,
+                      ),
                     ],
                   ),
                 ),
@@ -188,7 +216,8 @@ class _TgaComputePageState extends State<TgaComputePage> {
                         controller: _task,
                         style: TextStyle(color: Tga.text),
                         decoration: const InputDecoration(
-                            hintText: '任务 id，例如 批量视频导出'),
+                          hintText: '任务 id，例如 批量视频导出',
+                        ),
                       ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
@@ -199,7 +228,10 @@ class _TgaComputePageState extends State<TgaComputePage> {
                       Align(
                         alignment: Alignment.centerRight,
                         child: TgaButton(
-                            label: '加入队列', icon: Icons.playlist_add_rounded, onTap: _schedule),
+                          label: '加入队列',
+                          icon: Icons.playlist_add_rounded,
+                          onTap: _schedule,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       _row('轻任务队列', '$_pendingLight'),
@@ -224,12 +256,12 @@ class _TgaComputePageState extends State<TgaComputePage> {
   }
 
   Widget _row(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          children: <Widget>[
-            SizedBox(width: 88, child: Text(label, style: Tga.sub)),
-            Expanded(child: Text(value, style: Tga.body)),
-          ],
-        ),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: <Widget>[
+        SizedBox(width: 88, child: Text(label, style: Tga.sub)),
+        Expanded(child: Text(value, style: Tga.body)),
+      ],
+    ),
+  );
 }

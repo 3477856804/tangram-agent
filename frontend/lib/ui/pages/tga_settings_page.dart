@@ -26,7 +26,6 @@ class TgaSettingsPage extends StatefulWidget {
 }
 
 class _TgaSettingsPageState extends State<TgaSettingsPage> {
-
   String _version = UpdateService.currentVersion;
 
   final PetStore _petFallback = PetStore();
@@ -90,7 +89,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
     final BackgroundStore bg = context.watch<BackgroundStore>();
     final PetStore pet = _petOf(context);
 
-            Widget row({
+    Widget row({
       required IconData icon,
       required String title,
       String? subtitle,
@@ -131,7 +130,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
           DshDs.gap40,
         ),
         children: <Widget>[
-                    TgaGroupTitle(context.t('settings.general')),
+          TgaGroupTitle(context.t('settings.general')),
           row(
             icon: Icons.notifications_none_rounded,
             title: context.t('settings.notifications'),
@@ -182,7 +181,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             ),
           ),
 
-                    TgaGroupTitle(context.t('settings.appearance', zh: '外观')),
+          TgaGroupTitle(context.t('settings.appearance', zh: '外观')),
           row(
             icon: Icons.wallpaper_rounded,
             iconBg: Tga.iconCyanBg,
@@ -240,7 +239,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             ),
           ],
 
-                    TgaGroupTitle(context.t('settings.modelService')),
+          TgaGroupTitle(context.t('settings.modelService')),
           row(
             icon: Icons.hub_outlined,
             iconBg: Tga.iconPurpleBg,
@@ -278,7 +277,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             ),
           ),
 
-                    TgaGroupTitle(context.t('settings.data')),
+          TgaGroupTitle(context.t('settings.data')),
           row(
             icon: Icons.storage_outlined,
             iconBg: Tga.iconGoldBg,
@@ -299,7 +298,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             onTap: _checkUpdate,
           ),
 
-                    TgaGroupTitle(context.t('settings.maintenance', zh: '维护')),
+          TgaGroupTitle(context.t('settings.maintenance', zh: '维护')),
           row(
             icon: Icons.cleaning_services_outlined,
             iconBg: Tga.iconRedBg,
@@ -310,7 +309,7 @@ class _TgaSettingsPageState extends State<TgaSettingsPage> {
             onTap: _clearCache,
           ),
 
-                    TgaGroupTitle(context.t('settings.about')),
+          TgaGroupTitle(context.t('settings.about')),
           row(
             icon: Icons.tag_rounded,
             iconBg: Tga.iconCyanBg,
@@ -406,14 +405,13 @@ class _AboutBrandCard extends StatelessWidget {
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-                              color: Colors.transparent,
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: Tga.divider),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
@@ -438,9 +436,7 @@ class _AboutBrandCard extends StatelessWidget {
                       context,
                       radius: 999,
                       borderColor: Tga.primary,
-                    ).copyWith(
-                      boxShadow: <BoxShadow>[Tga.softShadow],
-                    ),
+                    ).copyWith(boxShadow: <BoxShadow>[Tga.softShadow]),
                     child: Padding(
                       padding: const EdgeInsets.all(13),
                       child: Image.asset(
@@ -545,7 +541,7 @@ class _AboutBrandCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-                color: Colors.transparent,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Tga.divider.withValues(alpha: 0.55)),
       ),
@@ -623,7 +619,7 @@ class _SponsorSheet extends StatelessWidget {
         maxChildSize: 0.92,
         builder: (BuildContext ctx, ScrollController ctrl) => Container(
           decoration: BoxDecoration(
-                        color: Colors.transparent,
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(20),
           ),
           child: ListView(
@@ -743,7 +739,6 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
       _error = outcome.ok ? null : (outcome.error ?? '未知错误');
     });
     if (outcome.ok) {
-
       Future<void>.delayed(const Duration(milliseconds: 900), () {
         if (mounted) Navigator.of(context).pop();
       });
@@ -803,7 +798,10 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
           child: const Text('以后再说'),
         ),
         TgaGlassButton(
-      kind: TgaGlassButtonKind.filled,onPressed: _startDownload, child: const Text('重试')),
+          kind: TgaGlassButtonKind.filled,
+          onPressed: _startDownload,
+          child: const Text('重试'),
+        ),
       ];
     } else {
       content = <Widget>[
@@ -824,7 +822,10 @@ class _UpdateDialogState extends State<TgaSettingsUpdateDialog> {
           child: const Text('以后再说'),
         ),
         TgaGlassButton(
-      kind: TgaGlassButtonKind.filled,onPressed: _startDownload, child: const Text('立即下载')),
+          kind: TgaGlassButtonKind.filled,
+          onPressed: _startDownload,
+          child: const Text('立即下载'),
+        ),
       ];
     }
     return TgaGlassAlertDialog(

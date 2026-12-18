@@ -17,7 +17,6 @@ class TgaSecurityPage extends StatefulWidget {
 }
 
 class _TgaSecurityPageState extends State<TgaSecurityPage> {
-
   List<Map<String, dynamic>> _approvals = <Map<String, dynamic>>[];
   bool _approvalsLoading = true;
   String _approvalsError = '';
@@ -121,7 +120,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
   String _fmtTs(dynamic v) {
     if (v == null) return '时间未知';
     if (v is num && v > 0) {
-
       final int ms = v > 1e11 ? v.round() : (v * 1000).round();
       final DateTime t = DateTime.fromMillisecondsSinceEpoch(ms);
       String two(int n) => n.toString().padLeft(2, '0');
@@ -513,7 +511,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
     }
     setState(() => _ruleSaving = true);
     try {
-
       final String newId = 'rule-${DateTime.now().microsecondsSinceEpoch}';
       final Map<String, dynamic> p =
           await _call('policy_set', <String, dynamic>{
@@ -1002,7 +999,6 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
     if (r == null) return '校验 append-only 哈希链，检测日志是否被改写';
     final String reason = (r['reason'] ?? '').toString().trim();
     if (r['ok'] != true) {
-
       final String why = reason.isNotEmpty
           ? reason
           : (r['error'] ?? '').toString().trim();
@@ -1030,7 +1026,9 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
       setState(() => _chainResult = result);
     } on Object catch (e) {
       if (!mounted) return;
-      setState(() => _chainResult = <String, dynamic>{'ok': false, 'error': '$e'});
+      setState(
+        () => _chainResult = <String, dynamic>{'ok': false, 'error': '$e'},
+      );
     } finally {
       if (mounted) setState(() => _chainBusy = false);
     }
@@ -1098,9 +1096,7 @@ class _TgaSecurityPageState extends State<TgaSecurityPage> {
                   TgaButton(
                     label: _chainBusy ? '校验中…' : '校验审计链',
                     icon: Icons.verified_user_outlined,
-                    onTap: _chainBusy
-                        ? () {}
-                        : () => unawaited(_verifyChain()),
+                    onTap: _chainBusy ? () {} : () => unawaited(_verifyChain()),
                   ),
                   const SizedBox(width: 12),
                   Expanded(child: Text(_chainLabel(), style: Tga.caption)),

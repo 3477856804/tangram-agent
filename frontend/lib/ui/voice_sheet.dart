@@ -62,22 +62,26 @@ class _TgaVoiceSheetState extends State<_TgaVoiceSheet> {
     if (!mounted) return;
     setState(() => _previewing = null);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(
-        content: Text('试听失败：$error'),
-        duration: const Duration(seconds: 3),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        TgaGlassSnackBar(
+          content: Text('试听失败：$error'),
+          duration: const Duration(seconds: 3),
+        ),
+      );
     }
   }
 
   Widget _groupTitle(String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
-        child: Text(
-            text,
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Tga.groupTitle)),
-      );
+    padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+        color: Tga.groupTitle,
+      ),
+    ),
+  );
 
   Widget _voiceRow(EdgeTtsVoice voice, bool selected) {
     final PersonaStore store = context.read<PersonaStore>();
@@ -91,14 +95,16 @@ class _TgaVoiceSheetState extends State<_TgaVoiceSheet> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                  color: voice.isFemale ? Tga.iconPinkBg : Tga.iconBlueBg,
-                  shape: BoxShape.circle),
+                color: voice.isFemale ? Tga.iconPinkBg : Tga.iconBlueBg,
+                shape: BoxShape.circle,
+              ),
               child: Icon(
-                  voice.isFemale
-                      ? Icons.face_retouching_natural_rounded
-                      : Icons.person_rounded,
-                  size: 18,
-                  color: voice.isFemale ? Tga.iconPink : Tga.iconBlue),
+                voice.isFemale
+                    ? Icons.face_retouching_natural_rounded
+                    : Icons.person_rounded,
+                size: 18,
+                color: voice.isFemale ? Tga.iconPink : Tga.iconBlue,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -122,13 +128,18 @@ class _TgaVoiceSheetState extends State<_TgaVoiceSheet> {
                   ? Padding(
                       padding: const EdgeInsets.all(8),
                       child: CircularProgressIndicator(
-                          strokeWidth: 2.2, color: Tga.iconCyan),
+                        strokeWidth: 2.2,
+                        color: Tga.iconCyan,
+                      ),
                     )
                   : TgaIconButton(
                       padding: EdgeInsets.zero,
                       onPressed: () => _preview(voice),
-                      icon: Icon(Icons.play_arrow_rounded,
-                          size: 21, color: Tga.iconCyan),
+                      icon: Icon(
+                        Icons.play_arrow_rounded,
+                        size: 21,
+                        color: Tga.iconCyan,
+                      ),
                       tooltip: '试听',
                     ),
             ),
@@ -146,10 +157,12 @@ class _TgaVoiceSheetState extends State<_TgaVoiceSheet> {
 
   Widget _voiceList(List<EdgeTtsVoice> voices) {
     final PersonaStore store = context.watch<PersonaStore>();
-    final List<EdgeTtsVoice> zh =
-        voices.where((EdgeTtsVoice v) => v.isChinese).toList();
-    final List<EdgeTtsVoice> en =
-        voices.where((EdgeTtsVoice v) => !v.isChinese).toList();
+    final List<EdgeTtsVoice> zh = voices
+        .where((EdgeTtsVoice v) => v.isChinese)
+        .toList();
+    final List<EdgeTtsVoice> en = voices
+        .where((EdgeTtsVoice v) => !v.isChinese)
+        .toList();
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: <Widget>[
@@ -165,46 +178,44 @@ class _TgaVoiceSheetState extends State<_TgaVoiceSheet> {
         ],
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-          child: Text('试听为微软 Edge 在线合成，需联网；点行即选中并保存。',
-              style: Tga.caption),
+          child: Text('试听为微软 Edge 在线合成，需联网；点行即选中并保存。', style: Tga.caption),
         ),
       ],
     );
   }
 
   Widget _loading() => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          const SizedBox(height: 40),
-          CircularProgressIndicator(strokeWidth: 2.6, color: Tga.primary),
-          const SizedBox(height: 16),
-          Text('正在获取音色列表…', style: Tga.sub),
-          const SizedBox(height: 40),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      const SizedBox(height: 40),
+      CircularProgressIndicator(strokeWidth: 2.6, color: Tga.primary),
+      const SizedBox(height: 16),
+      Text('正在获取音色列表…', style: Tga.sub),
+      const SizedBox(height: 40),
+    ],
+  );
 
   Widget _error(Object e) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          const SizedBox(height: 30),
-          Icon(Icons.cloud_off_rounded, size: 34, color: Tga.textDim),
-          const SizedBox(height: 12),
-          Text('音色列表加载失败', style: Tga.body),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child:
-                Text('$e', style: Tga.caption, textAlign: TextAlign.center),
-          ),
-          const SizedBox(height: 16),
-          TgaButton(
-            label: '重试',
-            icon: Icons.refresh_rounded,
-            onTap: () => setState(() => _voices = EdgeTts.fetchVoices()),
-          ),
-          const SizedBox(height: 36),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      const SizedBox(height: 30),
+      Icon(Icons.cloud_off_rounded, size: 34, color: Tga.textDim),
+      const SizedBox(height: 12),
+      Text('音色列表加载失败', style: Tga.body),
+      const SizedBox(height: 6),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Text('$e', style: Tga.caption, textAlign: TextAlign.center),
+      ),
+      const SizedBox(height: 16),
+      TgaButton(
+        label: '重试',
+        icon: Icons.refresh_rounded,
+        onTap: () => setState(() => _voices = EdgeTts.fetchVoices()),
+      ),
+      const SizedBox(height: 36),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -235,8 +246,11 @@ class _TgaVoiceSheetState extends State<_TgaVoiceSheet> {
                   ),
                   TgaIconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close_rounded,
-                        size: 20, color: Tga.textDim),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: Tga.textDim,
+                    ),
                   ),
                 ],
               ),
@@ -246,14 +260,14 @@ class _TgaVoiceSheetState extends State<_TgaVoiceSheet> {
                 future: _voices,
                 builder:
                     (BuildContext ctx, AsyncSnapshot<List<EdgeTtsVoice>> snap) {
-                  if (snap.connectionState != ConnectionState.done) {
-                    return Center(child: _loading());
-                  }
-                  if (snap.hasError) {
-                    return Center(child: _error(snap.error!));
-                  }
-                  return _voiceList(snap.data!);
-                },
+                      if (snap.connectionState != ConnectionState.done) {
+                        return Center(child: _loading());
+                      }
+                      if (snap.hasError) {
+                        return Center(child: _error(snap.error!));
+                      }
+                      return _voiceList(snap.data!);
+                    },
               ),
             ),
           ],

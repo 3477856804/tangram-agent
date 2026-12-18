@@ -125,10 +125,7 @@ class _PresenceSheetBody extends StatelessWidget {
   }
 
   Widget _sectionLabel(String text, DshPalette c) {
-    return Text(
-      text,
-      style: DshType.xs13m.copyWith(color: c.labelSecondary),
-    );
+    return Text(text, style: DshType.xs13m.copyWith(color: c.labelSecondary));
   }
 
   Widget _modeChips(DshPalette c) {
@@ -232,8 +229,9 @@ class _PresenceSheetBody extends StatelessWidget {
   }
 
   Widget _recentList(DshPalette c) {
-    final List<RecentInteraction> items =
-        store.recentInteractions.reversed.take(5).toList(growable: false);
+    final List<RecentInteraction> items = store.recentInteractions.reversed
+        .take(5)
+        .toList(growable: false);
     if (items.isEmpty) {
       return Text(
         '还没有记录：发一条消息后，这里会显示真实摘要。',

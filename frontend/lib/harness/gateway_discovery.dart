@@ -9,7 +9,10 @@ class GatewayDiscovery {
 
   static Future<String?> discover({
     Duration timeout = const Duration(seconds: 3),
-    List<String> broadcastHosts = const <String>['255.255.255.255', '192.168.1.255'],
+    List<String> broadcastHosts = const <String>[
+      '255.255.255.255',
+      '192.168.1.255',
+    ],
   }) async {
     RawDatagramSocket? socket;
     try {
@@ -19,9 +22,7 @@ class GatewayDiscovery {
       for (final host in broadcastHosts) {
         try {
           targets.add(InternetAddress(host));
-        } on Object {
-
-        }
+        } on Object {}
       }
       final Completer<String?> done = Completer<String?>();
       Timer? timer;
@@ -39,7 +40,9 @@ class GatewayDiscovery {
         if (dg == null) return;
         final String text = utf8.decode(dg.data, allowMalformed: true).trim();
         if (!text.startsWith(_respPrefix)) return;
-        final List<String> parts = text.substring(_respPrefix.length).split('|');
+        final List<String> parts = text
+            .substring(_respPrefix.length)
+            .split('|');
         if (parts.length < 2) return;
         final int? port = int.tryParse(parts[1]);
         if (port == null || port <= 0 || port > 65535) return;
@@ -50,16 +53,12 @@ class GatewayDiscovery {
       for (final target in targets) {
         try {
           socket.send(payload, target, discoveryPort);
-        } on SocketException {
-
-        }
+        } on SocketException {}
       }
 
       try {
         socket.send(payload, InternetAddress.loopbackIPv4, discoveryPort);
-      } on SocketException {
-
-      }
+      } on SocketException {}
 
       timer = Timer(timeout, () => finish(null));
       return await done.future;

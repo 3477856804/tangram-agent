@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:io';
 
@@ -56,10 +55,7 @@ class PagesHttpServer {
     if (detail['ok'] != true) return detail;
     final Map<dynamic, dynamic> page = detail['page'] as Map;
     if ('${page['visibility']}' != 'link') {
-      return <String, dynamic>{
-        'ok': false,
-        'error': '该页面未设为链接可见，请先把可见性改为链接可见',
-      };
+      return <String, dynamic>{'ok': false, 'error': '该页面未设为链接可见，请先把可见性改为链接可见'};
     }
     return <String, dynamic>{
       'ok': true,
@@ -90,8 +86,7 @@ class PagesHttpServer {
       }
       int? version;
       if (segments.length == 3) {
-        final RegExpMatch? m =
-            RegExp(r'^v(\d+)$').firstMatch(segments[2]);
+        final RegExpMatch? m = RegExp(r'^v(\d+)$').firstMatch(segments[2]);
         if (m == null) {
           _respond(request, HttpStatus.notFound, '不存在的地址');
           return;
@@ -105,19 +100,17 @@ class PagesHttpServer {
         _respond(request, HttpStatus.notFound, '不存在的地址');
         return;
       }
-      final Map<String, dynamic> detail =
-          await _pages.get(id, version: version);
+      final Map<String, dynamic> detail = await _pages.get(
+        id,
+        version: version,
+      );
       if (detail['ok'] != true) {
         _respond(request, HttpStatus.notFound, '${detail['error'] ?? '页面不存在'}');
         return;
       }
       final Map<dynamic, dynamic> page = detail['page'] as Map;
       if ('${page['visibility']}' != 'link') {
-        _respond(
-          request,
-          HttpStatus.forbidden,
-          '该页面未设为链接可见',
-        );
+        _respond(request, HttpStatus.forbidden, '该页面未设为链接可见');
         return;
       }
       final String html = '${detail['html'] ?? ''}';
@@ -127,11 +120,7 @@ class PagesHttpServer {
         ..write(html);
       await request.response.close();
     } on Object catch (e) {
-      _respond(
-        request,
-        HttpStatus.internalServerError,
-        '服务异常：$e',
-      );
+      _respond(request, HttpStatus.internalServerError, '服务异常：$e');
     }
   }
 

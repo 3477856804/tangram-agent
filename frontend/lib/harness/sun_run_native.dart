@@ -41,10 +41,12 @@ class SunRunNative {
   }
 
   static Future<Map<String, dynamic>> _invoke(
-      String method, [Map<String, dynamic>? args]) async {
+    String method, [
+    Map<String, dynamic>? args,
+  ]) async {
     try {
-      final Map<dynamic, dynamic>? result =
-          await _channel.invokeMethod<Map<dynamic, dynamic>>(method, args);
+      final Map<dynamic, dynamic>? result = await _channel
+          .invokeMethod<Map<dynamic, dynamic>>(method, args);
       if (result == null) {
         return <String, dynamic>{
           'ok': false,
@@ -53,7 +55,8 @@ class SunRunNative {
         };
       }
       return result.map(
-          (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v));
+        (dynamic k, dynamic v) => MapEntry<String, dynamic>(k.toString(), v),
+      );
     } on MissingPluginException {
       return <String, dynamic>{
         'ok': false,
@@ -70,8 +73,8 @@ class SunRunNative {
   }
 
   static Map<String, dynamic> _unsupported() => <String, dynamic>{
-        'ok': false,
-        'supported': false,
-        'error': '系统位置注入仅 Android 可用',
-      };
+    'ok': false,
+    'supported': false,
+    'error': '系统位置注入仅 Android 可用',
+  };
 }

@@ -105,8 +105,7 @@ VoiceProvider _resolveVoiceProvider({
   if (kokoroUrl.isEmpty) return local;
   final VoiceProviderRegistry voiceRegistry = VoiceProviderRegistry();
   voiceRegistry.register(local);
-  final OpenAiCompatibleVoiceProvider kokoro =
-      voiceRegistry.registerKokoro(
+  final OpenAiCompatibleVoiceProvider kokoro = voiceRegistry.registerKokoro(
     credentials:
         voiceCredentials ?? VoiceCredentials(const FlutterSecretVault()),
     baseUrl: kokoroUrl,

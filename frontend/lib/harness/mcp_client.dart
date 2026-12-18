@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -40,9 +39,12 @@ class McpCallResult {
 }
 
 class McpClient {
-  McpClient(this.url, {this.headers = const <String, String>{}, http.Client? client})
-      : _client = client ?? http.Client(),
-        _ownsClient = client == null;
+  McpClient(
+    this.url, {
+    this.headers = const <String, String>{},
+    http.Client? client,
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null;
 
   final String url;
   final Map<String, String> headers;
@@ -56,11 +58,11 @@ class McpClient {
   static const String protocolVersion = '2024-11-05';
 
   Map<String, String> get _baseHeaders => <String, String>{
-        'Content-Type': 'application/json',
-        'Accept': 'application/json, text/event-stream',
-        ...headers,
-        if (_sessionId != null) 'Mcp-Session-Id': _sessionId!,
-      };
+    'Content-Type': 'application/json',
+    'Accept': 'application/json, text/event-stream',
+    ...headers,
+    if (_sessionId != null) 'Mcp-Session-Id': _sessionId!,
+  };
 
   Future<String> initialize() async {
     final resp = await _rpc('initialize', <String, dynamic>{
@@ -80,9 +82,7 @@ class McpClient {
 
     try {
       await _notify('notifications/initialized', <String, dynamic>{});
-    } on Object {
-
-    }
+    } on Object {}
     _initialized = true;
     return title;
   }
@@ -106,13 +106,15 @@ class McpClient {
           for (final dynamic t in list.whereType<Map>()) {
             final String name = (t['name'] ?? '').toString();
             if (name.isEmpty) continue;
-            out.add(McpToolInfo(
-              name: name,
-              description: (t['description'] ?? '').toString(),
-              inputSchema: t['inputSchema'] is Map
-                  ? Map<String, dynamic>.from(t['inputSchema'] as Map)
-                  : <String, dynamic>{},
-            ));
+            out.add(
+              McpToolInfo(
+                name: name,
+                description: (t['description'] ?? '').toString(),
+                inputSchema: t['inputSchema'] is Map
+                    ? Map<String, dynamic>.from(t['inputSchema'] as Map)
+                    : <String, dynamic>{},
+              ),
+            );
           }
         }
         final dynamic next = result['nextCursor'];
@@ -147,7 +149,9 @@ class McpClient {
   }
 
   Future<McpCallResult> callTool(
-      String name, Map<String, dynamic> arguments) async {
+    String name,
+    Map<String, dynamic> arguments,
+  ) async {
     if (!_initialized) {
       try {
         await initialize();
@@ -181,7 +185,10 @@ class McpClient {
         }
         if (result['isError'] == true) {
           return McpCallResult(
-              ok: false, text: buf.toString().trim(), error: '工具返回错误');
+            ok: false,
+            text: buf.toString().trim(),
+            error: '工具返回错误',
+          );
         }
       }
       return McpCallResult(ok: true, text: buf.toString().trim());
@@ -190,7 +197,10 @@ class McpClient {
     }
   }
 
-  Future<Map<String, dynamic>> _rpc(String method, Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>> _rpc(
+    String method,
+    Map<String, dynamic> params,
+  ) async {
     final id = ++_rpcId;
     final body = jsonEncode(<String, dynamic>{
       'jsonrpc': '2.0',
@@ -206,7 +216,8 @@ class McpClient {
     } on Object catch (e) {
       throw StateError('连接 MCP 服务失败：$e');
     }
-    final sid = resp.headers['mcp-session-id'] ?? resp.headers['Mcp-Session-Id'];
+    final sid =
+        resp.headers['mcp-session-id'] ?? resp.headers['Mcp-Session-Id'];
     if (sid != null && sid.isNotEmpty) _sessionId = sid;
     if (resp.statusCode ~/ 100 != 2) {
       throw StateError('HTTP ${resp.statusCode}：${_trim(resp.body)}');
@@ -248,9 +259,7 @@ class McpClient {
       try {
         final d = jsonDecode(payload);
         if (d is Map) last = Map<String, dynamic>.from(d);
-      } on Object {
-
-      }
+      } on Object {}
     }
     return last;
   }

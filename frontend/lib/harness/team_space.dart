@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,7 +16,9 @@ class TeamSpaceService {
   };
 
   Future<Map<String, dynamic>> handle(
-      String action, Map<String, dynamic> p) async {
+    String action,
+    Map<String, dynamic> p,
+  ) async {
     switch (action) {
       case 'list':
         return <String, dynamic>{
@@ -121,7 +122,10 @@ class TeamSpaceService {
       'created_at': DateTime.now().toIso8601String(),
       'dir': 'team/$id',
     };
-    await store.writeRecords('team_spaces', <Map<String, dynamic>>[...all, space]);
+    await store.writeRecords('team_spaces', <Map<String, dynamic>>[
+      ...all,
+      space,
+    ]);
     await _dir(id).create(recursive: true);
     await _auditLog(space, actor, 'create', name, true, '创建团队空间');
     return <String, dynamic>{'ok': true, 'space': space};
@@ -129,8 +133,7 @@ class TeamSpaceService {
 
   Future<Map<String, dynamic>> _update(Map<String, dynamic> p) async {
     final List<Map<String, dynamic>> all = await _spaces();
-    final Map<String, dynamic>? space =
-        _find(all, (p['id'] ?? '').toString());
+    final Map<String, dynamic>? space = _find(all, (p['id'] ?? '').toString());
     if (space == null) {
       return <String, dynamic>{'ok': false, 'error': '团队空间不存在'};
     }
@@ -175,8 +178,7 @@ class TeamSpaceService {
 
   Future<Map<String, dynamic>> _members(Map<String, dynamic> p) async {
     final List<Map<String, dynamic>> all = await _spaces();
-    final Map<String, dynamic>? space =
-        _find(all, (p['id'] ?? '').toString());
+    final Map<String, dynamic>? space = _find(all, (p['id'] ?? '').toString());
     if (space == null) {
       return <String, dynamic>{'ok': false, 'error': '团队空间不存在'};
     }
@@ -203,7 +205,8 @@ class TeamSpaceService {
             .toList();
     final String name = (p['name'] ?? '').toString().trim();
     if (op == 'add') {
-      if (name.isEmpty) return <String, dynamic>{'ok': false, 'error': '成员名不能为空'};
+      if (name.isEmpty)
+        return <String, dynamic>{'ok': false, 'error': '成员名不能为空'};
       if (members.any((Map<String, dynamic> m) => m['name'] == name)) {
         return <String, dynamic>{'ok': false, 'error': '成员已存在'};
       }
@@ -225,8 +228,7 @@ class TeamSpaceService {
 
   Future<Map<String, dynamic>> _setRole(Map<String, dynamic> p) async {
     final List<Map<String, dynamic>> all = await _spaces();
-    final Map<String, dynamic>? space =
-        _find(all, (p['id'] ?? '').toString());
+    final Map<String, dynamic>? space = _find(all, (p['id'] ?? '').toString());
     if (space == null) {
       return <String, dynamic>{'ok': false, 'error': '团队空间不存在'};
     }
@@ -237,7 +239,10 @@ class TeamSpaceService {
     final String name = (p['name'] ?? '').toString();
     final String role = (p['role'] ?? '').toString();
     if (!roles.contains(role)) {
-      return <String, dynamic>{'ok': false, 'error': '角色只能是 ${roles.join("/")}'};
+      return <String, dynamic>{
+        'ok': false,
+        'error': '角色只能是 ${roles.join("/")}',
+      };
     }
     final List<Map<String, dynamic>> members =
         (space['members'] as List? ?? <dynamic>[])
@@ -260,8 +265,7 @@ class TeamSpaceService {
 
   Future<Map<String, dynamic>> _files(Map<String, dynamic> p) async {
     final List<Map<String, dynamic>> all = await _spaces();
-    final Map<String, dynamic>? space =
-        _find(all, (p['id'] ?? '').toString());
+    final Map<String, dynamic>? space = _find(all, (p['id'] ?? '').toString());
     if (space == null) {
       return <String, dynamic>{'ok': false, 'error': '团队空间不存在'};
     }
@@ -272,7 +276,11 @@ class TeamSpaceService {
     }
     final Directory dir = _dir(space['id'].toString());
     if (!await dir.exists()) {
-      return <String, dynamic>{'ok': true, 'files': <dynamic>[], 'my_role': role};
+      return <String, dynamic>{
+        'ok': true,
+        'files': <dynamic>[],
+        'my_role': role,
+      };
     }
     final List<Map<String, dynamic>> files = <Map<String, dynamic>>[];
     await for (final FileSystemEntity e in dir.list(recursive: true)) {
@@ -284,8 +292,10 @@ class TeamSpaceService {
         'modified': st.modified.toIso8601String(),
       });
     }
-    files.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        a['path'].toString().compareTo(b['path'].toString()));
+    files.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          a['path'].toString().compareTo(b['path'].toString()),
+    );
     return <String, dynamic>{'ok': true, 'files': files, 'my_role': role};
   }
 
@@ -299,8 +309,7 @@ class TeamSpaceService {
 
   Future<Map<String, dynamic>> _read(Map<String, dynamic> p) async {
     final List<Map<String, dynamic>> all = await _spaces();
-    final Map<String, dynamic>? space =
-        _find(all, (p['id'] ?? '').toString());
+    final Map<String, dynamic>? space = _find(all, (p['id'] ?? '').toString());
     if (space == null) {
       return <String, dynamic>{'ok': false, 'error': '团队空间不存在'};
     }
@@ -309,10 +318,19 @@ class TeamSpaceService {
     if (!_canRead(role)) {
       return <String, dynamic>{'ok': false, 'error': '不是该空间成员'};
     }
-    final File? f = _safeFile(space['id'].toString(), (p['path'] ?? '').toString());
+    final File? f = _safeFile(
+      space['id'].toString(),
+      (p['path'] ?? '').toString(),
+    );
     if (f == null) {
-      await _auditLog(space, actor, 'read', (p['path'] ?? '').toString(), false,
-          '路径越界被拒绝');
+      await _auditLog(
+        space,
+        actor,
+        'read',
+        (p['path'] ?? '').toString(),
+        false,
+        '路径越界被拒绝',
+      );
       return <String, dynamic>{'ok': false, 'error': '路径越界，已拒绝'};
     }
     if (!await f.exists()) {
@@ -334,19 +352,27 @@ class TeamSpaceService {
 
   Future<Map<String, dynamic>> _write(Map<String, dynamic> p) async {
     final List<Map<String, dynamic>> all = await _spaces();
-    final Map<String, dynamic>? space =
-        _find(all, (p['id'] ?? '').toString());
+    final Map<String, dynamic>? space = _find(all, (p['id'] ?? '').toString());
     if (space == null) {
       return <String, dynamic>{'ok': false, 'error': '团队空间不存在'};
     }
     final String actor = (p['actor'] ?? '我').toString();
     final String? role = _roleOf(space, actor);
     if (!_canWrite(role)) {
-      await _auditLog(space, actor, 'write', (p['path'] ?? '').toString(),
-          false, '角色 $role 无写权限');
+      await _auditLog(
+        space,
+        actor,
+        'write',
+        (p['path'] ?? '').toString(),
+        false,
+        '角色 $role 无写权限',
+      );
       return <String, dynamic>{'ok': false, 'error': '当前角色（$role）无写权限'};
     }
-    final File? f = _safeFile(space['id'].toString(), (p['path'] ?? '').toString());
+    final File? f = _safeFile(
+      space['id'].toString(),
+      (p['path'] ?? '').toString(),
+    );
     if (f == null) {
       return <String, dynamic>{'ok': false, 'error': '路径越界，已拒绝'};
     }
@@ -357,13 +383,15 @@ class TeamSpaceService {
     await f.parent.create(recursive: true);
     await f.writeAsString(text, flush: true);
     await _auditLog(space, actor, 'write', f.path, true, '${text.length} 字符');
-    return <String, dynamic>{'ok': true, 'path': f.path.substring(_dir(space['id'].toString()).path.length + 1)};
+    return <String, dynamic>{
+      'ok': true,
+      'path': f.path.substring(_dir(space['id'].toString()).path.length + 1),
+    };
   }
 
   Future<Map<String, dynamic>> _deleteFile(Map<String, dynamic> p) async {
     final List<Map<String, dynamic>> all = await _spaces();
-    final Map<String, dynamic>? space =
-        _find(all, (p['id'] ?? '').toString());
+    final Map<String, dynamic>? space = _find(all, (p['id'] ?? '').toString());
     if (space == null) {
       return <String, dynamic>{'ok': false, 'error': '团队空间不存在'};
     }
@@ -372,7 +400,10 @@ class TeamSpaceService {
     if (!_canWrite(role)) {
       return <String, dynamic>{'ok': false, 'error': '当前角色（$role）无删除权限'};
     }
-    final File? f = _safeFile(space['id'].toString(), (p['path'] ?? '').toString());
+    final File? f = _safeFile(
+      space['id'].toString(),
+      (p['path'] ?? '').toString(),
+    );
     if (f == null) {
       return <String, dynamic>{'ok': false, 'error': '路径越界，已拒绝'};
     }
@@ -386,7 +417,9 @@ class TeamSpaceService {
 
   Future<Map<String, dynamic>> _audit(Map<String, dynamic> p) async {
     final String id = (p['id'] ?? '').toString();
-    final List<Map<String, dynamic>> all = await store.readRecords('team_audit');
+    final List<Map<String, dynamic>> all = await store.readRecords(
+      'team_audit',
+    );
     final List<Map<String, dynamic>> filtered = all
         .where((Map<String, dynamic> e) => e['space_id'].toString() == id)
         .toList()

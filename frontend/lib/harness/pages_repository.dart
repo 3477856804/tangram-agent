@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -121,9 +120,7 @@ class PagesRepository {
       if (decoded is Map && decoded['pages'] is List) {
         return decoded['pages'] as List<dynamic>;
       }
-    } on Object {
-
-    }
+    } on Object {}
     return <dynamic>[];
   }
 
@@ -388,7 +385,11 @@ class PagesRepository {
     });
   }
 
-  Future<Map<String, dynamic>> diff(String id, int fromVersion, int toVersion) async {
+  Future<Map<String, dynamic>> diff(
+    String id,
+    int fromVersion,
+    int toVersion,
+  ) async {
     final List<TgaPageRecord> pages = await _readIndex();
     final int index = pages.indexWhere((TgaPageRecord p) => p.id == id);
     if (index < 0) return <String, dynamic>{'ok': false, 'error': '页面不存在'};
@@ -435,14 +436,9 @@ class PagesRepository {
     };
   }
 
-  static List<Map<String, dynamic>> _lineDiff(
-    List<String> a,
-    List<String> b,
-  ) {
+  static List<Map<String, dynamic>> _lineDiff(List<String> a, List<String> b) {
     int prefix = 0;
-    while (prefix < a.length &&
-        prefix < b.length &&
-        a[prefix] == b[prefix]) {
+    while (prefix < a.length && prefix < b.length && a[prefix] == b[prefix]) {
       prefix++;
     }
     int suffix = 0;
@@ -458,7 +454,6 @@ class PagesRepository {
     final List<String> aMid = a.sublist(prefix, a.length - suffix);
     final List<String> bMid = b.sublist(prefix, b.length - suffix);
     if (aMid.isEmpty && bMid.isEmpty) {
-
     } else if ((aMid.length + 1) * (bMid.length + 1) > 1000000) {
       for (final String l in aMid) {
         out.add(<String, dynamic>{'t': '-', 'text': l});
@@ -467,7 +462,6 @@ class PagesRepository {
         out.add(<String, dynamic>{'t': '+', 'text': l});
       }
     } else {
-
       final int n = aMid.length;
       final int m = bMid.length;
       final List<int> dp = List<int>.filled((n + 1) * (m + 1), 0);
@@ -476,8 +470,8 @@ class PagesRepository {
           dp[i * (m + 1) + j] = aMid[i] == bMid[j]
               ? dp[(i + 1) * (m + 1) + j + 1] + 1
               : (dp[(i + 1) * (m + 1) + j] > dp[i * (m + 1) + j + 1]
-                  ? dp[(i + 1) * (m + 1) + j]
-                  : dp[i * (m + 1) + j + 1]);
+                    ? dp[(i + 1) * (m + 1) + j]
+                    : dp[i * (m + 1) + j + 1]);
         }
       }
       int i = 0;

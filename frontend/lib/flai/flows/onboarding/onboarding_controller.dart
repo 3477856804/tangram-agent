@@ -2,9 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'onboarding_config.dart';
 
 class OnboardingController extends ChangeNotifier {
-  OnboardingController({
-    required OnboardingConfig config,
-  }) : _config = config;
+  OnboardingController({required OnboardingConfig config}) : _config = config;
 
   final OnboardingConfig _config;
 
@@ -23,8 +21,9 @@ class OnboardingController extends ChangeNotifier {
   String get assistantName =>
       _assistantName.isEmpty ? _defaultName : _assistantName;
 
-  OnboardingStep? get currentStep =>
-      _currentIndex < _config.steps.length ? _config.steps[_currentIndex] : null;
+  OnboardingStep? get currentStep => _currentIndex < _config.steps.length
+      ? _config.steps[_currentIndex]
+      : null;
 
   bool get canGoBack => _currentIndex > 0;
 
@@ -68,9 +67,11 @@ class OnboardingController extends ChangeNotifier {
   void _complete() {
     _isComplete = true;
     notifyListeners();
-    _config.onComplete(OnboardingResult(
-      assistantName: assistantName,
-      selectedOptions: _selectedOptions,
-    ));
+    _config.onComplete(
+      OnboardingResult(
+        assistantName: assistantName,
+        selectedOptions: _selectedOptions,
+      ),
+    );
   }
 }

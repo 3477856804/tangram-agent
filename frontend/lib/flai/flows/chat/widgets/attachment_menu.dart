@@ -108,144 +108,149 @@ class _AttachmentMenuSheetState extends State<_AttachmentMenuSheet> {
 
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(theme.spacing.sm, 0, theme.spacing.sm, theme.spacing.sm),
+        padding: EdgeInsets.fromLTRB(
+          theme.spacing.sm,
+          0,
+          theme.spacing.sm,
+          theme.spacing.sm,
+        ),
         child: TgaLiquidGlass(
           radius: 26,
           padding: EdgeInsets.zero,
           opacity: DshPalette.of(context).isDark ? 0.16 : 0.22,
           child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: EdgeInsets.only(top: theme.spacing.sm),
-              child: Center(
-                child: Container(
-                  width: 32,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: theme.colors.border,
-                    borderRadius: BorderRadius.circular(2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(top: theme.spacing.sm),
+                  child: Center(
+                    child: Container(
+                      width: 32,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: theme.colors.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                theme.spacing.sm,
-                theme.spacing.sm,
-                theme.spacing.md,
-                0,
-              ),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    behavior: HitTestBehavior.opaque,
-                    child: SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: Center(
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: TgaGlass.surface(
-                            context: context,
-                            radius: 16,
-                            opacity: 0.09,
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    theme.spacing.sm,
+                    theme.spacing.sm,
+                    theme.spacing.md,
+                    0,
+                  ),
+                  child: Row(
+                    children: [
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).pop(),
+                        behavior: HitTestBehavior.opaque,
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Center(
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: TgaGlass.surface(
+                                context: context,
+                                radius: 16,
+                                opacity: 0.09,
+                              ),
+                              child: Icon(
+                                Icons.close,
+                                size: 18,
+                                color: theme.colors.foreground,
+                              ),
+                            ),
                           ),
-                          child: Icon(
-                            Icons.close,
-                            size: 18,
-                            color: theme.colors.foreground,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '添加到会话',
+                        style: theme.typography.lg.copyWith(
+                          color: theme.colors.foreground,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Spacer(),
+                      const SizedBox(width: 44),
+                    ],
+                  ),
+                ),
+                SizedBox(height: theme.spacing.xs),
+                if (widget.onCall != null)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      theme.spacing.md,
+                      0,
+                      theme.spacing.md,
+                      theme.spacing.sm,
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(15),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(15),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          widget.onCall!.call();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(
+                                Icons.call_outlined,
+                                size: 20,
+                                color: theme.colors.foreground,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      '打电话',
+                                      style: theme.typography.base.copyWith(
+                                        color: theme.colors.foreground,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '与鹿灵实时语音对话（麦克风识别 + 语音回复）',
+                                      style: theme.typography.sm.copyWith(
+                                        color: theme.colors.mutedForeground,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                                color: theme.colors.mutedForeground,
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
                   ),
-                  const Spacer(),
-                  Text(
-                    '添加到会话',
-                    style: theme.typography.lg.copyWith(
-                      color: theme.colors.foreground,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  const SizedBox(width: 44),
-                ],
-              ),
-            ),
-            SizedBox(height: theme.spacing.xs),
-            if (widget.onCall != null)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  theme.spacing.md,
-                  0,
-                  theme.spacing.md,
-                  theme.spacing.sm,
+                ...widget.config.attachmentSections.map(
+                  (section) => _buildSection(context, theme, section),
                 ),
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(15),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(15),
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      widget.onCall!.call();
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          Icon(
-                            Icons.call_outlined,
-                            size: 20,
-                            color: theme.colors.foreground,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  '打电话',
-                                  style: theme.typography.base.copyWith(
-                                    color: theme.colors.foreground,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '与鹿灵实时语音对话（麦克风识别 + 语音回复）',
-                                  style: theme.typography.sm.copyWith(
-                                    color: theme.colors.mutedForeground,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 18,
-                            color: theme.colors.mutedForeground,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ...widget.config.attachmentSections.map(
-              (section) => _buildSection(context, theme, section),
+                SizedBox(height: theme.spacing.sm),
+              ],
             ),
-            SizedBox(height: theme.spacing.sm),
-          ],
-        ),
           ),
         ),
       ),

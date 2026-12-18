@@ -1,10 +1,9 @@
-
 import 'dart:convert';
 
 import 'store.dart';
 
-typedef VideoShell = Future<Map<String, dynamic>> Function(
-    String command, String cwd);
+typedef VideoShell =
+    Future<Map<String, dynamic>> Function(String command, String cwd);
 
 class VideoStudio {
   VideoStudio(this.store, {required this.shell});
@@ -50,8 +49,9 @@ class VideoStudio {
     if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_.]*$').hasMatch(module)) {
       return <String, dynamic>{'ok': false, 'error': 'video_edit 模块名不合法'};
     }
-    final String? subs =
-        (subtitles ?? '').trim().isEmpty ? null : subtitles!.trim();
+    final String? subs = (subtitles ?? '').trim().isEmpty
+        ? null
+        : subtitles!.trim();
     final String? bgm = (music ?? '').trim().isEmpty ? null : music!.trim();
     final Map<String, dynamic> data = <String, dynamic>{
       'assets': cleaned,
@@ -80,7 +80,8 @@ class VideoStudio {
     ].join('\n');
     final List<String> argv = <String>[python, '-c', code];
     final String command = argv.map(_shellQuote).join(' ');
-    final String dep = 'command -v ffmpeg >/dev/null 2>&1 && '
+    final String dep =
+        'command -v ffmpeg >/dev/null 2>&1 && '
         'command -v ffprobe >/dev/null 2>&1 && '
         'command -v ${_shellQuote(python)} >/dev/null 2>&1';
     final String importCheck =
@@ -223,16 +224,14 @@ class VideoStudio {
   }
 
   Future<List<Map<String, dynamic>>> listJobs() async {
-    final List<Map<String, dynamic>> jobs =
-        await store.readRecords(_jobsKey);
+    final List<Map<String, dynamic>> jobs = await store.readRecords(_jobsKey);
     final List<Map<String, dynamic>> out = jobs.reversed.take(50).toList();
     return out;
   }
 
   Future<Map<String, dynamic>> deleteJob(dynamic id) async {
     final String key = id.toString();
-    final List<Map<String, dynamic>> jobs =
-        await store.readRecords(_jobsKey);
+    final List<Map<String, dynamic>> jobs = await store.readRecords(_jobsKey);
     final int before = jobs.length;
     jobs.removeWhere((Map<String, dynamic> j) => j['id'].toString() == key);
     if (jobs.length == before) {
@@ -247,16 +246,21 @@ class VideoStudio {
     return <String, dynamic>{
       'ok': true,
       'jobs': jobs.length,
-      'done': jobs.where((Map<String, dynamic> j) => j['status'] == 'done').length,
-      'failed':
-          jobs.where((Map<String, dynamic> j) => j['status'] == 'failed').length,
+      'done': jobs
+          .where((Map<String, dynamic> j) => j['status'] == 'done')
+          .length,
+      'failed': jobs
+          .where((Map<String, dynamic> j) => j['status'] == 'failed')
+          .length,
       'dependency_check': dependencyCheckCommand,
       'file': '$_jobsKey.json',
     };
   }
 
   Future<Map<String, dynamic>> handle(
-      String action, Map<String, dynamic> p) async {
+    String action,
+    Map<String, dynamic> p,
+  ) async {
     switch (action) {
       case 'build':
         return buildAutoEditCommand(
@@ -313,12 +317,9 @@ class VideoStudio {
       try {
         final dynamic value = jsonDecode(s);
         if (value is Map) {
-          return value.map(
-              (dynamic k, dynamic v) => MapEntry(k.toString(), v));
+          return value.map((dynamic k, dynamic v) => MapEntry(k.toString(), v));
         }
-      } on Object {
-
-      }
+      } on Object {}
       return null;
     }
 
@@ -332,8 +333,7 @@ class VideoStudio {
     return null;
   }
 
-  String _shellQuote(String value) =>
-      "'${value.replaceAll("'", "'\\''")}'";
+  String _shellQuote(String value) => "'${value.replaceAll("'", "'\\''")}'";
 
   String _shorten(String text, int max) =>
       text.length <= max ? text : '${text.substring(0, max)}…';

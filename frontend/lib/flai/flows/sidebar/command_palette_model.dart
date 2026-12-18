@@ -1,4 +1,3 @@
-
 library;
 
 class CommandPaletteEntry {
@@ -19,8 +18,8 @@ class CommandPaletteModel {
   CommandPaletteModel({
     required List<CommandPaletteEntry> actions,
     required List<CommandPaletteEntry> items,
-  })  : _actions = List<CommandPaletteEntry>.unmodifiable(actions),
-        _items = List<CommandPaletteEntry>.unmodifiable(items);
+  }) : _actions = List<CommandPaletteEntry>.unmodifiable(actions),
+       _items = List<CommandPaletteEntry>.unmodifiable(items);
 
   List<CommandPaletteEntry> _actions;
   List<CommandPaletteEntry> _items;

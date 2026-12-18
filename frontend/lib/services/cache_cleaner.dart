@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
@@ -34,9 +33,7 @@ class CacheCleaner {
 
     try {
       roots.add(await getTemporaryDirectory());
-    } on Object {
-
-    }
+    } on Object {}
 
     Directory? ext;
     if (Platform.isAndroid) {
@@ -63,9 +60,10 @@ class CacheCleaner {
       if (!await root.exists()) continue;
       try {
         if (root.path.endsWith('tangram_harness')) {
-
-          await for (final FileSystemEntity e
-              in root.list(recursive: true, followLinks: false)) {
+          await for (final FileSystemEntity e in root.list(
+            recursive: true,
+            followLinks: false,
+          )) {
             if (e is File && _isTempName(e.uri.pathSegments.last)) {
               final int len = await e.length();
               await e.delete();
@@ -88,22 +86,23 @@ class CacheCleaner {
             }
           }
 
-          apks.sort((File a, File b) =>
-              b.statSync().modified.compareTo(a.statSync().modified));
+          apks.sort(
+            (File a, File b) =>
+                b.statSync().modified.compareTo(a.statSync().modified),
+          );
           for (final File old in apks.skip(1)) {
             try {
               final int len = await old.length();
               await old.delete();
               freed += len;
               count++;
-            } on Object {
-
-            }
+            } on Object {}
           }
         } else {
-
-          await for (final FileSystemEntity e
-              in root.list(recursive: true, followLinks: false)) {
+          await for (final FileSystemEntity e in root.list(
+            recursive: true,
+            followLinks: false,
+          )) {
             try {
               if (e is File) {
                 final int len = await e.length();
@@ -113,14 +112,10 @@ class CacheCleaner {
               } else if (e is Directory) {
                 await e.delete(recursive: true);
               }
-            } on Object {
-
-            }
+            } on Object {}
           }
         }
-      } on Object {
-
-      }
+      } on Object {}
     }
     return CacheCleanResult(freed, count);
   }

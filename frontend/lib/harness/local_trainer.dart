@@ -396,7 +396,7 @@ echo TGA_TRAINER_READY
               tokenCountSource = 'content_cache';
             }
           } on Object {
-                        tokens = null;
+            tokens = null;
           }
         }
       } else {
@@ -611,11 +611,9 @@ echo TGA_TRAINER_READY
       )) {
         try {
           await entry.delete();
-        } on Object {
-                  }
+        } on Object {}
       }
-    } on Object {
-          }
+    } on Object {}
   }
 
   Future<bool> markActivated({

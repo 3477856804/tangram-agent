@@ -237,7 +237,8 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
                                 c,
                                 icon: a.icon,
                                 label: a.label,
-                                selected: selectedEntry?.isAction == true &&
+                                selected:
+                                    selectedEntry?.isAction == true &&
                                     selectedEntry?.key == a.label,
                                 onTap: () => _runAction(a),
                               ),
@@ -249,7 +250,8 @@ class _TgaCommandPaletteState extends State<TgaCommandPalette> {
                                 c,
                                 icon: item.icon,
                                 label: context.t(item.labelKey),
-                                selected: selectedEntry?.isAction == false &&
+                                selected:
+                                    selectedEntry?.isAction == false &&
                                     selectedEntry?.key == item.labelKey,
                                 onTap: () => _openItem(item),
                               ),

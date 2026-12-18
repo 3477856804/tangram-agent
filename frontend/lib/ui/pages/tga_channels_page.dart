@@ -25,12 +25,27 @@ class TgaChannelsPage extends StatefulWidget {
   const TgaChannelsPage({super.key});
 
   static List<_Channel> get _channels => <_Channel>[
-    _Channel('飞书', 'feishu', Icons.flutter_dash_rounded, Tga.iconCyanBg,
-        Tga.iconCyan),
-    _Channel('微信', 'wechat', Icons.wechat_rounded, Tga.iconGreenBg,
-        Tga.iconGreen),
-    _Channel('QQ', 'qq', Icons.chat_bubble_outline_rounded, Tga.iconBlueBg,
-        Tga.iconBlue),
+    _Channel(
+      '飞书',
+      'feishu',
+      Icons.flutter_dash_rounded,
+      Tga.iconCyanBg,
+      Tga.iconCyan,
+    ),
+    _Channel(
+      '微信',
+      'wechat',
+      Icons.wechat_rounded,
+      Tga.iconGreenBg,
+      Tga.iconGreen,
+    ),
+    _Channel(
+      'QQ',
+      'qq',
+      Icons.chat_bubble_outline_rounded,
+      Tga.iconBlueBg,
+      Tga.iconBlue,
+    ),
   ];
 
   @override
@@ -67,13 +82,14 @@ class _TgaChannelsPageState extends State<TgaChannelsPage> {
         if (decoded is Map) {
           _authorized
             ..clear()
-            ..addAll(((decoded['connected'] as List?) ?? <dynamic>[])
-                .map((dynamic e) => e.toString()));
+            ..addAll(
+              ((decoded['connected'] as List?) ?? <dynamic>[]).map(
+                (dynamic e) => e.toString(),
+              ),
+            );
         }
       }
-    } on Object {
-
-    }
+    } on Object {}
     await _refreshStatus();
     if (mounted) setState(() => _loading = false);
   }
@@ -94,13 +110,14 @@ class _TgaChannelsPageState extends State<TgaChannelsPage> {
       return;
     }
     try {
-      final BridgeEnvelope env =
-          await client.sendControl('im_event', <String, dynamic>{
-        'action': 'status',
-      });
+      final BridgeEnvelope env = await client.sendControl(
+        'im_event',
+        <String, dynamic>{'action': 'status'},
+      );
       final dynamic p = env.payload;
-      final Map<String, dynamic> m =
-          p is Map ? Map<String, dynamic>.from(p) : <String, dynamic>{};
+      final Map<String, dynamic> m = p is Map
+          ? Map<String, dynamic>.from(p)
+          : <String, dynamic>{};
       final List<dynamic> list = m['adapters'] as List? ?? <dynamic>[];
       final Map<String, Map<String, dynamic>> next =
           <String, Map<String, dynamic>>{};
@@ -119,14 +136,13 @@ class _TgaChannelsPageState extends State<TgaChannelsPage> {
     _authorized.add(id);
     try {
       await _storage.write(
-          key: _authKey,
-          value: jsonEncode(<String, dynamic>{
-            'connected': _authorized.toList(),
-            'updated_at': DateTime.now().toIso8601String(),
-          }));
-    } on Object {
-
-    }
+        key: _authKey,
+        value: jsonEncode(<String, dynamic>{
+          'connected': _authorized.toList(),
+          'updated_at': DateTime.now().toIso8601String(),
+        }),
+      );
+    } on Object {}
     await _refreshStatus();
   }
 
@@ -148,16 +164,15 @@ class _TgaChannelsPageState extends State<TgaChannelsPage> {
   void _showQr(_Channel ch) {
     final BackendClient? client = _safeClient();
     if (client == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        TgaGlassSnackBar(content: Text('后端未就绪，暂时无法发起授权')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(TgaGlassSnackBar(content: Text('后端未就绪，暂时无法发起授权')));
       return;
     }
     showTgaGlassDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (BuildContext ctx) => ch.id == 'qq'
-
           ? _QqAuthSheet(
               client: client,
               channel: ch,
@@ -200,8 +215,11 @@ class _TgaChannelsPageState extends State<TgaChannelsPage> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               children: <Widget>[
-                for (int i = 0; i < TgaChannelsPage._channels.length;
-                    i++) ...<Widget>[
+                for (
+                  int i = 0;
+                  i < TgaChannelsPage._channels.length;
+                  i++
+                ) ...<Widget>[
                   if (i > 0) const TgaTileDivider(),
                   _ChannelRow(
                     channel: TgaChannelsPage._channels[i],
@@ -228,8 +246,11 @@ class _Channel {
 }
 
 class _ChannelRow extends StatelessWidget {
-  const _ChannelRow(
-      {required this.channel, required this.status, required this.onAuthorize});
+  const _ChannelRow({
+    required this.channel,
+    required this.status,
+    required this.onAuthorize,
+  });
   final _Channel channel;
   final (String, Color) status;
   final VoidCallback onAuthorize;
@@ -243,8 +264,10 @@ class _ChannelRow extends StatelessWidget {
           Container(
             width: 36,
             height: 36,
-            decoration:
-                BoxDecoration(color: channel.bg, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: channel.bg,
+              shape: BoxShape.circle,
+            ),
             child: _BrandIcon(channel: channel, size: 22),
           ),
           const SizedBox(width: 12),
@@ -278,12 +301,13 @@ class _BrandIcon extends StatelessWidget {
 }
 
 class _QrAuthSheet extends StatefulWidget {
-  const _QrAuthSheet(
-      {required this.client,
-      required this.channel,
-      required this.onConfirmed,
-      this.embedded = false,
-      this.mode});
+  const _QrAuthSheet({
+    required this.client,
+    required this.channel,
+    required this.onConfirmed,
+    this.embedded = false,
+    this.mode,
+  });
   final BackendClient client;
   final _Channel channel;
   final Future<void> Function() onConfirmed;
@@ -329,8 +353,11 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
     _gwCtl.dispose();
 
     if (widget.mode == 'qq_sandbox' && _status != 'confirmed') {
-      unawaited(widget.client.sendControl(
-          'im_event', <String, dynamic>{'action': 'qq_sandbox_cancel'}));
+      unawaited(
+        widget.client.sendControl('im_event', <String, dynamic>{
+          'action': 'qq_sandbox_cancel',
+        }),
+      );
     }
     super.dispose();
   }
@@ -368,7 +395,6 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
   }
 
   Future<void> _requestQr({String? gatewayUrl}) async {
-
     final String gw = gatewayUrl?.trim() ?? '';
     if (gw.isNotEmpty) {
       SharedPreferences.getInstance().then(
@@ -387,32 +413,28 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
       _remaining = 0;
     });
     try {
-
       if (widget.mode == 'qq_sandbox') {
         try {
-          await widget.client.sendControl('im_event',
-              <String, dynamic>{'action': 'qq_sandbox_cancel'});
-        } on Object {
-
-        }
+          await widget.client.sendControl('im_event', <String, dynamic>{
+            'action': 'qq_sandbox_cancel',
+          });
+        } on Object {}
       }
-      final String action =
-          widget.mode == 'qq_sandbox' ? 'qq_sandbox_start' : 'login_qr';
-      final BridgeEnvelope env = await widget.client.sendControl(
-        'im_event',
-        <String, dynamic>{
-          'action': action,
-          'connector': widget.channel.id,
-          if (gatewayUrl != null) 'url': gatewayUrl,
-        },
-      );
+      final String action = widget.mode == 'qq_sandbox'
+          ? 'qq_sandbox_start'
+          : 'login_qr';
+      final BridgeEnvelope env = await widget.client
+          .sendControl('im_event', <String, dynamic>{
+            'action': action,
+            'connector': widget.channel.id,
+            if (gatewayUrl != null) 'url': gatewayUrl,
+          });
       final Map<String, dynamic> m = _map(env);
       if (m['ok'] != true) {
         if (!mounted) return;
         setState(() {
           _status = 'error';
-          _error = _friendlyError(
-              (m['error'] ?? '网关未返回二维码').toString());
+          _error = _friendlyError((m['error'] ?? '网关未返回二维码').toString());
         });
         return;
       }
@@ -421,8 +443,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
         if (!mounted) return;
         setState(() {
           _guide = true;
-          _guideText = (m['guide_text'] ?? '未发现网关，扫码查看部署说明')
-              .toString();
+          _guideText = (m['guide_text'] ?? '未发现网关，扫码查看部署说明').toString();
           _content = (m['qr_content'] ?? '').toString();
           _image = null;
           _status = 'waiting';
@@ -440,7 +461,10 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
         if (!mounted) return;
         setState(() => _status = 'waiting');
         _startCountdown(300);
-        _timer = Timer.periodic(const Duration(seconds: 1), (Timer _) => _poll());
+        _timer = Timer.periodic(
+          const Duration(seconds: 1),
+          (Timer _) => _poll(),
+        );
         return;
       }
       final String content = (m['qr_content'] ?? '').toString();
@@ -467,8 +491,9 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
         _image = img;
         _status = 'waiting';
       });
-      final int ttl =
-          (m['expires_in'] is num) ? (m['expires_in'] as num).toInt() : 300;
+      final int ttl = (m['expires_in'] is num)
+          ? (m['expires_in'] as num).toInt()
+          : 300;
       _startCountdown(ttl);
       _timer = Timer.periodic(const Duration(seconds: 1), (Timer _) => _poll());
     } on Object catch (e) {
@@ -483,14 +508,12 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
   Future<void> _poll() async {
     Map<String, dynamic> m = <String, dynamic>{};
     try {
-      final String action =
-          widget.mode == 'qq_sandbox' ? 'qq_sandbox_status' : 'login_status';
+      final String action = widget.mode == 'qq_sandbox'
+          ? 'qq_sandbox_status'
+          : 'login_status';
       final BridgeEnvelope env = await widget.client.sendControl(
         'im_event',
-        <String, dynamic>{
-          'action': action,
-          'connector': widget.channel.id,
-        },
+        <String, dynamic>{'action': action, 'connector': widget.channel.id},
       );
       m = _map(env);
     } on Object {
@@ -534,13 +557,14 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
     final Widget content = Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-
         if (!widget.embedded) ...<Widget>[
           Container(
             width: 46,
             height: 46,
-            decoration:
-                BoxDecoration(color: widget.channel.bg, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: widget.channel.bg,
+              shape: BoxShape.circle,
+            ),
             child: _BrandIcon(channel: widget.channel, size: 26),
           ),
           const SizedBox(height: 10),
@@ -576,8 +600,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
                       color: Tga.bgSoft,
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: TgaTextField(
                       controller: _gwCtl,
                       keyboardType: TextInputType.url,
@@ -586,8 +609,7 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
                         isDense: true,
                         border: InputBorder.none,
                         hintText: 'ws://192.168.x.x:50432',
-                        hintStyle:
-                            TextStyle(fontSize: 13, color: Tga.textDim),
+                        hintStyle: TextStyle(fontSize: 13, color: Tga.textDim),
                       ),
                     ),
                   ),
@@ -603,11 +625,14 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
                       borderRadius: BorderRadius.circular(11),
                     ),
                     alignment: Alignment.center,
-                    child: Text('填写并重试出码',
-                        style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Tga.onPrimary)),
+                    child: Text(
+                      '填写并重试出码',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Tga.onPrimary,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -627,11 +652,14 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
                     borderRadius: BorderRadius.circular(11),
                   ),
                   alignment: Alignment.center,
-                  child: Text('取消',
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Tga.textSub)),
+                  child: Text(
+                    '取消',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Tga.textSub,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -642,7 +670,8 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
                     ? () => _requestQr(
                         gatewayUrl: _gwCtl.text.trim().isEmpty
                             ? null
-                            : _gwCtl.text.trim())
+                            : _gwCtl.text.trim(),
+                      )
                     : (_hasQr ? _saveToAlbum : null),
                 child: Container(
                   height: 40,
@@ -654,15 +683,15 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
                   ),
                   alignment: Alignment.center,
                   child: Text(
-                      _needsNewCode
-                          ? '要新码'
-                          : '保存到相册',
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: _needsNewCode || _hasQr
-                              ? Tga.onPrimary
-                              : Tga.textDim)),
+                    _needsNewCode ? '要新码' : '保存到相册',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: _needsNewCode || _hasQr
+                          ? Tga.onPrimary
+                          : Tga.textDim,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -739,24 +768,22 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
         return SizedBox(
           width: 32,
           height: 32,
-          child: CircularProgressIndicator(
-              strokeWidth: 2, color: Tga.primary),
+          child: CircularProgressIndicator(strokeWidth: 2, color: Tga.primary),
         );
       case 'confirmed':
-        return Icon(Icons.check_circle_rounded,
-            size: 62, color: Tga.green);
+        return Icon(Icons.check_circle_rounded, size: 62, color: Tga.green);
       case 'error':
-        return Icon(Icons.link_off_rounded,
-            size: 42, color: Tga.orange);
+        return Icon(Icons.link_off_rounded, size: 42, color: Tga.orange);
       default:
         if (_image != null) {
-          return Image.memory(_image!,
-              width: _qrSize.toDouble(),
-              height: _qrSize.toDouble(),
-              fit: BoxFit.contain,
-              errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
-                  Icon(Icons.broken_image_rounded,
-                      size: 42, color: Tga.orange));
+          return Image.memory(
+            _image!,
+            width: _qrSize.toDouble(),
+            height: _qrSize.toDouble(),
+            fit: BoxFit.contain,
+            errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
+                Icon(Icons.broken_image_rounded, size: 42, color: Tga.orange),
+          );
         }
         return QrImageView(
           data: _content,
@@ -771,18 +798,19 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
   Future<void> _saveToAlbum() async {
     if (!_hasQr) return;
     try {
-
-      final RenderRepaintBoundary boundary = _qrKey.currentContext!
-          .findRenderObject()! as RenderRepaintBoundary;
+      final RenderRepaintBoundary boundary =
+          _qrKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      final ByteData? data =
-          await image.toByteData(format: ui.ImageByteFormat.png);
+      final ByteData? data = await image.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
       if (data == null) throw StateError('二维码渲染失败');
       final Uint8List bytes = data.buffer.asUint8List();
 
       final Directory dir = await getTemporaryDirectory();
       final File file = File(
-          '${dir.path}/tga_${widget.channel.id}_qr_${DateTime.now().millisecondsSinceEpoch}.png');
+        '${dir.path}/tga_${widget.channel.id}_qr_${DateTime.now().millisecondsSinceEpoch}.png',
+      );
       await file.writeAsBytes(bytes, flush: true);
 
       await Share.shareXFiles(<XFile>[
@@ -790,17 +818,20 @@ class _QrAuthSheetState extends State<_QrAuthSheet> {
       ], subject: '${widget.channel.name}授权二维码');
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          TgaGlassSnackBar(content: Text('保存失败：$e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(TgaGlassSnackBar(content: Text('保存失败：$e')));
       }
     }
   }
 }
 
 class _QqAuthSheet extends StatefulWidget {
-  const _QqAuthSheet(
-      {required this.client, required this.channel, required this.onConfirmed});
+  const _QqAuthSheet({
+    required this.client,
+    required this.channel,
+    required this.onConfirmed,
+  });
   final BackendClient client;
   final _Channel channel;
   final Future<void> Function() onConfirmed;
@@ -828,8 +859,10 @@ class _QqAuthSheetState extends State<_QqAuthSheet> {
               Container(
                 width: 46,
                 height: 46,
-                decoration:
-                    BoxDecoration(color: widget.channel.bg, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: widget.channel.bg,
+                  shape: BoxShape.circle,
+                ),
                 child: _BrandIcon(channel: widget.channel, size: 26),
               ),
               const SizedBox(height: 10),
@@ -859,8 +892,7 @@ class _QqAuthSheetState extends State<_QqAuthSheet> {
 
 // ignore: unused_element
 class _QqOfficialBody extends StatefulWidget {
-  const _QqOfficialBody(
-      {required this.client, required this.onConfirmed});
+  const _QqOfficialBody({required this.client, required this.onConfirmed});
   final BackendClient client;
   final Future<void> Function() onConfirmed;
 
@@ -869,7 +901,6 @@ class _QqOfficialBody extends StatefulWidget {
 }
 
 class _QqOfficialBodyState extends State<_QqOfficialBody> {
-
   static const String _consoleUrl = 'https://q.qq.com/';
   static const String _docsUrl = 'https://bot.q.qq.com/wiki/develop/api-v2/';
 
@@ -905,10 +936,10 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
 
   Future<void> _fetchStatus() async {
     try {
-      final BridgeEnvelope env =
-          await widget.client.sendControl('im_event', <String, dynamic>{
-        'action': 'qq_official_status',
-      });
+      final BridgeEnvelope env = await widget.client.sendControl(
+        'im_event',
+        <String, dynamic>{'action': 'qq_official_status'},
+      );
       final Map<String, dynamic> m = _map(env);
       if (!mounted) return;
       setState(() {
@@ -940,13 +971,13 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
       _resultOk = null;
     });
     try {
-      final BridgeEnvelope env =
-          await widget.client.sendControl('im_event', <String, dynamic>{
-        'action': 'qq_official_save',
-        'app_id': _appIdCtl.text.trim(),
-        'client_secret': _secretCtl.text.trim(),
-        'sandbox': _sandbox,
-      });
+      final BridgeEnvelope env = await widget.client
+          .sendControl('im_event', <String, dynamic>{
+            'action': 'qq_official_save',
+            'app_id': _appIdCtl.text.trim(),
+            'client_secret': _secretCtl.text.trim(),
+            'sandbox': _sandbox,
+          });
       final Map<String, dynamic> m = _map(env);
       if (!mounted) return;
       if (m['ok'] == true) {
@@ -957,10 +988,10 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
           _resultOk = true;
           _result = m['gateway_ready'] == true
               ? '验证成功：官方 bots.qq.com 已签发 access_token（${ttl}s 有效），'
-                  '网关 wss 已连接（READY）。QQ 里给机器人发消息即真实回复。'
+                    '网关 wss 已连接（READY）。QQ 里给机器人发消息即真实回复。'
               : '验证成功：官方 bots.qq.com 已签发 access_token（${ttl}s 有效）。'
-                  '但网关暂未连上：${m['gateway_error'] ?? '未知原因'}'
-                  '——token 为真，稍后自动重试。';
+                    '但网关暂未连上：${m['gateway_error'] ?? '未知原因'}'
+                    '——token 为真，稍后自动重试。';
         });
         await widget.onConfirmed();
         await _fetchStatus();
@@ -986,8 +1017,9 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(TgaGlassSnackBar(content: Text('打开失败：$e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(TgaGlassSnackBar(content: Text('打开失败：$e')));
       }
     }
   }
@@ -1008,7 +1040,6 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-
         Row(
           children: <Widget>[
             TgaTag(tag, color: tagColor),
@@ -1017,9 +1048,7 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
               child: Text(
                 _detail.isNotEmpty
                     ? _detail
-                    : (_snap['has_cred'] == true
-                        ? '凭据已存本机'
-                        : '尚未配置官方机器人凭据'),
+                    : (_snap['has_cred'] == true ? '凭据已存本机' : '尚未配置官方机器人凭据'),
                 style: Tga.caption,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -1028,10 +1057,12 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
           ],
         ),
         const SizedBox(height: 12),
-        Text('在 QQ 开放平台创建机器人，拿到 AppID / AppSecret 填入即可——'
-            '保存时会真实调用官方 getAppAccessToken 端点验证，'
-            '验证通过才算「已连接」，本应用绝不假绿。',
-            style: Tga.sub),
+        Text(
+          '在 QQ 开放平台创建机器人，拿到 AppID / AppSecret 填入即可——'
+          '保存时会真实调用官方 getAppAccessToken 端点验证，'
+          '验证通过才算「已连接」，本应用绝不假绿。',
+          style: Tga.sub,
+        ),
         const SizedBox(height: 6),
         Wrap(
           spacing: 10,
@@ -1041,16 +1072,23 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
           ],
         ),
         const SizedBox(height: 12),
-        _field(_appIdCtl, 'AppID（机器人唯一标识，纯数字）',
-            keyboard: TextInputType.number),
+        _field(_appIdCtl, 'AppID（机器人唯一标识，纯数字）', keyboard: TextInputType.number),
         const SizedBox(height: 8),
-        _field(_secretCtl, 'AppSecret（开发设置页获取）', obscure: _obscure,
-            suffix: TgaIconButton(
-              icon: Icon(_obscure ? Icons.visibility_off_rounded
-                      : Icons.visibility_rounded,
-                  size: 18, color: Tga.textDim),
-              onPressed: () => setState(() => _obscure = !_obscure),
-            )),
+        _field(
+          _secretCtl,
+          'AppSecret（开发设置页获取）',
+          obscure: _obscure,
+          suffix: TgaIconButton(
+            icon: Icon(
+              _obscure
+                  ? Icons.visibility_off_rounded
+                  : Icons.visibility_rounded,
+              size: 18,
+              color: Tga.textDim,
+            ),
+            onPressed: () => setState(() => _obscure = !_obscure),
+          ),
+        ),
         const SizedBox(height: 4),
         CheckboxListTile(
           value: _sandbox,
@@ -1059,9 +1097,11 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
           visualDensity: VisualDensity.compact,
-          title: Text('沙箱环境（机器人未发布时，官方要求先走 '
-              'sandbox.api.sgroup.qq.com + 沙箱成员/群测试）',
-              style: Tga.caption),
+          title: Text(
+            '沙箱环境（机器人未发布时，官方要求先走 '
+            'sandbox.api.sgroup.qq.com + 沙箱成员/群测试）',
+            style: Tga.caption,
+          ),
         ),
         const SizedBox(height: 6),
         GestureDetector(
@@ -1078,23 +1118,31 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Tga.primary),
+                      strokeWidth: 2,
+                      color: Tga.primary,
+                    ),
                   )
-                : Text('保存并真实验证',
+                : Text(
+                    '保存并真实验证',
                     style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Tga.onPrimary)),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Tga.onPrimary,
+                    ),
+                  ),
           ),
         ),
         if (_result.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(0, 10, 0, 0),
-            child: Text(_result,
-                style: Tga.sub.copyWith(
-                    color: _resultOk == true
-                        ? Tga.green
-                        : (_resultOk == false ? Tga.orange : Tga.textSub))),
+            child: Text(
+              _result,
+              style: Tga.sub.copyWith(
+                color: _resultOk == true
+                    ? Tga.green
+                    : (_resultOk == false ? Tga.orange : Tga.textSub),
+              ),
+            ),
           ),
         const SizedBox(height: 12),
         Container(
@@ -1130,16 +1178,20 @@ class _QqOfficialBodyState extends State<_QqOfficialBody> {
           children: <Widget>[
             Icon(Icons.open_in_new_rounded, size: 14, color: Tga.cyan),
             const SizedBox(width: 5),
-            Text(label,
-                style: TextStyle(fontSize: 12, color: Tga.cyan)),
+            Text(label, style: TextStyle(fontSize: 12, color: Tga.cyan)),
           ],
         ),
       ),
     );
   }
 
-  Widget _field(TextEditingController ctl, String hint,
-      {TextInputType? keyboard, bool obscure = false, Widget? suffix}) {
+  Widget _field(
+    TextEditingController ctl,
+    String hint, {
+    TextInputType? keyboard,
+    bool obscure = false,
+    Widget? suffix,
+  }) {
     return Container(
       decoration: BoxDecoration(
         color: Tga.bgSoft,

@@ -86,9 +86,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
     });
     final dynamic payload = env.payload;
     if (payload is Map) {
-      return payload.map(
-        (dynamic k, dynamic v) => MapEntry(k.toString(), v),
-      );
+      return payload.map((dynamic k, dynamic v) => MapEntry(k.toString(), v));
     }
     return <String, dynamic>{'ok': false, 'error': '后端返回了非预期结构'};
   }
@@ -104,14 +102,16 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
         });
         return;
       }
-      final List<dynamic> items =
-          (r['routines'] as List?) ?? const <dynamic>[];
+      final List<dynamic> items = (r['routines'] as List?) ?? const <dynamic>[];
       setState(() {
         _routines
           ..clear()
-          ..addAll(items.whereType<Map>().map(
-            (Map e) => e.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
-          ));
+          ..addAll(
+            items.whereType<Map>().map(
+              (Map e) =>
+                  e.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
+            ),
+          );
         _loading = false;
         _error = '';
       });
@@ -130,8 +130,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
     try {
       final Map<String, dynamic> due = await _call('due');
       if (due['ok'] == true) {
-        final List<dynamic> items =
-            (due['due'] as List?) ?? const <dynamic>[];
+        final List<dynamic> items = (due['due'] as List?) ?? const <dynamic>[];
         for (final dynamic raw in items) {
           if (raw is! Map) continue;
           final String id = '${raw['id'] ?? ''}';
@@ -141,16 +140,13 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
             _call('run', <String, dynamic>{
               'id': id,
               'scheduled': true,
-            }).catchError(
-              (Object _) => <String, dynamic>{'ok': false},
-            ),
+            }).catchError((Object _) => <String, dynamic>{'ok': false}),
           );
         }
       }
       await _load();
       if (mounted) setState(() => _lastChecked = DateTime.now());
     } on Object {
-
     } finally {
       _checking = false;
     }
@@ -295,10 +291,9 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
                     cron: cronCtrl.text.trim(),
                   );
                 default:
-                  final RegExpMatch? m =
-                      RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(
-                    timeCtrl.text.trim(),
-                  );
+                  final RegExpMatch? m = RegExp(
+                    r'^(\d{1,2}):(\d{2})$',
+                  ).firstMatch(timeCtrl.text.trim());
                   if (m == null) {
                     setLocal(() => dialogError = '时间格式应为 HH:mm');
                     return;
@@ -309,11 +304,7 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
                     setLocal(() => dialogError = '时间需在 00:00 - 23:59 之间');
                     return;
                   }
-                  preset = CronPreset(
-                    freq: freq,
-                    hour: hour,
-                    minute: minute,
-                  );
+                  preset = CronPreset(freq: freq, hour: hour, minute: minute);
               }
               final String cron = cronFromPreset(preset);
               if (!CronExpression.isValid(cron)) {
@@ -393,8 +384,9 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
                             if (value == null) return;
                             setLocal(() {
                               unit = value;
-                              final List<int> allowed =
-                                  cronIntervalAmounts(unit);
+                              final List<int> allowed = cronIntervalAmounts(
+                                unit,
+                              );
                               if (!allowed.contains(intervalN)) {
                                 intervalN = allowed.first;
                               }
@@ -520,20 +512,21 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
                         TgaDropdownButton<CronFreq>(
                           value: freq,
                           isExpanded: true,
-                          items: const <CronFreq>[
-                            CronFreq.hourly,
-                            CronFreq.daily,
-                            CronFreq.weekdays,
-                            CronFreq.weekly,
-                            CronFreq.monthly,
-                            CronFreq.interval,
-                            CronFreq.advanced,
-                          ].map((CronFreq f) {
-                            return DropdownMenuItem<CronFreq>(
-                              value: f,
-                              child: Text(_freqLabel(f)),
-                            );
-                          }).toList(),
+                          items:
+                              const <CronFreq>[
+                                CronFreq.hourly,
+                                CronFreq.daily,
+                                CronFreq.weekdays,
+                                CronFreq.weekly,
+                                CronFreq.monthly,
+                                CronFreq.interval,
+                                CronFreq.advanced,
+                              ].map((CronFreq f) {
+                                return DropdownMenuItem<CronFreq>(
+                                  value: f,
+                                  child: Text(_freqLabel(f)),
+                                );
+                              }).toList(),
                           onChanged: (CronFreq? value) {
                             if (value == null) return;
                             setLocal(() {
@@ -553,17 +546,18 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
                             ? timezone
                             : 'local',
                         isExpanded: true,
-                        items: <String>[
-                          if (RoutineZone.isSupported(timezone) &&
-                              !RoutineZone.selectable.contains(timezone))
-                            timezone,
-                          ...RoutineZone.selectable,
-                        ].map((String zone) {
-                          return DropdownMenuItem<String>(
-                            value: zone,
-                            child: Text(_zoneLabel(zone)),
-                          );
-                        }).toList(),
+                        items:
+                            <String>[
+                              if (RoutineZone.isSupported(timezone) &&
+                                  !RoutineZone.selectable.contains(timezone))
+                                timezone,
+                              ...RoutineZone.selectable,
+                            ].map((String zone) {
+                              return DropdownMenuItem<String>(
+                                value: zone,
+                                child: Text(_zoneLabel(zone)),
+                              );
+                            }).toList(),
                         onChanged: (String? value) {
                           if (value == null) return;
                           setLocal(() => timezone = value);
@@ -615,14 +609,16 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
                       setLocal(() => dialogError = '至少添加一个时间表');
                       return;
                     }
-                    Navigator.of(ctx).pop(_RoutineDraft(
-                      name: nameCtrl.text.trim(),
-                      prompt: promptCtrl.text.trim(),
-                      crons: List<String>.of(crons),
-                      timezone: timezone,
-                      active: active,
-                      preserveSchedule: oneShot,
-                    ));
+                    Navigator.of(ctx).pop(
+                      _RoutineDraft(
+                        name: nameCtrl.text.trim(),
+                        prompt: promptCtrl.text.trim(),
+                        crons: List<String>.of(crons),
+                        timezone: timezone,
+                        active: active,
+                        preserveSchedule: oneShot,
+                      ),
+                    );
                   },
                   child: const Text('保存'),
                 ),
@@ -689,8 +685,9 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
   @override
   Widget build(BuildContext context) {
     Tga.syncFrom(context);
-    final int activeCount =
-        _routines.where((Map<String, dynamic> r) => r['active'] == true).length;
+    final int activeCount = _routines
+        .where((Map<String, dynamic> r) => r['active'] == true)
+        .length;
     final List<Map<String, dynamic>> visible = _filtered;
     return TgaPage(
       title: '定时',
@@ -841,7 +838,8 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
     final String prompt = (routine['prompt'] ?? '').toString().trim();
     final String timezone = (routine['timezone'] ?? 'local').toString();
     final bool running = _running.contains(id);
-    final bool delayed = active &&
+    final bool delayed =
+        active &&
         next != null &&
         routineScheduleDelayed(true, next, DateTime.now());
     final bool oneShot = crons.length == 1 && crons.first.trim() == onceCron;
@@ -909,7 +907,11 @@ class _TgaSchedulePageState extends State<TgaSchedulePage>
               const SizedBox(height: 6),
               Text(
                 '已超过计划时间 5 分钟以上，可能是应用未运行；下次启动会补跑。',
-                style: TextStyle(fontSize: 11.5, color: Tga.orange, height: 1.4),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: Tga.orange,
+                  height: 1.4,
+                ),
               ),
             ],
             if (running) ...<Widget>[
@@ -1050,9 +1052,7 @@ class _RoutineHistoryPageState extends State<_RoutineHistoryPage> {
     });
     final dynamic payload = env.payload;
     if (payload is Map) {
-      return payload.map(
-        (dynamic k, dynamic v) => MapEntry(k.toString(), v),
-      );
+      return payload.map((dynamic k, dynamic v) => MapEntry(k.toString(), v));
     }
     return <String, dynamic>{'ok': false, 'error': '后端返回了非预期结构'};
   }
@@ -1076,13 +1076,15 @@ class _RoutineHistoryPageState extends State<_RoutineHistoryPage> {
         });
         return;
       }
-      final List<dynamic> items =
-          (r['runs'] as List?) ?? const <dynamic>[];
+      final List<dynamic> items = (r['runs'] as List?) ?? const <dynamic>[];
       setState(() {
         if (!more) _runs.clear();
-        _runs.addAll(items.whereType<Map>().map(
-          (Map e) => e.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
-        ));
+        _runs.addAll(
+          items.whereType<Map>().map(
+            (Map e) =>
+                e.map((dynamic k, dynamic v) => MapEntry(k.toString(), v)),
+          ),
+        );
         _cursor = r['next_cursor'] is Map
             ? Map<String, dynamic>.from(r['next_cursor'] as Map)
             : null;
@@ -1162,8 +1164,7 @@ class _RoutineHistoryPageState extends State<_RoutineHistoryPage> {
                 if (_runs.isEmpty)
                   TgaEmpty('这条 Routine 还没有运行记录', icon: Icons.history_rounded)
                 else
-                  for (final Map<String, dynamic> run in _runs)
-                    _runCard(run),
+                  for (final Map<String, dynamic> run in _runs) _runCard(run),
                 if (_cursor != null) ...<Widget>[
                   const SizedBox(height: 8),
                   Center(
@@ -1191,8 +1192,7 @@ class _RoutineHistoryPageState extends State<_RoutineHistoryPage> {
 
   Widget _runCard(Map<String, dynamic> run) {
     final String status = '${run['status'] ?? 'unknown'}';
-    final DateTime? created =
-        DateTime.tryParse('${run['created_at'] ?? ''}');
+    final DateTime? created = DateTime.tryParse('${run['created_at'] ?? ''}');
     final String duration = '${run['duration_label'] ?? ''}';
     final String late = '${run['late_label'] ?? ''}';
     final String result = '${run['result'] ?? ''}'.trim();
@@ -1238,7 +1238,11 @@ class _RoutineHistoryPageState extends State<_RoutineHistoryPage> {
               const SizedBox(height: 8),
               Text(
                 result,
-                style: TextStyle(fontSize: 12.5, color: Tga.textSub, height: 1.45),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: Tga.textSub,
+                  height: 1.45,
+                ),
                 maxLines: 5,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1307,7 +1311,8 @@ String _formatWhen(DateTime value) {
   final DateTime today = DateTime(now.year, now.month, now.day);
   final DateTime day = DateTime(value.year, value.month, value.day);
   final int diff = day.difference(today).inDays;
-  final String clock = '${value.hour.toString().padLeft(2, '0')}:'
+  final String clock =
+      '${value.hour.toString().padLeft(2, '0')}:'
       '${value.minute.toString().padLeft(2, '0')}';
   if (diff == 0) return '今天 $clock';
   if (diff == 1) return '明天 $clock';

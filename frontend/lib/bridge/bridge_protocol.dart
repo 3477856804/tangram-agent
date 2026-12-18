@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -162,8 +161,7 @@ class FrameParser {
       try {
         final m = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
         out.add(BridgeEnvelope.fromJson(m));
-      } catch (_) {
-      }
+      } catch (_) {}
     }
     return out;
   }

@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:tangram/app_version.dart';
@@ -145,8 +144,7 @@ class BridgeBackendPort implements BackendPort {
           payload.map((k, v) => MapEntry(k.toString(), v)),
         ).copyWith(ready: _client.ready);
       }
-    } on Object {
-    }
+    } on Object {}
   }
 
   @override

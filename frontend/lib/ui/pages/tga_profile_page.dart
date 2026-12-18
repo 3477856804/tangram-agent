@@ -47,8 +47,9 @@ class _TgaProfilePageState extends State<TgaProfilePage> {
   }
 
   void _push(Widget page) {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (BuildContext _) => page));
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (BuildContext _) => page));
   }
 
   @override
@@ -59,83 +60,98 @@ class _TgaProfilePageState extends State<TgaProfilePage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(Tga.pagePad, 8, Tga.pagePad, 40),
         children: <Widget>[
-
-          Builder(builder: (BuildContext context) {
-            final String? avatar = store.avatarPath;
-            final File? custom =
-                (avatar != null && File(avatar).existsSync())
-                    ? File(avatar)
-                    : null;
-            return TgaCard(
-
-              onTap: () => _push(const TgaPersonaPage()),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-              child: Row(
-                children: <Widget>[
-                  Container(
-                    width: 58,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: <Color>[Tga.iconBlue, Tga.iconPurple],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+          Builder(
+            builder: (BuildContext context) {
+              final String? avatar = store.avatarPath;
+              final File? custom = (avatar != null && File(avatar).existsSync())
+                  ? File(avatar)
+                  : null;
+              return TgaCard(
+                onTap: () => _push(const TgaPersonaPage()),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 20,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: <Color>[Tga.iconBlue, Tga.iconPurple],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        shape: BoxShape.circle,
                       ),
-                      shape: BoxShape.circle,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: custom != null
-                        ? Image.file(custom,
-                            width: 58,
-                            height: 58,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Image.asset(
+                      clipBehavior: Clip.antiAlias,
+                      child: custom != null
+                          ? Image.file(
+                              custom,
+                              width: 58,
+                              height: 58,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Image.asset(
                                 'assets/brand/tga_mascot_avatar.webp',
                                 width: 58,
                                 height: 58,
-                                fit: BoxFit.cover))
-                        : Image.asset('assets/brand/tga_mascot_avatar.webp',
-                            width: 58,
-                            height: 58,
-                            fit: BoxFit.cover),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(store.aiName, style: Tga.h2),
-                        const SizedBox(height: 4),
-                        Text('本地 AI 使用者 · 模型与数据都归自己',
-                            style: Tga.sub),
-                      ],
+                                fit: BoxFit.cover,
+                              ),
+                            )
+                          : Image.asset(
+                              'assets/brand/tga_mascot_avatar.webp',
+                              width: 58,
+                              height: 58,
+                              fit: BoxFit.cover,
+                            ),
                     ),
-                  ),
-                  Icon(Icons.chevron_right_rounded,
-                      color: Tga.textDim),
-                ],
-              ),
-            );
-          }),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(store.aiName, style: Tga.h2),
+                          const SizedBox(height: 4),
+                          Text('本地 AI 使用者 · 模型与数据都归自己', style: Tga.sub),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: Tga.textDim),
+                  ],
+                ),
+              );
+            },
+          ),
 
           const SizedBox(height: 14),
           TgaCard(
             padding: const EdgeInsets.symmetric(vertical: 18),
             child: Row(
               children: <Widget>[
-                _Entry(icon: Icons.folder_copy_outlined,
-                    label: context.t('profile.works'),
-                    bg: Tga.iconBlueBg, fg: Tga.iconBlue,
-                    onTap: () => _push(const TgaWorksPage())),
-                _Entry(icon: Icons.smart_toy_outlined, label: context.t('profile.agents'),
-                    bg: Tga.iconPurpleBg, fg: Tga.iconPurple,
-                    onTap: () => _push(const TgaAgentsPage())),
-                _Entry(icon: Icons.mark_chat_unread_outlined, label: context.t('profile.messages'),
-                    bg: Tga.iconCyanBg, fg: Tga.iconCyan,
-                    badge: _hasUnread,
-                    onTap: () => _push(const TgaMessagesPage())),
+                _Entry(
+                  icon: Icons.folder_copy_outlined,
+                  label: context.t('profile.works'),
+                  bg: Tga.iconBlueBg,
+                  fg: Tga.iconBlue,
+                  onTap: () => _push(const TgaWorksPage()),
+                ),
+                _Entry(
+                  icon: Icons.smart_toy_outlined,
+                  label: context.t('profile.agents'),
+                  bg: Tga.iconPurpleBg,
+                  fg: Tga.iconPurple,
+                  onTap: () => _push(const TgaAgentsPage()),
+                ),
+                _Entry(
+                  icon: Icons.mark_chat_unread_outlined,
+                  label: context.t('profile.messages'),
+                  bg: Tga.iconCyanBg,
+                  fg: Tga.iconCyan,
+                  badge: _hasUnread,
+                  onTap: () => _push(const TgaMessagesPage()),
+                ),
               ],
             ),
           ),
@@ -179,9 +195,7 @@ class _TgaProfilePageState extends State<TgaProfilePage> {
           const SizedBox(height: 20),
           Center(
             child: Text(
-              _version.isEmpty
-                  ? 'tangram-agent'
-                  : 'tangram-agent · $_version',
+              _version.isEmpty ? 'tangram-agent' : 'tangram-agent · $_version',
               style: Tga.caption,
             ),
           ),
@@ -192,13 +206,14 @@ class _TgaProfilePageState extends State<TgaProfilePage> {
 }
 
 class _Entry extends StatelessWidget {
-  const _Entry(
-      {required this.icon,
-      required this.label,
-      required this.bg,
-      required this.fg,
-      required this.onTap,
-      this.badge = false});
+  const _Entry({
+    required this.icon,
+    required this.label,
+    required this.bg,
+    required this.fg,
+    required this.onTap,
+    this.badge = false,
+  });
   final IconData icon;
   final String label;
   final Color bg;

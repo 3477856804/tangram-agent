@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:convert';
@@ -8,16 +7,14 @@ import 'package:crypto/crypto.dart';
 
 import 'browser_session.dart';
 
-typedef ComputerShell = Future<Map<String, dynamic>> Function(
-  String command,
-  String cwd,
-);
+typedef ComputerShell =
+    Future<Map<String, dynamic>> Function(String command, String cwd);
 
 class TeamComputerService {
   TeamComputerService(Directory root, {this.shell})
-      : _base = Directory('${root.path}/computer');
+    : _base = Directory('${root.path}/computer');
 
-    final ComputerShell? shell;
+  final ComputerShell? shell;
 
   final Directory _base;
   final Map<String, BrowserSession> _sessions = <String, BrowserSession>{};
@@ -110,9 +107,7 @@ class TeamComputerService {
             .map((Map e) => Map<String, dynamic>.from(e))
             .toList();
       }
-    } on Object {
-
-    }
+    } on Object {}
     return <Map<String, dynamic>>[];
   }
 
@@ -143,7 +138,8 @@ class TeamComputerService {
         '${now.millisecond.toString().padLeft(3, '0')}';
   }
 
-  String _newId(String prefix) => '$prefix-${DateTime.now().microsecondsSinceEpoch}';
+  String _newId(String prefix) =>
+      '$prefix-${DateTime.now().microsecondsSinceEpoch}';
 
   Map<String, dynamic>? _computerById(String id) {
     for (final Map<String, dynamic> c in _computers!) {
@@ -169,11 +165,7 @@ class TeamComputerService {
     if (_computers!.isNotEmpty) return _computers!.first;
     final Map<String, dynamic> computer = await _createComputer(name: '团队电脑');
 
-    await _addBotRecord(
-      computer: computer,
-      name: '助手',
-      privateComputer: false,
-    );
+    await _addBotRecord(computer: computer, name: '助手', privateComputer: false);
     return computer;
   }
 
@@ -216,7 +208,9 @@ class TeamComputerService {
       'created_at': DateTime.now().toIso8601String(),
       'last_used_at': '',
     };
-    await Directory('${_home(computer).path}/bots/$botId').create(recursive: true);
+    await Directory(
+      '${_home(computer).path}/bots/$botId',
+    ).create(recursive: true);
     await _profileDir(computer, botId).create(recursive: true);
     _bots!.add(bot);
     await _saveBots();
@@ -229,7 +223,9 @@ class TeamComputerService {
     for (final Map<String, dynamic> c in _computers!) {
       final Map<String, dynamic> stats = await _stats(_home(c));
       final int botCount = _bots!
-          .where((Map<String, dynamic> b) => '${b['computer_id']}' == '${c['id']}')
+          .where(
+            (Map<String, dynamic> b) => '${b['computer_id']}' == '${c['id']}',
+          )
           .length;
       out.add(<String, dynamic>{
         ...c,
@@ -245,7 +241,8 @@ class TeamComputerService {
       'storage': _base.path,
       'js': false,
       'sync': false,
-      'note': '本机 Team Computer：共享工作区 + 独立浏览器 profile；'
+      'note':
+          '本机 Team Computer：共享工作区 + 独立浏览器 profile；'
           '浏览器为 HTTP 模式，不执行 JavaScript。',
     };
   }
@@ -257,17 +254,17 @@ class TeamComputerService {
       return <String, dynamic>{'files': 0, 'bytes': 0};
     }
     try {
-      await for (final FileSystemEntity e
-          in home.list(recursive: true, followLinks: false)) {
+      await for (final FileSystemEntity e in home.list(
+        recursive: true,
+        followLinks: false,
+      )) {
         if (e is! File) continue;
         if (e.path.contains('/.browser-profiles/')) continue;
         files++;
         bytes += await e.length();
         if (files >= maxCheckpointEntries) break;
       }
-    } on Object {
-
-    }
+    } on Object {}
     return <String, dynamic>{'files': files, 'bytes': bytes};
   }
 
@@ -289,8 +286,9 @@ class TeamComputerService {
   }
 
   Future<Map<String, dynamic>> _rename(Map<String, dynamic> p) async {
-    final Map<String, dynamic>? computer =
-        _computerById((p['id'] ?? '').toString());
+    final Map<String, dynamic>? computer = _computerById(
+      (p['id'] ?? '').toString(),
+    );
     if (computer == null) {
       return <String, dynamic>{'ok': false, 'error': '电脑不存在'};
     }
@@ -307,15 +305,17 @@ class TeamComputerService {
   }
 
   Future<Map<String, dynamic>> _delete(Map<String, dynamic> p) async {
-    final Map<String, dynamic>? computer =
-        _computerById((p['id'] ?? '').toString());
+    final Map<String, dynamic>? computer = _computerById(
+      (p['id'] ?? '').toString(),
+    );
     if (computer == null) {
       return <String, dynamic>{'ok': false, 'error': '电脑不存在'};
     }
     final Directory home = _home(computer);
     if (await home.exists()) await home.delete(recursive: true);
-    final Directory checkpoints =
-        Directory('${_base.path}/checkpoints/${computer['id']}');
+    final Directory checkpoints = Directory(
+      '${_base.path}/checkpoints/${computer['id']}',
+    );
     if (await checkpoints.exists()) await checkpoints.delete(recursive: true);
     for (final Map<String, dynamic> b in _bots!) {
       if ('${b['computer_id']}' != '${computer['id']}') continue;
@@ -340,14 +340,18 @@ class TeamComputerService {
   Future<Map<String, dynamic>> _botsOf(Map<String, dynamic> p) async {
     final Map<String, dynamic> computer =
         _computerById((p['computer_id'] ?? '').toString()) ??
-            await _defaultComputer();
+        await _defaultComputer();
     final List<Map<String, dynamic>> bots = _bots!
-        .where((Map<String, dynamic> b) =>
-            '${b['computer_id']}' == '${computer['id']}')
-        .map((Map<String, dynamic> b) => <String, dynamic>{
-              ...b,
-              'file_count': _botFileCount(computer, '${b['id']}'),
-            })
+        .where(
+          (Map<String, dynamic> b) =>
+              '${b['computer_id']}' == '${computer['id']}',
+        )
+        .map(
+          (Map<String, dynamic> b) => <String, dynamic>{
+            ...b,
+            'file_count': _botFileCount(computer, '${b['id']}'),
+          },
+        )
         .toList();
     return <String, dynamic>{
       'ok': true,
@@ -362,14 +366,14 @@ class TeamComputerService {
     if (!dir.existsSync()) return 0;
     int count = 0;
     try {
-      for (final FileSystemEntity e
-          in dir.listSync(recursive: true, followLinks: false)) {
+      for (final FileSystemEntity e in dir.listSync(
+        recursive: true,
+        followLinks: false,
+      )) {
         if (e is File) count++;
         if (count >= maxCheckpointEntries) break;
       }
-    } on Object {
-
-    }
+    } on Object {}
     return count;
   }
 
@@ -379,21 +383,21 @@ class TeamComputerService {
       return <String, dynamic>{'ok': false, 'error': '智能体名称不能为空'};
     }
     final bool privateComputer = p['private'] == true;
-    Map<String, dynamic>? computer =
-        _computerById((p['computer_id'] ?? '').toString());
+    Map<String, dynamic>? computer = _computerById(
+      (p['computer_id'] ?? '').toString(),
+    );
     computer ??= await _defaultComputer();
     if (!privateComputer &&
-        _bots!.any((Map<String, dynamic> b) =>
-            '${b['computer_id']}' == '${computer!['id']}' &&
-            b['name'] == name)) {
+        _bots!.any(
+          (Map<String, dynamic> b) =>
+              '${b['computer_id']}' == '${computer!['id']}' &&
+              b['name'] == name,
+        )) {
       return <String, dynamic>{'ok': false, 'error': '该电脑上已有同名智能体'};
     }
     Map<String, dynamic> target = computer;
     if (privateComputer) {
-      target = await _createComputer(
-        name: '$name 的电脑',
-        kind: 'private',
-      );
+      target = await _createComputer(name: '$name 的电脑', kind: 'private');
     }
     final Map<String, dynamic> bot = await _addBotRecord(
       computer: target,
@@ -422,13 +426,15 @@ class TeamComputerService {
     if (bot == null) {
       return <String, dynamic>{'ok': false, 'error': '智能体不存在'};
     }
-    final Map<String, dynamic>? computer =
-        _computerById('${bot['computer_id']}');
+    final Map<String, dynamic>? computer = _computerById(
+      '${bot['computer_id']}',
+    );
     if (computer == null) {
       return <String, dynamic>{'ok': false, 'error': '所在电脑不存在'};
     }
-    final Directory dir =
-        Directory('${_home(computer).path}/bots/${bot['id']}');
+    final Directory dir = Directory(
+      '${_home(computer).path}/bots/${bot['id']}',
+    );
     if (await dir.exists()) await dir.delete(recursive: true);
     final Directory profile = _profileDir(computer, '${bot['id']}');
     if (await profile.exists()) await profile.delete(recursive: true);
@@ -446,10 +452,7 @@ class TeamComputerService {
     return <String, dynamic>{'ok': true, 'removed': bot['id']};
   }
 
-  Directory? _scopeDir(
-    Map<String, dynamic> computer,
-    String botId,
-  ) {
+  Directory? _scopeDir(Map<String, dynamic> computer, String botId) {
     final Directory home = _home(computer);
     if (botId.isEmpty) return home;
     final Map<String, dynamic>? bot = _botById(botId);
@@ -459,7 +462,11 @@ class TeamComputerService {
     return Directory('${home.path}/bots/$botId');
   }
 
-  String? _safePath(Directory root, String relative, {bool guardProfile = true}) {
+  String? _safePath(
+    Directory root,
+    String relative, {
+    bool guardProfile = true,
+  }) {
     final String cleaned = relative.replaceAll('\\', '/').trim();
     if (cleaned.startsWith('/') || cleaned.contains('..')) return null;
     if (guardProfile && cleaned.split('/').contains('.browser-profiles')) {
@@ -474,7 +481,7 @@ class TeamComputerService {
   Future<Map<String, dynamic>> _files(Map<String, dynamic> p) async {
     final Map<String, dynamic> computer =
         _computerById((p['computer_id'] ?? '').toString()) ??
-            await _defaultComputer();
+        await _defaultComputer();
     final String botId = (p['bot_id'] ?? '').toString().trim();
     final Directory? scope = _scopeDir(computer, botId);
     if (scope == null) {
@@ -490,14 +497,20 @@ class TeamComputerService {
     }
     final Directory dir = Directory(path);
     if (!await dir.exists()) {
-      return <String, dynamic>{'ok': true, 'files': <dynamic>[], 'dirs': <dynamic>[]};
+      return <String, dynamic>{
+        'ok': true,
+        'files': <dynamic>[],
+        'dirs': <dynamic>[],
+      };
     }
     final List<Map<String, dynamic>> files = <Map<String, dynamic>>[];
     final List<String> dirs = <String>[];
     final String homePath = _home(computer).absolute.path;
     try {
-      await for (final FileSystemEntity e
-          in dir.list(recursive: true, followLinks: false)) {
+      await for (final FileSystemEntity e in dir.list(
+        recursive: true,
+        followLinks: false,
+      )) {
         if (e.path.contains('/.browser-profiles')) continue;
         final String rel = e.path.substring(homePath.length + 1);
         if (e is Directory) {
@@ -516,8 +529,10 @@ class TeamComputerService {
     } on Object catch (e) {
       return <String, dynamic>{'ok': false, 'error': '读取目录失败：$e'};
     }
-    files.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        '${a['path']}'.compareTo('${b['path']}'));
+    files.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          '${a['path']}'.compareTo('${b['path']}'),
+    );
     return <String, dynamic>{
       'ok': true,
       'files': files,
@@ -530,7 +545,7 @@ class TeamComputerService {
   Future<Map<String, dynamic>> _read(Map<String, dynamic> p) async {
     final Map<String, dynamic> computer =
         _computerById((p['computer_id'] ?? '').toString()) ??
-            await _defaultComputer();
+        await _defaultComputer();
     final String botId = (p['bot_id'] ?? '').toString().trim();
     final Directory? scope = _scopeDir(computer, botId);
     if (scope == null) {
@@ -563,7 +578,7 @@ class TeamComputerService {
   Future<Map<String, dynamic>> _write(Map<String, dynamic> p) async {
     final Map<String, dynamic> computer =
         _computerById((p['computer_id'] ?? '').toString()) ??
-            await _defaultComputer();
+        await _defaultComputer();
     final String botId = (p['bot_id'] ?? '').toString().trim();
     final Directory? scope = _scopeDir(computer, botId);
     if (scope == null) {
@@ -580,7 +595,9 @@ class TeamComputerService {
     final File f = File(path);
     await f.parent.create(recursive: true);
     await f.writeAsString(text, flush: true);
-    final String rel = f.path.substring(_home(computer).absolute.path.length + 1);
+    final String rel = f.path.substring(
+      _home(computer).absolute.path.length + 1,
+    );
     await _log(
       '${computer['id']}',
       botId,
@@ -596,7 +613,7 @@ class TeamComputerService {
   Future<Map<String, dynamic>> _deleteFile(Map<String, dynamic> p) async {
     final Map<String, dynamic> computer =
         _computerById((p['computer_id'] ?? '').toString()) ??
-            await _defaultComputer();
+        await _defaultComputer();
     final String botId = (p['bot_id'] ?? '').toString().trim();
     final Directory? scope = _scopeDir(computer, botId);
     if (scope == null) {
@@ -611,7 +628,9 @@ class TeamComputerService {
       return <String, dynamic>{'ok': false, 'error': '文件不存在'};
     }
     await f.delete();
-    final String rel = f.path.substring(_home(computer).absolute.path.length + 1);
+    final String rel = f.path.substring(
+      _home(computer).absolute.path.length + 1,
+    );
     await _log(
       '${computer['id']}',
       botId,
@@ -628,11 +647,12 @@ class TeamComputerService {
   Future<Map<String, dynamic>> _checkpoint(Map<String, dynamic> p) async {
     final Map<String, dynamic> computer =
         _computerById((p['computer_id'] ?? '').toString()) ??
-            await _defaultComputer();
+        await _defaultComputer();
     final String note = (p['note'] ?? '').toString().trim();
     final String rev = 'rev-${_stamp()}';
-    final Directory target =
-        Directory('${_checkpointRoot(computer).path}/$rev');
+    final Directory target = Directory(
+      '${_checkpointRoot(computer).path}/$rev',
+    );
     if (await target.exists()) {
       return <String, dynamic>{'ok': false, 'error': '检查点已存在：$rev'};
     }
@@ -645,8 +665,10 @@ class TeamComputerService {
     final List<String> skipped = <String>[];
     final Directory home = _home(computer);
     if (await home.exists()) {
-      await for (final FileSystemEntity e
-          in home.list(recursive: true, followLinks: false)) {
+      await for (final FileSystemEntity e in home.list(
+        recursive: true,
+        followLinks: false,
+      )) {
         if (e is! File) continue;
         if (e.path.contains('/.browser-profiles/') &&
             (e.path.endsWith('.lock') || e.path.endsWith('-journal'))) {
@@ -715,7 +737,7 @@ class TeamComputerService {
   Future<Map<String, dynamic>> _checkpointList(Map<String, dynamic> p) async {
     final Map<String, dynamic> computer =
         _computerById((p['computer_id'] ?? '').toString()) ??
-            await _defaultComputer();
+        await _defaultComputer();
     final Directory root = _checkpointRoot(computer);
     final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
     if (await root.exists()) {
@@ -734,13 +756,13 @@ class TeamComputerService {
             'entries': decoded['entries'] ?? 0,
             'skipped': decoded['skipped'] ?? <dynamic>[],
           });
-        } on Object {
-
-        }
+        } on Object {}
       }
     }
-    out.sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-        '${b['rev']}'.compareTo('${a['rev']}'));
+    out.sort(
+      (Map<String, dynamic> a, Map<String, dynamic> b) =>
+          '${b['rev']}'.compareTo('${a['rev']}'),
+    );
     return <String, dynamic>{
       'ok': true,
       'checkpoints': out,
@@ -751,13 +773,14 @@ class TeamComputerService {
   Future<Map<String, dynamic>> _restore(Map<String, dynamic> p) async {
     final Map<String, dynamic> computer =
         _computerById((p['computer_id'] ?? '').toString()) ??
-            await _defaultComputer();
+        await _defaultComputer();
     final String rev = (p['rev'] ?? '').toString().trim();
     if (rev.isEmpty) {
       return <String, dynamic>{'ok': false, 'error': '缺少检查点 rev'};
     }
-    final Directory source =
-        Directory('${_checkpointRoot(computer).path}/$rev/workspace');
+    final Directory source = Directory(
+      '${_checkpointRoot(computer).path}/$rev/workspace',
+    );
     if (!await source.exists()) {
       return <String, dynamic>{'ok': false, 'error': '检查点不存在：$rev'};
     }
@@ -803,7 +826,7 @@ class TeamComputerService {
   Future<Map<String, dynamic>> _deleteCheckpoint(Map<String, dynamic> p) async {
     final Map<String, dynamic> computer =
         _computerById((p['computer_id'] ?? '').toString()) ??
-            await _defaultComputer();
+        await _defaultComputer();
     final String rev = (p['rev'] ?? '').toString().trim();
     if (rev.isEmpty) {
       return <String, dynamic>{'ok': false, 'error': '缺少检查点 rev'};
@@ -823,8 +846,10 @@ class TeamComputerService {
 
   Future<void> _copyDir(Directory src, Directory dst) async {
     await dst.create(recursive: true);
-    await for (final FileSystemEntity e
-        in src.list(recursive: true, followLinks: false)) {
+    await for (final FileSystemEntity e in src.list(
+      recursive: true,
+      followLinks: false,
+    )) {
       if (e is! File) continue;
       final String rel = e.path.substring(src.absolute.path.length + 1);
       final File dest = File('${dst.path}/$rel');
@@ -861,9 +886,7 @@ class TeamComputerService {
       if (await _activityFile.length() > 1024 * 1024) {
         await _trimActivity();
       }
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<void> _trimActivity() async {
@@ -895,9 +918,7 @@ class TeamComputerService {
         }
         out.add(Map<String, dynamic>.from(decoded));
         if (out.length >= limit) break;
-      } on Object {
-
-      }
+      } on Object {}
     }
     return <String, dynamic>{'ok': true, 'activity': out};
   }
@@ -907,8 +928,9 @@ class TeamComputerService {
     if (bot == null) {
       return <String, dynamic>{'ok': false, 'error': '智能体不存在：$botId'};
     }
-    final Map<String, dynamic>? computer =
-        _computerById('${bot['computer_id']}');
+    final Map<String, dynamic>? computer = _computerById(
+      '${bot['computer_id']}',
+    );
     if (computer == null) {
       return <String, dynamic>{'ok': false, 'error': '智能体所在电脑不存在'};
     }
@@ -935,11 +957,13 @@ class TeamComputerService {
     final Uri? uri = Uri.tryParse(raw);
     if (uri == null) return raw;
     if (uri.host.isEmpty) return raw;
-    final String path = uri.path.length > 120 ? '${uri.path.substring(0, 120)}…' : uri.path;
+    final String path = uri.path.length > 120
+        ? '${uri.path.substring(0, 120)}…'
+        : uri.path;
     return '${uri.scheme}://${uri.host}$path';
   }
 
-      Future<Map<String, dynamic>> _shell(Map<String, dynamic> p) async {
+  Future<Map<String, dynamic>> _shell(Map<String, dynamic> p) async {
     final ComputerShell? runner = shell;
     if (runner == null) {
       return <String, dynamic>{
@@ -947,8 +971,9 @@ class TeamComputerService {
         'error': '内置电脑尚未连接到沙箱 shell（宿主未注入执行回调）',
       };
     }
-    final Map<String, dynamic> handle =
-        await _sessionFor((p['bot_id'] ?? '').toString());
+    final Map<String, dynamic> handle = await _sessionFor(
+      (p['bot_id'] ?? '').toString(),
+    );
     final Map<String, dynamic> computer =
         (handle['ok'] == true ? handle['computer'] : await _defaultComputer())
             as Map<String, dynamic>;
@@ -971,12 +996,14 @@ class TeamComputerService {
   }
 
   Future<Map<String, dynamic>> _navigate(Map<String, dynamic> p) async {
-    final Map<String, dynamic> handle =
-        await _sessionFor((p['bot_id'] ?? '').toString());
+    final Map<String, dynamic> handle = await _sessionFor(
+      (p['bot_id'] ?? '').toString(),
+    );
     if (handle['ok'] != true) return handle;
     final BrowserSession session = handle['session'] as BrowserSession;
-    final Map<String, dynamic> result =
-        await session.navigate((p['url'] ?? '').toString());
+    final Map<String, dynamic> result = await session.navigate(
+      (p['url'] ?? '').toString(),
+    );
     await _log(
       '${(handle['computer'] as Map)['id']}',
       '${(handle['bot'] as Map)['id']}',
@@ -991,8 +1018,9 @@ class TeamComputerService {
   }
 
   Future<Map<String, dynamic>> _snapshot(Map<String, dynamic> p) async {
-    final Map<String, dynamic> handle =
-        await _sessionFor((p['bot_id'] ?? '').toString());
+    final Map<String, dynamic> handle = await _sessionFor(
+      (p['bot_id'] ?? '').toString(),
+    );
     if (handle['ok'] != true) return handle;
     final BrowserSession session = handle['session'] as BrowserSession;
     await session.load();
@@ -1000,8 +1028,9 @@ class TeamComputerService {
   }
 
   Future<Map<String, dynamic>> _act(Map<String, dynamic> p) async {
-    final Map<String, dynamic> handle =
-        await _sessionFor((p['bot_id'] ?? '').toString());
+    final Map<String, dynamic> handle = await _sessionFor(
+      (p['bot_id'] ?? '').toString(),
+    );
     if (handle['ok'] != true) return handle;
     final BrowserSession session = handle['session'] as BrowserSession;
     final Map<String, String> values = <String, String>{};

@@ -30,12 +30,13 @@ class ChatTaskRoute {
   );
 
   static ChatContextRoute classify(String text) {
-    final bool recallingDecision = needsHistoryRecall(text) &&
+    final bool recallingDecision =
+        needsHistoryRecall(text) &&
         RegExp(r'对吧|是吗|上次|之前|决定|说过|还记得').hasMatch(text);
-        if (recallingDecision && !_execution.hasMatch(text)) {
+    if (recallingDecision && !_execution.hasMatch(text)) {
       return ChatContextRoute.ordinary;
     }
-        if (_decision.hasMatch(text) && !_execution.hasMatch(text)) {
+    if (_decision.hasMatch(text) && !_execution.hasMatch(text)) {
       return ChatContextRoute.ordinary;
     }
     if (_technical.hasMatch(text)) return ChatContextRoute.technical;
@@ -43,26 +44,26 @@ class ChatTaskRoute {
     return ChatContextRoute.ordinary;
   }
 
-      static bool needsKnowledgeBase(String text) {
+  static bool needsKnowledgeBase(String text) {
     return RegExp(
       r'知识库|检索|引用|来源|论文|资料|笔记|文档里|根据.*文档|search|retrieve|citation',
       caseSensitive: false,
     ).hasMatch(text);
   }
 
-    static bool needsWorkspaceTools(String text) {
+  static bool needsWorkspaceTools(String text) {
     return _execution.hasMatch(text) ||
         RegExp(r'报错|异常|日志|终端|命令|脚本|shell|git|api|部署|安装').hasMatch(text);
   }
 
-      static bool needsHistoryRecall(String text) {
+  static bool needsHistoryRecall(String text) {
     return RegExp(
       r'那它|那个|这个|上面|刚才|之前|上次|前面|继续|沿用|按.*(?:方案|决定)|'
       r'我们.*(?:决定|说过)|对吧|还记得',
     ).hasMatch(text);
   }
 
-    static String responseFocus(String text) {
+  static String responseFocus(String text) {
     if (RegExp(r'累|难过|焦虑|烦|开心|崩溃|压力|睡不着').hasMatch(text)) {
       return '回应感受，一两句，不反问、不说教。';
     }
@@ -81,7 +82,7 @@ class ChatTaskRoute {
     return '直接回答，简短自然；不要复述问题或罗列流程。';
   }
 
-    static bool needsFreshFacts(String text) {
+  static bool needsFreshFacts(String text) {
     return RegExp(
       r'天气|气温|下雨|带伞|空气质量|股价|汇率|油价|新闻|最新|今天日期|'
       r'现在几点|当前时间|日程|航班|快递|'

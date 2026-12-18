@@ -62,7 +62,9 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
     double? memory;
     try {
       final envelope = await backend.sendControl(
-          'model_store', <String, dynamic>{'action': 'hardware'});
+        'model_store',
+        <String, dynamic>{'action': 'hardware'},
+      );
       final dynamic payload = envelope.payload;
       final dynamic raw = payload is Map ? payload['memory_gb'] : null;
       memory = raw is num ? raw.toDouble() : null;
@@ -75,8 +77,10 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
     final List<_LocalFile> files = <_LocalFile>[];
     String listError = '';
     try {
-      final envelope = await backend.sendControl('model_store',
-          <String, dynamic>{'action': 'list', 'query': ''});
+      final envelope = await backend.sendControl(
+        'model_store',
+        <String, dynamic>{'action': 'list', 'query': ''},
+      );
       final dynamic payload = envelope.payload;
       if (payload is Map && payload['local_files'] is List) {
         for (final dynamic f in payload['local_files'] as List) {
@@ -110,13 +114,15 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
       if (payload is Map && payload['ok'] == true && payload['data'] is List) {
         for (final dynamic r in payload['data'] as List) {
           if (r is! Map) continue;
-          traces.add(_TraceRow(
-            kind: (r['kind'] ?? '').toString(),
-            text: (r['text'] ?? r['task'] ?? '').toString(),
-            reply: (r['reply'] ?? '').toString(),
-            source: (r['source'] ?? r['engine'] ?? '').toString(),
-            ts: _tsOf(r),
-          ));
+          traces.add(
+            _TraceRow(
+              kind: (r['kind'] ?? '').toString(),
+              text: (r['text'] ?? r['task'] ?? '').toString(),
+              reply: (r['reply'] ?? '').toString(),
+              source: (r['source'] ?? r['engine'] ?? '').toString(),
+              ts: _tsOf(r),
+            ),
+          );
         }
         total = payload['total'] is num
             ? (payload['total'] as num).toInt()
@@ -164,16 +170,20 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
       if (job == null || job.status != 'running') continue;
       final Map<String, dynamic> progress = manager.progress(job);
       final List<String> segments = job.target.split(RegExp(r'[\\/]'));
-      rows.add(_DownloadRow(
-        name: segments.isEmpty ? '未知文件' : segments.last,
-        percent:
-            progress['percent'] is num ? (progress['percent'] as num).toDouble() : 0,
-        downloaded: progress['downloaded'] is num
-            ? (progress['downloaded'] as num).toInt()
-            : 0,
-        total:
-            progress['total'] is num ? (progress['total'] as num).toInt() : 0,
-      ));
+      rows.add(
+        _DownloadRow(
+          name: segments.isEmpty ? '未知文件' : segments.last,
+          percent: progress['percent'] is num
+              ? (progress['percent'] as num).toDouble()
+              : 0,
+          downloaded: progress['downloaded'] is num
+              ? (progress['downloaded'] as num).toInt()
+              : 0,
+          total: progress['total'] is num
+              ? (progress['total'] as num).toInt()
+              : 0,
+        ),
+      );
     }
     if (!mounted) return;
     setState(() {
@@ -190,12 +200,15 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
       return;
     }
     _poll ??= Timer.periodic(
-        const Duration(milliseconds: 1200), (_) => _loadDownloads());
+      const Duration(milliseconds: 1200),
+      (_) => _loadDownloads(),
+    );
   }
 
   void _push(Widget page) {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (BuildContext _) => page));
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (BuildContext _) => page));
   }
 
   void _backHome() {
@@ -286,8 +299,11 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
               ),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(Icons.insights_rounded,
-                color: Colors.white, size: 24),
+            child: const Icon(
+              Icons.insights_rounded,
+              color: Colors.white,
+              size: 24,
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -367,8 +383,9 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
 
   Widget _modelCard({required ModelEntry selected}) {
     final String countText = _localCount == null ? '未知' : '$_localCount';
-    final String bytesText =
-        _localBytes == null ? '未知' : _fmtBytes(_localBytes!);
+    final String bytesText = _localBytes == null
+        ? '未知'
+        : _fmtBytes(_localBytes!);
     return TgaCard(
       onTap: () => _push(const TgaStorePage()),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
@@ -384,24 +401,31 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
                   children: <Widget>[
                     Text('当前选中', style: Tga.caption),
                     const SizedBox(height: 4),
-                    Text(selected.displayName,
-                        style: Tga.body,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
+                    Text(
+                      selected.displayName,
+                      style: Tga.body,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),
               const SizedBox(width: 10),
-              TgaTag(selected.tag,
-                  color:
-                      selected.kind == ModelKind.cloud ? Tga.cyan : Tga.primary),
+              TgaTag(
+                selected.tag,
+                color: selected.kind == ModelKind.cloud
+                    ? Tga.cyan
+                    : Tga.primary,
+              ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(selected.subtitle,
-              style: Tga.caption,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis),
+          Text(
+            selected.subtitle,
+            style: Tga.caption,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
           const SizedBox(height: 10),
           Divider(height: 1, thickness: 1, color: Tga.divider),
           const SizedBox(height: 10),
@@ -425,10 +449,12 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
                         children: <Widget>[
                           const SizedBox(width: 24),
                           Expanded(
-                            child: Text(f.name,
-                                style: Tga.caption,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              f.name,
+                              style: Tga.caption,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                           const SizedBox(width: 8),
                           Text(_fmtBytes(f.bytes), style: Tga.caption),
@@ -441,12 +467,13 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
           if (_listError.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(_listError,
-                  style: Tga.caption.copyWith(color: Tga.red)),
+              child: Text(
+                _listError,
+                style: Tga.caption.copyWith(color: Tga.red),
+              ),
             ),
           const SizedBox(height: 8),
-          Text('来源：model_store list · local_files 真实磁盘扫描',
-              style: Tga.caption),
+          Text('来源：model_store list · local_files 真实磁盘扫描', style: Tga.caption),
         ],
       ),
     );
@@ -465,8 +492,11 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
                 color: Tga.iconGreenBg,
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.download_done_rounded,
-                  size: 18, color: Tga.iconGreen),
+              child: Icon(
+                Icons.download_done_rounded,
+                size: 18,
+                color: Tga.iconGreen,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -477,9 +507,7 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
                   Text('当前无进行中下载', style: Tga.body),
                   const SizedBox(height: 3),
                   Text(
-                    _downloadsKnown
-                        ? '在模型库发起下载后会实时显示真实进度'
-                        : '仅进程内后端可读取下载任务',
+                    _downloadsKnown ? '在模型库发起下载后会实时显示真实进度' : '仅进程内后端可读取下载任务',
                     style: Tga.caption,
                   ),
                 ],
@@ -509,10 +537,12 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
           Row(
             children: <Widget>[
               Expanded(
-                child: Text(row.name,
-                    style: Tga.body,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                child: Text(
+                  row.name,
+                  style: Tga.body,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               const SizedBox(width: 8),
               TgaTag('${row.percent.toStringAsFixed(1)}%', color: Tga.primary),
@@ -558,8 +588,10 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
           if (_traceError.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(_traceError,
-                  style: Tga.caption.copyWith(color: Tga.red)),
+              child: Text(
+                _traceError,
+                style: Tga.caption.copyWith(color: Tga.red),
+              ),
             )
           else if (visible.isEmpty)
             Padding(
@@ -573,13 +605,14 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
             )
           else
             for (int i = 0; i < visible.length; i++) ...<Widget>[
-              if (i > 0)
-                Divider(height: 1, thickness: 1, color: Tga.divider),
+              if (i > 0) Divider(height: 1, thickness: 1, color: Tga.divider),
               _traceRow(visible[i]),
             ],
           const SizedBox(height: 8),
-          Text('来源：distill traces · 最近 ${_traces.length} 条 / 共 $_traceTotal 条',
-              style: Tga.caption),
+          Text(
+            '来源：distill traces · 最近 ${_traces.length} 条 / 共 $_traceTotal 条',
+            style: Tga.caption,
+          ),
         ],
       ),
     );
@@ -636,17 +669,21 @@ class _TgaOverviewPageState extends State<TgaOverviewPage> {
                 ),
                 if (trace.reply.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 3),
-                  Text(trace.reply,
-                      style: Tga.sub,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    trace.reply,
+                    style: Tga.sub,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
                 if (trace.source.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 3),
-                  Text('来源：${trace.source}',
-                      style: Tga.caption,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    '来源：${trace.source}',
+                    style: Tga.caption,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ],
             ),
@@ -687,10 +724,7 @@ class _QuickCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: bg,
               shape: BoxShape.circle,
-              border: Border.all(
-                color: fg.withValues(alpha: 0.14),
-                width: 0.6,
-              ),
+              border: Border.all(color: fg.withValues(alpha: 0.14), width: 0.6),
             ),
             child: Icon(icon, size: 19, color: fg),
           ),
@@ -702,10 +736,12 @@ class _QuickCard extends StatelessWidget {
               children: <Widget>[
                 Text(title, style: Tga.body),
                 const SizedBox(height: 3),
-                Text(subtitle,
-                    style: Tga.caption,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                Text(
+                  subtitle,
+                  style: Tga.caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
@@ -775,8 +811,9 @@ double _tsOf(Map<dynamic, dynamic> record) {
 
 String _fmtTime(double tsSeconds) {
   if (tsSeconds <= 0) return '时间未知';
-  final DateTime t =
-      DateTime.fromMillisecondsSinceEpoch((tsSeconds * 1000).round());
+  final DateTime t = DateTime.fromMillisecondsSinceEpoch(
+    (tsSeconds * 1000).round(),
+  );
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
 }

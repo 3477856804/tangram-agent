@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -218,7 +217,9 @@ class _TgaPagesPageState extends State<TgaPagesPage> {
 
   void _toast(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(content: Text(text)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   @override
@@ -453,7 +454,6 @@ class _TgaPageDetailPageState extends State<TgaPageDetailPage> {
         ..setBackgroundColor(Tga.card)
         ..setNavigationDelegate(
           NavigationDelegate(
-
             onNavigationRequest: (NavigationRequest request) {
               final String url = request.url;
               final bool local =
@@ -571,7 +571,9 @@ class _TgaPageDetailPageState extends State<TgaPageDetailPage> {
 
   void _toast(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(TgaGlassSnackBar(content: Text(text)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(TgaGlassSnackBar(content: Text(text)));
   }
 
   @override

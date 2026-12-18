@@ -35,15 +35,15 @@ class SshWorkspaceConfig {
   bool get isPasswordAuth => auth != '私钥';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'host': host,
-        'port': port,
-        'user': user,
-        'auth': auth,
-        'secret': secret,
-        'passphrase': passphrase,
-        'verified_at': verifiedAt,
-        'remote_info': remoteInfo,
-      };
+    'host': host,
+    'port': port,
+    'user': user,
+    'auth': auth,
+    'secret': secret,
+    'passphrase': passphrase,
+    'verified_at': verifiedAt,
+    'remote_info': remoteInfo,
+  };
 
   factory SshWorkspaceConfig.fromJson(Map<String, dynamic> json) =>
       SshWorkspaceConfig(
@@ -57,10 +57,7 @@ class SshWorkspaceConfig {
         remoteInfo: (json['remote_info'] ?? '').toString(),
       );
 
-  SshWorkspaceConfig copyWith({
-    String? verifiedAt,
-    String? remoteInfo,
-  }) =>
+  SshWorkspaceConfig copyWith({String? verifiedAt, String? remoteInfo}) =>
       SshWorkspaceConfig(
         host: host,
         port: port,
@@ -128,8 +125,7 @@ class SshWorkspace {
       if (raw == null || raw.isEmpty) return null;
       final dynamic decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
-      return SshWorkspaceConfig.fromJson(
-          Map<String, dynamic>.from(decoded));
+      return SshWorkspaceConfig.fromJson(Map<String, dynamic>.from(decoded));
     } on Object {
       return null;
     }
@@ -142,13 +138,10 @@ class SshWorkspace {
   Future<void> delete() async {
     try {
       await _storage.delete(key: _storageKey);
-    } on Object {
-
-    }
+    } on Object {}
   }
 
   Future<SSHClient> _open(SshWorkspaceConfig cfg) async {
-
     List<SSHKeyPair>? identities;
     SSHPasswordRequestHandler? onPassword;
     if (cfg.isPasswordAuth) {
@@ -180,8 +173,7 @@ class SshWorkspace {
     try {
       client = await _open(cfg);
       await client.authenticated.timeout(_authTimeout + _handshakeTimeout);
-      final Uint8List echo =
-          await client.run('echo ok').timeout(_execTimeout);
+      final Uint8List echo = await client.run('echo ok').timeout(_execTimeout);
       final String echoOut = utf8.decode(echo, allowMalformed: true).trim();
       if (echoOut != 'ok') {
         return SshConnectResult(
@@ -190,8 +182,9 @@ class SshWorkspace {
           remoteVersion: client.remoteVersion ?? '',
         );
       }
-      final Uint8List uname =
-          await client.run('uname -a').timeout(_execTimeout);
+      final Uint8List uname = await client
+          .run('uname -a')
+          .timeout(_execTimeout);
       return SshConnectResult(
         ok: true,
         remoteVersion: client.remoteVersion ?? '',
@@ -225,19 +218,24 @@ class SshWorkspace {
         if (dir.isEmpty) {
           dir = await sftp.absolute('.').timeout(_sftpTimeout);
         }
-        final List<SftpName> names =
-            await sftp.listdir(dir).timeout(_sftpTimeout);
+        final List<SftpName> names = await sftp
+            .listdir(dir)
+            .timeout(_sftpTimeout);
         final List<SshDirEntry> entries = <SshDirEntry>[];
         for (final SftpName n in names) {
           if (n.filename == '.' || n.filename == '..') continue;
-          entries.add(SshDirEntry(
-            name: n.filename,
-            isDirectory: n.attr.isDirectory,
-            size: n.attr.size ?? 0,
-            mtime: n.attr.modifyTime != null
-                ? DateTime.fromMillisecondsSinceEpoch(n.attr.modifyTime! * 1000)
-                : null,
-          ));
+          entries.add(
+            SshDirEntry(
+              name: n.filename,
+              isDirectory: n.attr.isDirectory,
+              size: n.attr.size ?? 0,
+              mtime: n.attr.modifyTime != null
+                  ? DateTime.fromMillisecondsSinceEpoch(
+                      n.attr.modifyTime! * 1000,
+                    )
+                  : null,
+            ),
+          );
         }
         entries.sort((SshDirEntry a, SshDirEntry b) {
           if (a.isDirectory != b.isDirectory) return a.isDirectory ? -1 : 1;

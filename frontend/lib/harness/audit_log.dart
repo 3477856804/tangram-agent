@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -32,23 +31,25 @@ class AuditEvent {
   final String originHash;
 
   String computeHash() => sha256
-      .convert(utf8.encode(
-        '$prevHash|$category|$action|$decision|$actor|$detail|${ts.toString()}',
-      ))
+      .convert(
+        utf8.encode(
+          '$prevHash|$category|$action|$decision|$actor|$detail|${ts.toString()}',
+        ),
+      )
       .toString();
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'category': category,
-        'action': action,
-        'decision': decision,
-        'actor': actor,
-        'detail': detail,
-        'ts': ts,
-        if (prevHash.isNotEmpty) 'prevHash': prevHash,
-        if (hash.isNotEmpty) 'hash': hash,
-        if (originHash.isNotEmpty) 'originHash': originHash,
-      };
+    'id': id,
+    'category': category,
+    'action': action,
+    'decision': decision,
+    'actor': actor,
+    'detail': detail,
+    'ts': ts,
+    if (prevHash.isNotEmpty) 'prevHash': prevHash,
+    if (hash.isNotEmpty) 'hash': hash,
+    if (originHash.isNotEmpty) 'originHash': originHash,
+  };
 
   factory AuditEvent.fromJson(Map<String, dynamic> json) {
     final Object? rawTs = json['ts'];
@@ -80,15 +81,16 @@ abstract final class SecretRedactor {
 }
 
 class AuditLog {
-
   AuditLog({required this.store})
-      : _root = _rootOf(store),
-        _maxFileBytes = _defaultMaxFileBytes;
+    : _root = _rootOf(store),
+      _maxFileBytes = _defaultMaxFileBytes;
 
-  AuditLog.forDirectory(Directory root, {int maxFileBytes = _defaultMaxFileBytes})
-      : store = null,
-        _root = root,
-        _maxFileBytes = maxFileBytes;
+  AuditLog.forDirectory(
+    Directory root, {
+    int maxFileBytes = _defaultMaxFileBytes,
+  }) : store = null,
+       _root = root,
+       _maxFileBytes = maxFileBytes;
 
   final Object? store;
 
@@ -102,8 +104,9 @@ class AuditLog {
   static const String _auditDirName = 'audit';
   static const String _currentFileName = 'audit.jsonl';
 
-  static final RegExp _rotatedName =
-      RegExp(r'^audit-(\d{8}-\d{6})-(\d+)\.jsonl$');
+  static final RegExp _rotatedName = RegExp(
+    r'^audit-(\d{8}-\d{6})-(\d+)\.jsonl$',
+  );
 
   static Directory _rootOf(Object? store) {
     final dynamic s = store;
@@ -207,7 +210,6 @@ class AuditLog {
           final String last = trimmedEnd.trim();
           return last.isEmpty ? null : last;
         }
-
       }
       return null;
     } finally {
@@ -324,8 +326,7 @@ class AuditLog {
 
         String prevHash = await _loadTailHash();
 
-        if (await _file.exists() &&
-            await _file.length() >= _maxFileBytes) {
+        if (await _file.exists() && await _file.length() >= _maxFileBytes) {
           final File rotated = await _rotateCurrentFile();
           final String rotatedName = rotated.path.split('/').last;
           prevHash = await _writeRotationMarker(prevHash, rotatedName);
@@ -350,7 +351,6 @@ class AuditLog {
         _tailHash = json['hash'] as String;
         _tailHashLoaded = true;
       } catch (e) {
-
         _invalidateTailHash();
         rethrow;
       }
@@ -378,13 +378,13 @@ class AuditLog {
       try {
         final Object? decoded = jsonDecode(trimmed);
         if (decoded is Map) {
-          out.add(AuditEvent.fromJson(
-            decoded.map((Object? k, Object? v) => MapEntry(k.toString(), v)),
-          ));
+          out.add(
+            AuditEvent.fromJson(
+              decoded.map((Object? k, Object? v) => MapEntry(k.toString(), v)),
+            ),
+          );
         }
-      } on Object {
-
-      }
+      } on Object {}
     }
     return out;
   }
@@ -446,7 +446,8 @@ class AuditLog {
           'total': events.length,
           'broken_at': i,
           'legacy': legacy,
-          'reason': '第 ${i + 1} 条事件的 prevHash 与上一条事件的 hash 不一致'
+          'reason':
+              '第 ${i + 1} 条事件的 prevHash 与上一条事件的 hash 不一致'
               '（期望 "$expectedPrev"，实际 "${e.prevHash}"）',
         };
       }
@@ -493,7 +494,6 @@ class AuditLog {
             id = rawId?.toString() ?? '';
           }
         } on Object {
-
           id = null;
         }
         if (id != null && id.isNotEmpty) {
