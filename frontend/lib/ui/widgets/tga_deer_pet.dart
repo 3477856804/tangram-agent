@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:glbview/glbview.dart';
@@ -232,22 +234,33 @@ class _TgaDeerPetState extends State<TgaDeerPet> with TickerProviderStateMixin {
                 ),
               ),
             ),
-            GlbView.asset(
-              'assets/brand/tga_mascot_3d.glb',
-              width: size,
-              height: size,
-              autoRotate: !store.sleeping,
-              autoRotateDegreesPerSecond: 16,
-              gestures: GlbGesture.none,
-              glossy: true,
-              placeholder: const SizedBox.shrink(),
-              errorBuilder: (_, __) => Image.asset(
+            // glbview 原生端仅实现 Android/iOS；桌面与 Web 直接用静态图，
+            // 避免 MissingPluginException 与黑底模型占位。
+            if (defaultTargetPlatform == TargetPlatform.android ||
+                defaultTargetPlatform == TargetPlatform.iOS)
+              GlbView.asset(
+                'assets/brand/tga_mascot_3d.glb',
+                width: size,
+                height: size,
+                autoRotate: !store.sleeping,
+                autoRotateDegreesPerSecond: 16,
+                gestures: GlbGesture.none,
+                glossy: true,
+                placeholder: const SizedBox.shrink(),
+                errorBuilder: (_, __) => Image.asset(
+                  'assets/brand/tga_mascot_fullbody.webp',
+                  width: size,
+                  height: size,
+                  fit: BoxFit.contain,
+                ),
+              )
+            else
+              Image.asset(
                 'assets/brand/tga_mascot_fullbody.webp',
                 width: size,
                 height: size,
                 fit: BoxFit.contain,
               ),
-            ),
             if (store.sleeping)
               Positioned(
                 right: -2,

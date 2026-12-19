@@ -101,6 +101,14 @@ if [[ ! -d "${FRONTEND_DIR}/${PLATFORM}" ]]; then
   rm -rf "${TMP_PLATFORM_DIR}"
 fi
 
+# Linux：注入 C++ 异常展开修复。Flutter 3.50 引擎导出 libunwind 的 _Unwind_*
+# 符号，会抢走异常展开，使 flutter_secure_storage_linux 在无 Secret Service
+# 的机器上抛出的 LibsecretError 无法被 catch 而直接 terminate（应用启动即崩）。
+# 让 libgcc_s 的 unwinder 优先，恢复插件自身的 catch 路径。幂等、仅 linux 生效。
+if [[ "${PLATFORM}" == "linux" ]]; then
+  bash "${SCRIPT_DIR}/inject_linux_unwind_fix.sh"
+fi
+
 # Android：平台运行器目录不入库、由 flutter create 生成，因此「所有文件访问」
 # 权限声明与原生授权通道必须在每次生成后幂等注入，保证任意机器重建的 APK
 # 都具备设备文件访问能力。脚本对非 android 平台不执行，幂等可重复运行。
