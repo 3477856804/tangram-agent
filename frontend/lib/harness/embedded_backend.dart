@@ -3824,7 +3824,7 @@ class EmbeddedBackend implements QqShellRunner {
           ..body = jsonEncode(body);
         final http.StreamedResponse resp = await client
             .send(req)
-            .timeout(const Duration(seconds: 90));
+            .timeout(const Duration(seconds: 180));
         if (resp.statusCode != 200) {
           final String raw = await utf8.decoder.bind(resp.stream).join();
 
@@ -3983,7 +3983,7 @@ class EmbeddedBackend implements QqShellRunner {
 
         await for (final String chunk in const Utf8Decoder(
           allowMalformed: true,
-        ).bind(resp.stream).timeout(const Duration(seconds: 90))) {
+        ).bind(resp.stream).timeout(const Duration(seconds: 180))) {
           carry += chunk;
           int nl;
           while ((nl = carry.indexOf('\n')) >= 0) {
@@ -4028,7 +4028,7 @@ class EmbeddedBackend implements QqShellRunner {
             headers: headers,
             body: jsonEncode(<String, dynamic>{...body, 'stream': false}),
           )
-          .timeout(const Duration(seconds: 90));
+          .timeout(const Duration(seconds: 180));
       if (plain.statusCode != 200) {
         final String rawError = utf8.decode(plain.bodyBytes);
         if (plain.statusCode == 429 && rateLimitRetry < 1) {

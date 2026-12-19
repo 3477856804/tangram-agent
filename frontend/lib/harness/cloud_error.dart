@@ -214,10 +214,17 @@ String friendlyCloudError(String raw) {
     return '该模型在此 Base URL 下不存在，请核对模型名或切换模型';
   }
 
+  // 推理模型生成长内容（如写代码）可能超过响应超时。单独归类，
+  // 避免误报成"无法连接"误导用户去检查网络。
+  if (s.contains('timeoutexception') ||
+      s.contains('timed out') ||
+      s.contains('timeout')) {
+    return '云端响应超时：模型生成时间过长（多见于推理模型写代码）。'
+        '请稍后重试，或在模型选择器切换到更快的模型 / 内置引擎。';
+  }
+
   if (s.contains('connection') ||
       s.contains('socket') ||
-      s.contains('timed out') ||
-      s.contains('timeout') ||
       s.contains('enotfound') ||
       s.contains('econnrefused') ||
       s.contains('network') ||
