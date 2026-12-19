@@ -2850,6 +2850,10 @@ class EmbeddedBackend implements QqShellRunner {
         history: history,
         onDelta: (String d) =>
             _emit('stream_token', <String, dynamic>{'token': d}),
+        onReasoning: (String r) => _emit('stream_token', <String, dynamic>{
+          'token': r,
+          'thinking': true,
+        }),
         onUsage: (Map<String, dynamic> u) =>
             usage.addRemote(u, stage: 'answer'),
         enableTools: true,
@@ -3776,6 +3780,7 @@ class EmbeddedBackend implements QqShellRunner {
     required double topP,
     List<Map<String, dynamic>> history = const <Map<String, dynamic>>[],
     void Function(String delta)? onDelta,
+    void Function(String reasoning)? onReasoning,
     void Function(Map<String, dynamic> usage)? onUsage,
     int rateLimitRetry = 0,
     bool allowFrequencyPenalty = true,
@@ -3838,6 +3843,7 @@ class EmbeddedBackend implements QqShellRunner {
               topP: topP,
               history: history,
               onDelta: onDelta,
+              onReasoning: onReasoning,
               onUsage: onUsage,
               rateLimitRetry: rateLimitRetry,
               allowFrequencyPenalty: false,
@@ -3864,6 +3870,7 @@ class EmbeddedBackend implements QqShellRunner {
               topP: topP,
               history: history,
               onDelta: onDelta,
+              onReasoning: onReasoning,
               onUsage: onUsage,
               rateLimitRetry: rateLimitRetry + 1,
               allowFrequencyPenalty: allowFrequencyPenalty,
@@ -3879,6 +3886,7 @@ class EmbeddedBackend implements QqShellRunner {
           );
         }
         final StringBuffer buf = StringBuffer();
+        final StringBuffer reasoningBuf = StringBuffer();
         String carry = '';
         bool done = false;
         String streamError = '';
@@ -3922,6 +3930,14 @@ class EmbeddedBackend implements QqShellRunner {
           final dynamic delta = first['delta'];
           String piece = '';
           if (delta is Map) {
+            // 推理模型（如 Kilo 网关的 Nemotron / Solar-mini）把内容放在
+            // delta.reasoning，delta.content 为空。单独流出思考 token，
+            // 既避免 UI 卡在"思考中"，又能保留推理过程。
+            final dynamic rawReasoning = delta['reasoning'];
+            if (rawReasoning is String && rawReasoning.isNotEmpty) {
+              reasoningBuf.write(rawReasoning);
+              onReasoning?.call(rawReasoning);
+            }
             final dynamic rawContent = delta['content'];
             if (rawContent is List) {
               piece = rawContent
@@ -3994,6 +4010,12 @@ class EmbeddedBackend implements QqShellRunner {
         }
         if (content.isNotEmpty) return (ok: true, content: content, error: '');
         if (toolAcc.isNotEmpty) return (ok: true, content: '', error: '');
+        // 部分推理模型只输出 reasoning、content 始终为空。此时用累积的
+        // 推理文本兜底，避免误判为失败并重发一次非流式请求。
+        final String reasoningText = reasoningBuf.toString().trim();
+        if (reasoningText.isNotEmpty) {
+          return (ok: true, content: reasoningText, error: '');
+        }
         if (streamError.isNotEmpty) {
           return (ok: false, content: '', error: streamError);
         }
@@ -4026,6 +4048,7 @@ class EmbeddedBackend implements QqShellRunner {
             topP: topP,
             history: history,
             onDelta: onDelta,
+            onReasoning: onReasoning,
             onUsage: onUsage,
             rateLimitRetry: rateLimitRetry + 1,
             enableTools: enableTools,
@@ -4053,7 +4076,15 @@ class EmbeddedBackend implements QqShellRunner {
         if (choices is List && choices.isNotEmpty) {
           final dynamic msg = (choices.first as Map)['message'];
           if (msg is Map) {
-            final String content = (msg['content'] ?? '').toString();
+            String content = (msg['content'] ?? '').toString();
+            // 推理模型非流式响应也可能只有 reasoning，content 为空。
+            if (content.isEmpty) {
+              final dynamic rawReasoning = msg['reasoning'];
+              if (rawReasoning is String && rawReasoning.isNotEmpty) {
+                content = rawReasoning;
+                onReasoning?.call(rawReasoning);
+              }
+            }
             final dynamic rawToolCalls = msg['tool_calls'];
             if (rawToolCalls is List) {
               for (final dynamic tc in rawToolCalls) {
