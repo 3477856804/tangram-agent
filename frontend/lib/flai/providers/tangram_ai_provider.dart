@@ -154,6 +154,33 @@ class TangramAiProvider implements AiProvider {
       }
 
       subscription = client.onHotPath.listen((BridgeEnvelope env) {
+        if (env.topic == 'tool_call_start' ||
+            env.topic == 'tool_call_delta' ||
+            env.topic == 'tool_call_end') {
+          final dynamic p = env.payload;
+          if (p is Map) {
+            final String id = (p['id'] ?? '').toString();
+            if (id.isNotEmpty) {
+              if (env.topic == 'tool_call_start') {
+                emit(
+                  ToolCallStart(id: id, name: (p['name'] ?? 'tool').toString()),
+                );
+                final String args = (p['arguments'] ?? '').toString();
+                if (args.isNotEmpty) {
+                  emit(ToolCallDelta(id: id, argumentsDelta: args));
+                }
+              } else if (env.topic == 'tool_call_delta') {
+                final String args = (p['arguments_delta'] ?? '').toString();
+                if (args.isNotEmpty) {
+                  emit(ToolCallDelta(id: id, argumentsDelta: args));
+                }
+              } else {
+                emit(ToolCallEnd(id: id));
+              }
+            }
+          }
+          return;
+        }
         if (env.topic == 'chat_status') {
           final dynamic p = env.payload;
           if (p is Map) {

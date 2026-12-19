@@ -2832,15 +2832,18 @@ class EmbeddedBackend implements QqShellRunner {
           });
         }
       }
+      final List<({String id, String name, String args})> nativeCalls =
+          <({String id, String name, String args})>[];
+      final remoteSystem = wantThinking
+          ? '请先在思考中拆解问题、检验假设、验证结论，再给出最终答案。'
+                '$effectiveSystem'
+          : effectiveSystem;
       final remote = await _remoteChat(
         apiBase: apiBase,
         apiKey: apiKey,
         model: model,
         text: query,
-        system: wantThinking
-            ? '请先在思考中拆解问题、检验假设、验证结论，再给出最终答案。'
-                  '$effectiveSystem'
-            : effectiveSystem,
+        system: remoteSystem,
         temperature: temperature,
         maxTokens: maxTokens,
         topP: topP,
@@ -2849,8 +2852,31 @@ class EmbeddedBackend implements QqShellRunner {
             _emit('stream_token', <String, dynamic>{'token': d}),
         onUsage: (Map<String, dynamic> u) =>
             usage.addRemote(u, stage: 'answer'),
+        enableTools: true,
+        toolChoice: _openAiToolSchemas(),
+        onToolCall: (String id, String name, String args) {
+          nativeCalls.add((id: id, name: name, args: args));
+        },
       );
-      if (remote.ok) {
+      if (remote.ok && nativeCalls.isNotEmpty) {
+        final (String answer, int evidence) = await _resolveNativeToolCalls(
+          calls: nativeCalls,
+          text: query,
+          apiBase: apiBase,
+          apiKey: apiKey,
+          model: model,
+          system: remoteSystem,
+          temperature: temperature,
+          maxTokens: maxTokens,
+          topP: topP,
+          history: history,
+          onUsage: (Map<String, dynamic> u) =>
+              usage.addRemote(u, stage: 'tool-followup'),
+        );
+        reply = answer;
+        successfulToolEvidence += evidence;
+        engine = 'openai-compatible:$model$modeSuffix+tools';
+      } else if (remote.ok) {
         final (String answer, int evidence) = await _resolveShellLoops(
           first: remote.content,
           text: query,
@@ -3189,6 +3215,8 @@ class EmbeddedBackend implements QqShellRunner {
         '```tga-shell\n要执行的命令\n```\n'
         '系统会在沙箱里真实执行并把 stdout/stderr 与退出码回传给你，'
         '你再据此继续推理并给出最终答案；不要声称无法执行、不要编造命令输出。'
+        '当任务需要真实文件、数据、包或运行结果时，必须优先输出该代码块去实际执行，'
+        '而不是空谈、猜测或说自己做不到；代码块之外不要夹杂解释文字。'
         '只有确实需要执行时才输出该代码块，普通代码示例请用常规语言标记。'
         '只按真实探测结果描述机器（内核、uid、磁盘、已装工具），'
         '不要把同一台机器说成两套环境；若系统提示降级为内置解释器，'
@@ -3196,7 +3224,7 @@ class EmbeddedBackend implements QqShellRunner {
   }
 
   static final RegExp _shellCallBlock = RegExp(
-    r'```tga-shell\s*\n([\s\S]*?)```',
+    r'```\s*(?:tga-?shell|tga-?bash|tga-?sh|tgash)\s*\n([\s\S]*?)```',
     caseSensitive: false,
   );
 
@@ -3217,16 +3245,24 @@ class EmbeddedBackend implements QqShellRunner {
           .toList();
       if (calls.isEmpty) break;
       final StringBuffer observations = StringBuffer();
-      for (final RegExpMatch m in calls) {
-        final String cmd = (m.group(1) ?? '').trim();
+      for (int ci = 0; ci < calls.length; ci++) {
+        final String cmd = (calls[ci].group(1) ?? '').trim();
         if (cmd.isEmpty) continue;
+        final String toolId = 'shell-$round-$ci';
+        final String preview = cmd.length > 200 ? cmd.substring(0, 200) : cmd;
+        _emit('tool_call_start', <String, dynamic>{
+          'id': toolId,
+          'name': 'shell',
+          'arguments': preview,
+        });
         _emit('chat_status', <String, dynamic>{
           'phase': 'shell',
-          'command': cmd.length > 200 ? cmd.substring(0, 200) : cmd,
+          'command': preview,
         });
         final ToolResult r = await tools.run('shell', <String, dynamic>{
           'command': cmd,
         });
+        _emit('tool_call_end', <String, dynamic>{'id': toolId, 'ok': r.ok});
         if (r.ok) successfulEvidence++;
         final String out = ContextBudget.toolOutput(
           r.ok ? r.content : '执行失败：${r.error}',
@@ -3264,6 +3300,182 @@ class EmbeddedBackend implements QqShellRunner {
     return (transcript.toString(), successfulEvidence);
   }
 
+  Future<(String, int)> _resolveNativeToolCalls({
+    required List<({String id, String name, String args})> calls,
+    required String text,
+    required String apiBase,
+    required String apiKey,
+    required String model,
+    required String system,
+    required double temperature,
+    required int maxTokens,
+    required double topP,
+    required List<Map<String, dynamic>> history,
+    void Function(Map<String, dynamic> usage)? onUsage,
+  }) async {
+    int evidence = 0;
+    final List<Map<String, dynamic>> loopHistory =
+        List<Map<String, dynamic>>.of(history);
+    String pendingCalls = calls.isEmpty ? '' : _formatNativeCalls(calls);
+    final StringBuffer transcript = StringBuffer();
+
+    for (int round = 0; round < 3 && pendingCalls.isNotEmpty; round++) {
+      final List<({String id, String name, String args})> roundCalls =
+          _parseNativeCalls(pendingCalls);
+      pendingCalls = '';
+      if (roundCalls.isEmpty) break;
+
+      final List<Map<String, dynamic>> issued = <Map<String, dynamic>>[];
+      for (final call in roundCalls) {
+        final String toolId = call.id.isEmpty
+            ? 'tool-$round-${issued.length}'
+            : call.id;
+        _emit('tool_call_start', <String, dynamic>{
+          'id': toolId,
+          'name': call.name,
+          'arguments': call.args,
+        });
+        Map<String, dynamic> args = <String, dynamic>{};
+        try {
+          final dynamic decoded = jsonDecode(call.args);
+          if (decoded is Map) args = Map<String, dynamic>.from(decoded);
+        } on FormatException {
+          args = <String, dynamic>{'value': call.args};
+        }
+        final ToolResult r = await tools.run(call.name, args);
+        _emit('tool_call_end', <String, dynamic>{'id': toolId, 'ok': r.ok});
+        if (r.ok) evidence++;
+        final String out = ContextBudget.toolOutput(
+          r.ok ? r.content : '执行失败：${r.error}',
+        );
+        issued.add(<String, dynamic>{
+          'id': toolId,
+          'name': call.name,
+          'args': call.args,
+          'result': out,
+        });
+      }
+
+      final List<Map<String, dynamic>> toolCallsJson = issued
+          .map(
+            (Map<String, dynamic> c) => <String, dynamic>{
+              'id': c['id'],
+              'type': 'function',
+              'function': <String, dynamic>{
+                'name': c['name'],
+                'arguments': c['args'],
+              },
+            },
+          )
+          .toList();
+      loopHistory.add(<String, dynamic>{
+        'role': 'assistant',
+        'content': null,
+        'tool_calls': toolCallsJson,
+      });
+      for (final Map<String, dynamic> c in issued) {
+        loopHistory.add(<String, dynamic>{
+          'role': 'tool',
+          'tool_call_id': c['id'],
+          'content': c['result'],
+        });
+      }
+
+      final String followMsg = round == 0
+          ? '以上是工具在沙箱中真实执行的结果。请据此继续完成任务并给出最终回答，'
+                '不得编造工具输出；如无必要不要重复调用相同工具。'
+          : '请结合上面的工具结果继续完成任务并给出最终回答。';
+      final follow = await _remoteChat(
+        apiBase: apiBase,
+        apiKey: apiKey,
+        model: model,
+        text: followMsg,
+        system: system,
+        temperature: temperature,
+        maxTokens: maxTokens,
+        topP: topP,
+        history: loopHistory,
+        onDelta: (String d) =>
+            _emit('stream_token', <String, dynamic>{'token': d}),
+        onUsage: onUsage,
+        enableTools: true,
+        toolChoice: _openAiToolSchemas(),
+        onToolCall: (String id, String name, String args) {
+          pendingCalls = _appendNativeCall(pendingCalls, id, name, args);
+        },
+      );
+      if (follow.content.isNotEmpty) transcript.write(follow.content);
+      if (!follow.ok) break;
+      if (pendingCalls.isEmpty) break;
+    }
+
+    final String answer = transcript.toString().trim();
+    if (answer.isEmpty) {
+      return ('工具已执行，但模型未给出最终文字回答。', evidence);
+    }
+    return (answer, evidence);
+  }
+
+  String _formatNativeCalls(
+    List<({String id, String name, String args})> calls,
+  ) {
+    return jsonEncode(
+      calls
+          .map(
+            (c) => <String, dynamic>{
+              'id': c.id,
+              'name': c.name,
+              'args': c.args,
+            },
+          )
+          .toList(),
+    );
+  }
+
+  String _appendNativeCall(
+    String encoded,
+    String id,
+    String name,
+    String args,
+  ) {
+    final List<dynamic> list = <dynamic>[];
+    if (encoded.isNotEmpty) {
+      try {
+        final dynamic decoded = jsonDecode(encoded);
+        if (decoded is List) list.addAll(decoded);
+      } on FormatException {
+        // 忽略损坏的累积串，以当前调用为准
+      }
+    }
+    list.add(<String, dynamic>{'id': id, 'name': name, 'args': args});
+    return jsonEncode(list);
+  }
+
+  List<({String id, String name, String args})> _parseNativeCalls(
+    String encoded,
+  ) {
+    final List<({String id, String name, String args})> out =
+        <({String id, String name, String args})>[];
+    if (encoded.isEmpty) return out;
+    try {
+      final dynamic decoded = jsonDecode(encoded);
+      if (decoded is! List) return out;
+      for (final dynamic e in decoded) {
+        if (e is! Map) continue;
+        final String name = (e['name'] ?? '').toString();
+        if (name.isEmpty) continue;
+        out.add((
+          id: (e['id'] ?? '').toString(),
+          name: name,
+          args: (e['args'] ?? '{}').toString(),
+        ));
+      }
+    } on FormatException {
+      return out;
+    }
+    return out;
+  }
+
   Future<(String, int)> _resolveShellLoops({
     required String first,
     required String text,
@@ -3290,16 +3502,24 @@ class EmbeddedBackend implements QqShellRunner {
           .toList();
       if (calls.isEmpty) break;
       final StringBuffer observations = StringBuffer();
-      for (final RegExpMatch m in calls) {
-        final String cmd = (m.group(1) ?? '').trim();
+      for (int ci = 0; ci < calls.length; ci++) {
+        final String cmd = (calls[ci].group(1) ?? '').trim();
         if (cmd.isEmpty) continue;
+        final String toolId = 'shell-$round-$ci';
+        final String preview = cmd.length > 200 ? cmd.substring(0, 200) : cmd;
+        _emit('tool_call_start', <String, dynamic>{
+          'id': toolId,
+          'name': 'shell',
+          'arguments': preview,
+        });
         _emit('chat_status', <String, dynamic>{
           'phase': 'shell',
-          'command': cmd.length > 200 ? cmd.substring(0, 200) : cmd,
+          'command': preview,
         });
         final ToolResult r = await tools.run('shell', <String, dynamic>{
           'command': cmd,
         });
+        _emit('tool_call_end', <String, dynamic>{'id': toolId, 'ok': r.ok});
         if (r.ok) successfulEvidence++;
         final String out = ContextBudget.toolOutput(
           r.ok ? r.content : '执行失败：${r.error}',
@@ -3525,6 +3745,26 @@ class EmbeddedBackend implements QqShellRunner {
     };
   }
 
+  List<Map<String, dynamic>> _openAiToolSchemas() {
+    final List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
+    for (final AgentTool t in tools.tools) {
+      final Map<String, dynamic> params = Map<String, dynamic>.from(
+        t.parameters,
+      );
+      params.putIfAbsent('type', () => 'object');
+      params.putIfAbsent('properties', () => <String, dynamic>{});
+      out.add(<String, dynamic>{
+        'type': 'function',
+        'function': <String, dynamic>{
+          'name': t.name,
+          'description': t.description,
+          'parameters': params,
+        },
+      });
+    }
+    return out;
+  }
+
   Future<({bool ok, String content, String error})> _remoteChat({
     required String apiBase,
     required String apiKey,
@@ -3539,6 +3779,9 @@ class EmbeddedBackend implements QqShellRunner {
     void Function(Map<String, dynamic> usage)? onUsage,
     int rateLimitRetry = 0,
     bool allowFrequencyPenalty = true,
+    bool enableTools = false,
+    List<Map<String, dynamic>> toolChoice = const <Map<String, dynamic>>[],
+    void Function(String id, String name, String arguments)? onToolCall,
   }) async {
     final uri = Uri.parse(
       '${apiBase.replaceAll(RegExp(r'/+$'), '')}/chat/completions',
@@ -3562,6 +3805,9 @@ class EmbeddedBackend implements QqShellRunner {
       'max_tokens': maxTokens,
       'top_p': topP,
       if (localEndpoint && allowFrequencyPenalty) 'frequency_penalty': 0.15,
+      if (enableTools && toolChoice.isNotEmpty)
+        'tools': <Map<String, dynamic>>[...toolChoice],
+      if (enableTools && toolChoice.isNotEmpty) 'tool_choice': 'auto',
       'stream': true,
       'stream_options': <String, dynamic>{'include_usage': true},
     };
@@ -3595,6 +3841,9 @@ class EmbeddedBackend implements QqShellRunner {
               onUsage: onUsage,
               rateLimitRetry: rateLimitRetry,
               allowFrequencyPenalty: false,
+              enableTools: enableTools,
+              toolChoice: toolChoice,
+              onToolCall: onToolCall,
             );
           }
 
@@ -3618,6 +3867,9 @@ class EmbeddedBackend implements QqShellRunner {
               onUsage: onUsage,
               rateLimitRetry: rateLimitRetry + 1,
               allowFrequencyPenalty: allowFrequencyPenalty,
+              enableTools: enableTools,
+              toolChoice: toolChoice,
+              onToolCall: onToolCall,
             );
           }
           return (
@@ -3630,6 +3882,8 @@ class EmbeddedBackend implements QqShellRunner {
         String carry = '';
         bool done = false;
         String streamError = '';
+        final Map<int, ({String id, String name, String args})> toolAcc =
+            <int, ({String id, String name, String args})>{};
         void handleLine(String rawLine) {
           final String line = rawLine.trim();
           if (line.isEmpty || !line.startsWith('data:')) return;
@@ -3678,6 +3932,29 @@ class EmbeddedBackend implements QqShellRunner {
               piece = rawContent.toString();
             }
           }
+          final dynamic rawToolCalls = delta is Map
+              ? delta['tool_calls']
+              : null;
+          if (rawToolCalls is List) {
+            for (final dynamic tc in rawToolCalls) {
+              if (tc is! Map) continue;
+              final int idx = (tc['index'] as num?)?.toInt() ?? 0;
+              final String callId = (tc['id'] ?? '').toString();
+              final dynamic fn = tc['function'];
+              String name = '';
+              String args = '';
+              if (fn is Map) {
+                name = (fn['name'] ?? '').toString();
+                args = (fn['arguments'] ?? '').toString();
+              }
+              final existing = toolAcc[idx];
+              toolAcc[idx] = (
+                id: callId.isNotEmpty ? callId : existing?.id ?? '',
+                name: name.isNotEmpty ? name : existing?.name ?? '',
+                args: '${existing?.args ?? ''}$args',
+              );
+            }
+          }
           if (piece.isEmpty) {
             final dynamic legacy = first['text'];
             if (legacy != null) piece = legacy.toString();
@@ -3703,7 +3980,20 @@ class EmbeddedBackend implements QqShellRunner {
 
         if (!done && carry.trim().isNotEmpty) handleLine(carry);
         final String content = buf.toString();
+        if (toolAcc.isNotEmpty) {
+          for (final MapEntry<int, ({String id, String name, String args})> e
+              in toolAcc.entries) {
+            final String name = e.value.name.trim();
+            if (name.isEmpty) continue;
+            onToolCall?.call(
+              e.value.id,
+              name,
+              e.value.args.trim().isEmpty ? '{}' : e.value.args.trim(),
+            );
+          }
+        }
         if (content.isNotEmpty) return (ok: true, content: content, error: '');
+        if (toolAcc.isNotEmpty) return (ok: true, content: '', error: '');
         if (streamError.isNotEmpty) {
           return (ok: false, content: '', error: streamError);
         }
@@ -3736,7 +4026,11 @@ class EmbeddedBackend implements QqShellRunner {
             topP: topP,
             history: history,
             onDelta: onDelta,
+            onUsage: onUsage,
             rateLimitRetry: rateLimitRetry + 1,
+            enableTools: enableTools,
+            toolChoice: toolChoice,
+            onToolCall: onToolCall,
           );
         }
         return (
@@ -3760,8 +4054,27 @@ class EmbeddedBackend implements QqShellRunner {
           final dynamic msg = (choices.first as Map)['message'];
           if (msg is Map) {
             final String content = (msg['content'] ?? '').toString();
+            final dynamic rawToolCalls = msg['tool_calls'];
+            if (rawToolCalls is List) {
+              for (final dynamic tc in rawToolCalls) {
+                if (tc is! Map) continue;
+                final dynamic fn = tc['function'];
+                if (fn is! Map) continue;
+                final String name = (fn['name'] ?? '').toString();
+                if (name.isEmpty) continue;
+                final String args = (fn['arguments'] ?? '').toString();
+                onToolCall?.call(
+                  (tc['id'] ?? '').toString(),
+                  name,
+                  args.trim().isEmpty ? '{}' : args.trim(),
+                );
+              }
+            }
             if (content.isNotEmpty) {
               return (ok: true, content: content, error: '');
+            }
+            if (rawToolCalls is List && rawToolCalls.isNotEmpty) {
+              return (ok: true, content: '', error: '');
             }
           }
         }
