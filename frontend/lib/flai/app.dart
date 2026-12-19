@@ -197,19 +197,24 @@ class _FlaiAppState extends State<FlaiApp> {
             );
             return MediaQuery(
               data: media.copyWith(textScaler: TextScaler.linear(textScale)),
-              child: TgaUpdateGate(
-                child: Stack(
-                  children: <Widget>[
-                    const Positioned.fill(child: TgaBackgroundLayer()),
-                    Positioned.fill(child: child ?? const SizedBox.shrink()),
-
-                    Positioned.fill(
-                      child: TgaDeerPet(
-                        navigatorKey: _router.routerDelegate.navigatorKey,
-                      ),
+              child: Stack(
+                children: <Widget>[
+                  const Positioned.fill(child: TgaBackgroundLayer()),
+                  // TgaUpdateGate 必须位于 Navigator 之下，否则其异步弹窗
+                  // 拿不到 NavigatorState（Navigator.of 返回 null）。
+                  Positioned.fill(
+                    child: TgaUpdateGate(
+                      navigatorKey: _router.routerDelegate.navigatorKey,
+                      child: child ?? const SizedBox.shrink(),
                     ),
-                  ],
-                ),
+                  ),
+
+                  Positioned.fill(
+                    child: TgaDeerPet(
+                      navigatorKey: _router.routerDelegate.navigatorKey,
+                    ),
+                  ),
+                ],
               ),
             );
           },

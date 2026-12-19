@@ -12,8 +12,11 @@ Duration? autoCheckBackoff(int retry) {
 }
 
 class TgaUpdateGate extends StatefulWidget {
-  const TgaUpdateGate({super.key, required this.child});
+  const TgaUpdateGate({super.key, required this.child, this.navigatorKey});
   final Widget child;
+  // MaterialApp.router 的 builder 在 Navigator 生成之前执行，
+  // 必须用路由器的 navigatorKey 拿到挂载后的 Navigator context 才能弹窗。
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
   State<TgaUpdateGate> createState() => _TgaUpdateGateState();
@@ -28,6 +31,8 @@ class _TgaUpdateGateState extends State<TgaUpdateGate>
   bool _checking = false;
 
   int _retry = 0;
+
+  int _navRetry = 0;
 
   Timer? _timer;
 
@@ -67,12 +72,30 @@ class _TgaUpdateGateState extends State<TgaUpdateGate>
         return;
       }
 
+      if (!info.available || info.apkUrl == null || _dialogShown) {
+        _settled = true;
+        return;
+      }
+
+      // Navigator 由 Router 在 builder 之后才创建，首帧可能尚未就绪。
+      final BuildContext? navContext =
+          widget.navigatorKey?.currentContext ?? context;
+      if (navContext == null ||
+          !navContext.mounted ||
+          Navigator.maybeOf(navContext) == null) {
+        if (_navRetry < 10) {
+          _navRetry++;
+          _schedule(const Duration(milliseconds: 300));
+        } else {
+          _settled = true; // 放弃弹窗，避免无限重试
+        }
+        return;
+      }
+
       _settled = true;
-      if (!info.available || info.apkUrl == null || _dialogShown) return;
       _dialogShown = true;
       await showTgaGlassDialog<void>(
-        // ignore: use_build_context_synchronously
-        context: context,
+        context: navContext,
         barrierDismissible: false,
         builder: (BuildContext ctx) => TgaSettingsUpdateDialog(info: info),
       );
