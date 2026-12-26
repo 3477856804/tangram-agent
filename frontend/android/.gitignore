@@ -1,0 +1,23 @@
+gradle-wrapper.jar
+/.gradle
+/captures/
+/gradlew
+/gradlew.bat
+/local.properties
+GeneratedPluginRegistrant.java
+.cxx/
+/.kotlin/
+/app/build/
+/build/
+
+# 签名材料绝不入库：keystore / 口令 / 证书一律由本地配置或 CI Secret 提供。
+# See https://flutter.dev/to/reference-keystore
+key.properties
+keystore.properties
+keystore/
+**/*.keystore
+**/*.jks
+**/*.p12
+**/*.pem
+**/*.cer
+**/*.crt

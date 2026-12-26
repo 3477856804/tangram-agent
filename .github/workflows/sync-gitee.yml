@@ -1,0 +1,28 @@
+name: sync-gitee
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Gitee → GitHub 兜底同步（快速失败，不占额度）
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          export GIT_HTTP_LOW_SPEED_LIMIT=1024 GIT_HTTP_LOW_SPEED_TIME=20
+          git init -q repo && cd repo
+          GITEE_URL="https://COSMOnb666:${GITEE_TOKEN}@gitee.com/COSMOnb666/tangram-agent.git"
+          GH_URL="https://x-access-token:${GITHUB_TOKEN}@github.com/3477856804/tangram-agent.git"
+          GS=$(git ls-remote "$GITEE_URL" main | cut -f1 || true)
+          [ -n "$GS" ] || { echo "Gitee 不可达（海外 runner 常态）。请改用 Gitee 仓库镜像推送。"; exit 1; }
+          GB=$(git ls-remote "$GH_URL" main | cut -f1 || true)
+          if [ "$GS" = "$GB" ]; then echo "无变化: $GS"; exit 0; fi
+          git fetch -q "$GITEE_URL" main
+          git checkout -qB main FETCH_HEAD
+          git push -q --force "$GH_URL" main
+          echo "已同步 ${GB:-∅} → $GS，push 事件将自动触发全平台构建"

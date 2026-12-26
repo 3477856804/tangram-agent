@@ -1,0 +1,252 @@
+{
+  "status_boot": {
+    "inproc_construct_status_ms": 2.764,
+    "subprocess_status_ms": 189.655,
+    "status_keys": [
+      "cloud_configured",
+      "data_dir",
+      "llm_warmup",
+      "local_inference",
+      "local_model",
+      "memory",
+      "memory_layers",
+      "model_backend",
+      "time",
+      "workspace"
+    ]
+  },
+  "chat_assembly": {
+    "runs": 30,
+    "mean_ms": 0.479,
+    "median_ms": 0.336,
+    "min_ms": 0.245,
+    "max_ms": 4.585,
+    "memory_turns_after": 54
+  },
+  "history_assembly_1000": {
+    "runs": 10,
+    "mean_ms": 4.077,
+    "median_ms": 3.845,
+    "min_ms": 3.777,
+    "max_ms": 6.022,
+    "stored_turns": 1010
+  },
+  "ingest_chunk": {
+    "paragraphs": 5000,
+    "text_chars": 502732,
+    "chunk": {
+      "runs": 5,
+      "mean_ms": 2.312,
+      "median_ms": 2.131,
+      "min_ms": 2.097,
+      "max_ms": 3.086
+    },
+    "extract_text": {
+      "runs": 5,
+      "mean_ms": 1.004,
+      "median_ms": 0.966,
+      "min_ms": 0.957,
+      "max_ms": 1.107
+    }
+  },
+  "plugin_registry": {
+    "plugins": 200,
+    "register_loop": {
+      "runs": 3,
+      "mean_ms": 2.317,
+      "median_ms": 1.677,
+      "min_ms": 1.519,
+      "max_ms": 3.756
+    },
+    "listed_plugins": 200
+  },
+  "plugin_directory": {
+    "plugins": 200,
+    "first_scan": {
+      "runs": 3,
+      "mean_ms": 2.923,
+      "median_ms": 1.632,
+      "min_ms": 1.575,
+      "max_ms": 5.562
+    },
+    "cached_scan": {
+      "runs": 10,
+      "mean_ms": 1.547,
+      "median_ms": 1.542,
+      "min_ms": 1.506,
+      "max_ms": 1.651
+    },
+    "listed_plugins": 200
+  },
+  "cloud_roundtrip_local": {
+    "runs": 5,
+    "mean_ms": 13.754,
+    "median_ms": 13.42,
+    "min_ms": 13.191,
+    "max_ms": 15.266,
+    "files": 30,
+    "source_bytes": 107160
+  },
+  "memory_recall": {
+    "runs": 20,
+    "mean_ms": 2.637,
+    "median_ms": 2.565,
+    "min_ms": 2.529,
+    "max_ms": 3.618,
+    "stored_turns": 1000
+  },
+  "profile": {
+    "top_cumtime": [
+      {
+        "function": "agent_service.py:chat_stream",
+        "ncalls": 5,
+        "tottime_ms": 4.47,
+        "cumtime_ms": 4.498
+      },
+      {
+        "function": "agent_service.py:chat",
+        "ncalls": 5,
+        "tottime_ms": 4.484,
+        "cumtime_ms": 4.491
+      },
+      {
+        "function": "memory.py:nearest_neighbors",
+        "ncalls": 6,
+        "tottime_ms": 2.207,
+        "cumtime_ms": 2.398
+      },
+      {
+        "function": "agent_service.py:_assemble_prompt",
+        "ncalls": 5,
+        "tottime_ms": 1.985,
+        "cumtime_ms": 2.003
+      },
+      {
+        "function": "memory.py:recall_text",
+        "ncalls": 5,
+        "tottime_ms": 1.897,
+        "cumtime_ms": 1.913
+      },
+      {
+        "function": "memory.py:<genexpr>",
+        "ncalls": 4524,
+        "tottime_ms": 1.141,
+        "cumtime_ms": 1.866
+      },
+      {
+        "function": "memory.py:_cosine",
+        "ncalls": 164,
+        "tottime_ms": 1.621,
+        "cumtime_ms": 1.738
+      },
+      {
+        "function": "agent_service.py:_learn_turn_layers",
+        "ncalls": 5,
+        "tottime_ms": 1.501,
+        "cumtime_ms": 1.51
+      },
+      {
+        "function": "memory.py:learn_turn",
+        "ncalls": 10,
+        "tottime_ms": 1.464,
+        "cumtime_ms": 1.509
+      },
+      {
+        "function": "memory.py:_save_locked",
+        "ncalls": 1,
+        "tottime_ms": 1.358,
+        "cumtime_ms": 1.379
+      },
+      {
+        "function": "plugin_runtime.py:_handle_sync",
+        "ncalls": 40,
+        "tottime_ms": 1.098,
+        "cumtime_ms": 1.196
+      },
+      {
+        "function": "plugin_runtime.py:_normalize_manifest",
+        "ncalls": 40,
+        "tottime_ms": 0.765,
+        "cumtime_ms": 1.148
+      },
+      {
+        "function": "knowledge_ingest.py:_split_long_unit",
+        "ncalls": 1,
+        "tottime_ms": 0.638,
+        "cumtime_ms": 0.793
+      },
+      {
+        "function": "knowledge_ingest.py:chunk",
+        "ncalls": 1,
+        "tottime_ms": 0.7,
+        "cumtime_ms": 0.732
+      },
+      {
+        "function": "memory.py:add_turn",
+        "ncalls": 5,
+        "tottime_ms": 0.518,
+        "cumtime_ms": 0.583
+      },
+      {
+        "function": "memory.py:_vector",
+        "ncalls": 11,
+        "tottime_ms": 0.404,
+        "cumtime_ms": 0.493
+      },
+      {
+        "function": "brain.py:handle",
+        "ncalls": 5,
+        "tottime_ms": 0.403,
+        "cumtime_ms": 0.443
+      },
+      {
+        "function": "agent_service.py:_deterministic",
+        "ncalls": 5,
+        "tottime_ms": 0.429,
+        "cumtime_ms": 0.442
+      },
+      {
+        "function": "__init__.py:split",
+        "ncalls": 1,
+        "tottime_ms": 0.387,
+        "cumtime_ms": 0.389
+      },
+      {
+        "function": "__init__.py:_compile",
+        "ncalls": 61,
+        "tottime_ms": 0.324,
+        "cumtime_ms": 0.373
+      },
+      {
+        "function": "memory.py:_grams",
+        "ncalls": 11,
+        "tottime_ms": 0.227,
+        "cumtime_ms": 0.309
+      },
+      {
+        "function": "_compiler.py:compile",
+        "ncalls": 1,
+        "tottime_ms": 0.235,
+        "cumtime_ms": 0.243
+      },
+      {
+        "function": "brain.py:try_time",
+        "ncalls": 5,
+        "tottime_ms": 0.148,
+        "cumtime_ms": 0.203
+      },
+      {
+        "function": "plugin_runtime.py:_now",
+        "ncalls": 80,
+        "tottime_ms": 0.145,
+        "cumtime_ms": 0.179
+      },
+      {
+        "function": "plugin_runtime.py:_audit",
+        "ncalls": 40,
+        "tottime_ms": 0.132,
+        "cumtime_ms": 0.173
+      }
+    ]
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "status_boot": {
+    "inproc_construct_status_ms": 3.68,
+    "subprocess_status_ms": 147.744,
+    "status_keys": [
+      "cloud_configured",
+      "data_dir",
+      "llm_warmup",
+      "local_inference",
+      "local_model",
+      "memory",
+      "memory_layers",
+      "model_backend",
+      "time",
+      "workspace"
+    ]
+  },
+  "chat_assembly": {
+    "runs": 30,
+    "mean_ms": 1.493,
+    "median_ms": 1.188,
+    "min_ms": 0.901,
+    "max_ms": 11.37,
+    "memory_turns_after": 54
+  },
+  "history_assembly_1000": {
+    "runs": 10,
+    "mean_ms": 25.473,
+    "median_ms": 25.297,
+    "min_ms": 25.07,
+    "max_ms": 26.669,
+    "stored_turns": 1010
+  },
+  "ingest_chunk": {
+    "paragraphs": 5000,
+    "text_chars": 502732,
+    "chunk": {
+      "runs": 5,
+      "mean_ms": 2.619,
+      "median_ms": 2.519,
+      "min_ms": 2.383,
+      "max_ms": 3.131
+    },
+    "extract_text": {
+      "runs": 5,
+      "mean_ms": 1.012,
+      "median_ms": 1.021,
+      "min_ms": 0.957,
+      "max_ms": 1.089
+    }
+  },
+  "plugin_registry": {
+    "plugins": 200,
+    "register_loop": {
+      "runs": 3,
+      "mean_ms": 2.316,
+      "median_ms": 1.563,
+      "min_ms": 1.499,
+      "max_ms": 3.887
+    },
+    "listed_plugins": 200
+  },
+  "cloud_roundtrip_local": {
+    "runs": 5,
+    "mean_ms": 16.167,
+    "median_ms": 14.16,
+    "min_ms": 13.616,
+    "max_ms": 23.957,
+    "files": 30,
+    "source_bytes": 107160
+  },
+  "memory_recall": {
+    "runs": 20,
+    "mean_ms": 36.068,
+    "median_ms": 26.463,
+    "min_ms": 21.773,
+    "max_ms": 70.266,
+    "stored_turns": 1000
+  },
+  "profile": {
+    "top_cumtime": [
+      {
+        "function": "agent_service.py:chat_stream",
+        "ncalls": 5,
+        "tottime_ms": 25.731,
+        "cumtime_ms": 25.795
+      },
+      {
+        "function": "agent_service.py:chat",
+        "ncalls": 5,
+        "tottime_ms": 25.753,
+        "cumtime_ms": 25.762
+      },
+      {
+        "function": "memory.py:nearest_neighbors",
+        "ncalls": 6,
+        "tottime_ms": 15.856,
+        "cumtime_ms": 16.179
+      },
+      {
+        "function": "memory.py:_vector",
+        "ncalls": 170,
+        "tottime_ms": 12.002,
+        "cumtime_ms": 14.24
+      },
+      {
+        "function": "memory.py:recall_text",
+        "ncalls": 5,
+        "tottime_ms": 12.31,
+        "cumtime_ms": 12.34
+      },
+      {
+        "function": "memory.py:_grams",
+        "ncalls": 170,
+        "tottime_ms": 7.08,
+        "cumtime_ms": 9.46
+      },
+      {
+        "function": "<frozen importlib._bootstrap>:_find_and_load",
+        "ncalls": 9,
+        "tottime_ms": 9.347,
+        "cumtime_ms": 9.391
+      },
+      {
+        "function": "<frozen importlib._bootstrap>:_find_and_load_unlocked",
+        "ncalls": 9,
+        "tottime_ms": 9.197,
+        "cumtime_ms": 9.228
+      },
+      {
+        "function": "<frozen importlib._bootstrap>:_load_unlocked",
+        "ncalls": 9,
+        "tottime_ms": 8.771,
+        "cumtime_ms": 8.799
+      },
+      {
+        "function": "<frozen importlib._bootstrap_external>:exec_module",
+        "ncalls": 7,
+        "tottime_ms": 8.632,
+        "cumtime_ms": 8.649
+      },
+      {
+        "function": "<frozen importlib._bootstrap>:_call_with_frames_removed",
+        "ncalls": 20,
+        "tottime_ms": 8.0,
+        "cumtime_ms": 8.017
+      },
+      {
+        "function": "__init__.py:_compile",
+        "ncalls": 69,
+        "tottime_ms": 7.243,
+        "cumtime_ms": 7.419
+      },
+      {
+        "function": "_compiler.py:compile",
+        "ncalls": 21,
+        "tottime_ms": 6.811,
+        "cumtime_ms": 6.89
+      },
+      {
+        "function": "agent_service.py:_deterministic",
+        "ncalls": 5,
+        "tottime_ms": 6.426,
+        "cumtime_ms": 6.441
+      },
+      {
+        "function": "agent_service.py:_learn_turn_layers",
+        "ncalls": 5,
+        "tottime_ms": 5.315,
+        "cumtime_ms": 5.326
+      },
+      {
+        "function": "memory.py:<genexpr>",
+        "ncalls": 5692,
+        "tottime_ms": 2.839,
+        "cumtime_ms": 5.198
+      },
+      {
+        "function": "_parser.py:_parse",
+        "ncalls": 158,
+        "tottime_ms": 2.941,
+        "cumtime_ms": 4.073
+      },
+      {
+        "function": "__init__.py:compile",
+        "ncalls": 8,
+        "tottime_ms": 3.809,
+        "cumtime_ms": 3.815
+      },
+      {
+        "function": "agent_service.py:memory_layers",
+        "ncalls": 6,
+        "tottime_ms": 3.758,
+        "cumtime_ms": 3.774
+      },
+      {
+        "function": "brain.py:handle",
+        "ncalls": 5,
+        "tottime_ms": 3.644,
+        "cumtime_ms": 3.708
+      },
+      {
+        "function": "_compiler.py:_code",
+        "ncalls": 21,
+        "tottime_ms": 3.493,
+        "cumtime_ms": 3.535
+      },
+      {
+        "function": "memory.py:load_turns",
+        "ncalls": 11,
+        "tottime_ms": 2.773,
+        "cumtime_ms": 3.412
+      },
+      {
+        "function": "_parser.py:_parse_sub",
+        "ncalls": 69,
+        "tottime_ms": 3.097,
+        "cumtime_ms": 3.377
+      },
+      {
+        "function": "_compiler.py:_compile",
+        "ncalls": 237,
+        "tottime_ms": 2.407,
+        "cumtime_ms": 3.258
+      },
+      {
+        "function": "_parser.py:parse",
+        "ncalls": 21,
+        "tottime_ms": 3.186,
+        "cumtime_ms": 3.236
+      }
+    ]
+  }
+}

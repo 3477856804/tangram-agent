@@ -1,0 +1,455 @@
+name: build-all-platforms
+on:
+  workflow_dispatch:
+    inputs:
+      make_release:
+        description: '构建完成后发布 GitHub Release（可直接下载）'
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-all.yml'
+      - 'frontend/**'
+      - 'scripts/**'
+permissions:
+  contents: write
+concurrency:
+  group: build-all-platforms
+  cancel-in-progress: true
+env:
+  PUB_HOSTED_URL: https://pub.flutter-io.cn
+  FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('frontend/android/gradle/wrapper/gradle-wrapper.properties', 'frontend/android/settings.gradle.kts', 'frontend/android/**/*.gradle.kts', 'frontend/pubspec.lock') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - name: Install Flutter 3.50.0 (官方源优先 + 校验)
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /opt/flutter && sudo chown "$USER" /opt/flutter
+          bash scripts/install_flutter.sh linux /opt/flutter
+          echo /opt/flutter/bin >> "$GITHUB_PATH"
+      - name: Android SDK 36 (含 NDK 预装)
+        run: |
+          set -euo pipefail
+          SDKROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKM="$SDKROOT/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM="$(command -v sdkmanager)"
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          NDK_VER="$(grep -oE 'val ndkVersion: String = "[0-9.]+"' \
+            /opt/flutter/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt 2>/dev/null \
+            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+          [ -n "$NDK_VER" ] || NDK_VER="28.2.13676358"
+          echo "==> 预装 NDK 版本: ${NDK_VER}"
+          PKGS=("platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;${NDK_VER}")
+          for attempt in 1 2 3; do
+            if "$SDKM" "${PKGS[@]}" 2>&1 | tail -6; then
+              echo "==> SDK/NDK 安装成功（第 ${attempt} 次）"
+              break
+            fi
+            echo "==> SDK/NDK 安装失败（第 ${attempt} 次），清理半下载缓存后重试"
+            rm -rf "$SDKROOT/ndk/${NDK_VER}" "$SDKROOT/.temp" 2>/dev/null || true
+            [ "$attempt" -eq 3 ] && { echo "SDK/NDK 连续 3 次安装失败"; exit 1; }
+          done
+          [ -d "$SDKROOT/ndk/${NDK_VER}" ] || { echo "NDK 目录缺失: $SDKROOT/ndk/${NDK_VER}"; exit 1; }
+      - name: Python 构建依赖 (pillow)
+        run: |
+          python3 -m pip install --quiet --upgrade pillow || python3 -m pip install --quiet --break-system-packages pillow
+      - name: 签名还原与版本 bump（密钥仅存 CI Secret，仓库不落盘）
+        working-directory: frontend/android
+        run: |
+          set -euo pipefail
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo "缺少 Secret ANDROID_KEYSTORE_BASE64"; exit 1; }
+          mkdir -p keystore
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > keystore/tangram-release.jks
+          chmod 600 keystore/tangram-release.jks
+          printf 'storeFile=keystore/tangram-release.jks\nkeyAlias=tangram\n' > keystore.properties
+          python3 - <<'EOF' | tee /tmp/bump.txt
+          import json, urllib.request, os
+          TOKEN = os.environ.get("RELEASE_PAT", "")
+          BASELINE = (0, 1, 0)  # 最低保证版本；发版后同步上调，API 异常时兜底不回退
+          def all_versions():
+              out = []
+              for page in (1, 2, 3):
+                  try:
+                      req = urllib.request.Request(
+                          "https://api.github.com/repos/3477856804/tangram-agent-releases/releases?per_page=100&page=%d" % page,
+                          headers={"Authorization": "Bearer " + TOKEN,
+                                   "Accept": "application/vnd.github+json",
+                                   "User-Agent": "tga-version-bump"})
+                      data = json.load(urllib.request.urlopen(req, timeout=20))
+                  except Exception as e:
+                      print("WARN: releases API page %d failed: %s" % (page, e))
+                      break
+                  if not isinstance(data, list) or not data:
+                      break
+                  for rel in data:
+                      tag = (rel.get("tag_name") or "").lstrip("vV")
+                      parts = tag.split(".")
+                      if len(parts) == 3:
+                          try:
+                              out.append(tuple(int(x) for x in parts))
+                          except ValueError:
+                              pass
+                  if len(data) < 100:
+                      break
+              return out
+          def vcode(ma, mi, pa):
+              return ma * 10_000_000 + mi * 100_000 + pa * 1_000
+          tags = all_versions()
+          if not tags:
+              print("WARN: releases API returned no versions, fallback to BASELINE")
+          major, minor, patch = max(tags + [BASELINE], key=lambda t: vcode(*t))
+          patch += 1
+          if patch > 99:
+              minor += 1; patch = 0
+              if minor > 99:
+                  major += 1; minor = 0
+          name = f"{major}.{minor}.{patch}"
+          code = vcode(major, minor, patch)
+          open("version.properties", "w").write(
+              f"major={major}\nminor={minor}\npatch={patch}\nbuild=0\n")
+          print(f"versionName={name}")
+          print(f"versionCode={code}")
+          EOF
+          echo "TGA_VER=$(grep versionName /tmp/bump.txt | cut -d= -f2)" >> "$GITHUB_ENV"
+          echo "TGA_CODE=$(grep versionCode /tmp/bump.txt | cut -d= -f2)" >> "$GITHUB_ENV"
+        env:
+          RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      - name: Build APK (release)
+        run: bash scripts/build_frontend.sh android --extra "--release" --extra "--target-platform" --extra "android-arm64"
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - name: Build AAB
+        continue-on-error: true
+        run: cd frontend && flutter build appbundle --release --target-platform android-arm64 --dart-define=TANGRAM_VERSION=$TGA_VER
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - name: 签名补齐与校验（v1+v2+v3 三签，兼容国产 ROM 侧载）
+        run: |
+          set -euo pipefail
+          APK=$(find frontend/build/app/outputs -name 'app-release.apk' -not -path '*intermediary*' | head -1)
+          [ -n "$APK" ] || APK=$(find frontend/build -name 'app-release.apk' -not -path '*intermediary*' | head -1)
+          [ -n "$APK" ] || { echo "未找到 APK 产物"; exit 1; }
+          AH="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT=$(ls -d "$AH"/build-tools/*/ | sort -V | tail -1)
+          KS=frontend/android/keystore/tangram-release.jks
+          [ -f "$KS" ] || { echo "缺少 keystore，无法补齐 v1 签名"; exit 1; }
+          "$BT"apksigner sign \
+            --ks "$KS" --ks-key-alias tangram \
+            --ks-pass "env:STORE_PASSWORD" --key-pass "env:KEY_PASSWORD" \
+            --min-sdk-version 23 \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out "$APK.signed" "$APK"
+          mv -f "$APK.signed" "$APK"
+          unzip -l "$APK" > /tmp/apk_entries.txt
+          grep -qE 'META-INF/[^ ]+\.(SF|RSA|DSA)' /tmp/apk_entries.txt || { echo "缺少 v1(JAR) 证书文件"; exit 1; }
+          "$BT"apksigner verify --verbose --print-certs --min-sdk-version 23 "$APK" > /tmp/sig.txt
+          head -12 /tmp/sig.txt
+          grep -qF "v1 scheme (JAR signing): true" /tmp/sig.txt
+          grep -qF "v2 scheme (APK Signature Scheme v2): true" /tmp/sig.txt
+          grep -qF "v3 scheme (APK Signature Scheme v3): true" /tmp/sig.txt
+          "$BT"zipalign -c -v 4 "$APK"
+          "$BT"aapt dump badging "$APK" > /tmp/badge.txt
+          head -1 /tmp/badge.txt
+          echo "versionName=$TGA_VER versionCode=$TGA_CODE 构建时间=$(date -u +%FT%TZ)" | tee frontend/build/APK_VERSION.txt
+          sha256sum "$APK" | tee -a frontend/build/APK_VERSION.txt
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - name: Collect(最终产物六文件之 Android .apk)
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          APK="${APK_PATH:-}"
+          [ -n "$APK" ] && [ -f "$APK" ] || APK=$(find frontend/build/app/outputs -name 'app-release.apk' -not -path '*intermediary*' | head -1)
+          [ -n "$APK" ] || APK=$(find frontend/build -name 'app-release.apk' -not -path '*intermediary*' | head -1)
+          cp -f "$APK" out/tangram-android-arm64.apk
+          cp frontend/build/APK_VERSION.txt out/ || true
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out/*, if-no-files-found: error }
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Install Flutter 3.50.0 (官方源优先 + 校验)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          powershell -ExecutionPolicy Bypass -File scripts/install_flutter.ps1 -Dest 'C:\flutter'
+          echo 'C:\flutter\bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Python 构建依赖 (pillow)
+        shell: pwsh
+        run: python -m pip install --quiet --upgrade pillow
+      - name: Build Windows x64
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/bin"
+          printf '#!/bin/sh\nexec python "$@"\n' > "$HOME/bin/python3"
+          chmod +x "$HOME/bin/python3"
+          export PATH="$HOME/bin:$PATH"
+          python3 --version
+          bash scripts/build_frontend.sh windows --extra "--release"
+      - name: 单文件便携 exe（C# 自解压加载器,双击即运行,同一把安卓密钥签名）
+        shell: pwsh
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $b = "frontend/build/windows/x64/runner/Release"
+          if (-not (Test-Path "$b/tangram.exe")) { Get-ChildItem -Recurse frontend/build | Select-Object -First 40 FullName; exit 1 }
+          Compress-Archive -Path "$b/*" -DestinationPath tangram-payload.zip -Force
+          $cs = @(
+            'using System;',
+            'using System.Diagnostics;',
+            'using System.IO;',
+            'using System.IO.Compression;',
+            'using System.Reflection;',
+            'class TgaLauncher {',
+            '  static void Main() {',
+            '    string dest = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "tangram");',
+            '    string exe = Path.Combine(dest, "tangram.exe");',
+            '    if (!File.Exists(exe)) {',
+            '      Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip");',
+            '      string tmp = Path.Combine(Path.GetTempPath(), "tangram-payload.zip");',
+            '      using (var fs = File.Create(tmp)) { s.CopyTo(fs); }',
+            '      using (ZipArchive z = ZipFile.OpenRead(tmp)) {',
+            '        foreach (ZipArchiveEntry e in z.Entries) {',
+            '          if (e.FullName.EndsWith("/")) continue;',
+            '          string fp = Path.Combine(dest, e.FullName.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar));',
+            '          Directory.CreateDirectory(Path.GetDirectoryName(fp));',
+            '          e.ExtractToFile(fp, true);',
+            '        }',
+            '      }',
+            '      File.Delete(tmp);',
+            '    }',
+            '    Process.Start(exe);',
+            '  }',
+            '}'
+          )
+          Set-Content -Path loader.cs -Value $cs -Encoding UTF8
+          $csc = Get-ChildItem "$env:WINDIR\Microsoft.NET\Framework64\v4.0.*\csc.exe" | Select-Object -Last 1
+          & $csc.FullName /nologo /target:winexe /out:out\tangram-windows-x64.exe /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /resource:tangram-payload.zip,payload.zip loader.cs
+          if (-not (Test-Path out\tangram-windows-x64.exe)) { Write-Host 'csc 未产出 exe'; exit 1 }
+          if ($env:ANDROID_KEYSTORE_BASE64) {
+            [IO.File]::WriteAllBytes("$env:TEMP\t.jks", [Convert]::FromBase64String($env:ANDROID_KEYSTORE_BASE64))
+            & keytool -importkeystore -srckeystore "$env:TEMP\t.jks" -srcstorepass $env:STORE_PASSWORD -srckeypass $env:KEY_PASSWORD -srcalias tangram -destkeystore "$env:TEMP\t.p12" -deststoretype PKCS12 -deststorepass $env:STORE_PASSWORD -noprompt
+            $st = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'x64' } | Select-Object -Last 1
+            if (-not $st) { $st = (Get-Command signtool.exe -ErrorAction SilentlyContinue).Source }
+            if ($st) {
+              & $st sign /f "$env:TEMP\t.p12" /p $env:STORE_PASSWORD /fd SHA384 /d "TGA tangram-agent" out\tangram-windows-x64.exe
+              if ($LASTEXITCODE -ne 0) {
+                $sig = Get-AuthenticodeSignature "out\tangram-windows-x64.exe"
+                if ($null -eq $sig.SignerCertificate) { Write-Host '签名未嵌入,真失败'; exit 1 }
+                Write-Host '自签名已嵌入,忽略根不受信任的校验报错(预期行为)'
+                $LASTEXITCODE = 0
+              }
+            } else { Write-Host 'signtool 不可用,exe 未签名' }
+          }
+          Get-ChildItem out
+      - uses: actions/upload-artifact@v4
+        with: { name: windows-x64, path: out/*, if-no-files-found: error }
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux 构建依赖（多轮重试 + 换源兜底）
+        run: |
+          set -euo pipefail
+          PKGS="clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev"
+          ok=0
+          for i in 1 2 3 4; do
+            echo "=== apt 依赖安装 第 $i/4 轮 ==="
+            if sudo apt-get update -qq && sudo apt-get install -y -qq --fix-missing $PKGS; then
+              ok=1; echo "apt 依赖安装成功（第 $i 轮）"; break
+            fi
+            echo "第 $i 轮失败，清理 apt 缓存后退避重试..."
+            sudo apt-get clean || true
+            sudo rm -rf /var/lib/apt/lists/* || true
+            sleep $((i * 5))
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "4 轮常规重试均失败：尝试把 security.ubuntu.com 换成 archive.ubuntu.com 后最后重试"
+            sudo find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) \
+              -exec sed -i 's|http://security.ubuntu.com/ubuntu|http://archive.ubuntu.com/ubuntu|g' {} + 2>/dev/null || true
+            sudo find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) \
+              -exec sed -i 's|https://security.ubuntu.com/ubuntu|http://archive.ubuntu.com/ubuntu|g' {} + 2>/dev/null || true
+            sudo apt-get clean || true
+            sudo rm -rf /var/lib/apt/lists/* || true
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --fix-missing $PKGS
+          fi
+          echo "Linux 构建依赖就绪"
+      - name: Install Flutter 3.50.0 (官方源优先 + 校验)
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /opt/flutter && sudo chown "$USER" /opt/flutter
+          bash scripts/install_flutter.sh linux /opt/flutter
+          echo /opt/flutter/bin >> "$GITHUB_PATH"
+      - name: Python 构建依赖 (pillow)
+        run: |
+          python3 -m pip install --quiet --upgrade pillow || python3 -m pip install --quiet --break-system-packages pillow
+      - name: 移除 hooks（桌面端不打包 Android 预编译库）
+        run: |
+          cp frontend/pubspec.yaml /tmp/pubspec.yaml.bak
+          python3 -c "p='frontend/pubspec.yaml'; s=open(p,encoding='utf-8').read(); i=s.find(chr(10)+'hooks:'); open(p,'w',encoding='utf-8').write(s[:i] if i>0 else s); print('hooks removed:', i>0)"
+      - name: Build Linux x64
+        run: |
+          set -euo pipefail
+          cd frontend
+          /opt/flutter/bin/flutter pub get || true
+          JH=$(find "$HOME/.pub-cache" -name json.hpp -path '*flutter_secure_storage*' 2>/dev/null | head -1 || true)
+          if [ -n "$JH" ]; then
+            sed -i 's/operator[[:space:]]*""[[:space:]]*_json_pointer/operator""_json_pointer/g; s/operator[[:space:]]*""[[:space:]]*_json/operator""_json/g' "$JH"
+            echo "patched: $JH"
+          else
+            echo "WARN: json.hpp not found"
+          fi
+          cd ..
+          bash scripts/build_frontend.sh linux --extra "--release"
+      - name: Package(最终产物六文件之 Linux .AppImage 单文件)
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          B=frontend/build/linux/x64/release/bundle
+          [ -f "$B/tangram" ] || { echo "未找到 tangram 可执行文件"; ls -R frontend/build/linux 2>/dev/null | head -30; exit 1; }
+          AD=AppDir; rm -rf "$AD"; mkdir -p "$AD"
+          cp -a "$B/." "$AD/"
+          cp frontend/assets/logo/tangram_deer_192.png "$AD/tangram.png"
+          printf '[Desktop Entry]\nType=Application\nName=TGA tangram-agent\nComment=七域合一 Agent 工作站\nExec=tangram\nIcon=tangram\nTerminal=false\nCategories=Utility;\n' > "$AD/tangram.desktop"
+          cat > "$AD/AppRun" <<'APPRUN_EOF'
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/tangram" "$@"
+          APPRUN_EOF
+          chmod +x "$AD/AppRun"
+          curl -fL --retry 3 -o /tmp/appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool
+          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 /tmp/appimagetool "$AD" out/tangram-linux-x64.AppImage
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with: { name: linux-x64, path: out/*, if-no-files-found: error }
+  macos:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter 3.50.0 (官方源优先 + 校验)
+        run: |
+          set -euo pipefail
+          bash scripts/install_flutter.sh macos "$HOME/flutter-sdk"
+          echo "$HOME/flutter-sdk/flutter/bin" >> "$GITHUB_PATH"
+      - name: Python 构建依赖 (pillow)
+        run: |
+          python3 -m pip install --quiet --upgrade pillow || python3 -m pip install --quiet --break-system-packages pillow
+      - name: 移除 hooks（桌面端不打包 Android 预编译库）
+        run: |
+          cp frontend/pubspec.yaml /tmp/pubspec.yaml.bak
+          python3 -c "import re; p='frontend/pubspec.yaml'; s=open(p,encoding='utf-8').read(); i=s.find(chr(10)+'hooks:'); open(p,'w',encoding='utf-8').write(s[:i] if i>0 else s); print('hooks removed:', i>0)"
+          tail -3 frontend/pubspec.yaml
+      - name: Build macOS (host arch, 未签名)
+        run: bash scripts/build_frontend.sh macos --extra "--release"
+      - name: Package(最终产物六文件之 macOS .dmg)
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          APP=$(find frontend/build/macos -name "tangram.app" -maxdepth 6 | head -1)
+          [ -n "$APP" ] || { echo "未找到 tangram.app"; exit 1; }
+          codesign --force --deep --sign - "$APP" 2>/dev/null || true
+          STAGE=$(mktemp -d)
+          cp -a "$APP" "$STAGE/"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname "TGA tangram-agent" -srcfolder "$STAGE" -ov -format UDZO "out/tangram-macos-$(uname -m).dmg"
+          rm -rf "$STAGE"
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: out/*, if-no-files-found: error }
+  ios:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter 3.50.0 (官方源优先 + 校验)
+        run: |
+          set -euo pipefail
+          bash scripts/install_flutter.sh macos "$HOME/flutter-sdk"
+          echo "$HOME/flutter-sdk/flutter/bin" >> "$GITHUB_PATH"
+      - name: Python 构建依赖 (pillow)
+        run: |
+          python3 -m pip install --quiet --upgrade pillow || python3 -m pip install --quiet --break-system-packages pillow
+      - name: 移除 hooks（iOS 不打包 Android 预编译库）
+        run: |
+          python3 -c "p='frontend/pubspec.yaml'; s=open(p,encoding='utf-8').read(); i=s.find(chr(10)+'hooks:'); open(p,'w',encoding='utf-8').write(s[:i] if i>0 else s); print('hooks removed:', i>0)"
+      - name: Build iOS (release, 未签名；统一版本真源)
+        run: bash scripts/build_frontend.sh ios --extra "--release" --extra "--no-codesign"
+      - name: Package ipa
+        run: |
+          set -euo pipefail
+          mkdir -p out/payload/Payload
+          APP=$(find frontend/build/ios -name 'Runner.app' -maxdepth 3 | head -1)
+          [ -n "$APP" ] || { echo "未找到 Runner.app"; find frontend/build/ios -maxdepth 3 | head -30; exit 1; }
+          cp -a "$APP" out/payload/Payload/tangram.app
+          (cd out/payload && zip -qr ../tangram-ios-arm64-unsigned.ipa Payload)
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with: { name: ios, path: out/tangram-ios-arm64-unsigned.ipa, if-no-files-found: error }
+  release:
+    needs: [android, windows, linux, macos, ios]
+    if: ${{ (github.event_name == 'push' || inputs.make_release) && needs.android.result == 'success' && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.macos.result == 'success' && needs.ios.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist }
+      - name: List
+        run: find dist -type f -printf '%s %p\n' | sort -rn
+      - name: 读取版本（OTA 标签真源 = android 构建的 version.properties）
+        run: |
+          V=$(grep -o 'versionName=[0-9.]*' dist/android/APK_VERSION.txt | cut -d= -f2)
+          [ -n "$V" ] || V=$(tr -d '[:space:]' < VERSION)
+          echo "TGA_VER=$V" >> "$GITHUB_ENV"
+      - name: 只保留五个安装包（清掉版本说明等辅助文件）
+        run: |
+          set -euo pipefail
+          find dist -type f ! -name '*.apk' ! -name '*.exe' ! -name '*.AppImage' ! -name '*.appimage' ! -name '*.dmg' ! -name '*.ipa' -delete
+          find dist -type d -empty -delete || true
+          echo "== 最终产物 =="; find dist -type f | sort
+      - name: Publish Release（发布通道仓库，公开仅产物；源码仓库保持私有）
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: 3477856804/tangram-agent-releases
+          token: ${{ secrets.RELEASE_PAT }}
+          tag_name: v${{ env.TGA_VER }}
+          name: TGA tangram-agent v${{ env.TGA_VER }}（CI 全平台）
+          body: 已修复已知问题
+          files: dist/**/*
+          fail_on_unmatched_files: false

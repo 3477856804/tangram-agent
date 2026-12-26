@@ -1,0 +1,186 @@
+{
+  "download_base_url": "https://github.com/3477856804/tangram-agent-releases/releases/download/sandbox-assets-040",
+  "distro": "Ubuntu 24.04.5 LTS",
+  "proot_version": "5.5.0",
+  "offline_tts": [
+    "piper:zh_CN-huayan-medium",
+    "piper:en_US-lessac-medium",
+    "espeak-ng"
+  ],
+  "proot": {
+    "android-arm64": [
+      {
+        "asset": "assets/sandbox/proot-arm64",
+        "target": "proot",
+        "sha256": "6bb2cb176d4a617fc0c4cd1a948075bc5ff1ddaf9ece306df0f2f0b52dbc8547",
+        "bytes": 231416
+      },
+      {
+        "asset": "assets/sandbox/libtalloc-arm64.so.2",
+        "target": "libtalloc",
+        "sha256": "81500585cc2dacbe1bdb687e0dd26e9c89cedbbcf0e609c5b905cc4705fabdd6",
+        "bytes": 75648
+      }
+    ],
+    "android-x64": [
+      {
+        "asset": "assets/sandbox/proot-x64",
+        "target": "proot",
+        "sha256": "54c0bbc1ac9077a2e691ac19ad14c9ee33ae6050de1a9f69904e73c43b0666ad",
+        "bytes": 217008
+      },
+      {
+        "asset": "assets/sandbox/libtalloc-x64.so.2",
+        "target": "libtalloc",
+        "sha256": "031ec05b8e44a54f130c9b35855809a96b838a14d4e9895d174d63f68d41d3fc",
+        "bytes": 38632
+      }
+    ],
+    "linux-x64": [
+      {
+        "asset": "assets/sandbox/proot-linux-x64",
+        "target": "proot",
+        "sha256": "0a0447fa0c39c825bd84b6bb82b607bac919d8af50e00459d0885d0d03281128",
+        "bytes": 1111760
+      }
+    ]
+  },
+  "rootfs": {
+    "ubuntu-arm64": {
+      "format": "xz",
+      "bytes": 425282000,
+      "sha256": "6a87d2912b9682082f61be47ec1966aab3904604fab0dc6533e4f6e35244dea0",
+      "parts": [
+        {
+          "name": "ubuntu-arm64.tar.xz.000",
+          "asset": "assets/sandbox/ubuntu-arm64.tar.xz.000",
+          "sha256": "2343d792ead3c0d7cb3205ad28582d26cd5877c887cd73330251bb103ceda673",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-arm64.tar.xz.001",
+          "asset": "assets/sandbox/ubuntu-arm64.tar.xz.001",
+          "sha256": "ff132a5a72b36e91a44b7fed2cf210adeb630abb9d5df587cb52f201a49eac71",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-arm64.tar.xz.002",
+          "asset": "assets/sandbox/ubuntu-arm64.tar.xz.002",
+          "sha256": "e1cc17ffec41a25796ab259fa95dad630c728a7e896e65d8ce312dcdf7ad1df0",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-arm64.tar.xz.003",
+          "asset": "assets/sandbox/ubuntu-arm64.tar.xz.003",
+          "sha256": "378dbf07fde4eff0e31b7485eb93f5c0ab3a7d89749b544f76f3fb2d106145ac",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-arm64.tar.xz.004",
+          "asset": "assets/sandbox/ubuntu-arm64.tar.xz.004",
+          "sha256": "84100f7bfec650bb848d7b4593d8af5286af81df4f6ceda0f7930cbf1f4e6618",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-arm64.tar.xz.005",
+          "asset": "assets/sandbox/ubuntu-arm64.tar.xz.005",
+          "sha256": "d899da0056f4481ee2bcb9e08bc183dbe25be5f851af4282b1cbe0af763582e2",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-arm64.tar.xz.006",
+          "asset": "assets/sandbox/ubuntu-arm64.tar.xz.006",
+          "sha256": "ca9c272d80bb320757f71906d522a23eca7dd58c6282a3ad6e07c2c6481eeeb3",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-arm64.tar.xz.007",
+          "asset": "assets/sandbox/ubuntu-arm64.tar.xz.007",
+          "sha256": "a4cbb298f44e24bb1e4a706c7a9f7f7705ab94af3a215ea25c4bea2efc1a878c",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-arm64.tar.xz.008",
+          "asset": "assets/sandbox/ubuntu-arm64.tar.xz.008",
+          "sha256": "52bd3635e8002a7a181b8c44d457bd2c66751e4cd28c85c6eb6bcf534356a8a3",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-arm64.tar.xz.009",
+          "asset": "assets/sandbox/ubuntu-arm64.tar.xz.009",
+          "sha256": "ff17a417bbf4dabd82bab6996c6cb8c9f95c75f7ebfbc79e13d4ff0bad82cd26",
+          "bytes": 608720
+        }
+      ],
+      "uncompressed_bytes": 1502046712
+    },
+    "ubuntu-x64": {
+      "format": "xz",
+      "bytes": 453252516,
+      "sha256": "c7188e15227ab9c62a2b35f9563ac1708f9fcaa0a5fe04f41228c599bcd370de",
+      "parts": [
+        {
+          "name": "ubuntu-x64.tar.xz.000",
+          "asset": "assets/sandbox/ubuntu-x64.tar.xz.000",
+          "sha256": "c68db4261b5eedc8509b510f9dd363e7d2ac651633ff35c87d1e2f7f71fab895",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-x64.tar.xz.001",
+          "asset": "assets/sandbox/ubuntu-x64.tar.xz.001",
+          "sha256": "9dc738b3ffe493dec072d849f1e7640438034b0f951a66079cb8e329c503b8f0",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-x64.tar.xz.002",
+          "asset": "assets/sandbox/ubuntu-x64.tar.xz.002",
+          "sha256": "0a1393dd453fa03dbb1cc13712b67dde07650da0d672b5de531139558a67f2f6",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-x64.tar.xz.003",
+          "asset": "assets/sandbox/ubuntu-x64.tar.xz.003",
+          "sha256": "eaac9860d8c034bd7d89e062cc349646c9f0d837775a9c87745bd0ef39ffe91f",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-x64.tar.xz.004",
+          "asset": "assets/sandbox/ubuntu-x64.tar.xz.004",
+          "sha256": "62bf6b7c02ae72baca00a03f1a389cc415fbfc91143b21b2e675da67da259af3",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-x64.tar.xz.005",
+          "asset": "assets/sandbox/ubuntu-x64.tar.xz.005",
+          "sha256": "3de2902052f53691ab61cd43a309f987bf612341f1c6e66e2b78d3eefd5f23c2",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-x64.tar.xz.006",
+          "asset": "assets/sandbox/ubuntu-x64.tar.xz.006",
+          "sha256": "8901adb18677446186c92ebe33bd0e61cd7ceb07c2c57fb8ba0a33a1a8406991",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-x64.tar.xz.007",
+          "asset": "assets/sandbox/ubuntu-x64.tar.xz.007",
+          "sha256": "cc77e2b2a0a653b6ea8d0a8ed71cd8d04dd41f96eeb84966c70d65ecb6b57928",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-x64.tar.xz.008",
+          "asset": "assets/sandbox/ubuntu-x64.tar.xz.008",
+          "sha256": "fa5af6014fca0b43a8718aa496efcf6c86b10a418e1a1bbaab2d7b2e38dee702",
+          "bytes": 47185920
+        },
+        {
+          "name": "ubuntu-x64.tar.xz.009",
+          "asset": "assets/sandbox/ubuntu-x64.tar.xz.009",
+          "sha256": "fbfe90a047b8d67bbd4c7269bd2ccc913f9306f14b858b62e276efbe36d7266c",
+          "bytes": 28579236
+        }
+      ],
+      "uncompressed_bytes": 1526247958
+    }
+  }
+}

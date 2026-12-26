@@ -1,0 +1,33 @@
+include: package:flutter_lints/flutter.yaml
+analyzer:
+  exclude:
+    - "lib/**/*.g.dart"
+    - "lib/**/*.freezed.dart"
+    - build/**
+    - android/**
+    - windows/**
+    - linux/**
+  errors:
+    invalid_annotation_target: ignore
+    prefer_const_constructors: ignore
+    prefer_const_declarations: ignore
+    curly_braces_in_flow_control_structures: ignore
+    deprecated_member_use: ignore
+    empty_catches: ignore
+    unnecessary_import: ignore
+    no_leading_underscores_for_local_identifiers: ignore
+    unnecessary_string_interpolations: ignore
+    unnecessary_null_in_if_null_operators: ignore
+    unnecessary_nullable_for_final_variable_declarations: ignore
+    unnecessary_brace_in_string_interps: ignore
+    dangling_library_doc_comments: ignore
+    prefer_interpolation_to_compose_strings: ignore
+    prefer_initializing_formals: ignore
+    prefer_final_fields: ignore
+linter:
+  rules:
+    - always_declare_return_types
+    - avoid_print
+    - prefer_const_literals_to_create_immutables
+    - sort_pub_dependencies
+    - unnecessary_constructor_name
