@@ -284,7 +284,7 @@ jobs:
       - name: Linux 构建依赖（多轮重试 + 换源兜底）
         run: |
           set -euo pipefail
-          PKGS="clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libsecret-1-0 libjsoncpp-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pulseaudio gstreamer1.0-alsa"
+          PKGS="clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libsecret-1-0 libjsoncpp-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev"
           ok=0
           for i in 1 2 3 4; do
             echo "=== apt 依赖安装 第 $i/4 轮 ==="
@@ -343,14 +343,9 @@ jobs:
           [ -f "$B/tangram" ] || { echo "未找到 tangram 可执行文件"; ls -R frontend/build/linux 2>/dev/null | head -30; exit 1; }
           AD=AppDir; rm -rf "$AD"; mkdir -p "$AD"
           cp -a "$B/." "$AD/"
-          mkdir -p "$AD/usr/lib/gstreamer-1.0"
-          GST_DIR=/usr/lib/x86_64-linux-gnu/gstreamer-1.0
-          [ -d "$GST_DIR" ] || GST_DIR=/usr/lib/gstreamer-1.0
-          cp -a "$GST_DIR/." "$AD/usr/lib/gstreamer-1.0/"
-          for so in libgstreamer-1.0.so.0 libgstbase-1.0.so.0 libgstaudio-1.0.so.0 libgstpbutils-1.0.so.0 libgsttag-1.0.so.0 libgstriff-1.0.so.0 libgstvideo-1.0.so.0 libgstapp-1.0.so.0 libsecret-1.so.0 libpulse-simple.so.0 libasound.so.2; do
-            for d in /usr/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu /usr/lib; do
-              [ -f "$d/$so" ] && cp -a "$d/$so" "$AD/usr/lib/" && break
-            done
+          mkdir -p "$AD/usr/lib"
+          for d in /usr/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu /usr/lib; do
+            [ -f "$d/libsecret-1.so.0" ] && cp -a "$d/libsecret-1.so.0" "$AD/usr/lib/" && break
           done
           cp frontend/assets/logo/tangram_deer_192.png "$AD/tangram.png"
           printf '[Desktop Entry]\nType=Application\nName=TGA tangram-agent\nComment=七域合一 Agent 工作站\nExec=tangram\nIcon=tangram\nTerminal=false\nCategories=Utility;\n' > "$AD/tangram.desktop"
@@ -358,7 +353,6 @@ jobs:
           #!/bin/sh
           HERE="$(dirname "$(readlink -f "$0")")"
           export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          export GST_PLUGIN_PATH="$HERE/usr/lib/gstreamer-1.0${GST_PLUGIN_PATH:+:$GST_PLUGIN_PATH}"
           exec "$HERE/tangram" "$@"
           APPRUN_EOF
           chmod +x "$AD/AppRun"
