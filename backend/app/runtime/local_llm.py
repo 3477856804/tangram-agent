@@ -176,7 +176,19 @@ class LocalLLMInference:
 				import json;manifest=json.loads(manifest_path.read_text(encoding='utf-8'));expected_base=manifest.get('base_fingerprint','')
 				if expected_base and expected_base!=self._base_fingerprint(model_path):raise InferenceError('LoRA 适配器与当前基座指纹不匹配，已拒绝加载')
 			model=PeftModel.from_pretrained(model,adapter,is_trainable=False)
-		torch.set_num_threads(max(1,self._planner.threads));model.eval();return model,tok
+		torch.set_num_threads(max(1,self._planner.threads))
+		try:torch.set_num_interop_threads(1)
+		except RuntimeError:pass
+		model.eval();return model,tok
+	@staticmethod
+	def _hf_render(tok,system:str,prompt:str,context_size:int)->str:
+		if getattr(tok,'chat_template',None):messages=([{'role':'system','content':system.strip()}]if system.strip()else[])+[{'role':'user','content':prompt.strip()}];return tok.apply_chat_template(messages,tokenize=False,add_generation_prompt=True)
+		return(system.strip()+'\n\n'if system.strip()else'')+prompt.strip()
+	@staticmethod
+	def _hf_kwargs(model,tok,cfg,max_new_tokens:int)->dict[str,Any]:
+		sample=cfg.temperature>0;kwargs:dict[str,Any]={'max_new_tokens':max(1,min(int(max_new_tokens),cfg.max_tokens*2 if max_new_tokens<=0 else int(max_new_tokens))),'do_sample':sample,'repetition_penalty':max(cfg.repeat_penalty,1.1),'no_repeat_ngram_size':3,'eos_token_id':getattr(model.generation_config,'eos_token_id',None)or tok.eos_token_id,'pad_token_id':tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id,'use_cache':True}
+		if sample:kwargs.update(temperature=cfg.temperature,top_p=cfg.top_p,top_k=cfg.top_k)
+		return kwargs
 	def _infer_llama_cpp(self,model_path:str,prompt:str,max_tokens:int)->str:
 		model,_=self._model_obj('llama_cpp',model_path);out=model(prompt,**self._sampling_kwargs(model,max_tokens))
 		try:text=str(out['choices'][0]['text']).strip()
@@ -193,17 +205,14 @@ class LocalLLMInference:
 		if cfg.is_file():h.update(cfg.read_bytes())
 		weights=sorted(base.glob('*.safetensors'));h.update('|'.join(f"{w.name}:{w.stat().st_size}"for w in weights).encode());return h.hexdigest()
 	def _infer_transformers(self,model_path:str,prompt:str,max_tokens:int,system:str='')->str:
-		import torch;model,tok=self._model_obj('transformers',model_path);cfg=self.config
-		if getattr(tok,'chat_template',None):messages=([{'role':'system','content':system.strip()}]if system.strip()else[])+[{'role':'user','content':prompt.strip()}];rendered=tok.apply_chat_template(messages,tokenize=False,add_generation_prompt=True)
-		else:rendered=(system.strip()+'\n\n'if system.strip()else'')+prompt.strip()
-		encoded=tok(rendered,return_tensors='pt',truncation=True,max_length=self.config.context_size);prompt_tokens=int(encoded['input_ids'].shape[-1]);sample=cfg.temperature>0;kwargs:dict[str,Any]={'max_new_tokens':max(1,min(int(max_tokens),self.config.max_tokens*2 if max_tokens<=0 else int(max_tokens))),'do_sample':sample,'repetition_penalty':max(cfg.repeat_penalty,1.1),'no_repeat_ngram_size':3,'eos_token_id':getattr(model.generation_config,'eos_token_id',None)or tok.eos_token_id,'pad_token_id':tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id,'use_cache':True}
-		if sample:kwargs.update(temperature=cfg.temperature,top_p=cfg.top_p,top_k=cfg.top_k)
+		import torch;model,tok=self._model_obj('transformers',model_path);cfg=self.config;rendered=self._hf_render(tok,system,prompt,self.config.context_size)
+		encoded=tok(rendered,return_tensors='pt',truncation=True,max_length=self.config.context_size);prompt_tokens=int(encoded['input_ids'].shape[-1]);kwargs=self._hf_kwargs(model,tok,cfg,max_tokens)
 		from transformers import StoppingCriteria
 		class _ReplyStop(StoppingCriteria):
 			def __call__(self,input_ids,scores,**kw):
 				text=tok.decode(input_ids[0][prompt_tokens:],skip_special_tokens=True)
 				if text.count('```')%2==1:return False
-				ends=sum(text.count(ch)for ch in'。！？!?');return bool(ends>=2 or ends>=1 and len(text)>=36 or len(text)>=140 or re.search('(?i)\\n\\s*(assistant|user)\\s*:',text))
+				ends=sum(text.count(ch)for ch in'。！？!?');return bool(ends>=1 and len(text)>=2 or len(text)>=140 or re.search('(?i)\\n\\s*(assistant|user)\\s*:',text))
 		import re;kwargs['stopping_criteria']=[_ReplyStop()]
 		with torch.inference_mode():generated=model.generate(**encoded,**kwargs)
 		new_tokens=generated[0][prompt_tokens:];self._last_usage=prompt_tokens,int(new_tokens.numel());text=self._clean_output(tok.decode(new_tokens,skip_special_tokens=True));self._last_timing['token_count_source']='exact_tokenizer';return text
@@ -256,17 +265,14 @@ class LocalLLMInference:
 		p_tok,c_tok=self._last_usage;p_tok=p_tok if p_tok is not None else plan.prompt_tokens;c_tok=c_tok if c_tok is not None else estimate_tokens(text);self._record_generation_timing(started,c_tok,p_tok,'estimated');self._planner.record(prompt_tokens=p_tok,completion_tokens=c_tok,latency_ms=(time.monotonic()-started)*1000)
 		for i in range(0,len(text),chunk_size):yield text[i:i+chunk_size]
 	def _stream_transformers(self,prompt:str,max_tokens:int,system:str,started:float,cancel_event:Any=None)->Iterator[str]:
-		import re as _re;import torch;from transformers import StoppingCriteria,TextIteratorStreamer;model,tok=self._model_obj('transformers',self.config.gguf_path);cfg=self.config
-		if getattr(tok,'chat_template',None):messages=([{'role':'system','content':system.strip()}]if system.strip()else[])+[{'role':'user','content':prompt.strip()}];rendered=tok.apply_chat_template(messages,tokenize=False,add_generation_prompt=True)
-		else:rendered=(system.strip()+'\n\n'if system.strip()else'')+prompt.strip()
-		encoded=tok(rendered,return_tensors='pt',truncation=True,max_length=self.config.context_size);prompt_tokens=int(encoded['input_ids'].shape[-1]);sample=cfg.temperature>0;kwargs:dict[str,Any]={'max_new_tokens':max(1,min(int(max_tokens),cfg.max_tokens*2 if max_tokens<=0 else int(max_tokens))),'do_sample':sample,'repetition_penalty':max(cfg.repeat_penalty,1.1),'no_repeat_ngram_size':3,'eos_token_id':getattr(model.generation_config,'eos_token_id',None)or tok.eos_token_id,'pad_token_id':tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id,'use_cache':True}
-		if sample:kwargs.update(temperature=cfg.temperature,top_p=cfg.top_p,top_k=cfg.top_k)
+		import re as _re;import torch;from transformers import StoppingCriteria,TextIteratorStreamer;model,tok=self._model_obj('transformers',self.config.gguf_path);cfg=self.config;rendered=self._hf_render(tok,system,prompt,self.config.context_size)
+		encoded=tok(rendered,return_tensors='pt',truncation=True,max_length=self.config.context_size);prompt_tokens=int(encoded['input_ids'].shape[-1]);kwargs=self._hf_kwargs(model,tok,cfg,max_tokens)
 		class _StreamStop(StoppingCriteria):
 			def __call__(self,input_ids,scores,**kw):
 				if cancel_event is not None and cancel_event.is_set():return True
 				text=tok.decode(input_ids[0][prompt_tokens:],skip_special_tokens=True)
 				if text.count('```')%2==1:return False
-				ends=sum(text.count(ch)for ch in'。！？!?');return bool(ends>=2 or ends>=1 and len(text)>=36 or len(text)>=140 or _re.search('(?i)\\n\\s*(assistant|user)\\s*:',text))
+				ends=sum(text.count(ch)for ch in'。！？!?');return bool(ends>=1 and len(text)>=2 or len(text)>=140 or _re.search('(?i)\\n\\s*(assistant|user)\\s*:',text))
 		kwargs['stopping_criteria']=[_StreamStop()];streamer=TextIteratorStreamer(tok,skip_prompt=True,skip_special_tokens=True,timeout=120);errs:list[Any]=[]
 		def _run():
 			try:

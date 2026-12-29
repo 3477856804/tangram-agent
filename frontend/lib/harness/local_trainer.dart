@@ -4,8 +4,6 @@ export DEBIAN_FRONTEND=noninteractive
 if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1 || ! command -v c++ >/dev/null 2>&1; then
   if command -v apk >/dev/null 2>&1; then
     mkdir -p /workspace/cache/apk
-    # --cache-dir 本身只保留索引；cache download 才持久化依赖 .apk。
-    # rootfs 重建后可复用同版本包，避免每次重新下载完整工具链。
     apk update --cache-dir /workspace/cache/apk || true
     apk cache download --cache-dir /workspace/cache/apk build-base cmake ninja git curl ca-certificates ccache linux-headers tar gzip || true
     apk add --cache-dir /workspace/cache/apk build-base cmake ninja git curl ca-certificates ccache linux-headers tar gzip
@@ -14,8 +12,6 @@ if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1 || !
     apt-get install -y --no-install-recommends build-essential cmake ninja-build git curl ca-certificates ccache tar gzip
   fi
 fi
-# ccache 持久化到 /workspace/cache，rootfs 重建后仍可复用编译产物。
-# 旧工具链若没有 ccache，下面的条件判断保证构建路径与原来一致。
 TGA_CCACHE_ARGS=""
 if command -v ccache >/dev/null 2>&1; then
   export CCACHE_DIR=/workspace/cache/ccache
@@ -63,12 +59,10 @@ cmake -S ${_q(source)} -B ${_q(build)} -G Ninja \\
 cmake --build ${_q(build)} --target llama-finetune llama-completion llama-bench llama-tokenize -j $parallel
 cp -f ${_q(build)}/bin/llama-finetune ${_q(build)}/bin/llama-completion ${_q(build)}/bin/llama-bench ${_q(build)}/bin/llama-tokenize /workspace/tools/
 cp -a ${_q(build)}/bin/*.so* /workspace/tools/lib/ 2>/dev/null || true
-# 后端动态库必须随工具一起更新；空目录会导致 GGML_BACKEND_DL 下无 CPU 后端。
 backend_found=0
 for backend in ${_q(build)}/bin/libggml-cpu-*.so; do
   [ -e "\$backend" ] || continue
   backend_found=1
-  # 上游默认只从可执行文件目录和 cwd 搜索 backend，LD_LIBRARY_PATH/lib 不够。
   cp -a "\$backend" /workspace/tools/
   cp -a "\$backend" /workspace/tools/lib/
 done

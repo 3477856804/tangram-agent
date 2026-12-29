@@ -1,6 +1,6 @@
 from __future__ import annotations;import json;import os;import subprocess;import threading;import time;import urllib.request;from datetime import datetime,timezone;from pathlib import Path;from typing import Iterator,Optional,Any;from urllib.parse import urlsplit;from..sandbox import SandboxPolicyError,safe_env,validate_command;from.local_llm import InferenceError,LocalLLMInference;from.memory import MemoryStore;__all__=['RuntimeService','RuntimeNotConfigured']
 class RuntimeNotConfigured(RuntimeError):pass
-_SYSTEM='你是用户的私人助手。用一两句自然中文直接回答，别客套；不知道就直说，不编造，不复述标签。';_VOICE_SYSTEM='你是 TGA，正在和用户实时语音通话，用自然温暖的口语简短回答一两句，不要用 Markdown、编号列表或代码符号。'
+_SYSTEM='一两句自然中文直答，别客套；不知道直说，不编造，不复述标签。';_VOICE_SYSTEM='你是 TGA，通话中用自然口语简短回答一两句，不用 Markdown、编号或代码符号。'
 class RuntimeService:
 	def __init__(self,data_dir:str|Path='',*,local_model:str='',api_base:str='',api_key:str='',api_model:str='')->None:
 		root=Path(data_dir or os.environ.get('TANGRAM_DATA')or Path.home()/'.tangram');self.data_dir=root;self.data_dir.mkdir(parents=True,exist_ok=True);self.workspace=self.data_dir/'agent_ws';self.workspace.mkdir(parents=True,exist_ok=True);self.memory=MemoryStore(self.data_dir/'memory');self._layers=None;self._layers_loaded=False;self.local_model=local_model or os.environ.get('TANGRAM_MODEL','');self.api_base=(api_base or os.environ.get('TANGRAM_API_BASE','')).rstrip('/');self.api_key=api_key or os.environ.get('TANGRAM_API_KEY','');self.api_model=api_model or os.environ.get('TANGRAM_API_MODEL','');(self._llm):Optional[LocalLLMInference]=None;self._llm_lock=threading.Lock();(self._warmup):Optional[dict]=None;(self._backend_probe):Optional[str]=None;self._brain=None;self._brain_loaded=False
@@ -62,6 +62,14 @@ class RuntimeService:
 	def _tool_intent(self,text:str,session_key:str)->Optional[str]:
 		import re;m=re.search('(?:把|将)\\s*([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)\\s*(?:改成|改为|修改为|设置为)\\s*[\\"\']?([^\\"\'\\s。，]+)',text)
 		if m:path=self._workspace_target(m.group(1));path.parent.mkdir(parents=True,exist_ok=True);tmp=path.with_name(f".{path.name}.{os.getpid()}.tmp");tmp.write_text(m.group(2),encoding='utf-8');os.replace(tmp,path);return f"已把 {m.group(1)} 改成 {m.group(2)}，文件已写入工作区。"
+		m=re.search('(?:记住|记下|请记)[:：]?\\s*(?:我(?:叫|名字是|偏好|喜欢))?\\s*([^，。！？,.!?]{1,40})',text)
+		if m and not re.search('[？?]|什么|吗',text):
+			val=m.group(1).strip()
+			if val:
+				key='person.display_name'if re.search('我叫|名字是|我的名字',text)else'preference.tone'if re.search('偏好|喜欢|语气|风格',text)else'user.note'
+				try:self.memory.facet_upsert(key,val,source='user')
+				except ValueError as exc:return f"没记下：{exc}"
+				return f"记住了 [{key}] {val}。"
 		if re.search('我(?:叫|的名字)(?:什么|啥)|我的名字.{0,4}(?:什么|啥)|说话风格.{0,6}(?:偏好|喜欢)',text):
 			active={r['key']:r['value']for r in self.memory.list_facets()if r.get('status')=='active'};name,tone=active.get('person.display_name'),active.get('preference.tone')
 			if re.search('我(?:叫|的名字)|我的名字',text)and name:return f"你叫{name}"+(f"，偏好{tone.removeprefix('说话')}。"if tone and('风格'in text or'偏好'in text)else'。')
@@ -125,8 +133,8 @@ class RuntimeService:
 		turns=[e for e in self.memory.load_turns(session_id=session_id,limit=16)if not(e.role=='user'and e.text.strip()==text.strip())and len(e.text.strip())>=4];grams={text[i:i+2]for i in range(max(0,len(text)-1))};scored=[]
 		for e in turns:
 			body=' '.join(e.text.split());eg={body[i:i+2]for i in range(max(0,len(body)-1))};hit=len(grams&eg)
-			if hit>0:scored.append((hit,e.ts,body[:72]))
-		scored.sort(key=lambda x:(-x[0],-x[1]));ctx=[s[2]for s in scored[:2]]or[' '.join(turns[-1].text.split())[:72]]if turns else[]
+			if hit>0:scored.append((hit,e.ts,body[:56]))
+		scored.sort(key=lambda x:(-x[0],-x[1]));ctx=[s[2]for s in scored[:2]]or[' '.join(turns[-1].text.split())[:56]]if turns else[]
 		if ctx:return'背景：'+'；'.join(ctx)+'\n问题：'+text
 		return text
 	def chat_stream(self,text:str,session_id:str='default',max_tokens:int=48,voice:bool=False,cancel_event:Any=None)->Iterator[str]:

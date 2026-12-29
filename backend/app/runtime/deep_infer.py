@@ -35,7 +35,7 @@ class DeepInferPlanner:
 	def default_threads(context_size:int=2048)->int:
 		try:cores=len(os.sched_getaffinity(0))
 		except(AttributeError,OSError):cores=os.cpu_count()or 1
-		n=max(1,min(4,cores))
+		n=max(1,min(8,cores))
 		if context_size<=1024:n=max(1,min(n,2))
 		try:budget=int(os.environ.get('OMP_NUM_THREADS',''))
 		except ValueError:budget=0

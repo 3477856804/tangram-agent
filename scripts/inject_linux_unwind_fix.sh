@@ -14,10 +14,6 @@ fi
 cat >> "${CMAKELISTS}" <<'EOF'
 
 # === TGA_UNWIND_FIX_GCC_S ===
-# Flutter 3.50 Linux 引擎导出 libunwind 的 _Unwind_* 符号，抢占 C++ 异常展开，
-# 使 flutter_secure_storage_linux 的 LibsecretError 无法被 catch 而直接 terminate。
-# 让 libgcc_s 的 unwinder 优先（flutter/flutter#196402 / #196451）。
-# 待升级到含引擎修复的 Flutter 版本后可删除本段。
 target_link_options(${BINARY_NAME} PRIVATE
   "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
 # === /TGA_UNWIND_FIX_GCC_S ===
