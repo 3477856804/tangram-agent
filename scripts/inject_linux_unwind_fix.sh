@@ -13,9 +13,9 @@ if grep -q "${MARKER}" "${CMAKELISTS}"; then
 fi
 cat >> "${CMAKELISTS}" <<'EOF'
 
-# === TGA_UNWIND_FIX_GCC_S ===
+set(TGA_UNWIND_FIX_GCC_S ON)
 target_link_options(${BINARY_NAME} PRIVATE
   "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
-# === /TGA_UNWIND_FIX_GCC_S ===
+set(TGA_UNWIND_FIX_GCC_S_DONE ON)
 EOF
 echo "==> [unwind-fix] 已注入 libgcc_s unwinder 优先链接选项 -> ${CMAKELISTS}"

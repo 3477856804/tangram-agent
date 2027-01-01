@@ -33,7 +33,21 @@ def scan():
 		if'TgaLiquidGlass('in text and path!=GLASS:
 			for m in re.finditer('blurSigma\\s*:',text):issues.append(f"{rel}: private blurSigma override")
 		if _nested_liquid(text):issues.append(f"{rel}: literal nested TgaLiquidGlass")
+		for banned in('0x990B1020','0xB8F4F8FF','prismRose','prismApricot'):
+			if banned in raw:issues.append(f"{rel}: warm or heavy glass tint {banned}")
+		if'TgaLiquidGlass('in text and re.search(r'TgaLiquidGlass\([^)]*opacity\s*:\s*0\.(1[6-9]|2\d)',re.sub('\\s+','',text)):issues.append(f"{rel}: heavy inner glass opacity override")
 	text=_code_only(GLASS.read_text(encoding='utf-8'));expected={'defaultBlurSigma':'20','defaultSaturation':'1.35','panelOpacityLight':'0.04','panelOpacityDark':'0.02'}
+	if re.search(r'if\(!enabled\)\{[^}]*bgBase',re.sub('\\s+','',text)):issues.append('tga_glass.dart: disabled glass falls back to opaque bgBase')
+	for extra in('attachment_menu.dart','command_palette.dart'):
+		for path in LIB.rglob(extra):
+			code=_code_only(path.read_text(encoding='utf-8'))
+			if'TgaLiquidGlass('in code:issues.append(f'{path.relative_to(ROOT).as_posix()}: inner TgaLiquidGlass duplicates sheet glass')
+			if'Dialog('in code:issues.append(f'{path.relative_to(ROOT).as_posix()}: inner Dialog duplicates glass dialog')
+	drawer= _code_only(DRAWER.read_text(encoding='utf-8'))
+	if'TgaGlassStateSurface('not in drawer:issues.append('sidebar_drawer.dart: missing TgaGlassStateSurface hover/press layers')
+	anchor=LIB/'design'/'tga_anchor_menu.dart'
+	if'TgaGlassStateSurface('not in _code_only(anchor.read_text(encoding='utf-8')):issues.append('tga_anchor_menu.dart: missing glass state surface')
+	if'enabled'not in _code_only(anchor.read_text(encoding='utf-8')):issues.append('tga_anchor_menu.dart: missing disabled menu item support')
 	for(key,val)in expected.items():
 		if not re.search(rf"{key}\s*=\s*{re.escape(val)}\b",text):issues.append(f"tga_glass.dart: missing token {key} = {val}")
 	for banned in('blurRadius: 8','blurRadius: 20','spreadRadius: -1'):

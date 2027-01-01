@@ -40,12 +40,12 @@ function box(w, h, d, cx = 0, cy = 0, cz = 0) {
     [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
   ];
   for (const p of v) m.addVertex(...p);
-  m.addQuad(0, 1, 5, 4); // bottom (-Y)
-  m.addQuad(3, 7, 6, 2); // top (+Y)
-  m.addQuad(0, 3, 2, 1); // front (-Z)
-  m.addQuad(1, 2, 6, 5); // right (+X)
-  m.addQuad(4, 5, 6, 7); // back (+Z)
-  m.addQuad(0, 4, 7, 3); // left (-X)
+  m.addQuad(0, 1, 5, 4);
+  m.addQuad(3, 7, 6, 2);
+  m.addQuad(0, 3, 2, 1);
+  m.addQuad(1, 2, 6, 5);
+  m.addQuad(4, 5, 6, 7);
+  m.addQuad(0, 4, 7, 3);
   return m;
 }
 function cylinder(radius, height, segments = 48, cx = 0, cz = 0) {
@@ -221,10 +221,10 @@ function house() {
   m.faces.splice(2, 2);
   const ridgeZ0 = m.addVertex(0, 2.45, -1.05);
   const ridgeZ1 = m.addVertex(0, 2.45, 1.05);
-  m.addFace(3, 2, ridgeZ0); // 前山墙
-  m.addFace(7, ridgeZ1, 6); // 后山墙
-  m.addQuad(3, ridgeZ0, ridgeZ1, 7); // 左坡
-  m.addQuad(2, 6, ridgeZ1, ridgeZ0); // 右坡
+  m.addFace(3, 2, ridgeZ0);
+  m.addFace(7, ridgeZ1, 6);
+  m.addQuad(3, ridgeZ0, ridgeZ1, 7);
+  m.addQuad(2, 6, ridgeZ1, ridgeZ0);
   return m;
 }
 function vase() {

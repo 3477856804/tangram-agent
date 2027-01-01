@@ -22,8 +22,7 @@ for (const f of files) {
   const prefix = f.replace(/\.dart$/, '').replace(/[^A-Za-z0-9_]/g, '_');
   entries.push({ prefix, rel: `panels/${f}` });
 }
-const body = `// 自动生成，请勿手改。重新生成：node tool/gen_mosaic_registry.mjs
-import 'panel.dart';
+const body = `import 'panel.dart';
 ${entries.map((e) => `import '${e.rel}' as ${e.prefix};`).join('\n')}
 List<MosaicPanel> tgaPanels() => <MosaicPanel>[
 ${entries.map((e) => `      ${e.prefix}.mosaicPanel,`).join('\n')}

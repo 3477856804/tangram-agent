@@ -1,4 +1,4 @@
-# Tangram Agent 0.4.0
+# Tangram Agent 0.4.1
 
 **agent（人类） = model（用户下载并用自己数据训练出的专属模型） + harness（本工具）**
 
@@ -14,25 +14,51 @@ Tangram 是一个本地优先的私人智能体运行时与训练工作台：用
 - 隐私安全的代码实测：聊天代码默认拒绝执行；仅当显式设置 `TANGRAM_ALLOW_CODE_EXEC=1` 时，才在受限资源与干净环境变量的独立子进程中运行。
 - 全局高透液态玻璃与单层框：`BackdropFilter` 只允许出现在 `tga_glass.dart` 令牌层；`TgaLiquidGlass` 内层嵌套自动退化；`TgaCard` 检测祖先玻璃避免双模糊；守卫扫描与 widget 测试双重把关。
 
-## 本轮例行优化实测（真实 Qwen2.5-0.5B + PEFT LoRA）
+## 0.4.1 实测：冷透玻璃、结构性省 token 与沙箱内训练
 
-基座 `Qwen/Qwen2.5-0.5B-Instruct`（指纹 `85a2e50347e2593c2238e8ee91b4b7d5c7f12d7b175916d71096c6ee97f57637`），166 条真实人设语料，5 vCPU CPU 无 GPU。真实沙箱白名单内 `python3` 子进程完成加载与推理，产出「辛苦了，喝口水歇一下。咱不讲道理，先说点新鲜事。」（44 prompt token / 20 completion token）。
+测试环境 2 vCPU / 4 GB CPU 容器，基座 `Qwen/Qwen2.5-0.5B-Instruct`，沙箱为完整 Ubuntu 24.04 proot 用户态，inference 与 LoRA 均在沙箱内执行。
 
-| 指标（10 题严格评测） | 改前（v3 + 原运行时） | 改后（v3 + 优化运行时） | 变化 |
-| --- | ---: | ---: | ---: |
-| 语义通过 / 人类相似度 / 表面失败 | 10/10 · 5.0 · 0 | 10/10 · 5.0 · 0 | 天花板保持 |
-| 平均总 token / 轮 | 48.4 | 39.7 | -18.0% |
-| 平均输入 / 输出 token | 33.2 / 15.2 | 29.0 / 10.7 | -12.7% / -29.6% |
-| 稳态模型轮平均耗时 | 1532.5 ms | 1138.4 ms | **1.35×** |
-| 稳态模型轮平均 token | 82.8 | 69.0 | -16.7% |
-| 系统提示长度 | 44 字 | 30 字 | -31.8% |
-| 确定性直达 4 题 | 0.38 ms / 0 token | 0.33 ms / 0 token | 相对稳态模型 **3450×**、token 归零 |
+### 高透液态玻璃与单层框
 
-- 推理优化：压缩系统提示与上下文片段、整句早停（首个完整句即停）、统一 HF 渲染与采样参数、限制 interop 线程；回归 23 项全通过，跨进程记忆召回 `restart_ok=True`。
-- 训练实测：真实 LoRA SFT 对比 `threads=4+autocast` 1.52 s/步、`threads=5+autocast` 2.03 s/步（快 25%）；v4 两轮 9/10 被拒绝晋升，v5 三轮 10/10 且 `best_val_loss=1.06252`，仅采用达标权重。
-- 玻璃与单层框：`ui_glass_guard.py` 263 文件、`card_perf_guard.dart` 10 项、`flutter test` 20 项全通过；`tga_glass.dart` 改为稳定 shader 缓存键与非依赖式祖先检测，改前改后 golden 像素差 **0 / 329160**，截图见 `docs/ui-compare/`。
-- 诚实边界：10/10 与 5.0/5 已达评测上限，不存在整体「强 100 倍」空间；确定性直达相对真实模型推理实测超过 100 倍（3450×）且 token 归零，生成式对话受 0.5B CPU 算力下限约束，实测 1.35×，不虚报。
-- 仓库卫生：仅根 `README.md` 一个 `.md`；自有源码 0 注释、0 表情字面量；推送凭据仅当次传入，不写入仓库、代码、文档或自动化配置。
+- 发黄与哑光来源已定位并修掉：`tga_glass.dart` 的 rim/specular/棱镜色带与 `doubao_bottom_nav.dart` 的暖色 halo 去掉 `prismRose`、`prismApricot`，统一改为冷色 `prismIce/prismCyan/prismBlue/prismViolet/prismPeriwinkle`；抽屉、命令面板、模型选择弹层的重蒙层 `0x990B1020`/`0xB8F4F8FF` 与内层 `opacity: 0.16–0.26` 全部删除；`TgaLiquidGlass(enabled:false)` 不再回退纯色 `bgBase`，改为高透冷玻璃填充 + 1px 冷白描边 + 轻阴影。
+- 全局玻璃 token 统一：`defaultBlurSigma=20`、`defaultSaturation=1.35`、`panelOpacityLight=0.04`、`panelOpacityDark=0.02`、`controlFillAlphaLight=0.03`、`bezelWidth=1.0`。新增可复用 `TgaGlassStateSurface` 统一 hover / pressed / focus / selected / expanded / disabled 状态，菜单项、抽屉行、命令面板行、附件项、模型行、chips 均改用它，不再各自写私有 `Container`/`InkWell`。
+- 点名控件：右上角三点按钮与锚点菜单支持禁用项（`enabled:false` 不触发也不穿透关闭）、悬停/按下/展开态；左上角三横杠按钮带 `expanded` 状态，抽屉改为透明单层玻璃，去掉恒亮 `stateExpanded` 与重蒙层；抽屉/顶栏进入设置保持零转场。
+- 单层框铁律：输入区与搜索框使用裸 `TgaTextField(borderless:true)` + `InputBorder.none`，删除内层 `TgaGlassControlSurface`；命令面板去掉内层 `Dialog`+`TgaLiquidGlass` 双层框，附件弹层去掉内层 `TgaLiquidGlass` 与关闭按钮内层玻璃底，模型行/面板行去掉内层边框容器；命令面板遮罩由 60% 黑改为默认 `black26`，避免高透玻璃被压暗发灰。
+- 回归：`glass_single_frame_test.dart` 6 项（组件树 `glassDepth>1`、`BackdropFilter>1`、内层重玻璃、内层带边框/阴影容器、裸输入检查、token 常量）全部通过；`ui_glass_guard.py` 263 文件通过；`switch_guard.dart` 16 项、`card_perf_guard.dart` 10 项通过；`flutter test` 25 项通过、1 项真实 rootfs e2e 跳过；`analyze` 无问题。改前/改后截图见 `docs/ui-compare/compare-*.png` 与 `docs/ui-compare/round6-before|after/`。
+- 未清零项如实说明：首页顶栏仍是悬浮玻璃按钮而非整条玻璃 bar；语音面板圆图标、输入中圆点等纯装饰小元素未走玻璃；全屏通话页是沉浸式纯色背景；`TgaGlass.surface` 的 `borderColor` 参数尚未接入；截图来自 Flutter widget test 渲染，不是 Android 真机；`/workspace/tangram-ref/liquid-glass-reference.jpg` 本轮不存在，只能按文字规范对照，差距主要在真机折射/亮度与暗色小字对比度。不宣称漏配清零。
+
+### 省 token 与 10 题人类相似度评测
+
+结构性改动：系统提示 30 字压到 24 字；追问上下文从两条重复片段改为按 bigram 命中的单条 48 字摘要；长历史按去重 + 保留首尾 + 尾部截断压缩（20 轮历史 4430 → 148 token，压缩比 0.0334，节省 96.7%）；确定性记忆/改文件/推送/日程直达仍 0 token。
+
+| 指标（固定 10 题） | 0.4.0 基线 | 0.4.1 无 adapter | 变化 | 0.4.1 + 32 样本 LoRA |
+| --- | ---: | ---: | ---: | ---: |
+| 平均输入 / 输出 / 总 token | 29.0 / 10.0 / 39.0 | 25.9 / 7.1 / 33.0 | -10.7% / -29.0% / -15.4% | 25.9 / 8.6 / 34.5 |
+| 模型轮平均输入 token | 48.3 | 43.2 | -10.6% | 43.2 |
+| 系统提示字数 | 30 | 24 | -20% | 24 |
+| 20 轮历史压缩后 token | 160 | 148 | -7.5% | 148 |
+| 平均耗时 | 1217.9 ms | 857.2 ms | -29.6% | 1541.5 ms |
+| 语义通过（启发式，非盲测） | 6/10 | 6/10 | 持平 | 7/10 |
+| 人类相似度均分（启发式） | 5.0 | 5.0 | 持平 | 5.0 |
+| 表面失败题数 | 4 | 4 | 持平 | 3 |
+
+- 固定 10 题：闲聊「今天有点累，随便聊两句」；追问「刚才说的那个方案，第二步再展开讲讲」；记忆「我叫什么？说话风格有什么偏好？」；长任务「帮我把玻璃样式统一，再查有没有框套框」；工具「把它推到 Gitee 吧」；改文件「把 VERSION 改成 0.1.8」；情绪「这个 bug 查了两小时，有点烦」；模糊指代「弄好看点」；未知日程「你知道我明天的安排吗？」；收尾「先这样，回头再说」。
+- 失败样例（无 adapter）：闲聊答「天气不错，你最近有什么新鲜事吗？」；追问答「第一阶段是统一玻璃token，确保信息透明和安全。」；情绪答「可以尝试在更短的时间内解决这个问题吗？」；模糊答「请告诉我您想看什么样子的？」。adapter 版仍有机械回答：「好的，请提供需要修改的玻璃款式和是否包含框架的信息（例如：单层、双层或三层），我会帮您进行调整并检查是否有框架。」。以上是启发式规则打分、非盲测单评分，不宣称像真人。
+- 记忆跨进程实测：写入进程 pid 5584 落盘 `person.display_name=阿岚`、`preference.tone=说话直接，别客套` 与会话轮；重启后读进程 pid 5585 同 bank 召回「你叫阿岚，偏好直接，别客套。」，未存明日日程时如实回答「我没存你的明日日程，所以不知道。」；评测脚本 `restart_ok=true`。
+- 卡点与下一步：0.5B 基座在闲聊/追问/情绪题仍答非所问，32 样本 15 步 LoRA 只能把语义从 6/10 提到 7/10；上下文压缩已接近纯工具轮下限，下一步做工具结果去重与稳定前缀缓存，并用更大规模真实语料训练。
+
+### 沙箱优化与实测基线
+
+- 镜像源优化：proot 内访问官方 `huggingface.co` 下载报 `SSLEOFError`（0 MB/s 失败），改 `hf-mirror.com` 实测 20,000,000 B / 5.23 s = **3.83 MB/s**；`proot_sandbox.dart` 新增 `hfEndpoint` 并注入 `HF_ENDPOINT`、`HF_HUB_DISABLE_TELEMETRY=1`、`TOKENIZERS_PARALLELISM=false`，`HF_HOME` 统一落到持久缓存目录；新增 widget 测试覆盖默认镜像、环境变量覆盖与缓存路径。
+- 沙箱内真实下载：`HuggingFaceTB/SmolLM2-135M-Instruct` 在 proot 内用 hf-mirror 下载完成，耗时 51.53 s，总大小 272,511,210 B（`model.safetensors` 269,060,552 B）。
+- 沙箱内推理（proot）：SmolLM2-135M 1 线程 load 2.69 s、TTFT 181 ms、20.74 tok/s、RSS 682.3 MB；2 线程 9.43 tok/s。Qwen2.5-0.5B 1 线程 load 2.87 s、TTFT 284 ms、7.27 tok/s、RSS 1423.8 MB；2 线程 4.73 tok/s。同机宿主机 Qwen 1 线程 7.41 tok/s、2 线程 8.04 tok/s。结论：proot 下小模型短生成用单线程更快，训练默认仍保留 2 线程；未做与 PocketPal 的同机 A/B 或 Android 真机对比，不宣称已超越。
+- 沙箱内小规模训练：`training/lora_sft.py` 在 proot 内跑 `persona_seed.jsonl` 32 样本（30 训练 / 2 验证）1 epoch、rank 8、max_len 96、batch 2、2 线程，15 步耗时 **46.76 s**（均步 2974.2 ms），峰值 RSS **2595.1 MB**，loss 5.61711 → 5.23552、val_loss 2.22577，可训练参数 4,399,104（0.883%），产出 `adapter_model.safetensors` 17,640,216 B；该 adapter 已在本机评测中加载验证。
+
+### 仓库卫生
+
+- 删除临时截图脚本 `frontend/test/_r99_shots_test.dart`、`frontend/test/_r99_palette_shot_test.dart`、临时 golden `frontend/test/goldens/r99/` 与 `frontend/test/failures/`（均未提交）。
+- 清掉 13 处源码注释：`services/forma3d/forma3d.mjs` 10 处行内 `//`、`frontend/tool/gen_mosaic_registry.mjs` 1 行 `//`、`scripts/inject_linux_unwind_fix.sh` 2 处 `#` 标记改为功能行；最终扫描仅剩 8 处命中，全部为 `.dart_tool` 生成文件 6 行、`scripts/build_linux_vm_assets.sh` heredoc 内功能 shebang 1 行、`scripts/whatsapp-bridge/bridge.mjs` URL 字符串误报 1 行。
+- 正式回归保留：`backend/bench/regression.py` 输出 `REGRESSION OK`（含新增沙箱镜像测试）；`backend/bench/results*.json`、`training/persona_seed.jsonl`、`frontend/android/app/src/debug/AndroidManifest.xml` 为正式文件保留。
 
 ## 0.3.0 实时全双工语音（对标连续通话体验）
 

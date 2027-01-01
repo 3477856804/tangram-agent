@@ -1,7 +1,7 @@
 name: tangram
 description: 檀阁瑞木 Tangram —— 个人专属 AI Agent 全平台运行时。
 publish_to: 'none'
-version: 0.4.0+12
+version: 0.4.1+13
 environment:
   sdk: '>=3.12.0 <4.0.0'
   flutter: '>=3.50.0'

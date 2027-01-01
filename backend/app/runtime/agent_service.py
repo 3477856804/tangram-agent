@@ -1,6 +1,6 @@
 from __future__ import annotations;import json;import os;import subprocess;import threading;import time;import urllib.request;from datetime import datetime,timezone;from pathlib import Path;from typing import Iterator,Optional,Any;from urllib.parse import urlsplit;from..sandbox import SandboxPolicyError,safe_env,validate_command;from.local_llm import InferenceError,LocalLLMInference;from.memory import MemoryStore;__all__=['RuntimeService','RuntimeNotConfigured']
 class RuntimeNotConfigured(RuntimeError):pass
-_SYSTEM='一两句自然中文直答，别客套；不知道直说，不编造，不复述标签。';_VOICE_SYSTEM='你是 TGA，通话中用自然口语简短回答一两句，不用 Markdown、编号或代码符号。'
+_SYSTEM='一两句自然中文直答；别客套，不编造，不知道直说。';_VOICE_SYSTEM='你是 TGA，通话中用自然口语简短回答一两句，不用 Markdown、编号或代码符号。'
 class RuntimeService:
 	def __init__(self,data_dir:str|Path='',*,local_model:str='',api_base:str='',api_key:str='',api_model:str='')->None:
 		root=Path(data_dir or os.environ.get('TANGRAM_DATA')or Path.home()/'.tangram');self.data_dir=root;self.data_dir.mkdir(parents=True,exist_ok=True);self.workspace=self.data_dir/'agent_ws';self.workspace.mkdir(parents=True,exist_ok=True);self.memory=MemoryStore(self.data_dir/'memory');self._layers=None;self._layers_loaded=False;self.local_model=local_model or os.environ.get('TANGRAM_MODEL','');self.api_base=(api_base or os.environ.get('TANGRAM_API_BASE','')).rstrip('/');self.api_key=api_key or os.environ.get('TANGRAM_API_KEY','');self.api_model=api_model or os.environ.get('TANGRAM_API_MODEL','');(self._llm):Optional[LocalLLMInference]=None;self._llm_lock=threading.Lock();(self._warmup):Optional[dict]=None;(self._backend_probe):Optional[str]=None;self._brain=None;self._brain_loaded=False
@@ -119,23 +119,30 @@ class RuntimeService:
 		if not content:raise RuntimeNotConfigured('云端 API 返回空内容；不伪造回复')
 		for i in range(0,len(content),max(1,chunk_size)):yield content[i:i+max(1,chunk_size)]
 	@staticmethod
-	def _compact_history(entries:list,*,recent_full:int=2,snippet_chars:int=32,max_chars:int=240)->str:
-		lines:list[str]=[];n=len(entries)
+	def _compact_history(entries:list,*,recent_full:int=2,snippet_chars:int=28,max_chars:int=220)->str:
+		lines:list[str]=[];seen:list[set[str]]=[];n=len(entries)
 		for(i,e)in enumerate(entries):
-			body=' '.join(str(e.text).split());limit=96 if i>=n-recent_full else snippet_chars
+			body=' '.join(str(e.text).split());limit=92 if i>=n-recent_full else snippet_chars
 			if len(body)>limit:body=body[:limit]+'…'
-			lines.append(f"{'u'if e.role=='user'else'a'}:{body}")
+			norm=''.join(ch for ch in body if not ch.isdigit())
+			grams={norm[j:j+2]for j in range(max(0,len(norm)-1))}
+			if i<n-recent_full and grams and any(len(grams&prev)>=0.75*min(len(grams),len(prev))for prev in seen):continue
+			seen.append(grams);lines.append(f"{'u'if e.role=='user'else'a'}:{body}")
 		if len(lines)>5:lines=lines[:2]+['…']+lines[-3:]
 		out='\n'.join(lines);return out[-max_chars:]if len(out)>max_chars else out
 	def _assemble_prompt(self,text:str,session_id:str)->str:
 		import re
 		if not re.search('刚才|之前|那个|它|第二步|接着|继续',text):return text
-		turns=[e for e in self.memory.load_turns(session_id=session_id,limit=16)if not(e.role=='user'and e.text.strip()==text.strip())and len(e.text.strip())>=4];grams={text[i:i+2]for i in range(max(0,len(text)-1))};scored=[]
+		turns=[e for e in self.memory.load_turns(session_id=session_id,limit=16)if not(e.role=='user'and e.text.strip()==text.strip())and len(e.text.strip())>=4]
+		grams={text[i:i+2]for i in range(max(0,len(text)-1))};scored=[]
 		for e in turns:
 			body=' '.join(e.text.split());eg={body[i:i+2]for i in range(max(0,len(body)-1))};hit=len(grams&eg)
-			if hit>0:scored.append((hit,e.ts,body[:56]))
-		scored.sort(key=lambda x:(-x[0],-x[1]));ctx=[s[2]for s in scored[:2]]or[' '.join(turns[-1].text.split())[:56]]if turns else[]
-		if ctx:return'背景：'+'；'.join(ctx)+'\n问题：'+text
+			if hit>0:scored.append((hit,e.ts,body))
+		scored.sort(key=lambda x:(-x[0],-x[1]));snippet=scored[0][2][:48]if scored else''
+		if not snippet and turns:snippet=' '.join(turns[-1].text.split())[:48]
+		if snippet:
+			if scored and len(scored[0][2])>48:snippet+='…'
+			return'上文：'+snippet+'\n'+text
 		return text
 	def chat_stream(self,text:str,session_id:str='default',max_tokens:int=48,voice:bool=False,cancel_event:Any=None)->Iterator[str]:
 		text=(text or'').strip()
